@@ -37,6 +37,12 @@ jobs:
         run: bun install --frozen-lockfile
         working-directory: frontend
 
+      # Non-blocking: new advisories are published independently of any change,
+      # so a failing audit must not turn unrelated pull requests red.
+      - name: Audit dependencies
+        run: bun audit --audit-level=high
+        continue-on-error: true
+
       - name: Lint & format
         run: bunx biome check
 
