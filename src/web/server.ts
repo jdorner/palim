@@ -8,7 +8,7 @@ import { cors } from "@elysia/cors";
 import { staticPlugin } from "@elysiajs/static";
 import { isPortalPath } from "@shared/auth";
 import { type AuthService, hashToken, type UserStore } from "@src/auth";
-import { EXT_UI_DIR, PROJECT_DIR } from "@src/config";
+import { EXT_UI_DIR, MAX_REQUEST_BODY_BYTES, PROJECT_DIR } from "@src/config";
 import type { ExtensionRegistry } from "@src/extensions";
 import type { HitlService } from "@src/hitl";
 import type { AgentJob, ChatJob } from "@src/jobs";
@@ -87,6 +87,8 @@ interface WebServerListenOptions {
   hostname?: string;
   /** Port number to listen on. */
   port?: number;
+  /** Largest accepted request body in bytes (default {@link MAX_REQUEST_BODY_BYTES}). */
+  maxRequestBodySize?: number;
 }
 
 /**
@@ -235,10 +237,10 @@ export async function createWebServer(deps: WebServerDeps) {
  * Extension routes are dispatched dynamically and need not be registered beforehand.
  *
  * @param app - The Elysia app instance from {@link createWebServer}
- * @param opts - Server listen options (hostname, port)
+ * @param opts - Server listen options (hostname, port, request body cap)
  */
 export function startWebServer(app: AnyElysia, opts: WebServerListenOptions) {
-  app.listen(opts);
+  app.listen({ ...opts, maxRequestBodySize: opts.maxRequestBodySize ?? MAX_REQUEST_BODY_BYTES });
   log.info(`Web UI available at ${app.server?.url}`);
 }
 

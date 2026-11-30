@@ -115,6 +115,12 @@ export function isPortalPath(path: string): boolean {
   return PORTAL_PATH_PREFIXES.some((prefix) => path.startsWith(prefix));
 }
 
+/**
+ * Longest accepted password. argon2 hashes the whole input, so an unbounded
+ * password on the unauthenticated login lets anyone burn CPU and memory.
+ */
+export const PASSWORD_MAX_LENGTH = 1024;
+
 /** The canonical name of the built-in administrator role. */
 export const ROLE_ADMIN = "admin";
 /** The canonical name of the built-in standard-user role. */

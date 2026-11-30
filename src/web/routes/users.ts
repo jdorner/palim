@@ -27,7 +27,7 @@
  * @module
  */
 
-import { ALL_PERMISSIONS, type Permission } from "@shared/auth";
+import { ALL_PERMISSIONS, PASSWORD_MAX_LENGTH, type Permission } from "@shared/auth";
 import { Type } from "@sinclair/typebox";
 import {
   type AuthService,
@@ -50,7 +50,11 @@ const UserKindValue = Type.Union([Type.Literal("operator"), Type.Literal("portal
 /** Body schema for creating a user. */
 const CreateUserBody = Type.Object({
   username: Type.String({ minLength: 1, maxLength: 64, description: "Unique login username" }),
-  password: Type.String({ minLength: 8, description: "Initial password (min 8 chars)" }),
+  password: Type.String({
+    minLength: 8,
+    maxLength: PASSWORD_MAX_LENGTH,
+    description: "Initial password (min 8 chars)",
+  }),
   displayName: Type.Optional(Type.String({ maxLength: 128 })),
   locale: Type.Optional(LocaleValue),
   kind: Type.Optional(UserKindValue),
@@ -64,7 +68,9 @@ const UpdateUserBody = Type.Object({
   kind: Type.Optional(UserKindValue),
   disabled: Type.Optional(Type.Boolean()),
   roleIds: Type.Optional(Type.Array(Type.String())),
-  password: Type.Optional(Type.String({ minLength: 8, description: "New password (min 8 chars)" })),
+  password: Type.Optional(
+    Type.String({ minLength: 8, maxLength: PASSWORD_MAX_LENGTH, description: "New password (min 8 chars)" }),
+  ),
 });
 
 /** Body schema for creating a role. */

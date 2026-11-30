@@ -9,6 +9,7 @@
  * @module
  */
 
+import { PASSWORD_MAX_LENGTH } from "@shared/auth";
 import { SUPPORTED_LOCALES } from "@shared/i18n";
 import { Type } from "@sinclair/typebox";
 import type { AuthResolver, ResolvedPrincipal, UserStore } from "@src/auth";
@@ -93,7 +94,7 @@ export function authRoutes(
       {
         body: Type.Object({
           username: Type.String({ minLength: 1, description: "Login username" }),
-          password: Type.String({ minLength: 1, description: "Plaintext password" }),
+          password: Type.String({ minLength: 1, maxLength: PASSWORD_MAX_LENGTH, description: "Plaintext password" }),
         }),
       },
     )
