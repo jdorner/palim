@@ -8,8 +8,12 @@ import type { StepDraft as BuilderStepDraft, EdgeDraft } from "$shared/workflowB
 import {
   type OutputSchemaShorthand,
   type PortalTriggerConfig,
+  SLUG_MAX_LENGTH,
+  SLUG_PATTERN,
   TRIGGER_TYPE_PATTERN,
   triggerRefMode,
+  WORKFLOW_DESCRIPTION_MAX_LENGTH,
+  WORKFLOW_GROUP_MAX_LENGTH,
 } from "$shared/workflows";
 import { translateCore as t } from "./i18nCore";
 import type { SlugEdge } from "./templateScope";
@@ -120,11 +124,9 @@ export function edgesToSlugEdges(steps: Array<{ id?: string; slug: string }>, ed
   return result;
 }
 
-const SLUG_PATTERN = /^[a-z][a-z0-9-]*$/;
-const MAX_SLUG_LENGTH = 64;
-const MAX_DESCRIPTION_LENGTH = 256;
-/** Mirrors `WORKFLOW_GROUP_MAX_LENGTH` in the workflows extension schema. */
-export const MAX_GROUP_LENGTH = 64;
+const SLUG_REGEX = new RegExp(SLUG_PATTERN);
+/** Maximum length of a workflow group name (shared with the backend schema). */
+export const MAX_GROUP_LENGTH = WORKFLOW_GROUP_MAX_LENGTH;
 /** Mirrors the trigger type name rule of the workflows extension schema. */
 const TRIGGER_TYPE_REGEX = new RegExp(TRIGGER_TYPE_PATTERN);
 
@@ -151,10 +153,10 @@ export function validateSlug(value: string): ValidationResult {
   if (!value || value.length === 0) {
     return { valid: false, error: t("validation.slugRequired") };
   }
-  if (value.length > MAX_SLUG_LENGTH) {
-    return { valid: false, error: t("validation.slugTooLong", { max: MAX_SLUG_LENGTH }) };
+  if (value.length > SLUG_MAX_LENGTH) {
+    return { valid: false, error: t("validation.slugTooLong", { max: SLUG_MAX_LENGTH }) };
   }
-  if (!SLUG_PATTERN.test(value)) {
+  if (!SLUG_REGEX.test(value)) {
     return {
       valid: false,
       error: t("validation.slugPattern"),
@@ -172,10 +174,10 @@ function validateWorkflowName(value: string): ValidationResult {
   if (!value || value.length === 0) {
     return { valid: false, error: t("validation.nameRequired") };
   }
-  if (value.length > MAX_SLUG_LENGTH) {
-    return { valid: false, error: t("validation.nameTooLong", { max: MAX_SLUG_LENGTH }) };
+  if (value.length > SLUG_MAX_LENGTH) {
+    return { valid: false, error: t("validation.nameTooLong", { max: SLUG_MAX_LENGTH }) };
   }
-  if (!SLUG_PATTERN.test(value)) {
+  if (!SLUG_REGEX.test(value)) {
     return {
       valid: false,
       error: t("validation.namePattern"),
@@ -342,8 +344,8 @@ export function validateWorkflowDraft(
   }
 
   // Validate description (optional, max 256 chars)
-  if (draft.description && draft.description.length > MAX_DESCRIPTION_LENGTH) {
-    errors.set("description", t("validation.descriptionTooLong", { max: MAX_DESCRIPTION_LENGTH }));
+  if (draft.description && draft.description.length > WORKFLOW_DESCRIPTION_MAX_LENGTH) {
+    errors.set("description", t("validation.descriptionTooLong", { max: WORKFLOW_DESCRIPTION_MAX_LENGTH }));
   }
 
   // Validate group (optional, max 64 chars after trimming)

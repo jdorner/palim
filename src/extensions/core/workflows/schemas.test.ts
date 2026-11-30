@@ -404,3 +404,60 @@ describe("built-in steps are checked against their own schema", () => {
     expect(workflowDefinitionErrors(wf({ prompt: "x" })).map((e) => e.path)).toEqual(["/steps/a"]);
   });
 });
+
+describe("limits shared with the editor", () => {
+  const wf = (
+    overrides: Record<string, unknown> = {},
+    step: Record<string, unknown> = { type: "agent", prompt: "p" },
+  ) => ({
+    name: "w",
+    trigger: { type: "manual" },
+    steps: { a: step },
+    edges: [],
+    ...overrides,
+  });
+
+  test("a workflow name and a step key may have up to 64 characters", () => {
+    const max = `a${"b".repeat(63)}`;
+    expect(Value.Check(DagWorkflowDefinitionSchema, wf({ name: max }))).toBe(true);
+    expect(Value.Check(DagWorkflowDefinitionSchema, wf({ name: `${max}c` }))).toBe(false);
+    expect(Value.Check(DagWorkflowDefinitionSchema, wf({ steps: { [max]: { type: "agent", prompt: "p" } } }))).toBe(
+      true,
+    );
+    expect(
+      Value.Check(DagWorkflowDefinitionSchema, wf({ steps: { [`${max}c`]: { type: "agent", prompt: "p" } } })),
+    ).toBe(false);
+  });
+
+  test("a description may have up to 256 characters", () => {
+    expect(Value.Check(DagWorkflowDefinitionSchema, wf({ description: "d".repeat(256) }))).toBe(true);
+    expect(workflowDefinitionErrors(wf({ description: "d".repeat(257) })).map((e) => e.path)).toEqual(["/description"]);
+  });
+
+  test.each([
+    ["users", { users: ["joe"] }],
+    ["roles", { roles: ["accounting"] }],
+    ["both, one of them empty", { users: [], roles: ["accounting"] }],
+  ])("a humanTask with assignees in %s is accepted", (_, assignees) => {
+    expect(Value.Check(DagWorkflowDefinitionSchema, wf({}, { type: "humanTask", title: "t", assignees }))).toBe(true);
+  });
+
+  test.each([
+    ["no entries", {}],
+    ["empty lists", { users: [], roles: [] }],
+  ])("a humanTask with %s is refused with a readable message", (_, assignees) => {
+    const def = wf({}, { type: "humanTask", title: "t", assignees });
+    expect(Value.Check(DagWorkflowDefinitionSchema, def)).toBe(false);
+    expect(workflowDefinitionErrors(def)).toEqual([
+      {
+        path: "/steps/a/assignees",
+        message: "Expected at least one assignee in users or roles (at most 50 each)",
+      },
+    ]);
+  });
+
+  test("a humanTask with an unknown assignees field is refused", () => {
+    const def = wf({}, { type: "humanTask", title: "t", assignees: { users: ["joe"], groups: ["x"] } });
+    expect(Value.Check(DagWorkflowDefinitionSchema, def)).toBe(false);
+  });
+});

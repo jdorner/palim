@@ -10,10 +10,14 @@ import {
   EMIT_EVENT_PATTERN,
   EVENT_NAME_PATTERN,
   type OutputSchemaShorthand,
+  SLUG_MAX_LENGTH,
+  SLUG_PATTERN,
   TRIGGER_TYPE_PATTERN,
+  WORKFLOW_DESCRIPTION_MAX_LENGTH,
+  WORKFLOW_GROUP_MAX_LENGTH,
 } from "@shared/workflows";
 import { type Static, type TSchema, Type } from "@sinclair/typebox";
-import { Value } from "@sinclair/typebox/value";
+import { Value, type ValueError } from "@sinclair/typebox/value";
 
 /**
  * Recursive schema for a single output-schema shorthand value: a type-hint
@@ -154,12 +158,6 @@ export type Trigger = Static<typeof TriggerSchema>;
 // DAG Workflow Schemas (steps map + edges array)
 // ---------------------------------------------------------------------------
 
-/** Unanchored slug pattern for DAG step map keys, for embedding in larger patterns. */
-export const DAG_SLUG_SOURCE = "[a-z][a-z0-9-]*";
-
-/** Slug pattern for DAG step map keys (same constraints as before). */
-const DagSlugPattern = `^${DAG_SLUG_SOURCE}$`;
-
 /**
  * An agent step definition for DAG format (no slug field — slug is the map key).
  */
@@ -248,6 +246,22 @@ const HumanTaskOutcomeSchema = Type.Object(
   { additionalProperties: false },
 );
 
+/** An assignee list: user names or role names, at most 50 each. */
+const AssigneeList = (minItems: number) => Type.Array(Type.String({ minLength: 1 }), { minItems, maxItems: 50 });
+
+/**
+ * Who may answer a human task: users and/or roles, at least one entry in
+ * total. The human task service rejects a task without assignees, so the rule
+ * is checked when the workflow is saved rather than when the step runs.
+ */
+const HumanTaskAssigneesSchema = Type.Union(
+  [
+    Type.Object({ users: AssigneeList(1), roles: Type.Optional(AssigneeList(0)) }, { additionalProperties: false }),
+    Type.Object({ users: Type.Optional(AssigneeList(0)), roles: AssigneeList(1) }, { additionalProperties: false }),
+  ],
+  { errorMessage: "Expected at least one assignee in users or roles (at most 50 each)" },
+);
+
 /**
  * A `humanTask` step definition for DAG format.
  *
@@ -262,13 +276,7 @@ export const DagHumanTaskStepSchema = Type.Object(
     title: Type.String({ minLength: 1, maxLength: 500 }),
     body: Type.Optional(Type.String({ maxLength: 20_000 })),
     context: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
-    assignees: Type.Object(
-      {
-        users: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { maxItems: 50 })),
-        roles: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { maxItems: 50 })),
-      },
-      { additionalProperties: false },
-    ),
+    assignees: HumanTaskAssigneesSchema,
     outcomes: Type.Optional(Type.Array(HumanTaskOutcomeSchema, { minItems: 1, maxItems: 10 })),
     form: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
     requireComment: Type.Optional(Type.Boolean()),
@@ -486,9 +494,6 @@ export const EdgeSchema = Type.Object(
 /** TypeScript type for an edge. */
 export type Edge = Static<typeof EdgeSchema>;
 
-/** Maximum length of a workflow's `group` name. */
-const WORKFLOW_GROUP_MAX_LENGTH = 64;
-
 /** A workflow's free-text group name: non-empty, no leading or trailing whitespace. */
 export const WorkflowGroupSchema = Type.String({
   minLength: 1,
@@ -505,8 +510,8 @@ export const WorkflowGroupSchema = Type.String({
  */
 export const DagWorkflowDefinitionSchema = Type.Object(
   {
-    name: Type.String({ minLength: 1, pattern: "^[a-z][a-z0-9-]*$" }),
-    description: Type.Optional(Type.String()),
+    name: Type.String({ minLength: 1, maxLength: SLUG_MAX_LENGTH, pattern: SLUG_PATTERN }),
+    description: Type.Optional(Type.String({ maxLength: WORKFLOW_DESCRIPTION_MAX_LENGTH })),
     /** Free-text group name used to organize related workflows in the UI. */
     group: Type.Optional(WorkflowGroupSchema),
     trigger: TriggerSchema,
@@ -516,7 +521,7 @@ export const DagWorkflowDefinitionSchema = Type.Object(
      * other workflow, or the portal starts it. See {@link isAutoStartable}.
      */
     draft: Type.Optional(Type.Boolean()),
-    steps: Type.Record(Type.String({ pattern: DagSlugPattern }), DagStepDefSchema, {
+    steps: Type.Record(Type.String({ pattern: SLUG_PATTERN }), DagStepDefSchema, {
       minProperties: 1,
       // Without this, keys that do not match the slug pattern are accepted unchecked.
       additionalProperties: false,
@@ -554,14 +559,27 @@ export function workflowDefinitionErrors(value: unknown): DefinitionError[] {
     const type = (step as { type?: unknown } | undefined)?.type;
     const schema = typeof type === "string" ? BUILTIN_STEP_SCHEMAS[type] : undefined;
     if (!schema) {
-      errors.push({ path: e.path, message: e.message });
+      errors.push({ path: e.path, message: errorMessageOf(e) });
       continue;
     }
     for (const inner of Value.Errors(schema, step)) {
-      errors.push({ path: `${e.path}${inner.path}`, message: inner.message });
+      errors.push({ path: `${e.path}${inner.path}`, message: errorMessageOf(inner) });
     }
   }
   return errors;
+}
+
+/**
+ * The message of a schema error: the failing schema's own `errorMessage` when
+ * it sets one (e.g. a union whose generic "Expected union value" says nothing),
+ * otherwise TypeBox's message.
+ *
+ * @param error - A TypeBox value error
+ * @returns The message to show
+ */
+function errorMessageOf(error: ValueError): string {
+  const custom = (error.schema as { errorMessage?: unknown }).errorMessage;
+  return typeof custom === "string" ? custom : error.message;
 }
 
 /**

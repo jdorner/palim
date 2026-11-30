@@ -9,17 +9,18 @@
  * @module
  */
 
+import { SLUG_SOURCE } from "@shared/workflows";
 import type { TemplateWarning } from "./dagTemplateValidation";
 import { definitionTopology } from "./definitionTopology";
 import { humanTaskOutcomeIds } from "./humanTask";
 import { caseFallbackBranch } from "./runKernel";
-import { DAG_SLUG_SOURCE, type DagCaseStep, type DagHumanTaskStep, type DagWorkflowDefinition } from "./schemas";
+import type { DagCaseStep, DagHumanTaskStep, DagWorkflowDefinition } from "./schemas";
 
 /** A `match` that is exactly one `{{steps.<slug>.result.outcome}}` template. */
-const OUTCOME_MATCH = new RegExp(`^\\{\\{\\s*steps\\.(${DAG_SLUG_SOURCE})\\.result\\.outcome\\s*\\}\\}$`);
+const OUTCOME_MATCH = new RegExp(`^\\{\\{\\s*steps\\.(${SLUG_SOURCE})\\.result\\.outcome\\s*\\}\\}$`);
 
 /** Any `steps.<slug>.result.outcome` reference inside a `match`. */
-const OUTCOME_REF = new RegExp(`\\bsteps\\.(${DAG_SLUG_SOURCE})\\.result\\.outcome\\b`, "g");
+const OUTCOME_REF = new RegExp(`\\bsteps\\.(${SLUG_SOURCE})\\.result\\.outcome\\b`, "g");
 
 /**
  * The human task whose outcome a `match` uses in some form other than exactly

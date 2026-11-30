@@ -35,9 +35,9 @@ Counting and adding up are not open-ended work either. A report like "3 invoices
 
 ```json5
 {
-  // required, kebab-case (^[a-z][a-z0-9-]*$)
+  // required, kebab-case, at most 64 characters (^[a-z][a-z0-9-]*$)
   "name": "my-workflow",
-  // optional, human-readable
+  // optional, human-readable, at most 256 characters
   "description": "What this workflow does.",
   // optional, free-text group that organizes related workflows in the UI list
   // (reuse an existing group name; max 64 chars, no leading/trailing spaces)
@@ -550,7 +550,7 @@ One pass per ticket: classify it, label it, then report the count per category.
 
 ## Notes
 
-- Step slugs (the `steps` map keys) must match `^[a-z][a-z0-9-]*$`; workflow names must be unique.
+- Step slugs (the `steps` map keys) must match `^[a-z][a-z0-9-]*$` and are at most 64 characters long; workflow names must be unique.
 - Drafts (`draft: true`) run only by hand until the user activates them in the editor. Disabled workflows (`enabled: false`) are not loaded.
 - With no `tools` and no `skills`, the agent runs LLM-only.
 - JSON5 allows comments and trailing commas.
