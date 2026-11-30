@@ -156,6 +156,22 @@ export class AuthService implements AuthResolver {
   }
 
   /**
+   * Set a user's password and revoke their session tokens, so a leaked token
+   * stops working with the old password. The session `keepToken` belongs to is
+   * kept, so a user changing their own password stays signed in there.
+   *
+   * @param userId - The user id.
+   * @param password - The new plaintext password.
+   * @param keepToken - Optional bearer token of the acting session to keep.
+   * @throws When hashing or the store write fails.
+   */
+  async setPassword(userId: string, password: string, keepToken?: string): Promise<void> {
+    const passwordHash = await this.hashPassword(password);
+    this.store.setPasswordHash(userId, passwordHash);
+    this.store.deleteSessionsForUser(userId, keepToken ? hashToken(keepToken) : undefined);
+  }
+
+  /**
    * Verify a plaintext password against a stored hash.
    *
    * argon2id hashes are self-describing (parameters are encoded in the hash), so

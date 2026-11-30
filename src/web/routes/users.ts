@@ -40,7 +40,7 @@ import {
   type UserStore,
 } from "@src/auth";
 import { Elysia } from "elysia";
-import { getPrincipal } from "../auth";
+import { extractBearerToken, getPrincipal } from "../auth";
 import { countTriggersOwnedBy } from "../triggerOwnership";
 import { LocaleValue } from "./auth";
 
@@ -185,10 +185,19 @@ export function userRoutes(
           store.setLocale(user.id, body.locale);
         }
         if (body.password !== undefined) {
-          const passwordHash = await auth.hashPassword(body.password);
-          store.setPasswordHash(user.id, passwordHash);
+          // Revoke the user's sessions; an admin changing their own password keeps the acting one.
+          const self = getPrincipal(request)?.user.id === user.id;
+          const keepToken = self ? extractBearerToken(request.headers.get("authorization")) : undefined;
+          await auth.setPassword(user.id, body.password, keepToken || undefined);
         }
-        if (body.disabled !== undefined || body.roleIds !== undefined || body.kind !== undefined) onAuthChanged?.();
+        if (
+          body.disabled !== undefined ||
+          body.roleIds !== undefined ||
+          body.kind !== undefined ||
+          body.password !== undefined
+        ) {
+          onAuthChanged?.();
+        }
 
         const updated = store.getUserById(user.id);
         return status(200, { user: updated ? { ...updated, roles: store.getUserRoleNames(user.id) } : null });
