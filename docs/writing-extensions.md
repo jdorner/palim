@@ -1122,6 +1122,8 @@ A hand-authored `outputSchema` on a step replaces the handler's declared schema 
 
 You don't have to write the shorthand by hand. In the workflow editor, select the trigger or a step and click **Infer from last run** in its _Output schema_ panel. It fills the shorthand from the newest run that has an object-shaped trigger payload or step result (via `GET /ext/workflows/meta/infer-schema/:name`). Review and trim it, then save.
 
+When a trigger or step has no hand-authored schema, the _Output schema_ panel shows the built-in one read-only, marked **Built-in**. **Copy and customize** turns it into an editable shorthand. A hand-authored schema is marked as replacing the built-in one, lists the fields that contradict it (unknown fields, other types), and **Reset to built-in** removes it again.
+
 #### Config path autocomplete
 
 The `{{steps.<slug>.config.<path>}}` expressions support deep autocomplete automatically by introspecting the step's actual definition. No separate schema declaration is needed - the editor reads the step's JSON structure directly, including array index navigation (e.g. `sheets.0.columns`).

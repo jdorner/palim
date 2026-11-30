@@ -15,7 +15,7 @@ import type { WorkflowTrigger } from "$lib/workflowDetail";
 import type { TriggerRefs } from "$lib/workflowEditorMeta";
 import type { DraftTrigger } from "$lib/workflowValidation";
 import { PORTAL_UPLOAD_DEFAULT_MB, PORTAL_UPLOAD_MAX_MB } from "$shared/portal";
-import type { PortalTriggerConfig } from "$shared/workflows";
+import type { OutputSchema, PortalTriggerConfig } from "$shared/workflows";
 import ExpandButton from "./ExpandButton.svelte";
 import ExpandedTextEditor from "./ExpandedTextEditor.svelte";
 import FieldListEditor from "./FieldListEditor.svelte";
@@ -39,6 +39,8 @@ interface Props {
   availableTriggerRefs: TriggerRefs;
   /** Whether the ref options are still loading. */
   metaLoading: boolean;
+  /** The trigger type's own payload schema (JSON Schema), shown when no schema is hand-authored. */
+  builtinOutputSchema?: OutputSchema | null;
   /** Close the panel. */
   onclose: () => void;
   /** Replace the draft trigger. */
@@ -55,6 +57,7 @@ let {
   portalRunAs = null,
   availableTriggerRefs,
   metaLoading,
+  builtinOutputSchema = null,
   onclose,
   onTriggerChange,
   onValidationErrorsChange,
@@ -408,6 +411,7 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
         value={draftTrigger.outputSchema}
         {workflowName}
         source={{ kind: "trigger" }}
+        builtin={builtinOutputSchema}
         onChange={(outputSchema) => {
           if (!draftTrigger) return;
           const { outputSchema: _old, ...rest } = draftTrigger;
@@ -425,7 +429,12 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
           <Badge variant="outline">{trigger.ref}</Badge>
         </div>
       {/if}
-      <OutputSchemaEditor value={trigger.outputSchema} readonly source={{ kind: "trigger" }} />
+      <OutputSchemaEditor
+        value={trigger.outputSchema}
+        readonly
+        source={{ kind: "trigger" }}
+        builtin={builtinOutputSchema}
+      />
     {/if}
   </div>
 </div>

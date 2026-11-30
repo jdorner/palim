@@ -246,6 +246,7 @@ let hasSuccessors = $derived(
             value={editDraftStep.outputSchema}
             {workflowName}
             source={{ kind: "step", slug }}
+            builtin={outputSchemas?.builtin?.steps[slug]}
             onChange={(outputSchema) =>
               onUpdateDraftStep(selectedStepIndex, (step) => {
                 if (outputSchema) step.outputSchema = outputSchema;
@@ -253,7 +254,12 @@ let hasSuccessors = $derived(
               })}
           />
         {:else}
-          <OutputSchemaEditor value={selectedStep.outputSchema} readonly source={{ kind: "step", slug }} />
+          <OutputSchemaEditor
+            value={selectedStep.outputSchema}
+            readonly
+            source={{ kind: "step", slug }}
+            builtin={outputSchemas?.builtin?.steps[slug]}
+          />
         {/if}
       </div>
     {/if}

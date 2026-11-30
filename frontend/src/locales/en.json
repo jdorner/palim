@@ -536,8 +536,12 @@
     "workflows": "Workflows"
   },
   "outputSchema": {
+    "adopt": "Copy and customize",
+    "adoptTitle": "Copy the built-in schema into an editable one",
     "arrayOneEntry": "\"{path}\": an array must have exactly one entry describing its items",
+    "builtinBadge": "Built-in",
     "clear": "Clear",
+    "conflicts": "Differs from the built-in schema: {paths}",
     "expectedType": "\"{path}\": expected a type name (\"string\", \"number\", \"boolean\", \"object\", \"any\"), an object, or [item]",
     "hint": "Describes the data for autocomplete and validation. Types: \"string\", \"number\", \"boolean\", \"object\", \"any\", nested objects, [item] arrays. Empty uses the built-in schema.",
     "infer": "Infer from last run",
@@ -547,7 +551,9 @@
     "inferring": "Inferring...",
     "invalidJson": "Invalid JSON: {error}",
     "label": "Output schema",
-    "mustBeObject": "The output schema must be a JSON object"
+    "mustBeObject": "The output schema must be a JSON object",
+    "overridesBuiltin": "Replaces the built-in schema of this type.",
+    "resetToBuiltin": "Reset to built-in"
   },
   "portalAccount": {
     "title": "This is a portal account",

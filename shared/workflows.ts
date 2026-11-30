@@ -161,6 +161,18 @@ export interface OutputSchemas {
   trigger: OutputSchema | null;
   /** Per-step output schemas keyed by step slug, as JSON Schema. */
   steps: Record<string, OutputSchema>;
+  /**
+   * The schemas the trigger type and step types provide, ignoring any
+   * hand-authored `outputSchema`, so the editor can show what an empty
+   * schema means and what a hand-authored one overrides. Absent on payloads
+   * built before this field existed.
+   */
+  builtin?: {
+    /** The trigger type's schema, or null when the type has none. */
+    trigger: OutputSchema | null;
+    /** Per-step built-in schemas keyed by step slug; slugs without one are absent. */
+    steps: Record<string, OutputSchema>;
+  };
 }
 
 /**

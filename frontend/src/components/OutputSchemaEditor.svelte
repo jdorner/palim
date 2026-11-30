@@ -1,18 +1,23 @@
 <script lang="ts">
 import MagicWandIcon from "phosphor-svelte/lib/MagicWandIcon";
+import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import { untrack } from "svelte";
+import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 /**
  * Edits a trigger's or step's `outputSchema` shorthand with the field builder
  * (or as JSON), plus an "Infer from last run" action that fills it from the
  * newest run's data. The schema drives template autocomplete and path
  * validation for references to this node. Empty means the built-in (trigger
- * type / step handler) schema.
+ * type / step handler) schema, which is shown read-only and can be copied
+ * into an editable one; a hand-authored schema notes that it replaces the
+ * built-in one and warns about fields that contradict it.
  */
 import { i18n, t } from "$lib/i18n.svelte";
 import type { InferSource } from "$lib/outputSchemaShorthand";
 import { fetchInferredSchema } from "$lib/workflowEditorMeta";
-import type { OutputSchemaShorthand } from "$shared/workflows";
+import { jsonSchemaToShorthand, shorthandConflicts } from "$shared/schemaShorthand";
+import type { OutputSchema, OutputSchemaShorthand } from "$shared/workflows";
 import FieldListEditor from "./FieldListEditor.svelte";
 import InfoTip from "./InfoTip.svelte";
 
@@ -25,11 +30,18 @@ interface Props {
   workflowName?: string;
   /** Where to infer the schema from. */
   source: InferSource;
+  /** The schema the trigger or step type provides (JSON Schema), if any. */
+  builtin?: OutputSchema | null;
   /** Called with the new shorthand when it is valid. */
   onChange?: (value: OutputSchemaShorthand | undefined) => void;
 }
 
-let { value, readonly = false, workflowName, source, onChange }: Props = $props();
+let { value, readonly = false, workflowName, source, builtin, onChange }: Props = $props();
+
+/** The built-in schema as shorthand (undefined when the type provides none). */
+const builtinShorthand = $derived(jsonSchemaToShorthand(builtin));
+/** Fields of the hand-authored schema that contradict the built-in one. */
+const conflicts = $derived(value && builtinShorthand ? shorthandConflicts(value, builtinShorthand) : []);
 
 let inferStatus = $state<{ kind: "info" | "error"; message: string } | null>(null);
 let inferring = $state(false);
@@ -65,26 +77,63 @@ async function infer() {
 }
 </script>
 
+{#snippet builtinView(idPrefix: string)}
+  <FieldListEditor id={idPrefix} mode="shape" value={builtinShorthand} readonly />
+{/snippet}
+
+{#snippet overrideNotes()}
+  {#if builtinShorthand}
+    <span class="text-xs text-muted-foreground">{t("outputSchema.overridesBuiltin")}</span>
+  {/if}
+  {#if conflicts.length > 0}
+    <span class="inline-flex items-start gap-1 text-xs text-amber-500">
+      <WarningIcon size={12} class="mt-0.5 shrink-0" aria-hidden="true" />
+      {t("outputSchema.conflicts", { paths: conflicts.join(", ") })}
+    </span>
+  {/if}
+{/snippet}
+
 {#if readonly}
   {#if value}
     <div class="flex flex-col gap-1">
       <span class="text-xs font-medium text-muted-foreground">{t("outputSchema.label")}</span>
+      {@render overrideNotes()}
       <FieldListEditor id="output-schema-view" mode="shape" {value} readonly />
+    </div>
+  {:else if builtinShorthand}
+    <div class="flex flex-col gap-1">
+      <span class="inline-flex items-center gap-1.5">
+        <span class="text-xs font-medium text-muted-foreground">{t("outputSchema.label")}</span>
+        <Badge variant="secondary" class="text-[10px]">{t("outputSchema.builtinBadge")}</Badge>
+      </span>
+      {@render builtinView("output-schema-builtin-view")}
     </div>
   {/if}
 {:else}
   <div class="flex flex-col gap-1">
-    <div class="flex items-center justify-between gap-2">
-      <span class="inline-flex items-center gap-1">
+    <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+      <span class="inline-flex items-center gap-1 whitespace-nowrap">
         <span id="output-schema-editor-label" class="text-xs font-medium text-muted-foreground"
           >{t("outputSchema.label")}</span
         >
         <InfoTip text={t("outputSchema.hint")} />
+        {#if !value && builtinShorthand}
+          <Badge variant="secondary" class="text-[10px]">{t("outputSchema.builtinBadge")}</Badge>
+        {/if}
       </span>
-      <div class="flex items-center gap-1">
+      <div class="flex items-center gap-1 whitespace-nowrap">
         {#if value}
           <Button variant="ghost" size="xs" class="text-xs" onclick={() => onChange?.(undefined)}
-            >{t("outputSchema.clear")}</Button
+            >{builtinShorthand ? t("outputSchema.resetToBuiltin") : t("outputSchema.clear")}</Button
+          >
+        {:else if builtinShorthand}
+          <Button
+            variant="ghost"
+            size="xs"
+            class="text-xs"
+            title={t("outputSchema.adoptTitle")}
+            onclick={() => onChange?.(structuredClone(builtinShorthand))}
+            >{t("outputSchema.adopt")}</Button
           >
         {/if}
         <Button
@@ -100,15 +149,22 @@ async function infer() {
         </Button>
       </div>
     </div>
-    <FieldListEditor
-      id="output-schema-editor"
-      labelledBy="output-schema-editor-label"
-      mode="shape"
-      {value}
-      jsonPlaceholder={'{ "id": "string", "tags": ["string"], "meta": { "size": "number" } }'}
-      onChange={(next) => onChange?.(next as OutputSchemaShorthand | undefined)}
-      onError={(error) => (editorError = error)}
-    />
+    {#if !value && builtinShorthand}
+      {@render builtinView("output-schema-builtin")}
+    {:else}
+      {#if value}
+        {@render overrideNotes()}
+      {/if}
+      <FieldListEditor
+        id="output-schema-editor"
+        labelledBy="output-schema-editor-label"
+        mode="shape"
+        {value}
+        jsonPlaceholder={'{ "id": "string", "tags": ["string"], "meta": { "size": "number" } }'}
+        onChange={(next) => onChange?.(next as OutputSchemaShorthand | undefined)}
+        onError={(error) => (editorError = error)}
+      />
+    {/if}
     {#if inferStatus && !editorError}
       <span class="text-xs {inferStatus.kind === "error" ? "text-destructive" : "text-muted-foreground"}"
         >{inferStatus.message}</span
