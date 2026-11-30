@@ -46,3 +46,41 @@ describe("http-request cancellation", () => {
     }
   });
 });
+
+describe("http-request job log", () => {
+  test("logs the URL template, never a secret resolved into the path or query", async () => {
+    const requested: string[] = [];
+    const server = Bun.serve({
+      port: 0,
+      fetch: (req) => {
+        requested.push(new URL(req.url).pathname + new URL(req.url).search);
+        return new Response("ok");
+      },
+    });
+    try {
+      const logs: string[] = [];
+      const ctx = {
+        resolveTemplate: async (template: string) => ({
+          resolved: template.replaceAll("{{secret.TOKEN}}", "s3cret").replace("{{base}}", server.url.origin),
+          warnings: [],
+        }),
+        jobLog: async (line: string) => {
+          logs.push(line);
+        },
+      } as unknown as StepExecutionContext;
+
+      await createHttpRequestHandler().execute(
+        { url: "{{base}}/bot{{secret.TOKEN}}/send?key={{secret.TOKEN}}", method: "GET" },
+        ctx,
+      );
+
+      // The request itself used the resolved secret ...
+      expect(requested).toEqual(["/bots3cret/send?key=s3cret"]);
+      // ... the public job log only the template.
+      expect(logs).toContain("GET {{base}}/bot{{secret.TOKEN}}/send?key={{secret.TOKEN}}");
+      expect(logs.join("\n")).not.toContain("s3cret");
+    } finally {
+      server.stop(true);
+    }
+  });
+});
