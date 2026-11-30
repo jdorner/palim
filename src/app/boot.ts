@@ -47,7 +47,7 @@ import { buildModelConfig, detectAndSetProvider, fetchAvailableModels, getModelF
 import { createPortalLauncherRegistry, describeRunAsUser } from "@src/portal";
 import type { ManagedQueuePort, QueueJob } from "@src/queue";
 import { closeLogStore, startLogPurgeTimer } from "@src/queue";
-import { SecretVault } from "@src/secrets/vault";
+import { SecretVault, VaultKeyMismatchError } from "@src/secrets/vault";
 import { deleteNonChatSessions, getSessionStore, startSessionPurgeTimer, stopSessionPurgeTimer } from "@src/session";
 import { createSessionChangeNotifier } from "@src/session/sessionEvents";
 import { SANDBOX_TOOL_NAMES } from "@src/tools/file";
@@ -229,13 +229,17 @@ export class AppBootstrap {
       if (masterKey) {
         secretVault = await SecretVault.create({
           database: getDb() as any,
-          masterKey,
+          masterKey: masterKey.key,
+          legacyKeys: masterKey.legacyKeys,
         });
         log.info("SecretVault initialized (extension secrets available via web UI)");
       } else {
         log.warn("SecretVault disabled: no SECRETS_MASTER_KEY or .env.keys available");
       }
     } catch (err) {
+      // A wrong master key must stop the boot: running on would hide that every
+      // stored secret is unreadable.
+      if (err instanceof VaultKeyMismatchError) throw err;
       log.error("SecretVault initialization failed:", (err as Error).message);
       log.warn("Extension web secret storage will be unavailable");
     }

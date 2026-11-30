@@ -54,12 +54,12 @@ This document covers the SecretVault system. For boot-time environment variables
 
 The vault requires a 32-byte master key. At boot, `deriveMasterKey()` checks two sources in order:
 
-| Source                       | How it works                                                                                           |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `SECRETS_MASTER_KEY` env var | Decoded as hex or base64. Must yield >= 32 bytes.                                                      |
-| `.env.keys` file             | File content is fed through HKDF-SHA256 with info string `"palim-secret-vault-v1"` to derive 32 bytes. |
+| Source                       | How it works                                                                                                                                                                 |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SECRETS_MASTER_KEY` env var | Decoded as hex or base64. Must yield >= 32 bytes.                                                                                                                            |
+| `.env.keys` file             | The parsed `DOTENV_PRIVATE_KEY` value is fed through HKDF-SHA256 with info string `"palim-secret-vault-v2"` to derive 32 bytes. Comments and other entries do not affect it. |
 
-If neither source is available or the key is too short, the vault is **not initialized** and:
+If neither source is available, the key is too short, or `.env.keys` has no `DOTENV_PRIVATE_KEY`, the vault is **not initialized** and:
 
 - All `/api/secrets` and `/api/extensions/:name/secrets` endpoints return HTTP 503 ("Secret vault not available")
 - `ctx.secrets.get()` returns `null` with a warning logged
@@ -74,6 +74,23 @@ The startup log makes this explicit:
 -- or --
 [WARN]  SecretVault disabled: no SECRETS_MASTER_KEY or .env.keys available
 ```
+
+### Master key check
+
+The vault stores an encrypted canary in the `app_config` entry `secrets.vaultCanary`. At every boot the master key must decrypt it. If it does not, for example after `.env.keys` was rotated or `SECRETS_MASTER_KEY` changed, **Palim does not start** and logs a `VaultKeyMismatchError`. Running on would leave every stored secret unreadable.
+
+To recover, either restore the previous key, or discard all stored secrets and start with an empty vault:
+
+```sql
+DELETE FROM secrets_vault;
+DELETE FROM app_config WHERE key = 'secrets.vaultCanary';
+```
+
+Without a canary (first boot, or the first boot after upgrading from a version without one), the stored secrets decide:
+
+- If the master key decrypts them, the canary is written.
+- Secrets that only the earlier whole-file `.env.keys` derivation (`"palim-secret-vault-v1"`) decrypts are re-encrypted with the master key, in the same transaction as the canary.
+- If no stored secret decrypts with any key, boot fails as above. Single secrets that no key decrypts are left as they are and logged; re-enter them via the web UI.
 
 ## Scopes
 
@@ -231,10 +248,11 @@ Global secret keys must match `^[A-Z][A-Z0-9_]{0,63}$` (UPPER_SNAKE_CASE, 1-64 c
 
 ## Troubleshooting
 
-| Symptom                                   | Cause                                            | Fix                                                               |
-| ----------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------- |
-| "Secret vault not available" (503)        | No master key configured                         | Set `SECRETS_MASTER_KEY` or ensure `.env.keys` exists             |
-| `SECRETS_MASTER_KEY is too short` in logs | Key decodes to < 32 bytes                        | Use a 64-character hex string or 44-character base64 string       |
-| Extension `getSecret()` returns null      | Key not stored, or vault disabled                | Check vault status in logs; store the secret via web UI           |
-| Workflow `{{secret.KEY}}` not resolved    | ACL denies `workflow:<name>`, or vault disabled  | Add `workflow:*` (or specific identity) to the secret's consumers |
-| "Decryption failed" in audit log          | Master key changed without re-encrypting secrets | Re-store affected secrets via the web UI with the current key     |
+| Symptom                                   | Cause                                            | Fix                                                                                      |
+| ----------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| "Secret vault not available" (503)        | No master key configured                         | Set `SECRETS_MASTER_KEY` or ensure `.env.keys` exists                                    |
+| `SECRETS_MASTER_KEY is too short` in logs | Key decodes to < 32 bytes                        | Use a 64-character hex string or 44-character base64 string                              |
+| Extension `getSecret()` returns null      | Key not stored, or vault disabled                | Check vault status in logs; store the secret via web UI                                  |
+| Workflow `{{secret.KEY}}` not resolved    | ACL denies `workflow:<name>`, or vault disabled  | Add `workflow:*` (or specific identity) to the secret's consumers                        |
+| "Decryption failed" in audit log          | Master key changed without re-encrypting secrets | Re-store affected secrets via the web UI with the current key                            |
+| Boot fails with `VaultKeyMismatchError`   | Master key no longer matches the stored canary   | Restore the previous key, or reset the vault (see [Master key check](#master-key-check)) |

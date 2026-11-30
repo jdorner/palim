@@ -2,8 +2,24 @@
  * Unit tests for the secret vault key derivation utility.
  */
 
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { deriveMasterKey } from "./secretFactory";
+
+const PRIVATE_KEY = "4f".repeat(32);
+const tmp = mkdtempSync(join(tmpdir(), "palim-secret-factory-"));
+let fileCounter = 0;
+
+/** Write an `.env.keys` file with the given content and return its path. */
+async function envKeysFile(content: string): Promise<string> {
+  const path = join(tmp, `env-keys-${fileCounter++}`);
+  await Bun.write(path, content);
+  return path;
+}
+
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 describe("deriveMasterKey", () => {
   let originalEnv: string | undefined;
@@ -20,99 +36,106 @@ describe("deriveMasterKey", () => {
     }
   });
 
-  describe("hex key parsing", () => {
-    test("accepts a valid 32-byte hex key", async () => {
-      // 64 hex chars = 32 bytes
-      const hexKey = "a".repeat(64);
-      process.env.SECRETS_MASTER_KEY = hexKey;
+  describe("SECRETS_MASTER_KEY", () => {
+    test("accepts a valid 32-byte hex key without legacy keys", async () => {
+      process.env.SECRETS_MASTER_KEY = "a".repeat(64);
 
-      const result = await deriveMasterKey();
-      expect(result).not.toBeUndefined();
-      expect(result!.length).toBe(32);
+      const result = await deriveMasterKey(join(tmp, "missing"));
+      expect(result?.key).toEqual(Buffer.alloc(32, 0xaa));
+      expect(result?.legacyKeys).toEqual([]);
     });
 
-    test("accepts a hex key longer than 32 bytes (truncates to 32)", async () => {
-      // 128 hex chars = 64 bytes, should be truncated to 32
-      const hexKey = "ab".repeat(64);
-      process.env.SECRETS_MASTER_KEY = hexKey;
+    test("truncates a longer hex key to 32 bytes", async () => {
+      process.env.SECRETS_MASTER_KEY = "ab".repeat(64);
 
-      const result = await deriveMasterKey();
-      expect(result).not.toBeUndefined();
-      expect(result!.length).toBe(32);
-    });
-  });
-
-  describe("base64 key parsing", () => {
-    test("accepts a valid 32-byte base64 key", async () => {
-      // 32 bytes encoded as base64
-      const raw = Buffer.alloc(32, 0xab);
-      process.env.SECRETS_MASTER_KEY = raw.toString("base64");
-
-      const result = await deriveMasterKey();
-      expect(result).not.toBeUndefined();
-      expect(result!.length).toBe(32);
-      expect(result![0]).toBe(0xab);
+      const result = await deriveMasterKey(join(tmp, "missing"));
+      expect(result?.key).toEqual(Buffer.alloc(32, 0xab));
     });
 
-    test("accepts a base64 key longer than 32 bytes (truncates to 32)", async () => {
-      const raw = Buffer.alloc(48, 0xcd);
-      process.env.SECRETS_MASTER_KEY = raw.toString("base64");
+    test("accepts a base64 key and truncates it to 32 bytes", async () => {
+      process.env.SECRETS_MASTER_KEY = Buffer.alloc(48, 0xcd).toString("base64");
 
-      const result = await deriveMasterKey();
-      expect(result).not.toBeUndefined();
-      expect(result!.length).toBe(32);
+      const result = await deriveMasterKey(join(tmp, "missing"));
+      expect(result?.key).toEqual(Buffer.alloc(32, 0xcd));
+    });
+
+    test.each([
+      ["hex", "a".repeat(20)],
+      ["base64", Buffer.alloc(16, 0xff).toString("base64")],
+    ])("returns undefined for a %s key shorter than 32 bytes", async (_, value) => {
+      process.env.SECRETS_MASTER_KEY = value;
+
+      expect(await deriveMasterKey(join(tmp, "missing"))).toBeUndefined();
+    });
+
+    test("takes precedence over .env.keys", async () => {
+      process.env.SECRETS_MASTER_KEY = "a".repeat(64);
+      const path = await envKeysFile(`DOTENV_PRIVATE_KEY=${PRIVATE_KEY}\n`);
+
+      expect((await deriveMasterKey(path))?.key).toEqual(Buffer.alloc(32, 0xaa));
     });
   });
 
-  describe("too-short key rejection", () => {
-    test("returns undefined for a hex key shorter than 32 bytes", async () => {
-      // 20 hex chars = 10 bytes
-      process.env.SECRETS_MASTER_KEY = "a".repeat(20);
-
-      const result = await deriveMasterKey();
-      expect(result).toBeUndefined();
-    });
-
-    test("returns undefined for a base64 key shorter than 32 bytes", async () => {
-      const raw = Buffer.alloc(16, 0xff);
-      process.env.SECRETS_MASTER_KEY = raw.toString("base64");
-
-      const result = await deriveMasterKey();
-      expect(result).toBeUndefined();
-    });
-  });
-
-  describe("missing key", () => {
-    test("returns undefined when SECRETS_MASTER_KEY is not set and .env.keys does not exist", async () => {
+  describe(".env.keys", () => {
+    beforeEach(() => {
       delete process.env.SECRETS_MASTER_KEY;
-
-      // This test relies on the test environment not having a .env.keys file
-      // at PROJECT_DIR. In CI/test, DATA_DIR is /tmp/palim-test, and PROJECT_DIR
-      // points to the repo root which does have .env.keys. So this test may
-      // derive from .env.keys if present - that's acceptable (it proves the
-      // HKDF path works). If neither source exists, it returns undefined.
-      const result = await deriveMasterKey();
-      // Either a valid 32-byte key (from .env.keys) or undefined (no sources)
-      if (result !== undefined) {
-        expect(result.length).toBe(32);
-      } else {
-        expect(result).toBeUndefined();
-      }
     });
-  });
 
-  describe("HKDF derivation from .env.keys", () => {
-    test("produces a deterministic 32-byte key from .env.keys content", async () => {
-      delete process.env.SECRETS_MASTER_KEY;
+    test("returns undefined when no key source exists", async () => {
+      expect(await deriveMasterKey(join(tmp, "missing"))).toBeUndefined();
+    });
 
-      // If .env.keys exists (it does in this repo), calling twice should produce the same result
-      const result1 = await deriveMasterKey();
-      const result2 = await deriveMasterKey();
+    test("derives a 32-byte key from DOTENV_PRIVATE_KEY", async () => {
+      const result = await deriveMasterKey(await envKeysFile(`DOTENV_PRIVATE_KEY=${PRIVATE_KEY}\n`));
 
-      if (result1 !== undefined && result2 !== undefined) {
-        expect(result1.length).toBe(32);
-        expect(Buffer.compare(result1, result2)).toBe(0);
-      }
+      expect(result?.key.length).toBe(32);
+      expect(result?.legacyKeys).toHaveLength(1);
+    });
+
+    test("ignores comments, whitespace, quoting and other entries", async () => {
+      const plain = await deriveMasterKey(await envKeysFile(`DOTENV_PRIVATE_KEY=${PRIVATE_KEY}`));
+      const decorated = await deriveMasterKey(
+        await envKeysFile(
+          `#/--- private decryption keys ---/\n\n# .env\nDOTENV_PRIVATE_KEY="${PRIVATE_KEY}"\n\n# .env.production\nDOTENV_PRIVATE_KEY_PRODUCTION=${"11".repeat(32)}\n`,
+        ),
+      );
+
+      expect(decorated?.key).toEqual(plain!.key);
+      // The legacy whole-file derivation is what used to change on such edits.
+      expect(decorated?.legacyKeys[0]).not.toEqual(plain!.legacyKeys[0]);
+    });
+
+    test("changes when the private key changes", async () => {
+      const a = await deriveMasterKey(await envKeysFile(`DOTENV_PRIVATE_KEY=${PRIVATE_KEY}\n`));
+      const b = await deriveMasterKey(await envKeysFile(`DOTENV_PRIVATE_KEY=${"5e".repeat(32)}\n`));
+
+      expect(a?.key).not.toEqual(b!.key);
+    });
+
+    test("returns the whole-file derivation of earlier versions as legacy key", async () => {
+      const content = `# .env\nDOTENV_PRIVATE_KEY=${PRIVATE_KEY}\n`;
+      const ikm = await crypto.subtle.importKey("raw", new TextEncoder().encode(content), "HKDF", false, [
+        "deriveBits",
+      ]);
+      const v1 = await crypto.subtle.deriveBits(
+        {
+          name: "HKDF",
+          hash: "SHA-256",
+          salt: new Uint8Array(0),
+          info: new TextEncoder().encode("palim-secret-vault-v1"),
+        },
+        ikm,
+        256,
+      );
+
+      const result = await deriveMasterKey(await envKeysFile(content));
+      expect(result?.legacyKeys).toEqual([Buffer.from(v1)]);
+    });
+
+    test("returns undefined when the file has no DOTENV_PRIVATE_KEY", async () => {
+      expect(
+        await deriveMasterKey(await envKeysFile(`DOTENV_PRIVATE_KEY_PRODUCTION=${PRIVATE_KEY}\n`)),
+      ).toBeUndefined();
     });
   });
 });
