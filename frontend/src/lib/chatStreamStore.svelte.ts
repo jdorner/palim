@@ -918,25 +918,33 @@ class ChatStreamStore {
   /**
    * Regenerates the response for a given assistant message.
    *
-   * Resending the user message under its ID makes the server drop the old
-   * response and run it again.
+   * The server session is first truncated after the user message this answer
+   * belongs to, so that message is the session's last one; resending it under
+   * its ID then makes the server run it again. Without the truncation, the
+   * server rejects regenerating any answer but the last as diverged.
    * @param msg - The assistant message to regenerate from.
    */
   async handleRegenerate(msg: Message): Promise<void> {
     if (!this.activeConversationId) return;
     if (this.activeStreaming) return;
 
+    const msgIndex = this.messages.findIndex((m) => m.id === msg.id);
+    if (msgIndex < 0) return;
+    const answered = this.messages.slice(0, msgIndex).findLast((m) => m.role === "user");
+    if (!answered) return;
+
     // Clear any prior error so a stale error box is dismissed on regenerate
     // (mirrors handleRetry and handleSubmit).
     this.error = null;
 
-    await deleteMessagesFrom(this.activeConversationId, msg.createdAt);
-    this.messages = this.messages.filter((m) => m.createdAt < msg.createdAt);
+    if (this.currentSessionId && !(await this.truncateServerSession(truncateQuery(this.messages, msg)))) return;
 
-    const lastUserMsg = [...this.messages].reverse().find((m) => m.role === "user");
-    if (!lastUserMsg) return;
+    // Match the server: everything after the answered user message goes.
+    const firstRemoved = this.messages[this.messages.indexOf(answered) + 1]!;
+    await deleteMessagesFrom(this.activeConversationId, firstRemoved.createdAt);
+    this.messages = this.messages.filter((m) => m.createdAt < firstRemoved.createdAt);
 
-    await this.startStream(lastUserMsg);
+    await this.startStream(answered);
   }
 
   /**
