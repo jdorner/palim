@@ -47,6 +47,10 @@ Each MCP server entry consists of:
 - **Env** - Environment variables passed to the server process
 - **Enabled** - Whether the server should be connected on sync
 
+HTTP and SSE servers take a **URL** and optional **Headers** (e.g. `Authorization: Bearer …`) instead of command, args and env.
+
+Env and header values often hold API keys. The API never returns them: reading a server shows each env variable and header with the value `***`. When you save a server, a value left as `***` keeps the stored value, so you only retype the values you change. The values are stored in plain text in the extension's database table, not in the secret vault.
+
 ## Generated Skills
 
 After syncing, each server gets:

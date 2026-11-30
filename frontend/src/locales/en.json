@@ -484,6 +484,7 @@
     "empty": "No MCP servers configured. Add one or import a configuration to get started.",
     "enable": "Enable server",
     "headers": "Headers (one per line, Key: Value)",
+    "headersRedactedHint": "Stored values are shown as ***. Leave *** in place to keep a value.",
     "import": "Import",
     "importFailed": "Import failed",
     "importHint": "Paste JSON config from Claude Desktop, Cursor, or VS Code MCP settings.",

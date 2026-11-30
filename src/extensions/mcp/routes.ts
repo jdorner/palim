@@ -8,7 +8,15 @@
 import type { ExtensionContext } from "@ext/types";
 import { Value } from "@sinclair/typebox/value";
 import type { McpClientManager } from "./clientManager";
-import { deleteServer, getAllServers, getServer, insertServer, updateServer } from "./config";
+import {
+  deleteServer,
+  getAllServers,
+  getServer,
+  insertServer,
+  redactServer,
+  restoreRedacted,
+  updateServer,
+} from "./config";
 import { removeSkillDir, syncServer } from "./skillGenerator";
 import type { TransportConfig } from "./types";
 import { AddServerSchema, CallToolSchema, UpdateServerSchema } from "./types";
@@ -37,7 +45,7 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
     });
   });
 
-  // GET /ext/mcp/servers/:name - full server definition including transport config
+  // GET /ext/mcp/servers/:name - server definition with transport config; env and header values redacted
   ctx.routes.register("GET", "servers/:name", async (elysiaCtx) => {
     const name = (elysiaCtx.params as { name: string }).name;
 
@@ -49,7 +57,7 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
       });
     }
 
-    return Response.json(server);
+    return Response.json(redactServer(server));
   });
 
   // POST /ext/mcp/servers - add a new server
@@ -90,7 +98,10 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
       created = getServer(db, created.name);
     }
 
-    return new Response(JSON.stringify(created), { status: 201, headers: { "Content-Type": "application/json" } });
+    return new Response(JSON.stringify(created && redactServer(created)), {
+      status: 201,
+      headers: { "Content-Type": "application/json" },
+    });
   });
 
   // PUT /ext/mcp/servers/:name - update server config
@@ -117,15 +128,13 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
       );
     }
 
-    updateServer(db, name, {
-      type: body.type,
-      config: body.config as TransportConfig | undefined,
-      enabled: body.enabled,
-    });
+    // A client edits a config it read redacted: "***" keeps the stored value
+    const config = body.config && restoreRedacted(body.config as TransportConfig, existing.config);
+    updateServer(db, name, { type: body.type, config, enabled: body.enabled });
 
     const transportChanged =
       (body.type !== undefined && body.type !== existing.type) ||
-      (body.config !== undefined && JSON.stringify(body.config) !== JSON.stringify(existing.config));
+      (config !== undefined && JSON.stringify(config) !== JSON.stringify(existing.config));
 
     // Drop the cached connection so the next use picks up the new transport config
     if (transportChanged) {
@@ -164,7 +173,7 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
     }
 
     const updated = getServer(db, name);
-    return Response.json(updated);
+    return Response.json(updated && redactServer(updated));
   });
 
   // DELETE /ext/mcp/servers/:name - remove server + generated skill

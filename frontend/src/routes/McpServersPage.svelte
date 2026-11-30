@@ -372,6 +372,9 @@ $effect(() => {
             rows="2"
             class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
           ></textarea>
+          {#if formMode === "edit"}
+            <p class="text-xs text-muted-foreground">{t("mcp.headersRedactedHint")}</p>
+          {/if}
         </div>
       {/if}
 

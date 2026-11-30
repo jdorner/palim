@@ -1,7 +1,8 @@
 /**
  * Tests for the MCP extension's server routes: bulk import (transport
  * detection, name rules, skips and errors, skill generation), adding,
- * listing without transport secrets, and deleting.
+ * listing and reading without transport secrets, updating with redacted
+ * values, and deleting.
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -12,7 +13,7 @@ import type { ExtensionContext } from "@ext/types";
 import { createTestDb, type TestDb } from "@src/auth/testDb";
 import { parseSkillMd } from "@src/skills/frontmatter";
 import type { McpClientManager } from "./clientManager";
-import { getServer } from "./config";
+import { getServer, restoreRedacted } from "./config";
 import { registerRoutes } from "./routes";
 import type { McpServerDefinition, McpToolDefinition } from "./types";
 
@@ -178,6 +179,69 @@ describe("server routes", () => {
     expect(JSON.stringify(res.body)).not.toContain("secret");
   });
 
+  test("GET /servers/:name redacts env and header values but keeps their keys", async () => {
+    const { call } = loadRoutes();
+    await call("POST", "/import", {
+      mcpServers: {
+        local: { command: "npx", env: { API_KEY: "env-secret" } },
+        remote: { url: "https://mcp.example.com", headers: { Authorization: "Bearer header-secret" } },
+      },
+    });
+
+    const local = await call("GET", "servers/:name", undefined, { name: "local" });
+    const remote = await call("GET", "servers/:name", undefined, { name: "remote" });
+
+    expect(local.body.config).toEqual({ command: "npx", args: [], env: { API_KEY: "***" } });
+    expect(remote.body.config).toEqual({ url: "https://mcp.example.com", headers: { Authorization: "***" } });
+  });
+
+  test("POST and PUT /servers responses redact env and header values", async () => {
+    const { call } = loadRoutes();
+    const created = await call("POST", "servers", {
+      name: "files",
+      type: "stdio",
+      config: { command: "serve-files", env: { TOKEN: "env-secret" } },
+    });
+    const updated = await call(
+      "PUT",
+      "servers/:name",
+      { config: { command: "serve-files", env: { TOKEN: "new-secret" } } },
+      { name: "files" },
+    );
+
+    expect(JSON.stringify(created.body)).not.toContain("secret");
+    expect(JSON.stringify(updated.body)).not.toContain("secret");
+    expect(getServer(testDb.db as never, "files")?.config).toMatchObject({ env: { TOKEN: "new-secret" } });
+  });
+
+  test("PUT /servers/:name keeps stored values sent back as *** and saves changed ones", async () => {
+    const { call, disconnected } = loadRoutes();
+    await call("POST", "/import", {
+      mcpServers: { local: { command: "npx", env: { API_KEY: "old", TEAM: "a" } } },
+    });
+    const { body } = await call("GET", "servers/:name", undefined, { name: "local" });
+    const config = body.config as { command: string; env: Record<string, string> };
+
+    // Unchanged save: nothing changes, so the connection is kept
+    expect((await call("PUT", "servers/:name", { config }, { name: "local" })).status).toBe(200);
+    expect(getServer(testDb.db as never, "local")?.config).toEqual({
+      command: "npx",
+      args: [],
+      env: { API_KEY: "old", TEAM: "a" },
+    });
+    expect(disconnected).toEqual([]);
+
+    // One value changed, one new key sent as *** (no stored value to keep)
+    const changed = { ...config, env: { ...config.env, TEAM: "b", NEW: "***" } };
+    expect((await call("PUT", "servers/:name", { config: changed }, { name: "local" })).status).toBe(200);
+    expect(getServer(testDb.db as never, "local")?.config).toEqual({
+      command: "npx",
+      args: [],
+      env: { API_KEY: "old", TEAM: "b", NEW: "***" },
+    });
+    expect(disconnected).toEqual(["local"]);
+  });
+
   test("DELETE /servers/:name removes the server and its skill and disconnects it", async () => {
     const { call, disconnected } = loadRoutes();
     await call("POST", "/import", { mcpServers: { gone: { command: "a" } } });
@@ -188,5 +252,23 @@ describe("server routes", () => {
     expect(await skillOf("gone")).toBeNull();
     expect(disconnected).toEqual(["gone"]);
     expect((await call("DELETE", "servers/:name", undefined, { name: "gone" })).status).toBe(404);
+  });
+});
+
+describe("restoreRedacted", () => {
+  test("restores *** header values only for keys the stored config has", () => {
+    const stored = { url: "https://a", headers: { Authorization: "Bearer t" } };
+    expect(restoreRedacted({ url: "https://b", headers: { Authorization: "***", "X-New": "***" } }, stored)).toEqual({
+      url: "https://b",
+      headers: { Authorization: "Bearer t", "X-New": "***" },
+    });
+  });
+
+  test("does not move values between env and headers", () => {
+    const stored = { command: "npx", env: { Authorization: "secret" } };
+    expect(restoreRedacted({ url: "https://b", headers: { Authorization: "***" } }, stored)).toEqual({
+      url: "https://b",
+      headers: { Authorization: "***" },
+    });
   });
 });
