@@ -14,7 +14,7 @@
  */
 
 import type { Permission, UserKind } from "@shared/auth";
-import { and, eq, inArray, lt } from "drizzle-orm";
+import { and, eq, inArray, lt, ne } from "drizzle-orm";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
 import { nanoid } from "nanoid";
 import { rolePermissions, roles, userRoles, userSessions, users } from "./schema";
@@ -592,13 +592,18 @@ export class UserStore {
   }
 
   /**
-   * Delete all session tokens belonging to a user (e.g. on disable).
+   * Delete all session tokens belonging to a user (e.g. on disable or a password change).
    *
    * @param userId - The user id.
+   * @param exceptTokenHash - Optional hash of one session token to keep.
    * @throws When the write fails.
    */
-  deleteSessionsForUser(userId: string): void {
-    this.db.delete(userSessions).where(eq(userSessions.userId, userId)).run();
+  deleteSessionsForUser(userId: string, exceptTokenHash?: string): void {
+    const ofUser = eq(userSessions.userId, userId);
+    this.db
+      .delete(userSessions)
+      .where(exceptTokenHash ? and(ofUser, ne(userSessions.tokenHash, exceptTokenHash)) : ofUser)
+      .run();
   }
 
   /**

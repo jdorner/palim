@@ -66,7 +66,7 @@ Palim also keeps a built-in `system` account. It has no usable password, so nobo
 - `POST /api/auth/login` exchanges a username and password for an **opaque bearer token** and its expiry.
 - Passwords are hashed with **argon2id**.
 - Tokens are 32 random bytes. Only their **SHA-256 hash** is stored, so a database leak doesn't expose usable tokens.
-- A token stops working when it expires, when the user logs out (`POST /api/auth/logout`), or when the account is disabled. Disabling an account also revokes all its tokens immediately.
+- A token stops working when it expires, when the user logs out (`POST /api/auth/logout`), when the account is disabled, or when an admin sets a new password for the account. Disabling an account or setting its password revokes all its tokens immediately; an admin who sets their own password keeps the session they did it from.
 - `GET /api/auth/me` returns the current user and their serialized permissions, which the web UI uses to hide actions the user can't perform.
 
 The web UI keeps the token in `localStorage`, so every tab on the same origin shares one login, and sends it as `Authorization: Bearer <token>`. The token stays in the browser until it expires or the user logs out, even across browser restarts. Logging out in one tab logs out the others too.

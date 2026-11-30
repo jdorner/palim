@@ -14,6 +14,7 @@ describe("admin user/role management API", () => {
   let auth: AuthService;
   let app: ReturnType<typeof buildApp>;
   let deletedSessionsFor: string[];
+  let authChanges = 0;
 
   function buildApp() {
     return new Elysia()
@@ -22,7 +23,9 @@ describe("admin user/role management API", () => {
         userRoutes(
           () => store,
           () => auth,
-          undefined,
+          () => {
+            authChanges++;
+          },
           (userId) => {
             deletedSessionsFor.push(userId);
             return 3;
@@ -141,6 +144,32 @@ describe("admin user/role management API", () => {
       expect(res.status).toBe(200);
       expect(await auth.login("alice", "newpassword1")).not.toBeNull();
       expect(await auth.login("alice", "pw")).toBeNull();
+    });
+
+    test("a password reset revokes the user's sessions and revalidates sockets", async () => {
+      const adminToken = await login("root");
+      const aliceTokens = [await login("alice"), await login("alice")];
+      const before = authChanges;
+
+      const alice = store.getUserByUsername("alice");
+      const res = await app.handle(req("PATCH", `/api/users/${alice?.id}`, adminToken, { password: "newpassword1" }));
+
+      expect(res.status).toBe(200);
+      for (const token of aliceTokens) expect(auth.resolveToken(token)).toBeNull();
+      expect(auth.resolveToken(adminToken)).not.toBeNull();
+      expect(authChanges).toBe(before + 1);
+    });
+
+    test("an admin changing their own password keeps the acting session only", async () => {
+      const actingToken = await login("root");
+      const otherToken = await login("root");
+      const root = store.getUserByUsername("root");
+
+      const res = await app.handle(req("PATCH", `/api/users/${root?.id}`, actingToken, { password: "newpassword1" }));
+
+      expect(res.status).toBe(200);
+      expect(auth.resolveToken(actingToken)).not.toBeNull();
+      expect(auth.resolveToken(otherToken)).toBeNull();
     });
   });
 
