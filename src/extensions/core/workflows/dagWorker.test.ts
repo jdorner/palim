@@ -22,6 +22,7 @@ import { resolveAmbientUserId } from "@src/utils/fetch";
 import type { DagStepJobData } from "./dagEngine";
 import * as dagRunStore from "./dagRunStore";
 import { createDagStepProcessor, type DagStepWorkerDeps } from "./dagWorker";
+import { childDispatchDepth } from "./runLineage";
 
 const fakeLog = {
   info: () => {},
@@ -406,5 +407,41 @@ describe("createDagStepProcessor - secrets", () => {
 
     expect((await resolveInStep("Bearer {{secret.TOKEN}}", ctx)).resolved).toBe("Bearer s3cret");
     expect(consumers).toEqual(["workflow:test-wf"]);
+  });
+});
+
+describe("createDagStepProcessor - run lineage", () => {
+  test("a step executes in its run's scope, so runs it starts are one deeper", async () => {
+    dagRunStore.create({
+      id: "run-deep",
+      workflowName: "test-wf",
+      status: "running",
+      edgeStates: {},
+      stepStatuses: {},
+      stepResults: {},
+      triggerPayload: null,
+      failureReason: null,
+      dispatchDepth: 4,
+    });
+    let depthOfChild: number | undefined;
+    const handler: StepTypeHandler = {
+      schema: Type.Object({}),
+      label: "Fake",
+      async execute() {
+        await Bun.sleep(1);
+        depthOfChild = childDispatchDepth("child");
+        return null;
+      },
+    };
+    const deps: DagStepWorkerDeps = {
+      ctx: fakeCtx(),
+      emitEvent: () => {},
+      log: fakeLog,
+      getStepHandler: () => handler,
+    };
+
+    await createDagStepProcessor(deps)(fakeJob({ slug: "probe-consumer", type: "fake" }, "run-deep"));
+
+    expect(depthOfChild).toBe(5);
   });
 });

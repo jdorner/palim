@@ -155,6 +155,13 @@
       "when": 1790760900000,
       "tag": "0022_add-session-title",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1796037493754,
+      "tag": "0023_add-run-dispatch-depth",
+      "breakpoints": true
     }
   ]
 }

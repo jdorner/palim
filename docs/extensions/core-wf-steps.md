@@ -196,6 +196,7 @@ In the workflow editor, the `workflowName` field is populated with a dropdown of
 - The resolved `workflowName` is trimmed. If it resolves to an empty string, the step fails.
 - When the resolved `payload` parses as JSON, it is forwarded as structured data so the started workflow can access fields via `{{trigger.<path>}}`. Otherwise it is forwarded as a raw string. When `payload` is omitted, the workflow is dispatched with no payload.
 - Dispatch fails (and therefore the step fails) if the target workflow does not exist or is disabled.
+- A run started from a step is one level deeper than the run that started it. Starting a run more than 10 levels deep fails with `Refusing to start workflow "<name>" from run <id>`, so a workflow that starts itself, directly or through others, cannot spawn an endless chain of runs. The limit applies to every run started while a step executes (`start-workflow`, `ctx.workflows.dispatch`, trigger types an extension fires).
 - The step completes as soon as the target run is dispatched; the started run then proceeds independently.
 
 #### Pre-transition validation

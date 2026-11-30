@@ -59,7 +59,7 @@ import { createWorkflowRuns, type WorkflowRuns } from "./workflowRuns";
 
 const manifest = {
   name: "workflows",
-  version: "4.1.0",
+  version: "4.1.1",
   description: "DAG job pipelines defined in JSON5",
   dependencies: [],
   core: true,

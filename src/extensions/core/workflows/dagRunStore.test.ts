@@ -59,6 +59,11 @@ describe("dagRunStore", () => {
       expect(get("nonexistent")).toBeNull();
     });
 
+    test("persists the dispatch depth, defaulting to 0", () => {
+      expect(get(makeRun().id)?.dispatchDepth).toBe(0);
+      expect(get(makeRun({ dispatchDepth: 7 }).id)?.dispatchDepth).toBe(7);
+    });
+
     test("persists trigger payload", () => {
       const run = makeRun({ triggerPayload: { event: "test", data: [1, 2, 3] } });
       const retrieved = get(run.id)!;
