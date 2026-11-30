@@ -122,3 +122,58 @@ function parseServerRow(row: McpServerRow): McpServerDefinition {
     lastError: row.lastError,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Secret redaction
+// ---------------------------------------------------------------------------
+
+/** Placeholder that replaces `env` and `headers` values in API responses. */
+export const REDACTED = "***";
+
+/** The transport fields whose values may hold credentials (API keys, bearer tokens). */
+const SECRET_FIELDS = ["env", "headers"] as const;
+
+/**
+ * Returns a copy of a server definition with every `env` and `headers` value
+ * replaced by {@link REDACTED}. Keys stay visible so the UI can show which
+ * variables and headers are set.
+ *
+ * @param server - Server definition as stored
+ * @returns The definition safe to send to any signed-in user
+ */
+export function redactServer(server: McpServerDefinition): McpServerDefinition {
+  const config: Record<string, unknown> = { ...server.config };
+  for (const field of SECRET_FIELDS) {
+    const values = config[field];
+    if (values && typeof values === "object") {
+      config[field] = Object.fromEntries(Object.keys(values).map((key) => [key, REDACTED]));
+    }
+  }
+  return { ...server, config: config as TransportConfig };
+}
+
+/**
+ * Puts the stored values back into an incoming config wherever a client sent
+ * {@link REDACTED} for an `env` or `headers` key that the stored config has
+ * in the same field. Other values, including a placeholder for a new key, are
+ * kept as sent.
+ *
+ * @param incoming - Config from an update request
+ * @param stored - Config currently stored for the server
+ * @returns The config to persist
+ */
+export function restoreRedacted(incoming: TransportConfig, stored: TransportConfig): TransportConfig {
+  const config: Record<string, unknown> = { ...incoming };
+  for (const field of SECRET_FIELDS) {
+    const values = config[field] as Record<string, string> | undefined;
+    const storedValues = (stored as Record<string, unknown>)[field] as Record<string, string> | undefined;
+    if (!values || !storedValues) continue;
+    config[field] = Object.fromEntries(
+      Object.entries(values).map(([key, value]) => [
+        key,
+        value === REDACTED && Object.hasOwn(storedValues, key) ? storedValues[key] : value,
+      ]),
+    );
+  }
+  return config as TransportConfig;
+}
