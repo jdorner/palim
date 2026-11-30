@@ -1,6 +1,6 @@
 /**
- * Guards the fail-closed authorization table against drift: every write route
- * the web server registers must be classified, either by a rule or as a
+ * Guards the fail-closed authorization table against drift: every `/api`
+ * write route the web server mounts (via `apiRoutes`) must be classified, either by a rule or as a
  * self-service write. An unclassified route would be admin-only, so a new
  * route meant for regular users fails here until it is added to the table.
  */
@@ -8,29 +8,32 @@
 import { describe, expect, test } from "bun:test";
 import { buildAbility } from "@src/auth";
 import { authorizeRequest } from "./authorize";
-import { createWebServer } from "./server";
+import type { ChatSessionGuard } from "./chatSessionGuard";
+import { QueueMonitor } from "./monitor";
+import { apiRoutes } from "./server";
 
 /** Mutating HTTP methods. */
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
-/**
- * Routes that never reach the table: login is public, and `/ext/*` is the
- * extension mount whose own routes `authorize.test.ts` covers.
- */
-const NOT_IN_TABLE = new Set(["POST /api/auth/login", "POST /ext/*", "PUT /ext/*", "PATCH /ext/*", "DELETE /ext/*"]);
+/** Login is public and never reaches the table. */
+const NOT_IN_TABLE = new Set(["POST /api/auth/login"]);
 
-/** A queue stub with just enough surface for the server's queue monitor. */
-const queue = {
-  name: "stub",
-  onEvent() {},
-  getAllJobs: async () => [],
-  getWaiting: async () => [],
-  getActive: async () => [],
-} as never;
+/** Handlers never run here, so the dependencies only need to exist. */
+const unused = (() => {}) as never;
 
 describe("authorization table coverage", () => {
   test("every /api write route matches a rule or is a self-service write", async () => {
-    const { app } = await createWebServer({ agentQueue: queue, chatQueue: queue, getRegistry: () => undefined });
+    const app = apiRoutes({
+      agentQueue: unused,
+      chatQueue: unused,
+      getRegistry: () => undefined,
+      monitor: new QueueMonitor([]),
+      chatSessionGuard: {} as ChatSessionGuard,
+      notifySessionChanged: unused,
+      pushMessage: unused,
+      revalidateSockets: unused,
+      getPortalEventHub: () => undefined,
+    });
     const ability = buildAbility({ userId: "u1", isAdmin: false, permissions: [] });
 
     const writes = app.routes
