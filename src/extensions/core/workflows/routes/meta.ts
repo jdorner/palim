@@ -18,6 +18,9 @@ import { fetchTriggerRefs } from "../triggerRefs";
 import { buildOutputSchemas, getDependencyWarnings } from "../workflowAnalysis";
 import type { WorkflowRouteDeps } from "./types";
 
+/** Runs read per page while looking for the newest schema sample. */
+const SAMPLE_PAGE_SIZE = 20;
+
 /**
  * Registers the editor metadata routes (`/meta/*`).
  *
@@ -187,7 +190,14 @@ export function registerMetaRoutes(deps: WorkflowRouteDeps): void {
       );
     }
 
-    const sample = inferSchemaFromRuns(dagRunStore.getByWorkflowName(name!), source);
+    // Newest runs first, a page at a time: the newest usable sample usually sits
+    // in the first page, so old run blobs are rarely read.
+    let sample: ReturnType<typeof inferSchemaFromRuns> = null;
+    for (let offset = 0; !sample; offset += SAMPLE_PAGE_SIZE) {
+      const page = dagRunStore.getRecentByWorkflowName(name!, SAMPLE_PAGE_SIZE, offset);
+      if (page.length === 0) break;
+      sample = inferSchemaFromRuns(page, source);
+    }
     if (!sample) {
       return Response.json({ error: "No run with an object-shaped sample found" }, { status: 404 });
     }

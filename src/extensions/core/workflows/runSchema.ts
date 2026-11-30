@@ -39,7 +39,8 @@ export const workflowRuns = sqliteTable(
     updatedAt: integer("updated_at").notNull(),
   },
   (table) => [
-    index("idx_workflow_runs_name").on(table.workflowName),
+    // Also serves lookups by name alone; ordered by creation for the newest-runs page.
+    index("idx_workflow_runs_name_created").on(table.workflowName, table.createdAt),
     index("idx_workflow_runs_status").on(table.status),
   ],
 );
