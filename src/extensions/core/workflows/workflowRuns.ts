@@ -276,11 +276,9 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
   /** All step jobs of a run, in any state. The only place that scans the queue for a run. */
   const jobsOf = async (runId: string) => runJobs(await stepsQueue.getAllJobs(), runId);
 
-  /** Queued and active jobs of a run (cancelled when the run fails). */
+  /** A run's jobs that will still be processed, in any {@link LIVE_JOB_STATES} (cancelled when the run fails). */
   const inFlightJobIds = async (runId: string): Promise<string[]> =>
-    (await jobsOf(runId))
-      .filter((s) => s.state === "active" || s.state === "waiting" || s.state === "delayed")
-      .map((s) => s.id);
+    (await jobsOf(runId)).filter((s) => LIVE_JOB_STATES.has(s.state)).map((s) => s.id);
 
   /**
    * Withdraws a run's open waits: cancels their signals so nothing can
