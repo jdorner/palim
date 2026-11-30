@@ -158,7 +158,10 @@ export function createHttpRequestHandler(): StepTypeHandler {
         body = resolved;
       }
 
-      await ctx.jobLog(`${method} ${url}`);
+      // Log the URL template, not the resolved URL: job logs are visible to every
+      // signed-in user, and a resolved secret can sit in the query string or the
+      // path (e.g. `/bot<token>/`). The template shows only `{{secret.X}}` references.
+      await ctx.jobLog(`${method} ${config.url}`);
 
       // Execute the request with timeout; cancelling the step aborts it too.
       const timeoutSignal = AbortSignal.timeout(timeout);
