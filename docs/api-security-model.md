@@ -116,6 +116,10 @@ All `/api/`, `/ext/` and `/ws` requests are rate limited per minute:
 
 Buckets are per token rather than per user, so a user's browser session and the internal token their agent jobs run with (see [Internal calls](#internal-calls)) are counted separately. A runaway agent loop gets `429` responses without slowing down the user's web UI. These request limits (not the login throttle) are disabled when `NODE_ENV=development`.
 
+### Size limits
+
+The server refuses request bodies over 64 MB with `413` (`MAX_REQUEST_BODY_BYTES` in `src/config.ts`; Bun's own default is 128 MB). That leaves room for the largest legitimate body, a portal upload of up to 50 MB. A password may be at most 1024 characters (`PASSWORD_MAX_LENGTH` in `shared/auth.ts`); a longer one is refused before it is hashed, so the unauthenticated login cannot be used to make argon2 hash huge inputs.
+
 ### Reverse proxies
 
 Behind a reverse proxy, every request arrives from the proxy's address. Without further configuration, all clients would share one per-IP bucket and one login-throttle counter. List your proxies in `TRUSTED_PROXIES` (comma-separated IPs or CIDR ranges):

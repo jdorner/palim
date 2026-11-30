@@ -5,7 +5,7 @@
   },
   "settings": {
     "maxPayloadSize": {
-      "description": "Maximum allowed webhook payload size in bytes",
+      "description": "Maximum allowed webhook payload size in bytes (at most the server's request body limit, 64 MB)",
       "title": "Max Payload Size"
     }
   }

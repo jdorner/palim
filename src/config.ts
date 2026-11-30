@@ -104,6 +104,13 @@ export const TRUSTED_PROXIES: string[] = (() => {
     });
 })();
 
+/**
+ * Largest HTTP request body the server accepts (Bun answers 413 above it;
+ * its own default is 128 MB). Sized for the largest legitimate body, a portal
+ * upload of up to `PORTAL_UPLOAD_MAX_MB` plus its form fields.
+ */
+export const MAX_REQUEST_BODY_BYTES = 64 * 1024 * 1024;
+
 /** Built-in extensions shipped with the project. External extensions live in {@link EXTERNAL_EXTENSIONS_DIR}. */
 export const BUILTIN_EXTENSIONS_DIR = path.resolve(PROJECT_DIR, "src/extensions");
 

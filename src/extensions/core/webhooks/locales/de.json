@@ -5,7 +5,7 @@
   },
   "settings": {
     "maxPayloadSize": {
-      "description": "Maximal erlaubte Größe der Webhook-Nutzdaten in Bytes",
+      "description": "Maximal erlaubte Größe der Webhook-Nutzdaten in Bytes (höchstens das Request-Limit des Servers, 64 MB)",
       "title": "Maximale Nutzdatengröße"
     }
   }

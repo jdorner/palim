@@ -21,6 +21,7 @@ import { formatValidationErrors } from "@ext/sdk";
 import type { Extension, ExtensionContext, ExtensionManifest, Logger } from "@ext/types";
 import { Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
+import { MAX_REQUEST_BODY_BYTES } from "@src/config";
 import { registerTriggerOwnerCounter } from "@src/web/triggerOwnership";
 import { verifyAuth } from "./auth";
 import { CreateWebhookPayload, UpdateWebhookPayload } from "./schemas";
@@ -36,16 +37,17 @@ const IS_DEV = !process.env.NODE_ENV || process.env.NODE_ENV === "development";
 
 const manifest = {
   name: "webhooks",
-  version: "1.1.1",
+  version: "1.1.2",
   description: "Authenticated HTTP endpoints for receiving external service events",
   dependencies: [],
   core: true,
   settingsSchema: Type.Object({
     maxPayloadSize: Type.Number({
       title: "Max Payload Size",
-      description: "Maximum allowed webhook payload size in bytes",
+      description: "Maximum allowed webhook payload size in bytes (at most the server's request body limit, 64 MB)",
       default: 1048576,
       minimum: 1024,
+      maximum: MAX_REQUEST_BODY_BYTES,
     }),
   }),
   ui: {

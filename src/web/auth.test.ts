@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { PERMISSIONS, ROLE_ADMIN, ROLE_USER } from "@shared/auth";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { PASSWORD_MAX_LENGTH, PERMISSIONS, ROLE_ADMIN, ROLE_USER } from "@shared/auth";
 import { AuthService, UserStore } from "@src/auth";
 import { createTestDb, type TestDb } from "@src/auth/testDb";
 import { Elysia } from "elysia";
@@ -102,6 +102,21 @@ describe("web auth (authCheck + auth routes)", () => {
         }),
       );
       expect(res.status).toBe(401);
+    });
+
+    test("refuses a password over the maximum length before hashing it", async () => {
+      const loginCall = spyOn(auth, "login");
+      const res = await app.handle(
+        new Request("http://localhost/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: "alice", password: "x".repeat(PASSWORD_MAX_LENGTH + 1) }),
+        }),
+      );
+      expect(res.status).toBeGreaterThanOrEqual(400);
+      expect(res.status).toBeLessThan(500);
+      expect(res.status).not.toBe(401);
+      expect(loginCall).not.toHaveBeenCalled();
     });
   });
 
