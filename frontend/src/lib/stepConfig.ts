@@ -6,7 +6,7 @@
  * @module
  */
 
-import type { OutputSchemaShorthand } from "$shared/workflows";
+import { BUILTIN_STEP_TYPES, type OutputSchemaShorthand } from "$shared/workflows";
 import type { OutputSchemas, SlugEdge } from "./templateScope";
 import { type StepDraft, validateStepConfig } from "./workflowValidation";
 
@@ -14,7 +14,7 @@ import { type StepDraft, validateStepConfig } from "./workflowValidation";
  * Built-in control-flow step types. Their config lives in flat fields on the
  * step (not under `config`) and is edited against a built-in schema.
  */
-export const CF_TYPES = new Set(["if", "case", "iterator", "aggregator", "waitFor", "humanTask", "emit"]);
+export const CF_TYPES: ReadonlySet<string> = new Set(BUILTIN_STEP_TYPES.filter((type) => type !== "agent"));
 
 /** A step type as the step panel needs it (custom types registered by extensions). */
 export interface PanelStepType {

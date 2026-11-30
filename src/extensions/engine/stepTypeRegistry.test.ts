@@ -3,6 +3,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { BUILTIN_STEP_TYPES } from "@shared/workflows";
 import { Type } from "@sinclair/typebox";
 import type { StepTypeHandler } from "../types";
 import { EventBus } from "./eventBus";
@@ -84,13 +85,21 @@ describe("registerStepType", () => {
     );
   });
 
-  test("throws when trying to override built-in webhook type", () => {
-    const deps = createTestDeps();
-    const { context } = createExtensionContext(deps);
+  test.each([...BUILTIN_STEP_TYPES])("throws when an extension registers the built-in type %s", (type) => {
+    const { context } = createExtensionContext(createTestDeps());
 
-    expect(() => context.stepTypes.register("webhook", createTestHandler())).toThrow(
-      'step type "webhook" is a built-in type and cannot be overridden',
+    expect(() => context.stepTypes.register(type, createTestHandler())).toThrow(
+      `step type "${type}" is a built-in type and cannot be overridden`,
     );
+  });
+
+  test("lets the workflows core extension register the emit executor, and nothing else built in", () => {
+    const deps = createTestDeps("workflows");
+    const { context, loaded } = createExtensionContext(deps);
+
+    context.stepTypes.register("emit", createTestHandler());
+    expect(loaded.stepTypes.map((s) => s.type)).toEqual(["emit"]);
+    expect(() => context.stepTypes.register("if", createTestHandler())).toThrow("is a built-in type");
   });
 
   test("allows multiple different step types from same extension", () => {
