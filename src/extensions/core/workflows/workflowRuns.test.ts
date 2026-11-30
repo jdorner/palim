@@ -164,6 +164,21 @@ describe("queue events", () => {
     expect(harness.broadcasts.map((b) => b.type)).toContain("workflow_failed");
   });
 
+  test.each(["prioritized", "waiting-children", "delayed", "active"])(
+    "a failed step also cancels a sibling in state %s",
+    async (state) => {
+      harness = createHarness([fanOut]);
+      await harness.runs.start(fanOut, null);
+      await harness.fire("completed", "a", { returnvalue: "ok" });
+      const cJob = harness.jobs.find((j) => j.data.stepSlug === "c");
+      if (cJob) cJob.state = state;
+
+      await harness.fire("failed", "b", {}, "boom");
+
+      expect(harness.cancelledJobs).toEqual([cJob?.id ?? ""]);
+    },
+  );
+
   test("a cancelled step fails the run and cancels its siblings, without a step_failed event", async () => {
     harness = createHarness([fanOut]);
     const { workflowRunId } = await harness.runs.start(fanOut, null);
