@@ -85,6 +85,21 @@ for (const site of Object.keys(SITES) as Array<keyof typeof SITES>) {
     test("keeps braces after tokens (no attributes plugin)", async () => {
       expect(await parse('exec {"command":"ls"}', site)).toEqual([["p", {}, 'exec {"command":"ls"}']]);
     });
+
+    test.each([
+      ["> [!NOTE]\n> hi", [["blockquote", { as: "note" }, "hi"]]],
+      ["> [!warning] text **b**", [["blockquote", { as: "warning" }, "text ", ["strong", {}, "b"]]]],
+      ["> [!TIP]\n>\n> para2", [["blockquote", { as: "tip" }, ["p", {}, "para2"]]]],
+      ["> [!NOPE] x", [["blockquote", {}, "[!NOPE] x"]]],
+      ["[!NOTE] not a quote", [["p", {}, "[!NOTE] not a quote"]]],
+    ])("renders alert %p", async (markdown, expected) => {
+      expect(await parse(markdown, site)).toEqual(expected as Node[]);
+    });
+
+    test("keeps square brackets as text (no components plugin)", async () => {
+      const text = '{"books":[{"isbn":"string"}]} and ["x"] is a list';
+      expect(await parse(text, site)).toEqual([["p", {}, text]]);
+    });
   });
 }
 
