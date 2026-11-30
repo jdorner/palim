@@ -10,11 +10,14 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { createTestDb } from "@src/test/db";
 import {
   applyPatch,
+  countByWorkflowAndStatus,
   create,
   type DagWorkflowRun,
   edgeId,
   get,
   getAll,
+  getRecentByWorkflowName,
+  getStatuses,
   initDagRunStore,
   updateStatus,
   updateStepStatus,
@@ -214,5 +217,49 @@ describe("dagRunStore", () => {
       const statuses = all.map((r) => r.status).sort();
       expect(statuses).toEqual(["completed", "failed", "running"]);
     });
+  });
+});
+
+describe("queries that do not read every run blob", () => {
+  /** Creates runs one millisecond apart so their creation order is unambiguous. */
+  async function makeRuns(workflowName: string, statuses: DagWorkflowRun["status"][]): Promise<string[]> {
+    const ids: string[] = [];
+    for (const status of statuses) {
+      ids.push(makeRun({ workflowName, status }).id);
+      await Bun.sleep(2);
+    }
+    return ids;
+  }
+
+  test("getRecentByWorkflowName pages a workflow's runs newest first", async () => {
+    const ids = await makeRuns("wf-a", ["completed", "failed", "running", "completed", "completed"]);
+    await makeRuns("wf-b", ["completed"]);
+
+    expect(getRecentByWorkflowName("wf-a", 2).map((r) => r.id)).toEqual([ids[4]!, ids[3]!]);
+    expect(getRecentByWorkflowName("wf-a", 2, 2).map((r) => r.id)).toEqual([ids[2]!, ids[1]!]);
+    expect(getRecentByWorkflowName("wf-a", 2, 4).map((r) => r.id)).toEqual([ids[0]!]);
+    expect(getRecentByWorkflowName("wf-a", 2, 6)).toEqual([]);
+    // Full runs, parsed like get().
+    expect(getRecentByWorkflowName("wf-a", 1)[0]).toEqual(get(ids[4]!)!);
+  });
+
+  test("countByWorkflowAndStatus counts per workflow and status", async () => {
+    await makeRuns("wf-a", ["completed", "completed", "failed", "running"]);
+    await makeRuns("wf-b", ["waiting-signal"]);
+
+    const counts = countByWorkflowAndStatus();
+    expect(counts.get("wf-a")).toEqual({ completed: 2, failed: 1, running: 1 });
+    expect(counts.get("wf-b")).toEqual({ "waiting-signal": 1 });
+    expect(counts.get("wf-c")).toBeUndefined();
+  });
+
+  test("getStatuses lists every run's id and status", async () => {
+    const ids = await makeRuns("wf-a", ["completed", "running"]);
+    expect(getStatuses().sort((a, b) => a.id.localeCompare(b.id))).toEqual(
+      [
+        { id: ids[0]!, status: "completed" as const },
+        { id: ids[1]!, status: "running" as const },
+      ].sort((a, b) => a.id.localeCompare(b.id)),
+    );
   });
 });

@@ -10,7 +10,7 @@
 
 import type { RunTemplateInfo } from "@shared/workflows";
 import { publicBaseUrl } from "@src/config";
-import { eq, sql } from "drizzle-orm";
+import { count, desc, eq, sql } from "drizzle-orm";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
 import type { DagRunStatus, EdgeState, RunPatch, StepStatus } from "./runKernel";
 import { workflowRuns } from "./runSchema";
@@ -327,14 +327,58 @@ export function updateStatus(runId: string, status: DagRunStatus, failureReason?
 }
 
 /**
- * Retrieves all DAG runs for the given workflow name.
+ * Retrieves a page of a workflow's runs, newest first. Only the requested
+ * rows are read and parsed, so the cost does not grow with the run history.
  *
  * @param name - The workflow definition name
- * @returns Array of matching runs
+ * @param limit - Maximum number of runs
+ * @param offset - Number of newer runs to skip
+ * @returns Up to `limit` runs, newest first
  */
-export function getByWorkflowName(name: string): DagWorkflowRun[] {
-  const rows = db.select().from(workflowRuns).where(eq(workflowRuns.workflowName, name)).all();
+export function getRecentByWorkflowName(name: string, limit: number, offset = 0): DagWorkflowRun[] {
+  const rows = db
+    .select()
+    .from(workflowRuns)
+    .where(eq(workflowRuns.workflowName, name))
+    .orderBy(desc(workflowRuns.createdAt), desc(workflowRuns.id))
+    .limit(limit)
+    .offset(offset)
+    .all();
   return rows.map(rowToRun);
+}
+
+/**
+ * Counts the runs of every workflow by status in one query, without reading
+ * the run blobs.
+ *
+ * @returns Per workflow name, the number of runs in each status that occurs
+ */
+export function countByWorkflowAndStatus(): Map<string, Partial<Record<DagRunStatus, number>>> {
+  const rows = db
+    .select({ workflowName: workflowRuns.workflowName, status: workflowRuns.status, count: count() })
+    .from(workflowRuns)
+    .groupBy(workflowRuns.workflowName, workflowRuns.status)
+    .all();
+  const counts = new Map<string, Partial<Record<DagRunStatus, number>>>();
+  for (const row of rows) {
+    const perStatus = counts.get(row.workflowName) ?? {};
+    perStatus[row.status as DagRunStatus] = row.count;
+    counts.set(row.workflowName, perStatus);
+  }
+  return counts;
+}
+
+/**
+ * Lists the id and status of every run, without reading the run blobs.
+ *
+ * @returns One entry per run
+ */
+export function getStatuses(): { id: string; status: DagRunStatus }[] {
+  return db
+    .select({ id: workflowRuns.id, status: workflowRuns.status })
+    .from(workflowRuns)
+    .all()
+    .map((row) => ({ id: row.id, status: row.status as DagRunStatus }));
 }
 
 /**

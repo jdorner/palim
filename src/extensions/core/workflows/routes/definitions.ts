@@ -23,6 +23,9 @@ import { fetchTriggerRefs, triggerRefMode } from "../triggerRefs";
 import { missingWorkflowMessage } from "../workflowFileIndex";
 import type { WorkflowRouteDeps } from "./types";
 
+/** How many of a workflow's newest runs the detail route lists. */
+const RECENT_RUNS_LIMIT = 20;
+
 /** Body of `PATCH /:name/group`: the new group, or `null` to ungroup. */
 const GroupPatchSchema = Type.Object(
   { group: Type.Union([WorkflowGroupSchema, Type.Null()]) },
@@ -110,31 +113,15 @@ export function registerDefinitionsRoutes(deps: WorkflowRouteDeps): void {
 
   ctx.routes.register("GET", "/", async (reqCtx) => {
     const triggerRefs = await fetchTriggerRefs(reqCtx.request, ctx.urls.origin, ctx.triggerTypes);
+    // One GROUP BY over all runs; the run blobs are never read for the list.
+    const runCounts = dagRunStore.countByWorkflowAndStatus();
     const list = await Promise.all(
       [...store.values()].map(async (w) => {
-        const allRuns = dagRunStore.getByWorkflowName(w.name);
-        let activeRuns = 0;
-        let waitingRuns = 0;
-        let completedRuns = 0;
-        let failedRuns = 0;
-        for (const run of allRuns) {
-          switch (run.status) {
-            case "completed":
-              completedRuns++;
-              break;
-            case "failed":
-              failedRuns++;
-              break;
-            case "running":
-              activeRuns++;
-              break;
-            case "waiting-signal":
-              waitingRuns++;
-              break;
-            default:
-              break;
-          }
-        }
+        const counts = runCounts.get(w.name) ?? {};
+        const activeRuns = counts.running ?? 0;
+        const waitingRuns = counts["waiting-signal"] ?? 0;
+        const completedRuns = counts.completed ?? 0;
+        const failedRuns = counts.failed ?? 0;
 
         // The list route does not ship outputSchemas to the client, only the
         // warnings, computed exactly as the detail route does.
@@ -170,21 +157,17 @@ export function registerDefinitionsRoutes(deps: WorkflowRouteDeps): void {
     // Run and step statuses are persisted directly, including "waiting-signal"
     // for a run/step paused on a waitFor node, so no display derivation is
     // needed here.
-    const allRuns = dagRunStore.getByWorkflowName(name!);
-    const runs = allRuns
-      .map((run) => ({
-        runId: run.id,
-        status: run.status,
-        startedAt: run.createdAt,
-        completedAt: run.status === "completed" || run.status === "failed" ? run.updatedAt : undefined,
-        steps: Object.entries(run.stepStatuses).map(([slug, status]) => ({
-          slug,
-          status,
-          jobId: run.id,
-        })),
-      }))
-      .sort((a, b) => b.startedAt - a.startedAt)
-      .slice(0, 20);
+    const runs = dagRunStore.getRecentByWorkflowName(name!, RECENT_RUNS_LIMIT).map((run) => ({
+      runId: run.id,
+      status: run.status,
+      startedAt: run.createdAt,
+      completedAt: run.status === "completed" || run.status === "failed" ? run.updatedAt : undefined,
+      steps: Object.entries(run.stepStatuses).map(([slug, status]) => ({
+        slug,
+        status,
+        jobId: run.id,
+      })),
+    }));
 
     const triggerRefs = await fetchTriggerRefs(reqCtx.request, ctx.urls.origin, ctx.triggerTypes);
     const { outputSchemas, warnings } = await analyzeWorkflow(wf, triggerRefs);

@@ -573,7 +573,7 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
     },
 
     statuses() {
-      return dagRunStore.getAll().map((run) => ({ runId: run.id, status: run.status }));
+      return dagRunStore.getStatuses().map((run) => ({ runId: run.id, status: run.status }));
     },
 
     async recoverInterrupted(writtenBefore = performance.timeOrigin) {
