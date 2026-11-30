@@ -11,6 +11,7 @@ import BracketsCurlyIcon from "phosphor-svelte/lib/BracketsCurlyIcon";
 import ListBulletsIcon from "phosphor-svelte/lib/ListBulletsIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import { untrack } from "svelte";
+import { Button } from "$lib/components/ui/button";
 import {
   emptyFormRow,
   emptyShapeRow,
@@ -31,6 +32,7 @@ import ExpandButton from "./ExpandButton.svelte";
 import ExpandedTextEditor from "./ExpandedTextEditor.svelte";
 import FormFieldRows, { type FormRowState } from "./fieldBuilder/FormFieldRows.svelte";
 import ShapeFieldRows from "./fieldBuilder/ShapeFieldRows.svelte";
+import ShapeFieldTree from "./fieldBuilder/ShapeFieldTree.svelte";
 
 type Value = Record<string, unknown> | undefined;
 
@@ -191,23 +193,20 @@ function addRow() {
 let viewRows = $derived(readonly ? toRows(value) : null);
 let formViewRows = $derived(viewRows?.ok && mode === "form" ? (viewRows.rows as FormFieldRow[]) : null);
 let shapeViewRows = $derived(viewRows?.ok && mode === "shape" ? (viewRows.rows as ShapeFieldRow[]) : null);
-</script>
 
-{#snippet shapeView(rows: ShapeFieldRow[])}
-  <ul class="flex flex-col gap-0.5">
-    {#each rows as row, i (i)}
-      <li class="text-xs">
-        <span class="font-mono">{row.key}</span>
-        <span class="text-muted-foreground"
-          >{t(`fieldBuilder.shapeTypes.${row.type}`)}{row.array ? ` (${t("fieldBuilder.list")})` : ""}</span
-        >
-        {#if row.children.length > 0}
-          <div class="ml-2 pl-2 border-l border-border">{@render shapeView(row.children)}</div>
-        {/if}
-      </li>
-    {/each}
-  </ul>
-{/snippet}
+/** Up to this many fields in total, the read-only tree starts fully expanded. */
+const EXPAND_ALL_MAX_FIELDS = 12;
+
+/**
+ * Counts the fields of a row tree on all levels.
+ *
+ * @param rows - The rows
+ * @returns The number of rows including all nested ones
+ */
+function countFields(rows: ShapeFieldRow[]): number {
+  return rows.reduce((sum, row) => sum + 1 + countFields(row.children), 0);
+}
+</script>
 
 {#if readonly}
   {#if formViewRows}
@@ -223,7 +222,9 @@ let shapeViewRows = $derived(viewRows?.ok && mode === "shape" ? (viewRows.rows a
       {/each}
     </ul>
   {:else if shapeViewRows}
-    {@render shapeView(shapeViewRows)}
+    <div class="rounded-md border border-border bg-muted/30 px-2 py-1">
+      <ShapeFieldTree rows={shapeViewRows} defaultOpen={countFields(shapeViewRows) <= EXPAND_ALL_MAX_FIELDS} />
+    </div>
   {:else}
     <pre
       class="text-xs font-mono whitespace-pre-wrap wrap-break-word bg-muted p-3 rounded max-h-64 overflow-y-auto"
@@ -254,34 +255,27 @@ let shapeViewRows = $derived(viewRows?.ok && mode === "shape" ? (viewRows.rows a
       {#if jsonMode}
         <ExpandButton label={t("fieldBuilder.editAsJson")} onclick={() => (jsonExpanded = true)} />
       {:else}
-        <button
-          type="button"
-          class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-          onclick={addRow}
-        >
+        <Button variant="outline" size="xs" class="text-xs gap-1" onclick={addRow}>
           <PlusIcon size={12} aria-hidden="true" />
           {t("fieldBuilder.addField")}
-        </button>
+        </Button>
       {/if}
       {#if jsonMode}
-        <button
-          type="button"
-          class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground disabled:opacity-40 disabled:pointer-events-none"
+        <Button
+          variant="outline"
+          size="xs"
+          class="text-xs gap-1"
           disabled={!!jsonError || !!fallbackReason}
           onclick={showRows}
         >
           <ListBulletsIcon size={12} aria-hidden="true" />
           {t("fieldBuilder.editAsRows")}
-        </button>
+        </Button>
       {:else}
-        <button
-          type="button"
-          class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-          onclick={showJson}
-        >
+        <Button variant="outline" size="xs" class="text-xs gap-1" onclick={showJson}>
           <BracketsCurlyIcon size={12} aria-hidden="true" />
           {t("fieldBuilder.editAsJson")}
-        </button>
+        </Button>
       {/if}
     </div>
 

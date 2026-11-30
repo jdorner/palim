@@ -109,6 +109,10 @@ function aggregatorOutputSchema(
  * preferring an explicit shorthand over the built-in default and compiling the
  * chosen shorthand to JSON Schema.
  *
+ * `outputSchemas.builtin` additionally carries the trigger's and each step's
+ * schema as its type provides it, ignoring hand-authored shorthands, so the
+ * editor can show what a hand-authored schema overrides.
+ *
  * This function is pure and NEVER throws: each step is wrapped in a try/catch so
  * a failure skips that slug and processing continues, and all warnings are
  * accumulated into the returned array rather than surfaced as exceptions.
@@ -137,30 +141,42 @@ export function buildOutputSchemas(
 ): BuildOutputSchemasResult {
   const warnings: TemplateWarning[] = [];
 
-  let trigger: OutputSchema | null = null;
+  // The trigger type's own schema (built-in default or extension-registered);
+  // a portal trigger's form fields describe `trigger.payload.data`.
+  let builtinTrigger: OutputSchema | null = null;
   try {
-    trigger = resolveTriggerOutputSchemaJson(
+    const registered = getTriggerTypeSchema?.(definition.trigger.type);
+    builtinTrigger = resolveTriggerOutputSchemaJson(
       definition.trigger.type,
-      definition.trigger.outputSchema as OutputSchemaShorthand | undefined,
-      (message) => {
-        warnings.push({ stepSlug: "trigger", field: "outputSchema", message });
-      },
-      (() => {
-        const registered = getTriggerTypeSchema?.(definition.trigger.type);
-        return registered ? serializeHandlerSchema(registered) : undefined;
-      })(),
+      undefined,
+      undefined,
+      registered ? serializeHandlerSchema(registered) : undefined,
     );
+    const { trigger: triggerDef } = definition;
+    const fields = triggerDef.type === "portal" ? triggerDef.portal?.fields : undefined;
+    if (
+      builtinTrigger &&
+      fields &&
+      typeof builtinTrigger.properties === "object" &&
+      builtinTrigger.properties !== null
+    ) {
+      builtinTrigger = {
+        ...builtinTrigger,
+        properties: { ...(builtinTrigger.properties as Record<string, unknown>), data: fields },
+      };
+    }
   } catch {
     // Trigger resolution is best-effort: fall back to null on any failure.
-    trigger = null;
+    builtinTrigger = null;
   }
 
-  // A portal trigger's form fields describe `trigger.payload.data` (unless the
-  // author declared the whole payload schema).
-  const { trigger: triggerDef } = definition;
-  const fields = triggerDef.type === "portal" && !triggerDef.outputSchema ? triggerDef.portal?.fields : undefined;
-  if (trigger && fields && typeof trigger.properties === "object" && trigger.properties !== null) {
-    trigger = { ...trigger, properties: { ...(trigger.properties as Record<string, unknown>), data: fields } };
+  // A hand-authored shorthand replaces the whole payload schema.
+  let trigger: OutputSchema | null = builtinTrigger;
+  const explicitTrigger = definition.trigger.outputSchema as OutputSchemaShorthand | undefined;
+  if (explicitTrigger) {
+    trigger = compileOutputSchema(explicitTrigger, (message) => {
+      warnings.push({ stepSlug: "trigger", field: "outputSchema", message });
+    });
   }
 
   // Memoized per-step resolution. `null` marks a slug resolved to "no schema".
@@ -197,29 +213,12 @@ export function buildOutputSchemas(
     let schema: OutputSchema | null = null;
     try {
       const handAuthored = (stepDef as { outputSchema?: OutputSchemaShorthand }).outputSchema;
-      if (handAuthored) {
-        // Precedence 1: hand-authored shorthand wins, compiled to JSON Schema.
-        schema = compileOutputSchema(handAuthored, (message) => {
-          warnings.push({ stepSlug: slug, field: "outputSchema", message });
-        });
-      } else if ((stepDef as { type: string }).type === "humanTask") {
-        // Built-in node with a config-derived result shape (outcomes, form).
-        schema = humanTaskOutputSchema(stepDef as DagHumanTaskStep);
-      } else if ((stepDef as { type: string }).type === "aggregator") {
-        // Built-in node: counts plus one entry per iteration, keyed by the
-        // body's terminal steps.
-        schema = aggregatorOutputSchema(definition, stepDef as DagAggregatorStep, resolveStep);
-      } else {
-        // Precedence 2: handler-declared TypeBox schema (static or config-derived),
-        // resolved for this instance and serialized to JSON Schema.
-        const handlerSchema = getHandlerOutputSchema(
-          (stepDef as { type: string }).type,
-          stepDef as Record<string, unknown>,
-          schemaCtx,
-        );
-        if (handlerSchema) schema = serializeHandlerSchema(handlerSchema);
-        // Precedence 3: neither -> slug absent, no action.
-      }
+      // Precedence 1: hand-authored shorthand wins, compiled to JSON Schema.
+      schema = handAuthored
+        ? compileOutputSchema(handAuthored, (message) => {
+            warnings.push({ stepSlug: slug, field: "outputSchema", message });
+          })
+        : builtinStepSchema(stepDef as Record<string, unknown> & { type: string });
     } catch {
       // Per-step resilience: skip this slug and continue with the rest.
       schema = null;
@@ -230,13 +229,51 @@ export function buildOutputSchemas(
     return schema;
   }
 
+  /**
+   * The schema a step's type provides, ignoring a hand-authored `outputSchema`.
+   *
+   * @param stepDef - The step definition
+   * @returns The JSON Schema, or null when the type provides none
+   */
+  function builtinStepSchema(stepDef: Record<string, unknown> & { type: string }): OutputSchema | null {
+    if (stepDef.type === "humanTask") {
+      // Built-in node with a config-derived result shape (outcomes, form).
+      return humanTaskOutputSchema(stepDef as unknown as DagHumanTaskStep);
+    }
+    if (stepDef.type === "aggregator") {
+      // Built-in node: counts plus one entry per iteration, keyed by the
+      // body's terminal steps.
+      return aggregatorOutputSchema(definition, stepDef as unknown as DagAggregatorStep, resolveStep);
+    }
+    // Precedence 2: handler-declared TypeBox schema (static or config-derived),
+    // resolved for this instance and serialized to JSON Schema.
+    // Precedence 3: neither -> slug absent, no action.
+    const handlerSchema = getHandlerOutputSchema(stepDef.type, stepDef, schemaCtx);
+    return handlerSchema ? serializeHandlerSchema(handlerSchema) : null;
+  }
+
   const steps: Record<string, OutputSchema> = {};
   for (const slug of Object.keys(definition.steps)) {
     const schema = resolveStep(slug);
     if (schema) steps[slug] = schema;
   }
 
-  return { outputSchemas: { trigger, steps }, warnings };
+  const builtinSteps: Record<string, OutputSchema> = {};
+  for (const [slug, stepDef] of Object.entries(definition.steps)) {
+    let schema: OutputSchema | null;
+    if ((stepDef as { outputSchema?: unknown }).outputSchema) {
+      try {
+        schema = builtinStepSchema(stepDef as Record<string, unknown> & { type: string });
+      } catch {
+        schema = null;
+      }
+    } else {
+      schema = steps[slug] ?? null;
+    }
+    if (schema) builtinSteps[slug] = schema;
+  }
+
+  return { outputSchemas: { trigger, steps, builtin: { trigger: builtinTrigger, steps: builtinSteps } }, warnings };
 }
 
 /**

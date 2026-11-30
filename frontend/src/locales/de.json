@@ -302,6 +302,8 @@
       "emptyOption": "„{key}“: Eine Option hat keinen Wert",
       "noOptions": "„{key}“: Mindestens eine Option hinzufügen"
     },
+    "fieldCount_one": "{count} Feld",
+    "fieldCount_other": "{count} Felder",
     "invalidJson": "Ungültiges JSON: {error}",
     "jsonFallback": "Als JSON angezeigt, weil der Editor es nicht abbilden kann: {reason}",
     "key": "Name",
@@ -319,6 +321,13 @@
     "removeField": "Feld entfernen",
     "removeOption": "Option entfernen",
     "required": "Pflicht",
+    "shapeListTypes": {
+      "any": "Liste",
+      "boolean": "Liste von Ja/Nein",
+      "number": "Liste von Zahlen",
+      "object": "Liste von Objekten",
+      "string": "Liste von Texten"
+    },
     "shapeTypes": {
       "any": "Beliebig",
       "boolean": "Ja/Nein",
@@ -536,8 +545,12 @@
     "workflows": "Workflows"
   },
   "outputSchema": {
+    "adopt": "Übernehmen und anpassen",
+    "adoptTitle": "Das integrierte Schema in ein bearbeitbares übernehmen",
     "arrayOneEntry": "„{path}“: Ein Array muss genau einen Eintrag haben, der seine Elemente beschreibt",
+    "builtinBadge": "Integriert",
     "clear": "Leeren",
+    "conflicts": "Weicht vom integrierten Schema ab: {paths}",
     "expectedType": "„{path}“: Erwartet wird ein Typname („string“, „number“, „boolean“, „object“, „any“), ein Objekt oder [item]",
     "hint": "Beschreibt die Daten für Autovervollständigung und Validierung. Typen: „string“, „number“, „boolean“, „object“, „any“, verschachtelte Objekte, [item]-Arrays. Leer verwendet das integrierte Schema.",
     "infer": "Aus letzter Ausführung ableiten",
@@ -547,7 +560,9 @@
     "inferring": "Wird abgeleitet...",
     "invalidJson": "Ungültiges JSON: {error}",
     "label": "Ausgabeschema",
-    "mustBeObject": "Das Ausgabeschema muss ein JSON-Objekt sein"
+    "mustBeObject": "Das Ausgabeschema muss ein JSON-Objekt sein",
+    "overridesBuiltin": "Ersetzt das integrierte Schema dieses Typs.",
+    "resetToBuiltin": "Auf integriertes zurücksetzen"
   },
   "portalAccount": {
     "title": "Dies ist ein Portal-Konto",

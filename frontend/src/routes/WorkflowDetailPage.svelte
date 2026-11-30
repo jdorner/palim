@@ -1209,6 +1209,7 @@ onDestroy(() => {
         portalRunAs={workflow.portalRunAs ?? null}
         {availableTriggerRefs}
         {metaLoading}
+        builtinOutputSchema={activeOutputSchemas?.builtin?.trigger}
         onclose={closeSidebar}
         onTriggerChange={(trigger) => {
           commitDraft({ ...editDraft!, trigger }, "trigger");

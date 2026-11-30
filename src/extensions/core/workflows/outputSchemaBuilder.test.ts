@@ -105,6 +105,7 @@ describe("buildOutputSchemas", () => {
         () => registered,
       );
       expect(outputSchemas.trigger).toEqual(compileOutputSchema({ count: "number" }));
+      expect(outputSchemas.builtin?.trigger).toEqual(JSON.parse(JSON.stringify(registered)));
     });
 
     test("an unregistered type has no trigger schema", () => {
@@ -114,6 +115,42 @@ describe("buildOutputSchemas", () => {
         () => undefined,
       );
       expect(outputSchemas.trigger).toBeNull();
+    });
+  });
+
+  describe("built-in schemas", () => {
+    test("carry the type's schemas whether or not a shorthand overrides them", () => {
+      const handler = Type.Object({ text: Type.String() });
+      const { outputSchemas } = buildOutputSchemas(
+        makeDefinition(
+          {
+            custom: { type: "ext-step", outputSchema: { other: "number" } },
+            plain: { type: "ext-step" },
+            agent: { type: "agent" },
+          },
+          { type: "filewatcher", outputSchema: { updates: ["string"] } },
+        ),
+        (type) => (type === "ext-step" ? handler : undefined),
+      );
+      const handlerJson = JSON.parse(JSON.stringify(handler));
+      expect(outputSchemas.trigger).toEqual(compileOutputSchema({ updates: ["string"] }));
+      expect(outputSchemas.builtin?.trigger).toEqual(
+        compileOutputSchema({ source: "string", id: "string", slug: "string", filename: "string", event: "string" }),
+      );
+      expect(outputSchemas.steps.custom).toEqual(compileOutputSchema({ other: "number" }));
+      expect(outputSchemas.builtin?.steps).toEqual({ custom: handlerJson, plain: handlerJson });
+    });
+
+    test("a portal trigger's built-in schema includes its form fields", () => {
+      const fields = { type: "object", properties: { note: { type: "string" } } };
+      const definition = {
+        ...makeDefinition({}),
+        trigger: { type: "portal", portal: { fields }, outputSchema: { x: "string" } },
+      } as unknown as DagWorkflowDefinition;
+      const { outputSchemas } = buildOutputSchemas(definition, noHandler);
+      const builtinProps = outputSchemas.builtin?.trigger?.properties as Record<string, unknown>;
+      expect(builtinProps.data).toEqual(fields);
+      expect(outputSchemas.trigger).toEqual(compileOutputSchema({ x: "string" }));
     });
   });
 

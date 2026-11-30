@@ -174,7 +174,7 @@ List all loaded workflow definitions. Each entry carries `enabled` and `draft`.
 
 ### GET /ext/workflows/:name
 
-Get a single workflow definition, with its resolved `outputSchemas` and `warnings`.
+Get a single workflow definition, with its resolved `outputSchemas` and `warnings`. `outputSchemas.builtin` holds the trigger's and each step's schema as their types provide it, ignoring hand-authored `outputSchema`s.
 
 ### GET /ext/workflows/meta/groups
 
