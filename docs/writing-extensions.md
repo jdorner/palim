@@ -153,7 +153,7 @@ Extensions can also live **outside** the core project tree, in `<DATA_DIR>/exten
 
 External extensions use the exact same `Extension` interface and `@ext/types` / `@ext/sdk` imports as built-in extensions. The system handles TypeScript resolution and dependency management automatically.
 
-External extensions run in the server process, outside the agent sandbox, so their directory must not be writable by the agent. Palim refuses to start when `DATA_DIR` resolves inside `AGENT_WORK_DIR`, which the sandbox mounts read-write.
+External extensions run in the server process, outside the agent sandbox, so their directory must not be writable by the agent. Palim refuses to start when `DATA_DIR` and `AGENT_WORK_DIR` (which the sandbox mounts read-write) overlap in either direction.
 
 ### How It Works
 
