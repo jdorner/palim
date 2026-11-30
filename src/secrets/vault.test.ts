@@ -223,9 +223,10 @@ describe("EncryptionService (property-based)", () => {
   });
 });
 
+import { appConfig } from "@src/db/schema";
 import { createTestDb } from "@src/test/db";
 import { and, eq } from "drizzle-orm";
-import { SecretVault } from "./vault";
+import { SecretVault, VAULT_CANARY_CONFIG_KEY, VaultKeyMismatchError } from "./vault";
 import { secretsVault } from "./vaultSchema";
 
 /**
@@ -357,5 +358,106 @@ describe("SecretVault.listKeys", () => {
 
     expect(vault.remove("ext-a", "A_KEY", "ext:ext-a")).toBe(true);
     expect(vault.listKeys("ext-a")).toEqual(["B_KEY"]);
+  });
+});
+
+describe("SecretVault master key check", () => {
+  const KEY = Buffer.alloc(32, 0x01);
+  const LEGACY = Buffer.alloc(32, 0x02);
+  const OTHER = Buffer.alloc(32, 0x03);
+
+  /** Store secrets encrypted with `key`, as an older Palim version would have. */
+  async function seed(db: ReturnType<typeof createTestDb>, key: Buffer, entries: Record<string, string>) {
+    const encryption = await EncryptionService.create(key);
+    const now = Date.now();
+    for (const [secretKey, value] of Object.entries(entries)) {
+      const { iv, encryptedValue } = await encryption.encrypt(value);
+      db.insert(secretsVault)
+        .values({
+          scope: "global",
+          secretKey,
+          iv,
+          encryptedValue,
+          aclConsumers: '["*"]',
+          createdAt: now,
+          updatedAt: now,
+        })
+        .run();
+    }
+  }
+
+  function canary(db: ReturnType<typeof createTestDb>) {
+    return db.select().from(appConfig).where(eq(appConfig.key, VAULT_CANARY_CONFIG_KEY)).get();
+  }
+
+  test("writes a canary on an empty vault and accepts the same key afterwards", async () => {
+    const db = createTestDb();
+    await SecretVault.create({ database: db, masterKey: KEY });
+
+    expect(canary(db)).toBeDefined();
+    await SecretVault.create({ database: db, masterKey: KEY });
+  });
+
+  test("throws VaultKeyMismatchError when the key does not decrypt the canary", async () => {
+    const db = createTestDb();
+    await SecretVault.create({ database: db, masterKey: KEY });
+
+    await expect(SecretVault.create({ database: db, masterKey: OTHER })).rejects.toThrow(VaultKeyMismatchError);
+    // A legacy key never unlocks a vault whose canary exists.
+    await expect(SecretVault.create({ database: db, masterKey: OTHER, legacyKeys: [KEY] })).rejects.toThrow(
+      VaultKeyMismatchError,
+    );
+  });
+
+  test("throws VaultKeyMismatchError for a corrupt canary", async () => {
+    const db = createTestDb();
+    db.insert(appConfig).values({ key: VAULT_CANARY_CONFIG_KEY, value: "not json", updatedAt: 0 }).run();
+
+    await expect(SecretVault.create({ database: db, masterKey: KEY })).rejects.toThrow(VaultKeyMismatchError);
+  });
+
+  test("adds a canary to existing rows the key already decrypts", async () => {
+    const db = createTestDb();
+    await seed(db, KEY, { A: "a" });
+
+    const vault = await SecretVault.create({ database: db, masterKey: KEY });
+
+    expect(canary(db)).toBeDefined();
+    expect((await vault.resolve("global", "A", "ext:x")).value).toBe("a");
+  });
+
+  test("re-encrypts rows only a legacy key decrypts, then needs no legacy key", async () => {
+    const db = createTestDb();
+    await seed(db, LEGACY, { A: "a", B: "b" });
+
+    await SecretVault.create({ database: db, masterKey: KEY, legacyKeys: [OTHER, LEGACY] });
+    const vault = await SecretVault.create({ database: db, masterKey: KEY });
+
+    expect((await vault.resolve("global", "A", "ext:x")).value).toBe("a");
+    expect((await vault.resolve("global", "B", "ext:x")).value).toBe("b");
+  });
+
+  test("throws VaultKeyMismatchError and changes nothing when no stored row decrypts", async () => {
+    const db = createTestDb();
+    await seed(db, OTHER, { A: "a" });
+    const before = db.select().from(secretsVault).all();
+
+    await expect(SecretVault.create({ database: db, masterKey: KEY, legacyKeys: [LEGACY] })).rejects.toThrow(
+      VaultKeyMismatchError,
+    );
+    expect(canary(db)).toBeUndefined();
+    expect(db.select().from(secretsVault).all()).toEqual(before);
+  });
+
+  test("keeps rows no key decrypts when others do", async () => {
+    const db = createTestDb();
+    await seed(db, LEGACY, { A: "a" });
+    await seed(db, OTHER, { BROKEN: "x" });
+    const broken = db.select().from(secretsVault).where(eq(secretsVault.secretKey, "BROKEN")).get();
+
+    const vault = await SecretVault.create({ database: db, masterKey: KEY, legacyKeys: [LEGACY] });
+
+    expect((await vault.resolve("global", "A", "ext:x")).value).toBe("a");
+    expect(db.select().from(secretsVault).where(eq(secretsVault.secretKey, "BROKEN")).get()).toEqual(broken);
   });
 });

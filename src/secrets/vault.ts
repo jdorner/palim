@@ -8,6 +8,7 @@
  */
 
 import type { SecretSchemaEntry } from "@shared/extensions";
+import { appConfig } from "@src/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
 import createLogger from "logging";
@@ -82,21 +83,59 @@ export class EncryptionService {
    * @returns The decrypted plaintext string, or null if decryption fails (e.g. auth tag mismatch)
    */
   async decrypt(iv: string, encryptedValue: string): Promise<string | null> {
+    const value = await this.tryDecrypt(iv, encryptedValue);
+    if (value === null) logger.error("Decryption failed for key");
+    return value;
+  }
+
+  /**
+   * Decrypt like {@link decrypt}, without logging a failure. Used to probe
+   * which key a row was encrypted with.
+   *
+   * @param iv - Base64-encoded 12-byte initialization vector
+   * @param encryptedValue - Base64-encoded ciphertext (includes auth tag)
+   * @returns The decrypted plaintext string, or null if decryption fails
+   */
+  async tryDecrypt(iv: string, encryptedValue: string): Promise<string | null> {
     try {
-      const ivBytes = Buffer.from(iv, "base64");
-      const ciphertext = Buffer.from(encryptedValue, "base64");
-
       const decrypted = await crypto.subtle.decrypt(
-        { name: "AES-GCM", iv: new Uint8Array(ivBytes) },
+        { name: "AES-GCM", iv: new Uint8Array(Buffer.from(iv, "base64")) },
         this.key,
-        new Uint8Array(ciphertext),
+        new Uint8Array(Buffer.from(encryptedValue, "base64")),
       );
-
       return new TextDecoder().decode(decrypted);
-    } catch (_) {
-      logger.error("Decryption failed for key");
+    } catch {
       return null;
     }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Master key check
+// ---------------------------------------------------------------------------
+
+/** `app_config` key holding the encrypted canary that proves the master key. */
+export const VAULT_CANARY_CONFIG_KEY = "secrets.vaultCanary";
+
+/** Plaintext of the canary. */
+const CANARY_PLAINTEXT = "palim-secret-vault-canary-v1";
+
+/**
+ * Thrown by {@link SecretVault.create} when the master key cannot decrypt the
+ * stored secrets, e.g. after `.env.keys` was rotated or `SECRETS_MASTER_KEY`
+ * changed. Boot aborts on it rather than run with unreadable secrets.
+ */
+export class VaultKeyMismatchError extends Error {
+  /**
+   * @param detail - What did not match
+   */
+  constructor(detail: string) {
+    super(
+      `Secret vault master key mismatch: ${detail}. ` +
+        "Restore the previous SECRETS_MASTER_KEY or .env.keys, or, to discard all stored secrets, " +
+        `delete the rows of secrets_vault and the app_config entry "${VAULT_CANARY_CONFIG_KEY}" (see docs/secrets.md).`,
+    );
+    this.name = "VaultKeyMismatchError";
   }
 }
 
@@ -112,6 +151,8 @@ export interface SecretVaultConfig {
   database: BunSQLiteDatabase<any>;
   /** 32-byte AES master key (decoded from env or derived from .env.keys). */
   masterKey: Buffer;
+  /** Earlier derivations of the master key; rows only they can decrypt are re-encrypted. */
+  legacyKeys?: Buffer[];
 }
 
 /**
@@ -154,17 +195,105 @@ export class SecretVault {
   /**
    * Create a new SecretVault instance.
    *
-   * Initializes the encryption service from the provided master key and sets up
-   * the audit logger backed by the same database.
+   * Initializes the encryption service from the provided master key, sets up
+   * the audit logger backed by the same database, and checks the key against
+   * the stored canary. Without a canary (first boot, or an upgrade from a
+   * version without one) the stored rows decide: rows only a legacy key can
+   * decrypt are re-encrypted with the master key, and the canary is written in
+   * the same transaction.
    *
-   * @param config - Vault configuration with database and master key
+   * @param config - Vault configuration with database, master key and legacy keys
    * @returns A configured SecretVault ready for operations
    * @throws Error if the master key is shorter than 32 bytes
+   * @throws VaultKeyMismatchError if the master key cannot decrypt the canary, or
+   *   no stored row at all when there is no canary yet
    */
   static async create(config: SecretVaultConfig): Promise<SecretVault> {
     const encryption = await EncryptionService.create(config.masterKey);
     const audit = new SecretAuditLogger(config.database);
-    return new SecretVault(encryption, audit, config.database);
+    const vault = new SecretVault(encryption, audit, config.database);
+    await vault.verifyMasterKey(config.legacyKeys ?? []);
+    return vault;
+  }
+
+  /**
+   * Check the master key against the canary, or establish the canary.
+   *
+   * @param legacyKeys - Earlier derivations of the master key
+   * @throws VaultKeyMismatchError if the key does not match the stored secrets
+   */
+  private async verifyMasterKey(legacyKeys: Buffer[]): Promise<void> {
+    const canaryRow = this.db
+      .select({ value: appConfig.value })
+      .from(appConfig)
+      .where(eq(appConfig.key, VAULT_CANARY_CONFIG_KEY))
+      .get();
+
+    if (canaryRow) {
+      let canary: { iv?: unknown; encryptedValue?: unknown } = {};
+      try {
+        canary = JSON.parse(canaryRow.value);
+      } catch {
+        // Treated as a mismatch below.
+      }
+      const plaintext =
+        typeof canary.iv === "string" && typeof canary.encryptedValue === "string"
+          ? await this.encryption.tryDecrypt(canary.iv, canary.encryptedValue)
+          : null;
+      if (plaintext !== CANARY_PLAINTEXT) throw new VaultKeyMismatchError("the stored canary does not decrypt");
+      return;
+    }
+
+    // No canary yet: find out which key the stored rows were encrypted with.
+    const rows = this.db
+      .select({
+        id: secretsVault.id,
+        scope: secretsVault.scope,
+        secretKey: secretsVault.secretKey,
+        iv: secretsVault.iv,
+        encryptedValue: secretsVault.encryptedValue,
+      })
+      .from(secretsVault)
+      .all();
+    const legacy = await Promise.all(legacyKeys.map((key) => EncryptionService.create(key)));
+
+    let readable = 0;
+    const reEncrypted: { id: number; iv: string; encryptedValue: string }[] = [];
+    const unreadable: string[] = [];
+    for (const row of rows) {
+      if ((await this.encryption.tryDecrypt(row.iv, row.encryptedValue)) !== null) {
+        readable++;
+        continue;
+      }
+      let plaintext: string | null = null;
+      for (const service of legacy) {
+        plaintext = await service.tryDecrypt(row.iv, row.encryptedValue);
+        if (plaintext !== null) break;
+      }
+      if (plaintext === null) {
+        unreadable.push(`${row.scope}/${row.secretKey}`);
+        continue;
+      }
+      reEncrypted.push({ id: row.id, ...(await this.encryption.encrypt(plaintext)) });
+    }
+
+    if (rows.length > 0 && readable === 0 && reEncrypted.length === 0) {
+      throw new VaultKeyMismatchError(`none of the ${rows.length} stored secrets decrypts`);
+    }
+    // Rows no key decrypts were already unreadable before; they stay as they are.
+    for (const name of unreadable) logger.warn(`Secret ${name} does not decrypt with the master key; re-enter it`);
+
+    const canary = JSON.stringify(await this.encryption.encrypt(CANARY_PLAINTEXT));
+    const now = Date.now();
+    this.db.transaction((tx) => {
+      for (const { id, iv, encryptedValue } of reEncrypted) {
+        tx.update(secretsVault).set({ iv, encryptedValue, updatedAt: now }).where(eq(secretsVault.id, id)).run();
+      }
+      tx.insert(appConfig).values({ key: VAULT_CANARY_CONFIG_KEY, value: canary, updatedAt: now }).run();
+    });
+    if (reEncrypted.length > 0) {
+      logger.info(`Re-encrypted ${reEncrypted.length} secret(s) from a legacy master key derivation`);
+    }
   }
 
   /**
