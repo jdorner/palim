@@ -588,10 +588,11 @@ export class ExtensionRegistry {
    * so the result is safe to hand to extensions without leaking `execute` or
    * allowing mutation of registry internals.
    *
-   * Note: this covers only extension-registered "action" step types. The
-   * engine's built-in control-flow/agent types (`agent`, `if`, `case`,
-   * `iterator`, `aggregator`, `waitFor`, `emit`) are not registered through the
-   * step-type registry and are therefore not included here.
+   * Note: this covers the step types registered through the step-type
+   * registry: the extension types, plus the built-in `emit`, whose executor
+   * the workflows core extension registers. The other built-in types
+   * (`BUILTIN_STEP_TYPES` in `shared/workflows.ts`) are executed by the
+   * engine and are not included here.
    *
    * @returns Serialized {@link StepTypeInfo} for all registered step types
    */

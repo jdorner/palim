@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  BUILTIN_STEP_TYPES,
+  BUILTIN_STEP_DESCRIPTORS,
   type BuilderConfig,
   type BuilderDraft,
   type EdgeDraft,
@@ -9,6 +9,7 @@ import {
   type StepTypeDescriptor,
   WorkflowBuilder,
 } from "./workflowBuilder";
+import { BUILTIN_STEP_TYPES } from "./workflows";
 
 // ---------------------------------------------------------------------------
 // Test helpers
@@ -22,10 +23,13 @@ function resetCounters() {
   slugCounter = 0;
 }
 
+/** The `fail` extension step type, terminal as its handler registers it. */
+const FAIL: StepTypeDescriptor = { type: "fail", branches: [], terminal: true };
+
 function testConfig(extra: StepTypeDescriptor[] = []): BuilderConfig {
   resetCounters();
   return {
-    stepTypes: [...BUILTIN_STEP_TYPES, ...extra],
+    stepTypes: [...BUILTIN_STEP_DESCRIPTORS, FAIL, ...extra],
     idFactory: () => `id-${++idCounter}`,
     slugFactory: () => `step-${++slugCounter}`,
   };
@@ -51,7 +55,7 @@ function stepId(step: StepDraft): string {
 
 describe("getDescriptor", () => {
   test("returns correct descriptor for known types", () => {
-    const ifDesc = getDescriptor("if", BUILTIN_STEP_TYPES);
+    const ifDesc = getDescriptor("if", BUILTIN_STEP_DESCRIPTORS);
     expect(ifDesc.type).toBe("if");
     expect(ifDesc.branches).toEqual(["then", "else"]);
     expect(ifDesc.defaultBranch).toBe("then");
@@ -59,21 +63,21 @@ describe("getDescriptor", () => {
   });
 
   test("returns iterator descriptor with paired info", () => {
-    const iterDesc = getDescriptor("iterator", BUILTIN_STEP_TYPES);
+    const iterDesc = getDescriptor("iterator", BUILTIN_STEP_DESCRIPTORS);
     expect(iterDesc.type).toBe("iterator");
     expect(iterDesc.branches).toEqual(["each"]);
     expect(iterDesc.defaultBranch).toBe("each");
     expect(iterDesc.paired).toEqual({ type: "aggregator", ref: "iterator", branch: "each" });
   });
 
-  test("returns terminal descriptor for fail", () => {
-    const failDesc = getDescriptor("fail", BUILTIN_STEP_TYPES);
+  test("returns the terminal descriptor an extension type registers", () => {
+    const failDesc = getDescriptor("fail", [...BUILTIN_STEP_DESCRIPTORS, FAIL]);
     expect(failDesc.terminal).toBe(true);
     expect(failDesc.branches).toEqual([]);
   });
 
   test("returns pass-through default for unknown types", () => {
-    const desc = getDescriptor("custom-notify", BUILTIN_STEP_TYPES);
+    const desc = getDescriptor("custom-notify", BUILTIN_STEP_DESCRIPTORS);
     expect(desc.type).toBe("custom-notify");
     expect(desc.branches).toEqual([]);
     expect(desc.defaultBranch).toBeUndefined();
@@ -82,14 +86,14 @@ describe("getDescriptor", () => {
   });
 
   test("agent is a pass-through type", () => {
-    const desc = getDescriptor("agent", BUILTIN_STEP_TYPES);
+    const desc = getDescriptor("agent", BUILTIN_STEP_DESCRIPTORS);
     expect(desc.branches).toEqual([]);
     expect(desc.defaultBranch).toBeUndefined();
     expect(desc.paired).toBeUndefined();
   });
 
   test("case has defaultBranch 'default' with empty branches", () => {
-    const desc = getDescriptor("case", BUILTIN_STEP_TYPES);
+    const desc = getDescriptor("case", BUILTIN_STEP_DESCRIPTORS);
     expect(desc.branches).toEqual([]);
     expect(desc.defaultBranch).toBe("default");
   });
@@ -651,5 +655,11 @@ describe("Immutability", () => {
     builder.disconnect(draft, "A", "B");
 
     expect(draft.edges).toHaveLength(1);
+  });
+});
+
+describe("BUILTIN_STEP_DESCRIPTORS", () => {
+  test("covers exactly the canonical built-in step types, in order", () => {
+    expect(BUILTIN_STEP_DESCRIPTORS.map((d) => d.type)).toEqual([...BUILTIN_STEP_TYPES]);
   });
 });

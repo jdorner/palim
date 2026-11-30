@@ -10,6 +10,8 @@
  * @module
  */
 
+import { BUILTIN_STEP_TYPES, type BuiltinStepType } from "./workflows";
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -92,23 +94,31 @@ export interface BuilderConfig {
 // Built-in step type descriptors
 // ---------------------------------------------------------------------------
 
-/** Built-in step type descriptors for all core workflow step types. */
-export const BUILTIN_STEP_TYPES: StepTypeDescriptor[] = [
-  { type: "agent", branches: [] },
-  { type: "if", branches: ["then", "else"], defaultBranch: "then" },
-  { type: "case", branches: [], defaultBranch: "default" },
-  {
-    type: "iterator",
+/** Branching semantics of each built-in step type; typed so it covers exactly {@link BUILTIN_STEP_TYPES}. */
+const BUILTIN_BRANCHING: Record<BuiltinStepType, Omit<StepTypeDescriptor, "type">> = {
+  agent: { branches: [] },
+  if: { branches: ["then", "else"], defaultBranch: "then" },
+  case: { branches: [], defaultBranch: "default" },
+  iterator: {
     branches: ["each"],
     defaultBranch: "each",
     paired: { type: "aggregator", ref: "iterator", branch: "each" },
   },
-  { type: "aggregator", branches: [] },
-  { type: "waitFor", branches: [] },
-  { type: "humanTask", branches: [] },
-  { type: "emit", branches: [] },
-  { type: "fail", branches: [], terminal: true },
-];
+  aggregator: { branches: [] },
+  waitFor: { branches: [] },
+  humanTask: { branches: [] },
+  emit: { branches: [] },
+};
+
+/**
+ * Descriptors of the built-in step types. Extension step types (e.g. the
+ * terminal `fail` and `noop`) contribute their own descriptors from their
+ * registered `terminal` flag.
+ */
+export const BUILTIN_STEP_DESCRIPTORS: StepTypeDescriptor[] = BUILTIN_STEP_TYPES.map((type) => ({
+  type,
+  ...BUILTIN_BRANCHING[type],
+}));
 
 /** Default pass-through descriptor used for unknown step types. */
 const PASSTHROUGH_DESCRIPTOR: Omit<StepTypeDescriptor, "type"> = {

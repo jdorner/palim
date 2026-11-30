@@ -51,7 +51,7 @@ import {
   validateWorkflowDraft,
   type WorkflowDraft,
 } from "$lib/workflowValidation";
-import { BUILTIN_STEP_TYPES, type StepTypeDescriptor, WorkflowBuilder } from "$shared/workflowBuilder";
+import { BUILTIN_STEP_DESCRIPTORS, type StepTypeDescriptor, WorkflowBuilder } from "$shared/workflowBuilder";
 import DetailPanelModeToggle from "../components/DetailPanelModeToggle.svelte";
 import RunWithPayloadDialog from "../components/RunWithPayloadDialog.svelte";
 import StepTypePickerPopover from "../components/StepTypePickerPopover.svelte";
@@ -115,7 +115,7 @@ let customTriggerTypes = $derived(extensionTriggerTypes($extensions));
 let workflowBuilder = $derived(
   new WorkflowBuilder({
     stepTypes: [
-      ...BUILTIN_STEP_TYPES,
+      ...BUILTIN_STEP_DESCRIPTORS,
       ...customStepTypes
         .filter((st): st is typeof st & { type: string } => !!st.type)
         .map(

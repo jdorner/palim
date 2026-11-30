@@ -6,6 +6,7 @@
 import type { TriggerTypeInfo } from "$shared/extensions";
 import type { StepDraft as BuilderStepDraft, EdgeDraft } from "$shared/workflowBuilder";
 import {
+  isBuiltinStepType,
   type OutputSchemaShorthand,
   type PortalTriggerConfig,
   SLUG_MAX_LENGTH,
@@ -521,7 +522,7 @@ function validateStepFields(
   }
 
   // Custom step type config validation
-  if (!["agent", "if", "case", "waitFor", "humanTask", "emit"].includes(step.type) && stepTypeSchemas) {
+  if (!isBuiltinStepType(step.type) && stepTypeSchemas) {
     const schemaInfo = stepTypeSchemas.find((s) => s.type === step.type);
     if (schemaInfo?.configSchema) {
       const configErrors = validateStepConfig(step.config ?? {}, schemaInfo.configSchema);

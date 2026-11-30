@@ -79,6 +79,37 @@ export function triggerRefMode(
 /** Pattern a trigger type name must match: lowercase letters, digits, and dashes, starting with a letter. */
 export const TRIGGER_TYPE_PATTERN = "^[a-z][a-z0-9-]{0,63}$";
 
+/**
+ * The step types the workflow engine defines itself, each with its own schema
+ * and flat fields on the step. Every other step type is registered by an
+ * extension and keeps its settings under `config`. This is the only list of
+ * them: the backend schema, `registerStepType`, the builder and the editor
+ * all derive from it.
+ */
+export const BUILTIN_STEP_TYPES = [
+  "agent",
+  "if",
+  "case",
+  "iterator",
+  "aggregator",
+  "waitFor",
+  "humanTask",
+  "emit",
+] as const;
+
+/** A built-in step type. */
+export type BuiltinStepType = (typeof BUILTIN_STEP_TYPES)[number];
+
+/**
+ * Checks whether a step type is one of {@link BUILTIN_STEP_TYPES}.
+ *
+ * @param type - Step type name
+ * @returns True for a built-in step type
+ */
+export function isBuiltinStepType(type: string): type is BuiltinStepType {
+  return (BUILTIN_STEP_TYPES as readonly string[]).includes(type);
+}
+
 /** Maximum length of a slug: a workflow name or a step key. */
 export const SLUG_MAX_LENGTH = 64;
 

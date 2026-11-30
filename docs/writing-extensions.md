@@ -1403,7 +1403,7 @@ Step type "excel" is not available. The extension providing this step type may b
 ### Constraints
 
 - Step type names must be globally unique (one extension per type)
-- Built-in types (`agent`) cannot be overridden
+- Built-in types (`agent`, `if`, `case`, `iterator`, `aggregator`, `waitFor`, `humanTask`, `emit`; `BUILTIN_STEP_TYPES` in `shared/workflows.ts`) cannot be registered or overridden
 - Step type names follow the same pattern as extension names: `^[a-z][a-z0-9-]*$`
 - Disabling the providing extension makes the step type unavailable at runtime (workflows fail explicitly)
 

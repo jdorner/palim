@@ -8,7 +8,7 @@
 
 import type { ExtensionContext, OutputSchemaContext, StepConfigIssue } from "@ext/types";
 import { resolvedSelfFields } from "@shared/extensions";
-import { type OutputSchema, type OutputSchemas, walkSchemaPath } from "@shared/workflows";
+import { isBuiltinStepType, type OutputSchema, type OutputSchemas, walkSchemaPath } from "@shared/workflows";
 import type { TSchema } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import { resolveHandlerOutputSchema } from "@src/extensions/engine/stepTypeSerialization";
@@ -25,7 +25,6 @@ import { getOutcomeCoverageWarnings } from "./outcomeCoverage";
 import { compileOutputSchema, resolveTriggerOutputSchemaJson } from "./outputSchemaCompiler";
 import { getPortalRunAs } from "./portalRunAs";
 import type { DagAggregatorStep, DagHumanTaskStep, DagWorkflowDefinition, OutputSchemaShorthand } from "./schemas";
-import { BUILTIN_STEP_TYPES } from "./schemas";
 import type { TemplateSecretResolver } from "./template";
 import { getTriggerRefWarnings, type TriggerRefLookup } from "./triggerRefs";
 
@@ -266,7 +265,7 @@ export function getDependencyWarnings(definition: DagWorkflowDefinition, ctx: Ex
     }
 
     // Check custom (extension-registered) step types are available
-    if (!BUILTIN_STEP_TYPES.has(stepDef.type)) {
+    if (!isBuiltinStepType(stepDef.type)) {
       const handler = ctx.stepTypes.get(stepDef.type);
       if (!handler) {
         warnings.push({

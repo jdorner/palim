@@ -7,8 +7,11 @@
 
 import { PORTAL_UPLOAD_MAX_MB } from "@shared/portal";
 import {
+  BUILTIN_STEP_TYPES,
+  type BuiltinStepType,
   EMIT_EVENT_PATTERN,
   EVENT_NAME_PATTERN,
+  isBuiltinStepType,
   type OutputSchemaShorthand,
   SLUG_MAX_LENGTH,
   SLUG_PATTERN,
@@ -337,7 +340,8 @@ const DagAggregatorStepSchema = Type.Object(
 );
 
 /** The schema of each built-in step type, keyed by its `type`. */
-const BUILTIN_STEP_SCHEMAS: Record<string, TSchema> = {
+/** The schema of each built-in step type; typed so it covers exactly {@link BUILTIN_STEP_TYPES}. */
+const BUILTIN_STEP_SCHEMAS: Record<BuiltinStepType, TSchema> = {
   agent: DagAgentStepSchema,
   if: DagIfStepSchema,
   case: DagCaseStepSchema,
@@ -348,9 +352,6 @@ const BUILTIN_STEP_SCHEMAS: Record<string, TSchema> = {
   aggregator: DagAggregatorStepSchema,
 };
 
-/** The built-in step types (handled by the engine, not by an extension). */
-export const BUILTIN_STEP_TYPES: ReadonlySet<string> = new Set(Object.keys(BUILTIN_STEP_SCHEMAS));
-
 /**
  * A generic step for custom (extension-registered) step types in DAG format.
  *
@@ -360,7 +361,7 @@ export const BUILTIN_STEP_TYPES: ReadonlySet<string> = new Set(Object.keys(BUILT
  */
 const DagGenericStepSchema = Type.Intersect([
   Type.Object({
-    type: Type.String({ minLength: 1, pattern: `^(?!(?:${[...BUILTIN_STEP_TYPES].join("|")})$)` }),
+    type: Type.String({ minLength: 1, pattern: `^(?!(?:${BUILTIN_STEP_TYPES.join("|")})$)` }),
   }),
   Type.Record(Type.String(), Type.Unknown()),
 ]);
@@ -557,7 +558,7 @@ export function workflowDefinitionErrors(value: unknown): DefinitionError[] {
     const step =
       slug !== undefined && steps && typeof steps === "object" ? (steps as Record<string, unknown>)[slug] : undefined;
     const type = (step as { type?: unknown } | undefined)?.type;
-    const schema = typeof type === "string" ? BUILTIN_STEP_SCHEMAS[type] : undefined;
+    const schema = typeof type === "string" && isBuiltinStepType(type) ? BUILTIN_STEP_SCHEMAS[type] : undefined;
     if (!schema) {
       errors.push({ path: e.path, message: errorMessageOf(e) });
       continue;

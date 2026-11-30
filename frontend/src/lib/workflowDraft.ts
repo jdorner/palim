@@ -3,8 +3,7 @@
  * steps into editable drafts, minting step ids/templates, translating graph
  * edges back into draft edges, and maintaining derived validation errors.
  */
-import { BUILTIN_STEP_TYPES } from "$shared/workflowBuilder";
-import type { OutputSchemaShorthand } from "$shared/workflows";
+import { isBuiltinStepType, type OutputSchemaShorthand } from "$shared/workflows";
 import { translateCore as t } from "./i18nCore";
 import { buildInitialValues } from "./schemaForm";
 import { type WorkflowDetail, type WorkflowWarning, warningMessage } from "./workflowDetail";
@@ -233,7 +232,7 @@ export function stepTemplate(type: string, customStepTypes: CustomStepTypeSchema
  */
 export function withConfigDefaults(steps: StepDraft[], customStepTypes: CustomStepTypeSchema[]): StepDraft[] {
   return steps.map((s) => {
-    if (s.config !== undefined || BUILTIN_STEP_TYPES.some((bt) => bt.type === s.type)) return s;
+    if (s.config !== undefined || isBuiltinStepType(s.type)) return s;
     const schemaInfo = customStepTypes.find((st) => st.type === s.type);
     if (schemaInfo?.configSchema) {
       return { ...s, config: buildInitialValues(schemaInfo.configSchema, undefined) };

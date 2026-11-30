@@ -10,7 +10,7 @@ import type { AgentTool } from "@mariozechner/pi-agent-core";
 import type { StepTypeInfo, TriggerTypeInfo } from "@shared/extensions";
 import type { ModelIntent } from "@shared/models";
 import type { WebSocketMessage } from "@shared/websocket";
-import { isBuiltinTriggerType, TRIGGER_TYPE_PATTERN } from "@shared/workflows";
+import { type BuiltinStepType, isBuiltinStepType, isBuiltinTriggerType, TRIGGER_TYPE_PATTERN } from "@shared/workflows";
 import type { IdentityApi } from "@src/auth/identityTypes";
 import { publicBaseUrl, serverOrigin } from "@src/config";
 import type { HitlService } from "@src/hitl";
@@ -56,6 +56,13 @@ import { createConfigResolver } from "./configResolver";
 import type { EventBus } from "./eventBus";
 
 const logger = createLogger("ExtensionContext");
+
+/**
+ * Built-in step types whose executor is registered through the step type
+ * registry, and the core extension that registers it. No other extension may
+ * register a built-in step type.
+ */
+const BUILTIN_STEP_HANDLER_OWNERS: Partial<Record<BuiltinStepType, string>> = { emit: "workflows" };
 
 // ---------------------------------------------------------------------------
 // Late-bound workflow dispatch function
@@ -395,8 +402,7 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
    * @throws If the type name conflicts with a built-in or already-registered type
    */
   function registerStepType(type: string, handler: StepTypeHandler): void {
-    const reserved = new Set(["agent", "webhook"]);
-    if (reserved.has(type)) {
+    if (isBuiltinStepType(type) && BUILTIN_STEP_HANDLER_OWNERS[type] !== extensionName) {
       const msg = `Extension "${extensionName}": step type "${type}" is a built-in type and cannot be overridden`;
       logger.error(msg);
       throw new Error(msg);
