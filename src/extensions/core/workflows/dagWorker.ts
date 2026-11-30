@@ -56,18 +56,19 @@ async function buildDagTemplateContext(data: DagStepJobData, deps: DagStepWorker
   const stepResults = run?.stepResults ?? {};
   const triggerPayload = run?.triggerPayload ?? data.triggerPayload;
 
-  // Build a secret resolver
+  // Build a secret resolver from the vault. Left undefined without a vault, in
+  // which case {{secret.KEY}} expressions are left literal with a warning by
+  // the engine, never sent out as an empty credential.
   const workflowName = data.workflowName;
-  const secretStore: TemplateSecretResolver = {
-    async resolve(name: string, consumer: string) {
-      if (deps.ctx.internal?.secrets) {
-        const value = await deps.ctx.internal.secrets.resolveAs(name, consumer);
-        return { value, granted: value !== null, reason: value === null ? "denied or not found" : undefined };
+  const secrets = deps.ctx.internal?.secrets;
+  const secretStore: TemplateSecretResolver | undefined = secrets
+    ? {
+        async resolve(name: string, consumer: string) {
+          const value = await secrets.resolveAs(name, consumer);
+          return { value, granted: value !== null, reason: value === null ? "denied or not found" : undefined };
+        },
       }
-      deps.log.warn(`Secret "${name}" cannot be resolved: vault is not configured`);
-      return { value: "", granted: true };
-    },
-  };
+    : undefined;
 
   // Build a variable resolver from the injected variable store (non-sensitive,
   // no ACL). Left undefined when the store is not available, in which case

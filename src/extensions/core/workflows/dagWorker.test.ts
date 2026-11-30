@@ -364,3 +364,47 @@ describe("createDagStepProcessor - agent outputSchema", () => {
     expect(prompts).toEqual(["Classify it."]);
   });
 });
+
+describe("createDagStepProcessor - secrets", () => {
+  /** Runs a custom step that resolves `template` and returns what it got. */
+  async function resolveInStep(template: string, ctx: DagStepWorkerDeps["ctx"]) {
+    seedRunWithProbeResult("run-secret", "x");
+    let result: { resolved: string; warnings: string[] } | undefined;
+    const handler: StepTypeHandler = {
+      schema: Type.Object({}),
+      label: "Fake",
+      async execute(_stepDef, stepCtx: StepExecutionContext) {
+        result = await stepCtx.resolveTemplate(template);
+        return null;
+      },
+    };
+    const deps: DagStepWorkerDeps = { ctx, emitEvent: () => {}, log: fakeLog, getStepHandler: () => handler };
+    await createDagStepProcessor(deps)(fakeJob({ slug: "probe-consumer", type: "fake" }, "run-secret"));
+    return result!;
+  }
+
+  test("without a vault a secret stays literal with a warning, never an empty credential", async () => {
+    const { resolved, warnings } = await resolveInStep("Bearer {{secret.TOKEN}}", fakeCtx());
+
+    expect(resolved).toBe("Bearer {{secret.TOKEN}}");
+    expect(warnings.join("\n")).toContain("secret.TOKEN");
+  });
+
+  test("with a vault a secret resolves for the workflow consumer", async () => {
+    const consumers: string[] = [];
+    const ctx = {
+      ...fakeCtx(),
+      internal: {
+        secrets: {
+          resolveAs: async (name: string, consumer: string) => {
+            consumers.push(consumer);
+            return name === "TOKEN" ? "s3cret" : null;
+          },
+        },
+      },
+    } as unknown as DagStepWorkerDeps["ctx"];
+
+    expect((await resolveInStep("Bearer {{secret.TOKEN}}", ctx)).resolved).toBe("Bearer s3cret");
+    expect(consumers).toEqual(["workflow:test-wf"]);
+  });
+});
