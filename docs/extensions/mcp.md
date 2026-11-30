@@ -51,7 +51,7 @@ Each MCP server entry consists of:
 
 After syncing, each server gets:
 
-- A `SKILL.md` describing available tools
+- A `SKILL.md` describing available tools. Tool names and descriptions come from the remote server and are untrusted: a tool whose name breaks the MCP naming rule (`[A-Za-z0-9._-]`, at most 128 characters) is not listed, each description is flattened to one line of at most 300 characters, and the skill tells the agent to treat the descriptions as data, not instructions.
 - Proxy scripts in the skill's `scripts/` directory that the agent calls via `exec`
 
 The agent reads a server's skill with `skill read <server-name>` to discover what tools are available.
