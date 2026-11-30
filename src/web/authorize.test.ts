@@ -19,10 +19,56 @@ const builtInUserAbility = buildAbility({
   permissions: BUILT_IN_ROLES[ROLE_USER]?.permissions as PermissionSet,
 });
 
+/** A principal with no permissions at all. */
+const noPermissionAbility = buildAbility({ userId: "u3", isAdmin: false, permissions: [] });
+
 describe("authorizeRequest", () => {
-  test("allows requests that match no rule", () => {
-    expect(authorizeRequest("POST", "/api/chat", userAbility).allowed).toBe(true);
-    expect(authorizeRequest("GET", "/api/sessions/abc/messages", userAbility).allowed).toBe(true);
+  test("allows reads that match no rule", () => {
+    expect(authorizeRequest("GET", "/api/sessions/abc/messages", noPermissionAbility)).toEqual({
+      allowed: true,
+      source: "read",
+    });
+  });
+
+  test("allows self-service writes to any principal; the handlers check ownership", () => {
+    for (const [method, path] of [
+      ["POST", "/api/auth/logout"],
+      ["PUT", "/api/auth/me/locale"],
+      ["POST", "/api/chat"],
+      ["PATCH", "/api/sessions/s1"],
+      ["DELETE", "/api/sessions/s1"],
+      ["DELETE", "/api/sessions/s1/messages"],
+      ["POST", "/api/push"],
+    ] as const) {
+      expect(authorizeRequest(method, path, noPermissionAbility)).toEqual({ allowed: true, source: "selfService" });
+    }
+  });
+
+  test("unclassified /api writes are admin-only", () => {
+    for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+      expect(authorizeRequest(method, "/api/something-new", builtInUserAbility).allowed).toBe(false);
+      expect(authorizeRequest(method, "/api/something-new", adminAbility).allowed).toBe(true);
+    }
+    // A method a self-service entry doesn't list is unclassified too.
+    expect(authorizeRequest("DELETE", "/api/chat", builtInUserAbility).allowed).toBe(false);
+    expect(authorizeRequest("POST", "/api/something-new", builtInUserAbility)).toEqual({
+      allowed: false,
+      requiredAction: "manage",
+      requiredSubject: "all",
+      source: "fallback",
+    });
+  });
+
+  test("ignores trailing slashes, which the router ignores too", () => {
+    expect(authorizeRequest("POST", "/api/jobs/j1/cancel/", userAbility).allowed).toBe(false);
+    expect(authorizeRequest("POST", "/api/jobs/j1/retry//", userAbility).allowed).toBe(false);
+    expect(authorizeRequest("DELETE", "/api/jobs/j1/", userAbility).allowed).toBe(false);
+    expect(authorizeRequest("POST", "/api/queues/clean/", userAbility).allowed).toBe(false);
+    expect(authorizeRequest("POST", "/api/queues/clean/", userAbility).requiredSubject).toBe("Job");
+    expect(authorizeRequest("GET", "/api/users/", userAbility).allowed).toBe(false);
+    expect(authorizeRequest("POST", "/ext/workflows/run/wf/", userAbility).allowed).toBe(false);
+    expect(authorizeRequest("POST", "/api/chat/", noPermissionAbility).allowed).toBe(true);
+    expect(authorizeRequest("GET", "/", noPermissionAbility).allowed).toBe(true);
   });
 
   test("admin is allowed everywhere in the table", () => {
@@ -60,6 +106,9 @@ describe("authorizeRequest", () => {
 
   test("denies model changes to a read-only user", () => {
     expect(authorizeRequest("PUT", "/api/models/selected", userAbility).allowed).toBe(false);
+    expect(authorizeRequest("PUT", "/api/models/intents/vision", userAbility).allowed).toBe(false);
+    expect(authorizeRequest("DELETE", "/api/models/intents/vision", userAbility).allowed).toBe(false);
+    expect(authorizeRequest("DELETE", "/api/models/intents/vision", userAbility).requiredSubject).toBe("Model");
   });
 
   test("job control requires jobs:write", () => {
