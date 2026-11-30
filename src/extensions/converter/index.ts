@@ -86,6 +86,8 @@ interface ConvertJobData {
   inputs: ConvertInput[];
   /** Optional custom system prompt overriding the default OCR instructions. */
   prompt?: string;
+  /** Correlates the job with the request waiting for it (see `enqueueAndWait`); absent on older jobs. */
+  requestId?: string;
 }
 
 /** Result returned by the conversion queue processor. */
@@ -94,11 +96,13 @@ interface ConvertJobResult {
   markdown: string;
 }
 
-/** Pending HTTP request waiting for a conversion job to complete. */
+/** A request waiting for its conversion job, keyed by the job's `requestId`. */
 interface PendingRequest {
   resolve: (result: ConvertJobResult) => void;
   reject: (error: Error) => void;
   timer: ReturnType<typeof setTimeout>;
+  /** The job's ID, once `queue.add` has returned it. */
+  jobId?: string;
 }
 
 /**
@@ -184,7 +188,7 @@ function cleanupTempFiles(tempFiles: string[]): void {
 
 const manifest = {
   name: "converter",
-  version: "1.3.1",
+  version: "1.3.2",
   description: "Converts files (PDFs, images) to markdown via vision LLM",
   settingsSchema: Type.Object({
     resizeImagePx: Type.Number({
@@ -211,22 +215,57 @@ export function createExtension(): Extension {
   let logger: Logger;
   const mutableState: {
     queue: ManagedQueuePort<ConvertJobData> | null;
+    /** Waiting requests by `requestId`. */
     pending: Map<string, PendingRequest>;
+    /** `requestId` by job ID, for events whose job could not be loaded. */
+    requestIds: Map<string, string>;
   } = {
     queue: null,
     pending: new Map(),
+    requestIds: new Map(),
   };
 
   /**
-   * Enqueues a conversion job and waits for its result. A timeout or an abort
-   * of `signal` cancels the job, so its LLM request stops as well.
+   * Cancels a job nobody waits for any more, so its work (an LLM request) stops.
+   *
+   * @param queue - The conversion queue
+   * @param jobId - The abandoned job
+   * @param reason - Why it was abandoned; becomes the job's error
+   */
+  function cancelAbandoned(queue: ManagedQueuePort<ConvertJobData>, jobId: string, reason: string): void {
+    queue.cancelJob(jobId, reason).catch((err: unknown) => {
+      logger.warn(`Could not cancel conversion job ${jobId}:`, err);
+    });
+  }
+
+  /**
+   * Removes a request from the waiting maps.
+   *
+   * @param requestId - The request to forget
+   * @returns The request, or undefined when it was already settled
+   */
+  function takePending(requestId: string): PendingRequest | undefined {
+    const pending = mutableState.pending.get(requestId);
+    if (!pending) return undefined;
+    mutableState.pending.delete(requestId);
+    if (pending.jobId) mutableState.requestIds.delete(pending.jobId);
+    clearTimeout(pending.timer);
+    return pending;
+  }
+
+  /**
+   * Enqueues a conversion job and waits for its result. The waiter is
+   * registered under a fresh `requestId` (carried in the job data) before the
+   * job is queued, so even a job that ends before `queue.add` returns finds
+   * it. A timeout or an abort of `signal` cancels the job, so its LLM request
+   * stops as well.
    *
    * @param inputs - Resolved inputs (temp files), converted as one document
    * @param prompt - Optional prompt replacing the default OCR instructions
    * @param timeoutMs - How long to wait for the job
    * @param signal - Cancels the conversion when aborted
    * @returns The job result
-   * @throws When the job fails, times out, the extension shuts down, or `signal` aborts (its reason)
+   * @throws When the job cannot be queued, fails, times out, the extension shuts down, or `signal` aborts (its reason)
    */
   async function enqueueAndWait(
     inputs: ConvertInput[],
@@ -240,40 +279,61 @@ export function createExtension(): Extension {
       inputs.length === 1
         ? inputs[0]!.displayName
         : `${inputs.length} inputs (${inputs.map((input) => input.displayName).join(", ")})`;
-    const jobData: ConvertJobData = { inputs };
+    const requestId = crypto.randomUUID();
+    const jobData: ConvertJobData = { inputs, requestId };
     if (prompt) jobData.prompt = prompt;
-    const jobId = await queue.add(`Convert: ${label}`, jobData);
 
-    return new Promise<ConvertJobResult>((resolve, reject) => {
-      /** Stops waiting and cancels the job, so its work stops too. */
+    /** Set when the request stops waiting (timeout, abort) rather than getting the job's outcome. */
+    let abandoned = false;
+    const result = new Promise<ConvertJobResult>((resolve, reject) => {
+      /** Stops waiting and cancels the job (now, or once its ID is known). */
       const abandon = (error: Error): void => {
-        if (!mutableState.pending.delete(jobId)) return;
-        clearTimeout(timer);
+        const pending = takePending(requestId);
+        if (!pending) return;
+        abandoned = true;
         signal?.removeEventListener("abort", onAbort);
         reject(error);
-        queue.cancelJob(jobId, error.message).catch((err: unknown) => {
-          logger.warn(`Could not cancel conversion job ${jobId}:`, err);
-        });
+        if (pending.jobId) cancelAbandoned(queue, pending.jobId, error.message);
       };
       const onAbort = (): void => {
         const reason: unknown = signal?.reason;
         abandon(reason instanceof Error ? reason : new Error(String(reason ?? "Cancelled")));
       };
-      const timer = setTimeout(() => abandon(new Error("Conversion timed out")), timeoutMs);
-      mutableState.pending.set(jobId, {
-        resolve: (result) => {
+      mutableState.pending.set(requestId, {
+        resolve: (value) => {
           signal?.removeEventListener("abort", onAbort);
-          resolve(result);
+          resolve(value);
         },
         reject: (error) => {
           signal?.removeEventListener("abort", onAbort);
           reject(error);
         },
-        timer,
+        timer: setTimeout(() => abandon(new Error("Conversion timed out")), timeoutMs),
       });
-      if (signal?.aborted) onAbort();
-      else signal?.addEventListener("abort", onAbort, { once: true });
+      signal?.addEventListener("abort", onAbort, { once: true });
     });
+
+    // The request may settle (fast job, timeout, abort) while `add` is still
+    // running; mark the rejection handled until the caller awaits `result`.
+    result.catch(() => {});
+
+    let jobId: string;
+    try {
+      jobId = await queue.add(`Convert: ${label}`, jobData);
+    } catch (err) {
+      takePending(requestId)?.reject(err instanceof Error ? err : new Error(String(err)));
+      return result;
+    }
+
+    const pending = mutableState.pending.get(requestId);
+    if (pending) {
+      pending.jobId = jobId;
+      mutableState.requestIds.set(jobId, requestId);
+    } else if (abandoned) {
+      // Abandoned (timeout, abort) while the job was being queued: cancel it now.
+      cancelAbandoned(queue, jobId, "Cancelled: the request was abandoned");
+    }
+    return result;
   }
 
   /** Bound in `initialize` (needs the extension config for the timeout). */
@@ -372,30 +432,23 @@ export function createExtension(): Extension {
       );
 
       // --- Wire completed/failed events to resolve pending HTTP requests ---
+      /** The waiting request of a job event: by the job's `requestId`, else by its ID. */
+      const pendingFor = (event: { jobId: string; job: { data: ConvertJobData } | null }) => {
+        const requestId = event.job?.data.requestId ?? mutableState.requestIds.get(event.jobId);
+        return requestId ? takePending(requestId) : undefined;
+      };
+
       mutableState.queue.onEvent("completed", (event) => {
-        const { jobId } = event;
         // The completed event from bunqueue carries `returnvalue` at runtime
         const returnvalue = (event as { returnvalue?: ConvertJobResult }).returnvalue;
-        const pending = mutableState.pending.get(jobId);
-        if (pending) {
-          clearTimeout(pending.timer);
-          mutableState.pending.delete(jobId);
-          if (returnvalue) {
-            pending.resolve(returnvalue);
-          } else {
-            pending.reject(new Error("Conversion completed but no result returned"));
-          }
-        }
+        const pending = pendingFor(event);
+        if (!pending) return;
+        if (returnvalue) pending.resolve(returnvalue);
+        else pending.reject(new Error("Conversion completed but no result returned"));
       });
 
       mutableState.queue.onEvent("failed", (event) => {
-        const { jobId, failedReason } = event;
-        const pending = mutableState.pending.get(jobId);
-        if (pending) {
-          clearTimeout(pending.timer);
-          mutableState.pending.delete(jobId);
-          pending.reject(new Error(failedReason || "Conversion failed"));
-        }
+        pendingFor(event)?.reject(new Error(event.failedReason || "Conversion failed"));
       });
 
       // --- `convert` workflow step: a work-dir file to markdown, no agent step needed ---
@@ -484,6 +537,7 @@ export function createExtension(): Extension {
         pending.reject(new Error("Extension shutting down"));
       }
       mutableState.pending.clear();
+      mutableState.requestIds.clear();
 
       if (mutableState.queue) {
         await mutableState.queue.close();
