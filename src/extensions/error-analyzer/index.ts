@@ -156,7 +156,7 @@ function buildAnalysisPrompt(data: AnalysisJobData, reportPath: string): string 
 
 const manifest = {
   name: "error-analyzer",
-  version: "1.1.0",
+  version: "1.1.1",
   description: "Automatic failure analysis and error reporting for jobs and workflows",
   dependencies: ["workflows"],
   settingsSchema: Type.Object({
@@ -396,12 +396,12 @@ export function createExtension(): Extension {
       // --- React to settings changes ---
       ctx.events.on("settings:changed", (event) => {
         if (!("extensionName" in event) || event.extensionName !== "error-analyzer") return;
-        const values = (event as { values?: Record<string, unknown> }).values;
-        const raw = values?.monitoredQueues;
-        if (!Array.isArray(raw)) return;
+        // Read through ctx.config, not `event.values`, so an EXT_ERROR_ANALYZER_MONITORED_QUEUES override still wins.
+        const sources = ctx.config.get<string[]>("MONITORED_QUEUES", DEFAULT_MONITORED_SOURCES);
+        if (!Array.isArray(sources)) return;
 
-        syncSubscriptions(raw as string[]);
-        logger.info(`Monitored sources updated: [${(raw as string[]).join(", ")}]`);
+        syncSubscriptions(sources);
+        logger.info(`Monitored sources updated: [${sources.join(", ")}]`);
       });
 
       // --- Workflow step failure subscription ---
