@@ -145,20 +145,36 @@ export function isPathInside(child: string, parent: string): boolean {
 }
 
 /**
- * Asserts that a server-owned directory is not reachable from the agent
- * sandbox. The sandbox mounts all of `WORK_DIR` read-write, so a directory
- * inside it could be written by the agent: databases, compiled UI bundles
- * served from the app origin, and hot-loaded extensions that run in the
- * server process.
+ * Asserts that no server-owned directory is reachable from the agent sandbox,
+ * which mounts all of `workDir` read-write. Both directions are checked:
  *
- * @param name - Env var name (for the error message)
- * @param dir - Resolved directory
- * @throws When `dir` resolves inside `WORK_DIR`
+ * - the data directory (databases, compiled UI bundles served from the app
+ *   origin, hot-loaded extensions that run in the server process) must not be
+ *   inside the work directory, and the work directory must not be inside it;
+ * - the project directory (source code, `.env`, `.env.keys`) must not be
+ *   inside the work directory. The work directory may lie inside the project,
+ *   as the default `<project>/.work/` does.
+ *
+ * @param dirs - Resolved directories: `workDir` (AGENT_WORK_DIR), `dataDir`
+ *   (DATA_DIR, explicit or default) and `projectDir`
+ * @throws When the agent sandbox would reach the data or project directory
  */
-function assertOutsideWorkDir(name: string, dir: string): void {
-  if (isPathInside(dir, WORK_DIR)) {
+export function assertDirectoryLayout(dirs: { workDir: string; dataDir: string; projectDir: string }): void {
+  const { workDir, dataDir, projectDir } = dirs;
+  const sandbox = "the agent sandbox mounts AGENT_WORK_DIR read-write";
+  if (isPathInside(projectDir, workDir)) {
     throw new Error(
-      `${name} (${dir}) must not be inside AGENT_WORK_DIR (${WORK_DIR}): the agent sandbox mounts AGENT_WORK_DIR read-write. Move it outside and update ${name}.`,
+      `AGENT_WORK_DIR (${workDir}) must not contain the project directory (${projectDir}): ${sandbox}, which would expose the source code, .env and .env.keys. Point AGENT_WORK_DIR to a directory outside the project or below it.`,
+    );
+  }
+  if (isPathInside(dataDir, workDir)) {
+    throw new Error(
+      `DATA_DIR (${dataDir}) must not be inside AGENT_WORK_DIR (${workDir}): ${sandbox}. Move it outside and update DATA_DIR.`,
+    );
+  }
+  if (isPathInside(workDir, dataDir)) {
+    throw new Error(
+      `AGENT_WORK_DIR (${workDir}) must not be inside DATA_DIR (${dataDir}): ${sandbox}, which would let the agent write databases and extensions. Move it outside and update AGENT_WORK_DIR.`,
     );
   }
 }
@@ -168,25 +184,28 @@ function assertOutsideWorkDir(name: string, dir: string): void {
  * compiled extension UI bundles, and external extensions.
  *
  * If `DATA_DIR` is explicitly set in the environment, resolves it as a directory.
- * Otherwise defaults to `<PROJECT_DIR>/.palim/`. It must lie outside
- * `AGENT_WORK_DIR`, since the agent sandbox can write everything in there.
+ * Otherwise defaults to `<PROJECT_DIR>/.palim/`. Explicit or default, the
+ * layout must keep it and the project out of the agent sandbox
+ * (see {@link assertDirectoryLayout}).
  *
- * @throws When `DATA_DIR` resolves inside `AGENT_WORK_DIR`, or when it is unset
+ * @throws When the directory layout is unsafe, or when `DATA_DIR` is unset
  *   while a data directory from the former default `<AGENT_WORK_DIR>/.palim/` exists
  */
 export const DATA_DIR: string = (() => {
+  let dir: string;
   if (process.env.DATA_DIR) {
-    const dir = resolveConfigPath(process.env.DATA_DIR, PROJECT_DIR, "DATA_DIR");
-    assertOutsideWorkDir("DATA_DIR", dir);
-    return dir;
+    dir = resolveConfigPath(process.env.DATA_DIR, PROJECT_DIR, "DATA_DIR");
+  } else {
+    const legacy = join(WORK_DIR, ".palim");
+    if (existsSync(legacy)) {
+      throw new Error(
+        `Found a data directory inside AGENT_WORK_DIR (${legacy}), which the agent sandbox can write. Move it outside AGENT_WORK_DIR and set DATA_DIR to the new location.`,
+      );
+    }
+    dir = join(PROJECT_DIR, ".palim");
   }
-  const legacy = join(WORK_DIR, ".palim");
-  if (existsSync(legacy)) {
-    throw new Error(
-      `Found a data directory inside AGENT_WORK_DIR (${legacy}), which the agent sandbox can write. Move it outside AGENT_WORK_DIR and set DATA_DIR to the new location.`,
-    );
-  }
-  return join(PROJECT_DIR, ".palim");
+  assertDirectoryLayout({ workDir: WORK_DIR, dataDir: dir, projectDir: PROJECT_DIR });
+  return dir;
 })();
 
 /** Directory for dynamically generated/external extensions (e.g. MCP skills). */

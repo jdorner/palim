@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isPathInside, resolveConfigPath } from "@src/config";
+import { assertDirectoryLayout, isPathInside, resolveConfigPath } from "@src/config";
 
 const root = mkdtempSync(join(tmpdir(), "palim-config-test-"));
 
@@ -55,5 +55,50 @@ describe("resolveConfigPath", () => {
 
   test("throws when ~ is used without a home directory", () => {
     expect(() => resolveConfigPath("~/x", "/project", "DATA_DIR", "")).toThrow("DATA_DIR uses ~ but $HOME is not set");
+  });
+});
+
+describe("assertDirectoryLayout", () => {
+  const project = join(root, "layout", "project");
+
+  test("accepts the defaults and fully separate directories", () => {
+    // Defaults: <project>/.work and <project>/.palim
+    expect(() =>
+      assertDirectoryLayout({ workDir: join(project, ".work"), dataDir: join(project, ".palim"), projectDir: project }),
+    ).not.toThrow();
+    expect(() =>
+      assertDirectoryLayout({
+        workDir: join(root, "layout", "work"),
+        dataDir: join(root, "layout", "data"),
+        projectDir: project,
+      }),
+    ).not.toThrow();
+  });
+
+  test.each([
+    ["DATA_DIR inside AGENT_WORK_DIR", join(root, "layout", "work"), join(root, "layout", "work", "data"), "DATA_DIR"],
+    ["AGENT_WORK_DIR equal to DATA_DIR", join(root, "layout", "same"), join(root, "layout", "same"), "DATA_DIR"],
+    [
+      "AGENT_WORK_DIR inside DATA_DIR/extensions",
+      join(root, "layout", "data", "extensions", "work"),
+      join(root, "layout", "data"),
+      "AGENT_WORK_DIR",
+    ],
+    ["AGENT_WORK_DIR equal to the project", project, join(root, "layout", "data"), "project directory"],
+    [
+      "AGENT_WORK_DIR containing the project",
+      join(root, "layout"),
+      join(root, "elsewhere", "data"),
+      "project directory",
+    ],
+    // The default DATA_DIR lies in the project, so this is also how it gets checked.
+    [
+      "AGENT_WORK_DIR containing the default DATA_DIR",
+      join(root, "layout"),
+      join(project, ".palim"),
+      "project directory",
+    ],
+  ])("rejects %s", (_, workDir, dataDir, mentions) => {
+    expect(() => assertDirectoryLayout({ workDir, dataDir, projectDir: project })).toThrow(mentions);
   });
 });

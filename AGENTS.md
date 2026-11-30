@@ -15,7 +15,7 @@ The agent works in a just-bash sandbox: `AGENT_WORK_DIR` is mounted read/write a
 - **Linter/Formatter:** Biome (`bun run check`)
 - **Frontend / portal:** Svelte 5 + Vite 8 + Tailwind CSS 4, built to `frontend/dist/` and `portal/dist/`, served by Elysia
 - **Database:** Drizzle ORM + Bun's native SQLite (WAL mode). Migrations in `drizzle/`.
-- **Config:** all env vars are read in `src/config.ts` (see `.env.example`). Extension config comes from `EXT_<NAME>_<KEY>`. `DATA_DIR` (default `.palim/`) must not be inside `AGENT_WORK_DIR`.
+- **Config:** all env vars are read in `src/config.ts` (see `.env.example`). Extension config comes from `EXT_<NAME>_<KEY>`. `DATA_DIR` (default `.palim/`) and `AGENT_WORK_DIR` must not overlap, and `AGENT_WORK_DIR` must not contain the project (`assertDirectoryLayout`).
 
 ## Layout
 

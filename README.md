@@ -95,27 +95,27 @@ The `humanTask` workflow step and `/portal/` are experimental and disabled by de
 
 ### Environment Variables
 
-| Variable                 | Purpose                                                                                                | Default                     |
-| ------------------------ | ------------------------------------------------------------------------------------------------------ | --------------------------- |
-| `OPENAI_API_KEY`         | LLM provider API key                                                                                   | -                           |
-| `OPENAI_API_BASE_URL`    | LLM endpoint base URL                                                                                  | `http://localhost:11434/v1` |
-| `OPENAI_DEFAULT_MODEL`   | LLM default model                                                                                      | -                           |
-| `AGENT_WORK_DIR`         | Agent working directory (mounted into the sandbox)                                                     | `.work/`                    |
-| `WEB_SCHEME`             | URL scheme (`http` or `https`)                                                                         | `http`                      |
-| `WEB_HOST`               | Web server bind address                                                                                | `localhost`                 |
-| `WEB_PORT`               | Web server port                                                                                        | `3000`                      |
-| `WEB_PUBLIC_URL`         | Public operator UI origin used by `{{run.baseUrl}}` and `{{run.url}}`                                  | - (server origin)           |
-| `TRUSTED_PROXIES`        | Comma-separated IPs/CIDRs of reverse proxies whose `X-Forwarded-For` header is trusted                 | - (header ignored)          |
-| `WORKFLOW_ENV_ALLOWLIST` | Comma-separated additions to the safe workflow `env` namespace                                         | -                           |
-| `WORKFLOW_TIMEZONE`      | Default time zone of the workflow template date functions (IANA name, e.g. `Europe/Berlin`)            | - (server time zone)        |
-| `AUTH_ADMIN_USER`        | Username of the admin account seeded on first boot                                                     | `admin`                     |
-| `AUTH_ADMIN_PASSWORD`    | Password for the seeded admin (empty = generate a one-time password and log it once)                   | -                           |
-| `AUTH_SESSION_TTL_MS`    | Login token lifetime in ms                                                                             | `604800000` (7 days)        |
-| `HITL_ENABLED`           | Enable the experimental human-task/portal feature                                                      | `false`                     |
-| `PORTAL_PUBLIC_URL`      | Public URL of the [portal](docs/portal.md)                                                             | -                           |
-| `DATA_DIR`               | Directory for databases, generated content, and external extensions (must be outside `AGENT_WORK_DIR`) | `<project>/.palim/`         |
-| `SECRETS_MASTER_KEY`     | Derivation key for SecretVault encryption                                                              | -                           |
-| `DEBUG`                  | Debug log filter (e.g. `DEBUG=*` shows all logs)                                                       | -                           |
+| Variable                 | Purpose                                                                                                 | Default                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `OPENAI_API_KEY`         | LLM provider API key                                                                                    | -                           |
+| `OPENAI_API_BASE_URL`    | LLM endpoint base URL                                                                                   | `http://localhost:11434/v1` |
+| `OPENAI_DEFAULT_MODEL`   | LLM default model                                                                                       | -                           |
+| `AGENT_WORK_DIR`         | Agent working directory (mounted into the sandbox; must not contain the project or `DATA_DIR`)          | `.work/`                    |
+| `WEB_SCHEME`             | URL scheme (`http` or `https`)                                                                          | `http`                      |
+| `WEB_HOST`               | Web server bind address                                                                                 | `localhost`                 |
+| `WEB_PORT`               | Web server port                                                                                         | `3000`                      |
+| `WEB_PUBLIC_URL`         | Public operator UI origin used by `{{run.baseUrl}}` and `{{run.url}}`                                   | - (server origin)           |
+| `TRUSTED_PROXIES`        | Comma-separated IPs/CIDRs of reverse proxies whose `X-Forwarded-For` header is trusted                  | - (header ignored)          |
+| `WORKFLOW_ENV_ALLOWLIST` | Comma-separated additions to the safe workflow `env` namespace                                          | -                           |
+| `WORKFLOW_TIMEZONE`      | Default time zone of the workflow template date functions (IANA name, e.g. `Europe/Berlin`)             | - (server time zone)        |
+| `AUTH_ADMIN_USER`        | Username of the admin account seeded on first boot                                                      | `admin`                     |
+| `AUTH_ADMIN_PASSWORD`    | Password for the seeded admin (empty = generate a one-time password and log it once)                    | -                           |
+| `AUTH_SESSION_TTL_MS`    | Login token lifetime in ms                                                                              | `604800000` (7 days)        |
+| `HITL_ENABLED`           | Enable the experimental human-task/portal feature                                                       | `false`                     |
+| `PORTAL_PUBLIC_URL`      | Public URL of the [portal](docs/portal.md)                                                              | -                           |
+| `DATA_DIR`               | Directory for databases, generated content, and external extensions (must not overlap `AGENT_WORK_DIR`) | `<project>/.palim/`         |
+| `SECRETS_MASTER_KEY`     | Derivation key for SecretVault encryption                                                               | -                           |
+| `DEBUG`                  | Debug log filter (e.g. `DEBUG=*` shows all logs)                                                        | -                           |
 
 Extensions read their own settings from `EXT_<NAME>_<KEY>` variables; see [`.env.example`](.env.example) and the per-extension docs.
 
