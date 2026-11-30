@@ -8,7 +8,7 @@ import { cors } from "@elysia/cors";
 import { staticPlugin } from "@elysiajs/static";
 import { isPortalPath } from "@shared/auth";
 import { type AuthService, hashToken, type UserStore } from "@src/auth";
-import { EXT_UI_DIR, MAX_REQUEST_BODY_BYTES, PROJECT_DIR } from "@src/config";
+import { EXT_UI_DIR, IS_DEV, MAX_REQUEST_BODY_BYTES, PROJECT_DIR } from "@src/config";
 import type { ExtensionRegistry } from "@src/extensions";
 import type { HitlService } from "@src/hitl";
 import type { AgentJob, ChatJob } from "@src/jobs";
@@ -146,7 +146,7 @@ export async function createWebServer(deps: WebServerDeps) {
           return `ip:${clientAddress(request, server)}`;
         },
         max: (key) => {
-          if (process.env.NODE_ENV === "development") return Number.MAX_SAFE_INTEGER;
+          if (IS_DEV) return Number.MAX_SAFE_INTEGER;
           return key.startsWith("tok:") ? AUTHENTICATED_RATE_LIMIT : UNAUTHENTICATED_RATE_LIMIT;
         },
         skip: (request) => {

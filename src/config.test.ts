@@ -102,3 +102,40 @@ describe("assertDirectoryLayout", () => {
     expect(() => assertDirectoryLayout({ workDir, dataDir, projectDir: project })).toThrow(mentions);
   });
 });
+
+describe("IS_DEV", () => {
+  /** Loads src/config.ts in a fresh process (no .env auto-loading) and reports IS_DEV. */
+  async function isDevWith(nodeEnv: string | undefined): Promise<string> {
+    const dir = mkdtempSync(join(root, "is-dev-"));
+    const env: Record<string, string> = {
+      PATH: process.env.PATH ?? "",
+      HOME: dir,
+      AGENT_WORK_DIR: join(dir, "work"),
+      DATA_DIR: join(dir, "data"),
+    };
+    if (nodeEnv !== undefined) env.NODE_ENV = nodeEnv;
+    const configPath = join(import.meta.dir, "config.ts");
+    const proc = Bun.spawn(
+      ["bun", "-e", `const c = await import(${JSON.stringify(configPath)}); console.log(c.IS_DEV)`],
+      {
+        cwd: dir,
+        env,
+        stdout: "pipe",
+        stderr: "pipe",
+      },
+    );
+    const [out, err] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    await proc.exited;
+    if (!out.trim()) throw new Error(err);
+    return out.trim();
+  }
+
+  test.each([
+    ["unset", undefined, "false"],
+    ["production", "production", "false"],
+    ["test", "test", "false"],
+    ["development", "development", "true"],
+  ])("NODE_ENV %s: true only for exactly development", async (_, nodeEnv, expected) => {
+    expect(await isDevWith(nodeEnv)).toBe(expected);
+  });
+});

@@ -105,6 +105,15 @@ export const TRUSTED_PROXIES: string[] = (() => {
 })();
 
 /**
+ * Whether Palim runs in development mode: only when `NODE_ENV` is exactly
+ * `development`. An unset `NODE_ENV` (Bun does not set it, and `bun run start`
+ * does not either) counts as production, so development-only relaxations
+ * (public `authType: "none"` webhooks, no request rate limits) stay off unless
+ * asked for. The only place that decides it.
+ */
+export const IS_DEV = process.env.NODE_ENV === "development";
+
+/**
  * Largest HTTP request body the server accepts (Bun answers 413 above it;
  * its own default is 128 MB). Sized for the largest legitimate body, a portal
  * upload of up to `PORTAL_UPLOAD_MAX_MB` plus its form fields.

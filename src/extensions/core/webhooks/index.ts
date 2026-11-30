@@ -21,15 +21,12 @@ import { formatValidationErrors } from "@ext/sdk";
 import type { Extension, ExtensionContext, ExtensionManifest, Logger } from "@ext/types";
 import { Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
-import { MAX_REQUEST_BODY_BYTES } from "@src/config";
+import { IS_DEV, MAX_REQUEST_BODY_BYTES } from "@src/config";
 import { registerTriggerOwnerCounter } from "@src/web/triggerOwnership";
 import { verifyAuth } from "./auth";
 import { CreateWebhookPayload, UpdateWebhookPayload } from "./schemas";
 import { deleteWebhook, findWebhook, initStore, insertWebhook, loadAll, updateWebhookRecord } from "./store";
 import type { WebhookAuthType, WebhookRegistration } from "./types";
-
-/** Whether the application is running in development mode. */
-const IS_DEV = !process.env.NODE_ENV || process.env.NODE_ENV === "development";
 
 // ---------------------------------------------------------------------------
 // Factory
@@ -37,7 +34,7 @@ const IS_DEV = !process.env.NODE_ENV || process.env.NODE_ENV === "development";
 
 const manifest = {
   name: "webhooks",
-  version: "1.1.2",
+  version: "1.1.3",
   description: "Authenticated HTTP endpoints for receiving external service events",
   dependencies: [],
   core: true,
