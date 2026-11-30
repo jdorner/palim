@@ -1,6 +1,9 @@
 <script lang="ts">
+import ArrowCounterClockwiseIcon from "phosphor-svelte/lib/ArrowCounterClockwiseIcon";
 import MagicWandIcon from "phosphor-svelte/lib/MagicWandIcon";
+import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
+import XIcon from "phosphor-svelte/lib/XIcon";
 import { untrack } from "svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
@@ -42,6 +45,10 @@ let { value, readonly = false, workflowName, source, builtin, onChange }: Props 
 const builtinShorthand = $derived(jsonSchemaToShorthand(builtin));
 /** Fields of the hand-authored schema that contradict the built-in one. */
 const conflicts = $derived(value && builtinShorthand ? shorthandConflicts(value, builtinShorthand) : []);
+/** The schema shown: the hand-authored one, else the built-in one. */
+const shown = $derived(value ?? builtinShorthand);
+/** Number of top-level fields of the shown schema. */
+const fieldCount = $derived(shown ? Object.keys(shown).length : 0);
 
 let inferStatus = $state<{ kind: "info" | "error"; message: string } | null>(null);
 let inferring = $state(false);
@@ -77,8 +84,21 @@ async function infer() {
 }
 </script>
 
-{#snippet builtinView(idPrefix: string)}
-  <FieldListEditor id={idPrefix} mode="shape" value={builtinShorthand} readonly />
+{#snippet header(labelId: string | undefined, withHint: boolean)}
+  <div class="flex items-center justify-between gap-2">
+    <span class="inline-flex min-w-0 items-center gap-1.5">
+      <span id={labelId} class="text-xs font-medium text-muted-foreground">{t("outputSchema.label")}</span>
+      {#if withHint}
+        <InfoTip text={t("outputSchema.hint")} />
+      {/if}
+      {#if !value && builtinShorthand}
+        <Badge variant="secondary" class="text-[10px]">{t("outputSchema.builtinBadge")}</Badge>
+      {/if}
+    </span>
+    {#if fieldCount > 0}
+      <span class="shrink-0 text-xs text-muted-foreground">{t("fieldBuilder.fieldCount", { count: fieldCount })}</span>
+    {/if}
+  </div>
 {/snippet}
 
 {#snippet overrideNotes()}
@@ -94,63 +114,55 @@ async function infer() {
 {/snippet}
 
 {#if readonly}
-  {#if value}
-    <div class="flex flex-col gap-1">
-      <span class="text-xs font-medium text-muted-foreground">{t("outputSchema.label")}</span>
-      {@render overrideNotes()}
-      <FieldListEditor id="output-schema-view" mode="shape" {value} readonly />
-    </div>
-  {:else if builtinShorthand}
-    <div class="flex flex-col gap-1">
-      <span class="inline-flex items-center gap-1.5">
-        <span class="text-xs font-medium text-muted-foreground">{t("outputSchema.label")}</span>
-        <Badge variant="secondary" class="text-[10px]">{t("outputSchema.builtinBadge")}</Badge>
-      </span>
-      {@render builtinView("output-schema-builtin-view")}
+  {#if shown}
+    <div class="flex flex-col gap-1.5">
+      {@render header(undefined, false)}
+      {#if value}
+        {@render overrideNotes()}
+      {/if}
+      <FieldListEditor id="output-schema-view" mode="shape" value={shown} readonly />
     </div>
   {/if}
 {:else}
-  <div class="flex flex-col gap-1">
-    <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-      <span class="inline-flex items-center gap-1 whitespace-nowrap">
-        <span id="output-schema-editor-label" class="text-xs font-medium text-muted-foreground"
-          >{t("outputSchema.label")}</span
-        >
-        <InfoTip text={t("outputSchema.hint")} />
-        {#if !value && builtinShorthand}
-          <Badge variant="secondary" class="text-[10px]">{t("outputSchema.builtinBadge")}</Badge>
-        {/if}
-      </span>
-      <div class="flex items-center gap-1 whitespace-nowrap">
-        {#if value}
-          <Button variant="ghost" size="xs" class="text-xs" onclick={() => onChange?.(undefined)}
-            >{builtinShorthand ? t("outputSchema.resetToBuiltin") : t("outputSchema.clear")}</Button
-          >
-        {:else if builtinShorthand}
-          <Button
-            variant="ghost"
-            size="xs"
-            class="text-xs"
-            title={t("outputSchema.adoptTitle")}
-            onclick={() => onChange?.(structuredClone(builtinShorthand))}
-            >{t("outputSchema.adopt")}</Button
-          >
-        {/if}
+  <div class="flex flex-col gap-1.5">
+    {@render header("output-schema-editor-label", true)}
+    <div class="flex flex-wrap items-center gap-1">
+      {#if value}
+        <Button variant="outline" size="xs" class="text-xs gap-1" onclick={() => onChange?.(undefined)}>
+          {#if builtinShorthand}
+            <ArrowCounterClockwiseIcon size={12} aria-hidden="true" />
+            {t("outputSchema.resetToBuiltin")}
+          {:else}
+            <XIcon size={12} aria-hidden="true" />
+            {t("outputSchema.clear")}
+          {/if}
+        </Button>
+      {:else if builtinShorthand}
         <Button
           variant="outline"
           size="xs"
           class="text-xs gap-1"
-          disabled={!workflowName || inferring}
-          title={workflowName ? t("outputSchema.inferTitle") : t("outputSchema.inferDisabled")}
-          onclick={infer}
+          title={t("outputSchema.adoptTitle")}
+          onclick={() => onChange?.(structuredClone(builtinShorthand))}
         >
-          <MagicWandIcon size={12} aria-hidden="true" />
-          {inferring ? t("outputSchema.inferring") : t("outputSchema.infer")}
+          <PencilSimpleIcon size={12} aria-hidden="true" />
+          {t("outputSchema.adopt")}
         </Button>
-      </div>
+      {/if}
+      <Button
+        variant="outline"
+        size="xs"
+        class="text-xs gap-1"
+        disabled={!workflowName || inferring}
+        title={workflowName ? t("outputSchema.inferTitle") : t("outputSchema.inferDisabled")}
+        onclick={infer}
+      >
+        <MagicWandIcon size={12} aria-hidden="true" />
+        {inferring ? t("outputSchema.inferring") : t("outputSchema.infer")}
+      </Button>
     </div>
     {#if !value && builtinShorthand}
-      {@render builtinView("output-schema-builtin")}
+      <FieldListEditor id="output-schema-builtin" mode="shape" value={builtinShorthand} readonly />
     {:else}
       {#if value}
         {@render overrideNotes()}

@@ -302,6 +302,8 @@
       "emptyOption": "„{key}“: Eine Option hat keinen Wert",
       "noOptions": "„{key}“: Mindestens eine Option hinzufügen"
     },
+    "fieldCount_one": "{count} Feld",
+    "fieldCount_other": "{count} Felder",
     "invalidJson": "Ungültiges JSON: {error}",
     "jsonFallback": "Als JSON angezeigt, weil der Editor es nicht abbilden kann: {reason}",
     "key": "Name",
@@ -319,6 +321,13 @@
     "removeField": "Feld entfernen",
     "removeOption": "Option entfernen",
     "required": "Pflicht",
+    "shapeListTypes": {
+      "any": "Liste",
+      "boolean": "Liste von Ja/Nein",
+      "number": "Liste von Zahlen",
+      "object": "Liste von Objekten",
+      "string": "Liste von Texten"
+    },
     "shapeTypes": {
       "any": "Beliebig",
       "boolean": "Ja/Nein",

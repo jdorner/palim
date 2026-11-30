@@ -302,6 +302,8 @@
       "emptyOption": "\"{key}\": an option has no value",
       "noOptions": "\"{key}\": add at least one option"
     },
+    "fieldCount_one": "{count} field",
+    "fieldCount_other": "{count} fields",
     "invalidJson": "Invalid JSON: {error}",
     "jsonFallback": "Shown as JSON because the builder cannot edit it: {reason}",
     "key": "Name",
@@ -319,6 +321,13 @@
     "removeField": "Remove field",
     "removeOption": "Remove option",
     "required": "Required",
+    "shapeListTypes": {
+      "any": "List",
+      "boolean": "List of yes/no",
+      "number": "List of numbers",
+      "object": "List of objects",
+      "string": "List of texts"
+    },
     "shapeTypes": {
       "any": "Any",
       "boolean": "Yes/No",

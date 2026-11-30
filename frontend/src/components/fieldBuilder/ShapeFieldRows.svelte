@@ -89,7 +89,7 @@ function remove(index: number) {
         <ShapeFieldRows bind:rows={row.children} {onchange} />
         <button
           type="button"
-          class="self-start inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
+          class="self-start inline-flex h-5 items-center gap-1 rounded-md border border-dashed border-input px-2 text-[11px] text-muted-foreground hover:border-solid hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onclick={() => {
             row.children = [...row.children, emptyShapeRow()];
             onchange();
