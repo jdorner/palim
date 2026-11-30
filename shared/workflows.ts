@@ -79,6 +79,24 @@ export function triggerRefMode(
 /** Pattern a trigger type name must match: lowercase letters, digits, and dashes, starting with a letter. */
 export const TRIGGER_TYPE_PATTERN = "^[a-z][a-z0-9-]{0,63}$";
 
+/** Maximum length of a slug: a workflow name or a step key. */
+export const SLUG_MAX_LENGTH = 64;
+
+/**
+ * Unanchored, unbounded slug pattern (lowercase letters, digits, and dashes,
+ * starting with a letter), for embedding in larger patterns that find slugs.
+ */
+export const SLUG_SOURCE = "[a-z][a-z0-9-]*";
+
+/** Pattern a workflow name or step key must match, including {@link SLUG_MAX_LENGTH}. */
+export const SLUG_PATTERN = `^[a-z][a-z0-9-]{0,${SLUG_MAX_LENGTH - 1}}$`;
+
+/** Maximum length of a workflow's `description`. */
+export const WORKFLOW_DESCRIPTION_MAX_LENGTH = 256;
+
+/** Maximum length of a workflow's `group` name. */
+export const WORKFLOW_GROUP_MAX_LENGTH = 64;
+
 /**
  * Configuration of a `portal` trigger (`trigger.portal`): how the workflow is
  * offered in the portal and who may start it. Mirrors the backend schema

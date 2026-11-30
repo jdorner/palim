@@ -331,7 +331,7 @@ describe("humanTaskOutputSchema", () => {
   });
 
   test("defaults to approve and reject", () => {
-    const schema = humanTaskOutputSchema({ type: "humanTask", title: "t", assignees: {} }) as {
+    const schema = humanTaskOutputSchema({ type: "humanTask", title: "t", assignees: { roles: ["r"] } }) as {
       properties: Record<string, any>;
     };
     expect(schema.properties.outcome.enum).toEqual(["approve", "reject"]);

@@ -8,6 +8,7 @@ import type { OutputSchemas } from "$lib/templateScope";
 import { variablePicker } from "$lib/variablePicker.svelte";
 import type { StepDraft, WorkflowDraft } from "$lib/workflowValidation";
 import { edgesToSlugEdges } from "$lib/workflowValidation";
+import { SLUG_MAX_LENGTH } from "$shared/workflows";
 import OutputSchemaEditor from "./OutputSchemaEditor.svelte";
 import StepPanelHeader from "./StepPanelHeader.svelte";
 import StepAgentEditor from "./stepPanel/StepAgentEditor.svelte";
@@ -172,7 +173,7 @@ let hasSuccessors = $derived(
           type="text"
           class="w-full px-2 py-1.5 text-xs font-mono border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring"
           value={editDraftStep?.slug ?? selectedStep.slug}
-          maxlength={64}
+          maxlength={SLUG_MAX_LENGTH}
           oninput={(e) => onSlugInput(selectedStepIndex, (e.target as HTMLInputElement).value)}
           placeholder="step-slug"
         >

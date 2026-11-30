@@ -3,6 +3,7 @@
 import { slide } from "svelte/transition";
 import { t } from "$lib/i18n.svelte";
 import { MAX_GROUP_LENGTH } from "$lib/workflowValidation";
+import { WORKFLOW_DESCRIPTION_MAX_LENGTH } from "$shared/workflows";
 
 interface Props {
   description: string;
@@ -34,7 +35,7 @@ const inputClass =
       type="text"
       class={inputClass}
       value={description}
-      maxlength={256}
+      maxlength={WORKFLOW_DESCRIPTION_MAX_LENGTH}
       oninput={(e) => ondescription((e.target as HTMLInputElement).value)}
       placeholder={t("workflows.descriptionPlaceholder")}
     >
