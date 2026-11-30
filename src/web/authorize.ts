@@ -13,12 +13,16 @@
  * handlers guard by ownership). Rules exist to deny writes and management to
  * principals lacking the relevant permission.
  *
- * An `/api/*` write that matches no rule is allowed through (authentication is
- * still required by the auth check). Extension writes (`/ext/*`) fail closed
- * instead: extensions can register arbitrary handlers (some of which spawn host
- * processes), so an `/ext/*` write without an explicit rule requires
- * `manage Extension` (admin by default). New extension write routes meant for
- * non-admins must be added to the table.
+ * Writes fail closed. An `/api/*` write matching no rule is allowed only when it
+ * is on the {@link SELF_SERVICE_WRITES} list (a caller acting on their own
+ * account or sessions, with ownership checked by the handler); any other
+ * requires `manage all` (admin). Extensions can register arbitrary handlers
+ * (some of which spawn host processes), so an `/ext/*` write without an
+ * explicit rule requires `manage Extension` (admin by default). New write
+ * routes meant for non-admins must be added to the table.
+ *
+ * Paths are matched without trailing slashes: the router serves `/api/x/` with
+ * the handler of `/api/x`, so the rules must see the same path.
  *
  * @module
  */
@@ -47,9 +51,9 @@ const WRITE_METHODS: Method[] = ["POST", "PUT", "PATCH", "DELETE"];
 /**
  * The authorization rules, evaluated in order. The first matching rule decides
  * the required ability. Reads matching no rule are allowed; writes matching no
- * rule are allowed under `/api/*` (subject only to authentication and the
- * session handlers' ownership checks) and fall through to
- * {@link EXT_FALLBACK_RULE} under `/ext/*`.
+ * rule are allowed only when listed in {@link SELF_SERVICE_WRITES}, and
+ * otherwise fall through to {@link EXT_FALLBACK_RULE} under `/ext/*` and to
+ * {@link API_FALLBACK_RULE} everywhere else.
  */
 const RULES: readonly AuthorizationRule[] = [
   // User/role administration - admin only.
@@ -77,7 +81,7 @@ const RULES: readonly AuthorizationRule[] = [
   // Global variables.
   { methods: WRITE_METHODS, pattern: /^\/api\/variables(\/|$)/, action: "manage", subject: "Variable" },
   // Model selection.
-  { methods: ["PUT", "POST"], pattern: /^\/api\/models(\/|$)/, action: "update", subject: "Model" },
+  { methods: ["PUT", "POST", "DELETE"], pattern: /^\/api\/models(\/|$)/, action: "update", subject: "Model" },
   // Job control.
   { methods: ["POST"], pattern: /^\/api\/jobs\/[^/]+\/(cancel|retry)$/, action: "update", subject: "Job" },
   { methods: ["DELETE"], pattern: /^\/api\/jobs\/[^/]+$/, action: "delete", subject: "Job" },
@@ -180,10 +184,33 @@ const RULES: readonly AuthorizationRule[] = [
 ];
 
 /**
+ * Writes any authenticated principal may make without a rule, because they act
+ * only on the caller's own account or on sessions whose ownership the handler
+ * checks. `/api/auth/login` is public and never reaches this table.
+ */
+const SELF_SERVICE_WRITES: readonly Pick<AuthorizationRule, "methods" | "pattern">[] = [
+  // The caller's own token and settings.
+  { methods: ["POST"], pattern: /^\/api\/auth\/logout$/ },
+  { methods: ["PUT"], pattern: /^\/api\/auth\/me\/locale$/ },
+  // Chat sessions: the handlers allow only the owner (or admins).
+  { methods: ["POST"], pattern: /^\/api\/chat$/ },
+  { methods: ["PATCH", "DELETE"], pattern: /^\/api\/sessions\/[^/]+$/ },
+  { methods: ["DELETE"], pattern: /^\/api\/sessions\/[^/]+\/messages$/ },
+  // Out-of-band messages: the handler allows only the session's owner (or the system role).
+  { methods: ["POST"], pattern: /^\/api\/push$/ },
+];
+
+/**
  * Applied to any `/ext/*` write no rule in {@link RULES} matched, so an
  * extension route is admin-only until it is explicitly classified.
  */
 const EXT_FALLBACK_RULE: Pick<AuthorizationRule, "action" | "subject"> = { action: "manage", subject: "Extension" };
+
+/**
+ * Applied to any other write that neither {@link RULES} nor
+ * {@link SELF_SERVICE_WRITES} matched, so an unclassified route is admin-only.
+ */
+const API_FALLBACK_RULE: Pick<AuthorizationRule, "action" | "subject"> = { action: "manage", subject: "all" };
 
 /**
  * The result of an authorization decision.
@@ -195,6 +222,23 @@ export interface AuthorizationDecision {
   requiredAction?: AppAction;
   /** The matched rule's required subject, when a rule matched (for diagnostics). */
   requiredSubject?: AppSubject;
+  /**
+   * What decided the request: a table rule, a read without a rule, a
+   * self-service write, or a fallback rule for an unclassified write.
+   */
+  source: "rule" | "read" | "selfService" | "fallback";
+}
+
+/**
+ * Removes trailing slashes, which the router ignores, so that `/api/x/` is
+ * matched like `/api/x`. The root path stays `/`.
+ *
+ * @param pathname - The request pathname.
+ * @returns The pathname without trailing slashes.
+ */
+function stripTrailingSlashes(pathname: string): string {
+  const stripped = pathname.replace(/\/+$/, "");
+  return stripped === "" ? "/" : stripped;
 }
 
 /**
@@ -202,12 +246,14 @@ export interface AuthorizationDecision {
  * method+path, using the central rule table.
  *
  * @param method - The HTTP method (case-insensitive).
- * @param pathname - The request pathname.
+ * @param rawPathname - The request pathname; trailing slashes are ignored.
  * @param ability - The authenticated principal's CASL ability.
- * @returns An {@link AuthorizationDecision}. Reads and `/api/*` writes matching
- *   no rule are allowed; `/ext/*` writes matching no rule require {@link EXT_FALLBACK_RULE}.
+ * @returns An {@link AuthorizationDecision}. Reads matching no rule and
+ *   self-service writes are allowed; other writes matching no rule require
+ *   {@link EXT_FALLBACK_RULE} under `/ext/*` and {@link API_FALLBACK_RULE} elsewhere.
  */
-export function authorizeRequest(method: string, pathname: string, ability: AppAbility): AuthorizationDecision {
+export function authorizeRequest(method: string, rawPathname: string, ability: AppAbility): AuthorizationDecision {
+  const pathname = stripTrailingSlashes(rawPathname);
   // HEAD is served by GET handlers, so it is authorized like GET.
   const normalized = method.toUpperCase();
   const upper = (normalized === "HEAD" ? "GET" : normalized) as Method;
@@ -215,12 +261,18 @@ export function authorizeRequest(method: string, pathname: string, ability: AppA
     if (!rule.methods.includes(upper)) continue;
     if (!rule.pattern.test(pathname)) continue;
     const allowed = ability.can(rule.action, rule.subject);
-    return { allowed, requiredAction: rule.action, requiredSubject: rule.subject };
+    return { allowed, requiredAction: rule.action, requiredSubject: rule.subject, source: "rule" };
   }
-  if (upper === "GET") return { allowed: true };
-  if (pathname.startsWith("/ext/")) {
-    const { action, subject } = EXT_FALLBACK_RULE;
-    return { allowed: ability.can(action, subject), requiredAction: action, requiredSubject: subject };
+  // Only the mutating methods fail closed; GET (and OPTIONS) matching no rule is a read.
+  if (!WRITE_METHODS.includes(upper)) return { allowed: true, source: "read" };
+  if (SELF_SERVICE_WRITES.some((entry) => entry.methods.includes(upper) && entry.pattern.test(pathname))) {
+    return { allowed: true, source: "selfService" };
   }
-  return { allowed: true };
+  const { action, subject } = pathname.startsWith("/ext/") ? EXT_FALLBACK_RULE : API_FALLBACK_RULE;
+  return {
+    allowed: ability.can(action, subject),
+    requiredAction: action,
+    requiredSubject: subject,
+    source: "fallback",
+  };
 }

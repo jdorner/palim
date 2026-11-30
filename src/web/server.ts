@@ -13,18 +13,18 @@ import type { ExtensionRegistry } from "@src/extensions";
 import type { HitlService } from "@src/hitl";
 import type { AgentJob, ChatJob } from "@src/jobs";
 import type { PortalLauncherRegistry } from "@src/portal";
-import { createPushService } from "@src/push";
+import { createPushService, type PushMessageFn } from "@src/push";
 import type { ManagedQueuePort } from "@src/queue";
 import type { SecretVault } from "@src/secrets/vault";
 import { getSessionStore } from "@src/session";
-import { createSessionChangeNotifier } from "@src/session/sessionEvents";
+import { createSessionChangeNotifier, type NotifySessionChanged } from "@src/session/sessionEvents";
 import { mainLogger as log } from "@src/utils/logger";
 import type { VariableStore } from "@src/variables/store";
 import { type AnyElysia, type Context, Elysia } from "elysia";
 import { rateLimit } from "elysia-rate-limit";
 import { clientAddress, extractBearerToken, extractWsToken, resolveRequestPrincipal, setPrincipal } from "./auth";
 import { authorizeRequest } from "./authorize";
-import { createChatSessionGuard } from "./chatSessionGuard";
+import { type ChatSessionGuard, createChatSessionGuard } from "./chatSessionGuard";
 import { compression } from "./compression";
 import { ExtensionRouter } from "./extensionRouter";
 import { serveExtensionUiAsset } from "./extensionUiAssets";
@@ -81,6 +81,22 @@ interface WebServerDeps {
   portalLaunchers?: PortalLauncherRegistry;
 }
 
+/** Dependencies of the `/api` route modules: the server's own plus the parts it builds. */
+export interface ApiRouteDeps extends WebServerDeps {
+  /** Queue monitor backing the job routes and chat ownership. */
+  monitor: QueueMonitor;
+  /** Guard against posting into a session that is still generating. */
+  chatSessionGuard: ChatSessionGuard;
+  /** Announces session changes to the owner's other tabs and devices. */
+  notifySessionChanged: NotifySessionChanged;
+  /** Delivers out-of-band messages into a chat session. */
+  pushMessage: PushMessageFn;
+  /** Re-checks open WebSockets after credentials change. */
+  revalidateSockets: () => void;
+  /** Getter for the portal event hub (absent when HITL is disabled). */
+  getPortalEventHub: () => PortalEventHub | undefined;
+}
+
 /** Options for starting the web server. */
 interface WebServerListenOptions {
   /** Hostname to bind to (e.g. "localhost", "0.0.0.0"). */
@@ -103,7 +119,7 @@ interface WebServerListenOptions {
  * @returns Object containing the Elysia app instance, QueueMonitor, push function, and extension router
  */
 export async function createWebServer(deps: WebServerDeps) {
-  const { agentQueue, chatQueue, getRegistry, authService } = deps;
+  const { agentQueue, chatQueue, authService } = deps;
 
   // Runtime table of extension routes (filled by the route registry). Dispatched
   // through the fixed `/ext/*` mount below so routes can change after listen().
@@ -158,44 +174,15 @@ export async function createWebServer(deps: WebServerDeps) {
     .onBeforeHandle((ctx) => authCheck(ctx, authService, extensionRouter))
     // --- Route modules ---
     .use(
-      authRoutes(
-        () => authService,
-        revalidateSockets,
-        new LoginThrottle(),
-        () => deps.userStore,
-      ),
-    )
-    .use(jobRoutes(monitor))
-    .use(extensionRoutes(getRegistry))
-    .use(i18nRoutes(getRegistry))
-    .use(modelRoutes(getRegistry))
-    .use(
-      chatRoutes(
-        chatQueue,
+      apiRoutes({
+        ...deps,
+        monitor,
         chatSessionGuard,
-        (chatId, userId) => monitor.registerChatOwner(chatId, userId),
         notifySessionChanged,
-      ),
-    )
-    .use(sessionRoutes(chatSessionGuard, notifySessionChanged))
-    .use(pushRoutes(pushService.pushMessage))
-    .use(secretRoutes(getRegistry, () => deps.secretVault))
-    .use(globalSecretRoutes(() => deps.secretVault))
-    .use(globalVariableRoutes(() => deps.variableStore))
-    .use(
-      portalRoutes(
-        () => deps.hitlService,
-        () => portalEventHub,
-        () => deps.portalLaunchers,
-      ),
-    )
-    .use(
-      userRoutes(
-        () => deps.userStore,
-        () => authService,
+        pushMessage: pushService.pushMessage,
         revalidateSockets,
-        (userId) => getSessionStore().deleteByUser(userId),
-      ),
+        getPortalEventHub: () => portalEventHub,
+      }),
     )
     // --- Compiled extension UI bundles (public, content-hashed) ---
     .get("/ext-ui/*", ({ request }) => serveExtensionUiAsset(new URL(request.url).pathname, EXT_UI_DIR))
@@ -263,6 +250,58 @@ async function portalStatic(): Promise<Elysia> {
       if (url.pathname === "/portal") return Response.redirect(new URL(`/portal/${url.search}`, url).toString(), 302);
     })
     .use(await staticPlugin({ assets: dir, prefix: "/portal" })) as unknown as Elysia;
+}
+
+/**
+ * Composes every `/api` route module into one plugin. The server mounts it
+ * after its auth middleware; tests use it to list the registered routes
+ * without building the whole server (static assets, CORS, rate limit).
+ *
+ * @param d - The route modules' dependencies
+ * @returns Elysia plugin with all `/api` routes
+ */
+export function apiRoutes(d: ApiRouteDeps) {
+  return new Elysia()
+    .use(
+      authRoutes(
+        () => d.authService,
+        d.revalidateSockets,
+        new LoginThrottle(),
+        () => d.userStore,
+      ),
+    )
+    .use(jobRoutes(d.monitor))
+    .use(extensionRoutes(d.getRegistry))
+    .use(i18nRoutes(d.getRegistry))
+    .use(modelRoutes(d.getRegistry))
+    .use(
+      chatRoutes(
+        d.chatQueue,
+        d.chatSessionGuard,
+        (chatId, userId) => d.monitor.registerChatOwner(chatId, userId),
+        d.notifySessionChanged,
+      ),
+    )
+    .use(sessionRoutes(d.chatSessionGuard, d.notifySessionChanged))
+    .use(pushRoutes(d.pushMessage))
+    .use(secretRoutes(d.getRegistry, () => d.secretVault))
+    .use(globalSecretRoutes(() => d.secretVault))
+    .use(globalVariableRoutes(() => d.variableStore))
+    .use(
+      portalRoutes(
+        () => d.hitlService,
+        d.getPortalEventHub,
+        () => d.portalLaunchers,
+      ),
+    )
+    .use(
+      userRoutes(
+        () => d.userStore,
+        () => d.authService,
+        d.revalidateSockets,
+        (userId) => getSessionStore().deleteByUser(userId),
+      ),
+    );
 }
 
 /**
