@@ -1,0 +1,192 @@
+/**
+ * Tests for the MCP extension's server routes: bulk import (transport
+ * detection, name rules, skips and errors, skill generation), adding,
+ * listing without transport secrets, and deleting.
+ */
+
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { ExtensionContext } from "@ext/types";
+import { createTestDb, type TestDb } from "@src/auth/testDb";
+import { parseSkillMd } from "@src/skills/frontmatter";
+import type { McpClientManager } from "./clientManager";
+import { getServer } from "./config";
+import { registerRoutes } from "./routes";
+import type { McpServerDefinition, McpToolDefinition } from "./types";
+
+type Handler = (reqCtx: unknown) => Promise<Response>;
+
+let testDb: TestDb;
+let dataDir: string;
+
+beforeEach(async () => {
+  testDb = createTestDb();
+  dataDir = await mkdtemp(join(tmpdir(), "palim-mcp-routes-"));
+});
+
+afterEach(async () => {
+  testDb.sqlite.close();
+  await rm(dataDir, { recursive: true, force: true });
+});
+
+/**
+ * Registers the MCP routes against a fake context. `tools` answers each
+ * server's tool list; a function lets a test fail it.
+ */
+function loadRoutes(tools: (server: McpServerDefinition) => McpToolDefinition[] = () => SAMPLE_TOOLS) {
+  const routes = new Map<string, Handler>();
+  const disconnected: string[] = [];
+  let rescans = 0;
+  const ctx = {
+    db: testDb.db,
+    log: { info() {}, warn() {}, error() {}, debug() {} },
+    paths: { data: dataDir },
+    skills: {
+      rescan: async () => {
+        rescans++;
+      },
+    },
+    routes: { register: (method: string, path: string, handler: Handler) => routes.set(`${method} ${path}`, handler) },
+  } as unknown as ExtensionContext;
+  const clientManager = {
+    listTools: async (server: McpServerDefinition) => tools(server),
+    disconnect: async (name: string) => {
+      disconnected.push(name);
+    },
+  } as unknown as McpClientManager;
+  registerRoutes(ctx, clientManager);
+
+  /** Calls a registered route with a JSON body and path params. */
+  async function call(method: string, path: string, body?: unknown, params: Record<string, string> = {}) {
+    const res = await routes.get(`${method} ${path}`)!({
+      params,
+      request: new Request("http://localhost/ext/mcp", {
+        method,
+        ...(body !== undefined ? { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } } : {}),
+      }),
+    });
+    return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  }
+  return { call, disconnected, rescans: () => rescans };
+}
+
+const SAMPLE_TOOLS: McpToolDefinition[] = [{ name: "search", description: "Searches.", inputSchema: {} }];
+
+/** Reads the generated SKILL.md of a server, or null when there is none. */
+async function skillOf(name: string): Promise<ReturnType<typeof parseSkillMd> | null> {
+  const file = Bun.file(join(dataDir, "extensions", "mcp-skills", "skills", `mcp-${name}`, "SKILL.md"));
+  return (await file.exists()) ? parseSkillMd(await file.text()) : null;
+}
+
+describe("POST /import", () => {
+  test("detects stdio, streamable-http and sse servers and generates their skills", async () => {
+    const { call, rescans } = loadRoutes();
+
+    const res = await call("POST", "/import", {
+      mcpServers: {
+        local: { command: "npx", args: ["-y", "server"], env: { API_KEY: "k" } },
+        remote: { url: "https://mcp.example.com/mcp", headers: { Authorization: "Bearer t" } },
+        legacy: { url: "https://mcp.example.com/sse", type: "sse" },
+      },
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.imported).toBe(3);
+    expect(getServer(testDb.db as never, "local")).toMatchObject({
+      type: "stdio",
+      config: { command: "npx", args: ["-y", "server"], env: { API_KEY: "k" } },
+    });
+    expect(getServer(testDb.db as never, "remote")).toMatchObject({
+      type: "streamable-http",
+      config: { url: "https://mcp.example.com/mcp", headers: { Authorization: "Bearer t" } },
+    });
+    expect(getServer(testDb.db as never, "legacy")?.type).toBe("sse");
+    for (const name of ["local", "remote", "legacy"]) {
+      expect((await skillOf(name))?.frontmatter.name).toBe(`mcp-${name}`);
+    }
+    // One rescan for the whole import.
+    expect(rescans()).toBe(1);
+  });
+
+  test.each([
+    ["servers", (servers: unknown) => ({ servers })],
+    ["a bare object", (servers: unknown) => servers],
+  ])("also accepts %s", async (_, wrap) => {
+    const { call } = loadRoutes();
+    const res = await call("POST", "/import", wrap({ one: { command: "run-it" } }));
+    expect(res.body.imported).toBe(1);
+  });
+
+  test("reports invalid names, existing servers and unknown transports per entry", async () => {
+    const { call } = loadRoutes();
+    await call("POST", "/import", { mcpServers: { taken: { command: "a" } } });
+
+    const res = await call("POST", "/import", {
+      mcpServers: { Bad_Name: { command: "a" }, taken: { command: "b" }, nothing: { foo: 1 }, fine: { command: "c" } },
+    });
+
+    expect(res.body.imported).toBe(1);
+    expect(res.body.results).toEqual([
+      { name: "Bad_Name", status: "error", reason: "Invalid name format (must be lowercase alphanumeric + hyphens)" },
+      { name: "taken", status: "skipped", reason: "Already exists" },
+      { name: "nothing", status: "error", reason: "Cannot determine transport type (need 'command' or 'url')" },
+      { name: "fine", status: "created" },
+    ]);
+    expect(getServer(testDb.db as never, "taken")?.config).toMatchObject({ command: "a" });
+  });
+
+  test("keeps a server whose tool list fails, with the error recorded and no skill", async () => {
+    const { call } = loadRoutes(() => {
+      throw new Error("connection refused");
+    });
+
+    const res = await call("POST", "/import", { mcpServers: { down: { url: "https://down.example.com" } } });
+
+    expect(res.body.results).toEqual([{ name: "down", status: "created" }]);
+    expect(getServer(testDb.db as never, "down")?.lastError).toBe("connection refused");
+    expect(await skillOf("down")).toBeNull();
+  });
+
+  test("refuses an array with 400", async () => {
+    const { call } = loadRoutes();
+    expect((await call("POST", "/import", [{ command: "a" }])).status).toBe(400);
+  });
+});
+
+describe("server routes", () => {
+  test("POST /servers validates, refuses duplicates and generates the skill", async () => {
+    const { call } = loadRoutes();
+    const server = { name: "files", type: "stdio", config: { command: "serve-files" } };
+
+    expect((await call("POST", "servers", { ...server, name: "Not Valid" })).status).toBe(400);
+    expect((await call("POST", "servers", server)).status).toBe(201);
+    expect((await call("POST", "servers", server)).status).toBe(409);
+    expect((await skillOf("files"))?.frontmatter.description).toBe("MCP bridge: files (search)");
+  });
+
+  test("GET /servers lists servers without their transport config (env, headers)", async () => {
+    const { call } = loadRoutes();
+    await call("POST", "/import", {
+      mcpServers: { remote: { url: "https://mcp.example.com", headers: { Authorization: "Bearer secret" } } },
+    });
+
+    const res = await call("GET", "servers");
+
+    expect(res.body.servers).toEqual([expect.objectContaining({ name: "remote", type: "streamable-http" })]);
+    expect(JSON.stringify(res.body)).not.toContain("secret");
+  });
+
+  test("DELETE /servers/:name removes the server and its skill and disconnects it", async () => {
+    const { call, disconnected } = loadRoutes();
+    await call("POST", "/import", { mcpServers: { gone: { command: "a" } } });
+
+    expect((await call("DELETE", "servers/:name", undefined, { name: "gone" })).status).toBe(200);
+
+    expect(getServer(testDb.db as never, "gone")).toBeNull();
+    expect(await skillOf("gone")).toBeNull();
+    expect(disconnected).toEqual(["gone"]);
+    expect((await call("DELETE", "servers/:name", undefined, { name: "gone" })).status).toBe(404);
+  });
+});
