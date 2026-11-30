@@ -31,6 +31,8 @@ export const workflowRuns = sqliteTable(
     failureReason: text("failure_reason"),
     /** Id of the user who initiated the run (trigger creator or starter); null for user-less runs. */
     createdByUserId: text("created_by_user_id"),
+    /** How many runs deep this run was started from another run (0 = not started from a run). */
+    dispatchDepth: integer("dispatch_depth").notNull().default(0),
     /** Creation timestamp (epoch ms). */
     createdAt: integer("created_at").notNull(),
     /** Last update timestamp (epoch ms). */

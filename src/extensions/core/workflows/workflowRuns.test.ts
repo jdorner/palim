@@ -11,6 +11,7 @@ import type { HitlApi, Logger } from "@ext/types";
 import { createWorkflowTestDb } from "@src/test/db";
 import type { DagStepJobData } from "./dagEngine";
 import * as dagRunStore from "./dagRunStore";
+import { DispatchDepthError, MAX_DISPATCH_DEPTH, runInRunScope } from "./runLineage";
 import type { DagWorkflowDefinition } from "./schemas";
 import * as signalStore from "./signalStore";
 import * as signalTimers from "./signalTimers";
@@ -202,6 +203,31 @@ describe("queue events", () => {
     await harness.fire("failed", "a", { state: "delayed" }, "flaky");
     expect(dagRunStore.get(workflowRunId)?.status).toBe("running");
     expect(harness.broadcasts.some((b) => b.type === "workflow_step_failed")).toBe(true);
+  });
+});
+
+describe("dispatch depth", () => {
+  test("a run started outside any run has depth 0", async () => {
+    harness = createHarness([fanOut]);
+    const { workflowRunId } = await harness.runs.start(fanOut, null);
+    expect(dagRunStore.get(workflowRunId)?.dispatchDepth).toBe(0);
+  });
+
+  test("a run started from a run's step is one deeper", async () => {
+    harness = createHarness([fanOut]);
+    const { runs } = harness;
+    const { workflowRunId } = await runInRunScope("parent", 2, () => runs.start(fanOut, null));
+    expect(dagRunStore.get(workflowRunId)?.dispatchDepth).toBe(3);
+  });
+
+  test("refuses to start beyond the maximum depth and creates no run", async () => {
+    harness = createHarness([fanOut]);
+    const { runs } = harness;
+    await expect(runInRunScope("parent", MAX_DISPATCH_DEPTH, () => runs.start(fanOut, null))).rejects.toThrow(
+      DispatchDepthError,
+    );
+    expect(harness.jobs).toEqual([]);
+    expect(harness.broadcasts.map((b) => b.type)).not.toContain("workflow_started");
   });
 });
 

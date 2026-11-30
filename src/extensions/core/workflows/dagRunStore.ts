@@ -47,6 +47,8 @@ export interface DagWorkflowRun {
   triggerPayload: unknown;
   /** Failure reason (when status is "failed"). */
   failureReason: string | null;
+  /** How many runs deep this run was started from another run (0 = not started from a run). */
+  dispatchDepth: number;
   /** Id of the user who initiated the run (null for user-less runs). */
   createdByUserId: string | null;
   /** Creation timestamp (epoch ms). */
@@ -132,6 +134,7 @@ function rowToRun(row: typeof workflowRuns.$inferSelect): DagWorkflowRun {
     triggerPayload,
     failureReason: row.failureReason,
     createdByUserId: row.createdByUserId ?? null,
+    dispatchDepth: row.dispatchDepth ?? 0,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -161,9 +164,13 @@ function serializeState(run: Pick<DagWorkflowRun, "edgeStates" | "stepStatuses" 
  * @returns The created run with timestamps
  */
 export function create(
-  run: Omit<DagWorkflowRun, "createdAt" | "updatedAt" | "createdByUserId"> & { createdByUserId?: string | null },
+  run: Omit<DagWorkflowRun, "createdAt" | "updatedAt" | "createdByUserId" | "dispatchDepth"> & {
+    createdByUserId?: string | null;
+    dispatchDepth?: number;
+  },
 ): DagWorkflowRun {
   const now = Date.now();
+  const dispatchDepth = run.dispatchDepth ?? 0;
   const record = {
     id: run.id,
     workflowName: run.workflowName,
@@ -172,6 +179,7 @@ export function create(
     triggerPayload: run.triggerPayload != null ? JSON.stringify(run.triggerPayload) : null,
     failureReason: run.failureReason,
     createdByUserId: run.createdByUserId ?? null,
+    dispatchDepth,
     createdAt: now,
     updatedAt: now,
   };
@@ -181,6 +189,7 @@ export function create(
   return {
     ...run,
     createdByUserId: run.createdByUserId ?? null,
+    dispatchDepth,
     createdAt: now,
     updatedAt: now,
   };

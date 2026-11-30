@@ -27,6 +27,7 @@ import {
 import type { DagStepJobData, SessionFactory } from "./dagEngine";
 import * as dagRunStore from "./dagRunStore";
 import { cancelRunTasks, installHumanTaskSource } from "./humanTaskSource";
+import { childDispatchDepth } from "./runLineage";
 import type { DagWorkflowDefinition } from "./schemas";
 import * as signalStore from "./signalStore";
 import * as signalTimers from "./signalTimers";
@@ -151,11 +152,13 @@ export type RunCleanDecision = "keep" | "remove" | "default";
 export interface WorkflowRuns {
   /**
    * Starts a run (announces `workflow_started` and activates every root step).
+   * Started from within a run's step, it counts as that run's child (see `runLineage.ts`).
    *
    * @param wf - The workflow definition
    * @param payload - The trigger payload (`undefined` is stored as `null`)
    * @param initiatorUserId - The user the run acts for, if any
    * @returns The run ID and the IDs of the enqueued root jobs
+   * @throws DispatchDepthError when the chain of runs it is started from is too deep
    */
   start(wf: DagWorkflowDefinition, payload: unknown, initiatorUserId?: string): Promise<StartedRun>;
   /**
@@ -383,8 +386,9 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
 
   // --- Lifecycle operations ---
 
-  function start(wf: DagWorkflowDefinition, payload: unknown, initiatorUserId?: string): Promise<StartedRun> {
-    return startRun(wf, payload ?? null, coordinatorDeps, initiatorUserId);
+  async function start(wf: DagWorkflowDefinition, payload: unknown, initiatorUserId?: string): Promise<StartedRun> {
+    const dispatchDepth = childDispatchDepth(wf.name);
+    return startRun(wf, payload ?? null, coordinatorDeps, initiatorUserId, dispatchDepth);
   }
 
   function forget(runs: ReadonlyMap<string, string | undefined>): void {

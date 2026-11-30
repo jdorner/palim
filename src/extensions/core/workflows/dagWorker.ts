@@ -27,6 +27,7 @@ import { type IFileSystem, ReadWriteFs } from "just-bash";
 import { outputInstruction, parseAgentOutput, repairInstruction } from "./agentOutput";
 import type { DagStepJobData } from "./dagEngine";
 import * as dagRunStore from "./dagRunStore";
+import { runInRunScope } from "./runLineage";
 import type { TemplateContext, TemplateSecretResolver } from "./template";
 import { resolveTemplates } from "./template";
 
@@ -268,9 +269,12 @@ export function createDagStepProcessor(deps: DagStepWorkerDeps) {
     // initiator can no longer be authenticated (disabled/deleted) the step is
     // refused instead of escalating to the ambient/system identity; only runs
     // with no recorded initiator execute as system.
-    const { initiatorUserId } = job.data;
+    const { initiatorUserId, workflowRunId } = job.data;
     const token = resolveInitiatorToken(initiatorUserId, mintIdentityToken);
-    return token ? runWithIdentity(token, () => processStep(job), initiatorUserId) : processStep(job);
+    // Runs started while this step executes count as this run's children.
+    const dispatchDepth = dagRunStore.get(workflowRunId)?.dispatchDepth ?? 0;
+    const inRunScope = () => runInRunScope(workflowRunId, dispatchDepth, () => processStep(job));
+    return token ? runWithIdentity(token, inRunScope, initiatorUserId) : inRunScope();
   };
 }
 
