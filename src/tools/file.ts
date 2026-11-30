@@ -120,7 +120,7 @@ export function createSandboxTools(shell: Bash): AgentTool[] {
     execute: async (
       _toolCallId: string,
       paramsRaw: unknown,
-      _signal?: AbortSignal,
+      signal?: AbortSignal,
       onUpdate?: AgentToolUpdateCallback<any>,
     ): Promise<AgentToolResult<any>> => {
       const params = paramsRaw as Static<typeof ExecuteCommandParams>;
@@ -131,7 +131,10 @@ export function createSandboxTools(shell: Bash): AgentTool[] {
       });
 
       try {
-        const result = await shell.exec(params.command);
+        // Forward the abort signal so cancelling the job stops the command
+        // (just-bash checks it between statements and inside long scans
+        // like `grep -r`) instead of letting it run to completion.
+        const result = await shell.exec(params.command, { signal });
 
         const stdout = result.stdout ? result.stdout : "";
         const stderr = result.stderr ? result.stderr : "";
