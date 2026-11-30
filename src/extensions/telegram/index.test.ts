@@ -122,10 +122,22 @@ describe("telegram chat allowlist", () => {
   });
 
   test("applies a changed allowlist from the settings", async () => {
-    const t = await start({});
+    const config: Record<string, unknown> = {};
+    const t = await start(config);
+    // The settings route saves first, then emits; ctx.config then returns the saved value.
+    config.ALLOWED_CHAT_IDS = ["333"];
     t.emit("settings:changed", { extensionName: "telegram", values: { allowedChatIds: ["333"] } });
     await t.receive(333, "now allowed");
     expect(t.enqueued).toEqual(["telegram:333"]);
+  });
+
+  test("an env override keeps winning over values saved in the UI", async () => {
+    // ctx.config resolves EXT_TELEGRAM_ALLOWED_CHAT_IDS first, so it keeps returning ["111"].
+    const t = await start({ ALLOWED_CHAT_IDS: ["111"] });
+    t.emit("settings:changed", { extensionName: "telegram", values: { allowedChatIds: ["333"] } });
+    await t.receive(333, "saved in the UI only");
+    await t.receive(111, "from the env");
+    expect(t.enqueued).toEqual(["telegram:111"]);
   });
 
   test("the agent tool cannot send to a chat outside the allowlist", async () => {

@@ -33,7 +33,7 @@ const NTFY_DEFAULT_TOPIC = "NTFY_DEFAULT_TOPIC" as const;
 
 const manifest = {
   name: "ntfy",
-  version: "1.2.1",
+  version: "1.2.2",
   description: "Send push notifications via ntfy.sh, exposed as a workflow step type",
   dependencies: ["workflows"],
   settingsSchema: Type.Object({
@@ -154,11 +154,8 @@ export function createExtension(): Extension {
       ctx.events.on("settings:changed", (event) => {
         if (!("extensionName" in event) || event.extensionName !== "ntfy") return;
 
-        const values = (event as { values?: Record<string, unknown> }).values;
-
-        const rawServer = values?.server;
-        const newServer =
-          rawServer != null && String(rawServer).trim().length > 0 ? String(rawServer).trim() : DEFAULT_SERVER;
+        // Read through ctx.config, not `event.values`, so an EXT_NTFY_SERVER override still wins.
+        const newServer = readStringConfig(ctx, "SERVER") ?? DEFAULT_SERVER;
         if (newServer !== server) {
           server = newServer;
           logger.info(`ntfy server updated (${server})`);

@@ -666,6 +666,8 @@ async initialize(ctx) {
 
 For most extensions, no explicit subscription is needed - `ctx.config.get()` automatically reads fresh values after a settings change.
 
+Inside a handler, read the new values with `ctx.config.get()`, not from `event.values`: those are the values saved in the UI and bypass the `EXT_<NAME>_<KEY>` environment overrides that `ctx.config.get()` applies first.
+
 **Deriving defaults from the schema:**
 
 When calling `ctx.config.get()` with a fallback value, reference the schema's `default` instead of duplicating the literal. This keeps the single source of truth in the manifest:

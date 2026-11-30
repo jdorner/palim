@@ -31,7 +31,7 @@ const TELEGRAM_BOT_TOKEN = "TELEGRAM_BOT_TOKEN" as const;
 
 const manifest = {
   name: "telegram",
-  version: "2.0.0",
+  version: "2.0.1",
   description: "Telegram bot integration with message queuing and persistent conversation history",
   dependencies: ["workflows"],
   settingsSchema: Type.Object({
@@ -137,12 +137,20 @@ export function createExtension(options: TelegramExtensionOptions = {}): Extensi
         throw new Error(`${TELEGRAM_BOT_TOKEN} is required but not set.`);
       }
 
-      const chatIdCfg = ctx.config.get("CHAT_ID");
-      defaultChatId =
-        typeof chatIdCfg === "string" ? chatIdCfg : chatIdCfg !== undefined ? String(chatIdCfg) : undefined;
-      allowedChatIds = parseChatIdList(ctx.config.get("ALLOWED_CHAT_IDS"));
-      maxImageSizeMb = parseMaxImageSizeMb(ctx.config.get("MAX_IMAGE_SIZE_MB"));
-      messageFormat = parseMessageFormat(ctx.config.get("FORMAT"));
+      /**
+       * Reads the settings through `ctx.config`, so `EXT_TELEGRAM_*` env
+       * overrides win over values saved in the UI, at startup and on change.
+       *
+       * @returns The default chat ID read, for change logging
+       */
+      function readSettings(): string | undefined {
+        const chatIdCfg = ctx.config.get("CHAT_ID");
+        allowedChatIds = parseChatIdList(ctx.config.get("ALLOWED_CHAT_IDS"));
+        maxImageSizeMb = parseMaxImageSizeMb(ctx.config.get("MAX_IMAGE_SIZE_MB"));
+        messageFormat = parseMessageFormat(ctx.config.get("FORMAT"));
+        return chatIdCfg != null ? String(chatIdCfg) : undefined;
+      }
+      defaultChatId = readSettings();
 
       /**
        * Appends the user message to the chat's session and enqueues an agent
@@ -430,14 +438,9 @@ export function createExtension(options: TelegramExtensionOptions = {}): Extensi
       ctx.events.on("settings:changed", (event) => {
         if (!("extensionName" in event) || event.extensionName !== "telegram") return;
 
-        const values = (event as { values?: Record<string, unknown> }).values;
-        maxImageSizeMb = parseMaxImageSizeMb(values?.maxImageSizeMb);
-        messageFormat = parseMessageFormat(values?.format);
-        allowedChatIds = parseChatIdList(values?.allowedChatIds);
+        // Not `event.values`: those bypass the env overrides.
+        const newChatId = readSettings();
         loggedRejections.clear();
-
-        const raw = values?.chatId;
-        const newChatId = raw != null ? String(raw) : undefined;
 
         if (defaultChatId === newChatId) return;
         defaultChatId = newChatId;

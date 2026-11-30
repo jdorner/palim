@@ -5,6 +5,7 @@
 import { describe, expect, test } from "bun:test";
 import type { WorkflowDispatchResult } from "@ext/types";
 import { buildAbility } from "@src/auth";
+import { schema } from "@src/db";
 import { SecretVault } from "@src/secrets/vault";
 import { createTestDb } from "@src/test/db";
 import { setPrincipal } from "@src/web/auth";
@@ -271,5 +272,52 @@ describe("ctx.auth", () => {
     const { context } = createExtensionContext(createMinimalDeps());
 
     expect(context.auth.requestUserId(new Request("http://localhost/ext/test-extension/items"))).toBeUndefined();
+  });
+});
+
+describe("ctx.config in a settings:changed handler", () => {
+  /** Saves settings the way the settings route does, then emits the event. */
+  function saveAndEmit(db: ReturnType<typeof createTestDb>, eventBus: EventBus, values: Record<string, unknown>) {
+    db.insert(schema.extensionSettings)
+      .values({ name: "test-extension", config: JSON.stringify(values), updatedAt: Date.now() })
+      .onConflictDoUpdate({
+        target: schema.extensionSettings.name,
+        set: { config: JSON.stringify(values), updatedAt: Date.now() },
+      })
+      .run();
+    eventBus.dispatch({ type: "settings:changed", extensionName: "test-extension", values });
+  }
+
+  test("reads the saved value, not a stale cache", () => {
+    const db = createTestDb();
+    const deps = { ...createMinimalDeps(), database: db };
+    const { context } = createExtensionContext(deps);
+    expect(context.config.get("SERVER", "default")).toBe("default"); // fills the cache
+    const seen: unknown[] = [];
+    context.events.on("settings:changed", () => {
+      seen.push(context.config.get("SERVER"));
+    });
+
+    saveAndEmit(db, deps.eventBus, { server: "saved" });
+
+    expect(seen).toEqual(["saved"]);
+  });
+
+  test("keeps returning the EXT_* env override after a save", () => {
+    const db = createTestDb();
+    const deps = { ...createMinimalDeps(), database: db };
+    const { context } = createExtensionContext(deps);
+    const seen: unknown[] = [];
+    context.events.on("settings:changed", () => {
+      seen.push(context.config.get("SERVER"));
+    });
+    process.env.EXT_TEST_EXTENSION_SERVER = "from-env";
+    try {
+      saveAndEmit(db, deps.eventBus, { server: "saved" });
+    } finally {
+      delete process.env.EXT_TEST_EXTENSION_SERVER;
+    }
+
+    expect(seen).toEqual(["from-env"]);
   });
 });
