@@ -53,8 +53,12 @@ interface Props {
   onRun: () => void;
   /** Open the dialog that starts a run with a JSON payload. */
   onRunWithPayload: () => void;
-  /** Delete the workflow (after confirmation); rejects with the reason when the deletion fails. */
-  onDelete: () => Promise<void>;
+  /**
+   * Delete the workflow (after confirmation); rejects with the reason when the deletion fails.
+   * Omit it to hide the Delete action, e.g. on the Runs tab, where it would sit next to the
+   * per-run Delete buttons and could be mistaken for one of them.
+   */
+  onDelete?: () => Promise<void>;
 }
 
 let {
@@ -88,7 +92,7 @@ async function confirmDelete() {
   deleting = true;
   deleteFailure = null;
   try {
-    await onDelete();
+    await onDelete?.();
   } catch (err) {
     deleteFailure = err instanceof Error ? err.message : String(err);
   } finally {
@@ -201,17 +205,19 @@ function keepDialogFocus(e: Event) {
             </DropdownMenu.Portal>
           </DropdownMenu.Root>
         </div>
-        <Button
-          size="sm"
-          variant="destructive"
-          disabled={deleting}
-          onclick={() => {
-            confirmingDelete = true;
-          }}
-        >
-          <TrashIcon size={14} class="mr-1.5" aria-hidden="true" />
-          {deleting ? t("common.deleting") : t("common.delete")}
-        </Button>
+        {#if onDelete}
+          <Button
+            size="sm"
+            variant="destructive"
+            disabled={deleting}
+            onclick={() => {
+              confirmingDelete = true;
+            }}
+          >
+            <TrashIcon size={14} class="mr-1.5" aria-hidden="true" />
+            {deleting ? t("common.deleting") : t("common.delete")}
+          </Button>
+        {/if}
       </div>
 
       <!-- Narrow: primary action stays inline, the rest collapse into a menu -->
@@ -242,17 +248,19 @@ function keepDialogFocus(e: Event) {
                 <PencilSimpleIcon size={14} aria-hidden="true" />
                 {t("common.edit")}
               </DropdownMenu.Item>
-              <DropdownMenu.Separator class="my-1 h-px bg-border" />
-              <DropdownMenu.Item
-                class="flex items-center gap-2 px-2 py-1.5 text-sm rounded-sm cursor-pointer outline-none text-destructive data-highlighted:bg-destructive/10 data-disabled:opacity-50 data-disabled:cursor-default"
-                disabled={deleting}
-                onSelect={() => {
-                  confirmingDelete = true;
-                }}
-              >
-                <TrashIcon size={14} aria-hidden="true" />
-                {t("common.delete")}
-              </DropdownMenu.Item>
+              {#if onDelete}
+                <DropdownMenu.Separator class="my-1 h-px bg-border" />
+                <DropdownMenu.Item
+                  class="flex items-center gap-2 px-2 py-1.5 text-sm rounded-sm cursor-pointer outline-none text-destructive data-highlighted:bg-destructive/10 data-disabled:opacity-50 data-disabled:cursor-default"
+                  disabled={deleting}
+                  onSelect={() => {
+                    confirmingDelete = true;
+                  }}
+                >
+                  <TrashIcon size={14} aria-hidden="true" />
+                  {t("common.delete")}
+                </DropdownMenu.Item>
+              {/if}
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
