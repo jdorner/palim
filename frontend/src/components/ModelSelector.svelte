@@ -129,10 +129,7 @@ $effect(() => {
   <div class="flex items-center gap-3">
     <select
       name="model"
-      class="flex-1 h-9 rounded-md border border-border bg-background px-3 text-sm
-        text-foreground shadow-sm transition-colors
-        focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1
-        disabled:cursor-not-allowed disabled:opacity-50"
+      class="flex-1 h-9 rounded-md border border-border bg-background px-3 text-sm text-foreground shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
       value={selectedModelId ?? ""}
       onchange={onModelChange}
       disabled={loading || saving || models.length === 0}

@@ -85,9 +85,7 @@ function handleFormSubmit(e: SubmitEvent) {
     disabled={disabled && !streaming}
     rows="1"
     placeholder={t("chat.inputPlaceholder")}
-    class="flex-1 resize-none rounded-md border border-input bg-background px-3 py-2 text-sm leading-5
-      placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring
-      disabled:cursor-not-allowed disabled:opacity-50 overflow-hidden"
+    class="flex-1 resize-none rounded-md border border-input bg-background px-3 py-2 text-sm leading-5 placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 overflow-hidden"
     aria-label={t("chat.inputLabel")}
   ></textarea>
   {#if streaming}

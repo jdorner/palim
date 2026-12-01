@@ -553,13 +553,13 @@ function trackColumnWidths(container: HTMLElement) {
                         ? "bg-destructive/5"
                         : "bg-muted/30"}"
                     >
-                      <div class="p-3 shrink-0" style="width: var(--col-0)"></div>
-                      <div class="p-3 shrink-0" style="width: var(--col-1)">
+                      <div class="p-3 shrink-0" style="width: var(--col-0);"></div>
+                      <div class="p-3 shrink-0" style="width: var(--col-1);">
                         {#if job.stepIndex != null}
                           <Badge variant="outline">{job.stepIndex + 1}</Badge>
                         {/if}
                       </div>
-                      <div class="p-3 shrink-0" style="width: var(--col-2)">
+                      <div class="p-3 shrink-0" style="width: var(--col-2);">
                         <StatusDot status={job.status} title={statusLabel(job.status)} />
                       </div>
                       <div class="p-3 min-w-0 flex-1">
@@ -568,17 +568,17 @@ function trackColumnWidths(container: HTMLElement) {
                       </div>
                       <div
                         class="p-3 shrink-0 hidden xl:block text-sm text-muted-foreground"
-                        style="width: var(--col-4)"
+                        style="width: var(--col-4);"
                       >
                         {formatTimestamp(job.createdAt)}
                       </div>
                       <div
                         class="p-3 shrink-0 hidden xl:block text-sm text-muted-foreground"
-                        style="width: var(--col-5)"
+                        style="width: var(--col-5);"
                       >
                         {formatTimestamp(job.completedAt, "\u2013")}
                       </div>
-                      <div class="p-3 shrink-0 text-right" style="width: var(--col-6)">
+                      <div class="p-3 shrink-0 text-right" style="width: var(--col-6);">
                         <div class="inline-flex items-center justify-end gap-1 flex-wrap">
                           {@render jobActions(job, false)}
                         </div>
