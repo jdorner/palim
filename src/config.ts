@@ -157,7 +157,7 @@ function canonicalPath(target: string): string {
  */
 export function isPathInside(child: string, parent: string): boolean {
   const rel = path.relative(canonicalPath(parent), canonicalPath(child));
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
 }
 
 /**

@@ -33,6 +33,13 @@ interface FileWatcherOptions {
    */
   usePolling?: boolean;
   /**
+   * Follow symlinks while scanning. Turn off when the watched tree must not
+   * reach outside itself through a link.
+   *
+   * @default true
+   */
+  followSymlinks?: boolean;
+  /**
    * Polling interval in milliseconds (only relevant when usePolling is true).
    *
    * @default 500
@@ -94,6 +101,7 @@ export class FileWatcher extends EventEmitter<FileWatcherEvents> {
       pollingInterval: polling ? (this.options.pollingInterval ?? 500) : undefined,
       ignoreInitial: !this.options.processExistingOnStart,
       depth: this.options.recursive === true ? undefined : 0,
+      followSymlinks: this.options.followSymlinks ?? true,
     });
 
     this.watcher.on("unlink", (filePath) => {
