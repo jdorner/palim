@@ -130,6 +130,21 @@ function parseServerRow(row: McpServerRow): McpServerDefinition {
 /** Placeholder that replaces `env` and `headers` values in API responses. */
 export const REDACTED = "***";
 
+/**
+ * Checks the `url` of a Streamable HTTP or SSE config: it must parse as an
+ * absolute http or https URL. Configs without a `url` (stdio) pass.
+ *
+ * @param config - Transport config from a request or an import entry
+ * @returns An error message, or null when the URL is fine or absent
+ */
+export function serverUrlError(config: object): string | null {
+  if (!Object.hasOwn(config, "url")) return null;
+  const url = (config as { url: unknown }).url;
+  if (typeof url !== "string" || !URL.canParse(url)) return "url must be an absolute http or https URL";
+  const { protocol } = new URL(url);
+  return protocol === "http:" || protocol === "https:" ? null : "url must be an absolute http or https URL";
+}
+
 /** The transport fields whose values may hold credentials (API keys, bearer tokens). */
 const SECRET_FIELDS = ["env", "headers"] as const;
 

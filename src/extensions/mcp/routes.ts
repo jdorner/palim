@@ -15,11 +15,26 @@ import {
   insertServer,
   redactServer,
   restoreRedacted,
+  serverUrlError,
   updateServer,
 } from "./config";
 import { removeSkillDir, syncServer } from "./skillGenerator";
 import type { TransportConfig } from "./types";
 import { AddServerSchema, CallToolSchema, UpdateServerSchema } from "./types";
+
+/**
+ * Builds the 400 response for a request body that fails validation. The
+ * `error` text names the first failed check, which is what the UI shows.
+ *
+ * @param errors - Failed checks, each with the JSON path of the value and a message
+ * @returns A JSON response `{ error, details }`
+ */
+function validationFailed(errors: Iterable<{ path: string; message: string }>): Response {
+  const details = [...errors].map((e) => ({ path: e.path, message: e.message }));
+  const first = details[0];
+  const error = first ? `Validation failed: ${first.path || "/"}: ${first.message}` : "Validation failed";
+  return Response.json({ error, details }, { status: 400 });
+}
 
 /**
  * Registers all HTTP routes for the MCP extension.
@@ -65,15 +80,10 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
     const body = await elysiaCtx.request.json();
 
     if (!Value.Check(AddServerSchema, body)) {
-      const errors = [...Value.Errors(AddServerSchema, body)];
-      return new Response(
-        JSON.stringify({
-          error: "Validation failed",
-          details: errors.map((e) => ({ path: e.path, message: e.message })),
-        }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
+      return validationFailed(Value.Errors(AddServerSchema, body));
     }
+    const addUrlError = serverUrlError(body.config);
+    if (addUrlError) return validationFailed([{ path: "/config/url", message: addUrlError }]);
 
     // Check for duplicate
     const existing = getServer(db, body.name);
@@ -118,15 +128,10 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
     }
 
     if (!Value.Check(UpdateServerSchema, body)) {
-      const errors = [...Value.Errors(UpdateServerSchema, body)];
-      return new Response(
-        JSON.stringify({
-          error: "Validation failed",
-          details: errors.map((e) => ({ path: e.path, message: e.message })),
-        }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
+      return validationFailed(Value.Errors(UpdateServerSchema, body));
     }
+    const updateUrlError = body.config && serverUrlError(body.config);
+    if (updateUrlError) return validationFailed([{ path: "/config/url", message: updateUrlError }]);
 
     // A client edits a config it read redacted: "***" keeps the stored value
     const config = body.config && restoreRedacted(body.config as TransportConfig, existing.config);
@@ -233,14 +238,7 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
     const body = await elysiaCtx.request.json();
 
     if (!Value.Check(CallToolSchema, body)) {
-      const errors = [...Value.Errors(CallToolSchema, body)];
-      return new Response(
-        JSON.stringify({
-          error: "Validation failed",
-          details: errors.map((e) => ({ path: e.path, message: e.message })),
-        }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
+      return validationFailed(Value.Errors(CallToolSchema, body));
     }
 
     const server = getServer(db, name);
@@ -332,6 +330,12 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
         };
       } else {
         results.push({ name, status: "error", reason: "Cannot determine transport type (need 'command' or 'url')" });
+        continue;
+      }
+
+      const importUrlError = serverUrlError(config);
+      if (importUrlError) {
+        results.push({ name, status: "error", reason: importUrlError });
         continue;
       }
 
