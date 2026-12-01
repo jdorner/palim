@@ -1,6 +1,7 @@
 /**
  * Tests for the MCP extension's server routes: bulk import (transport
- * detection, name rules, skips and errors, skill generation), adding,
+ * detection, name and url rules, skips and errors, skill generation), adding
+ * stdio and http/sse servers (url checks),
  * listing and reading without transport secrets, updating with redacted
  * values, and deleting.
  */
@@ -120,6 +121,21 @@ describe("POST /import", () => {
     expect(res.body.imported).toBe(1);
   });
 
+  test("reports an entry whose url is not an absolute http(s) URL", async () => {
+    const { call } = loadRoutes();
+
+    const res = await call("POST", "/import", {
+      mcpServers: { relative: { url: "/mcp" }, ftp: { url: "ftp://x", type: "sse" }, ok: { url: "https://x" } },
+    });
+
+    expect(res.body.imported).toBe(1);
+    expect(res.body.results).toEqual([
+      { name: "relative", status: "error", reason: "url must be an absolute http or https URL" },
+      { name: "ftp", status: "error", reason: "url must be an absolute http or https URL" },
+      { name: "ok", status: "created" },
+    ]);
+  });
+
   test("reports invalid names, existing servers and unknown transports per entry", async () => {
     const { call } = loadRoutes();
     await call("POST", "/import", { mcpServers: { taken: { command: "a" } } });
@@ -165,6 +181,64 @@ describe("server routes", () => {
     expect((await call("POST", "servers", server)).status).toBe(201);
     expect((await call("POST", "servers", server)).status).toBe(409);
     expect((await skillOf("files"))?.frontmatter.description).toBe("MCP bridge: files (search)");
+  });
+
+  test("POST /servers adds streamable-http and sse servers", async () => {
+    const { call } = loadRoutes();
+
+    const http = await call("POST", "servers", {
+      name: "remote",
+      type: "streamable-http",
+      config: { url: "https://mcp.example.com/mcp", headers: { Authorization: "Bearer secret" } },
+    });
+    const sse = await call("POST", "servers", {
+      name: "events",
+      type: "sse",
+      config: { url: "http://localhost:8931/sse" },
+    });
+
+    expect(http.status).toBe(201);
+    expect(http.body.config).toEqual({ url: "https://mcp.example.com/mcp", headers: { Authorization: "***" } });
+    expect(sse.status).toBe(201);
+    expect(getServer(testDb.db as never, "events")?.config).toEqual({ url: "http://localhost:8931/sse" });
+  });
+
+  test("POST /servers refuses a url that is not an absolute http(s) URL", async () => {
+    const { call } = loadRoutes();
+
+    for (const url of ["mcp.example.com", "ftp://mcp.example.com", "file:///etc/passwd", "http://"]) {
+      const res = await call("POST", "servers", { name: "remote", type: "streamable-http", config: { url } });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe("Validation failed: /config/url: url must be an absolute http or https URL");
+      expect(res.body.details).toEqual([{ path: "/config/url", message: expect.stringContaining("http") }]);
+    }
+    expect(getServer(testDb.db as never, "remote")).toBeNull();
+  });
+
+  test("PUT /servers/:name updates an http server, keeps *** headers and refuses a bad url", async () => {
+    const { call, disconnected } = loadRoutes();
+    await call("POST", "servers", {
+      name: "remote",
+      type: "streamable-http",
+      config: { url: "https://a.example.com", headers: { Authorization: "Bearer secret" } },
+    });
+
+    const moved = await call(
+      "PUT",
+      "servers/:name",
+      { config: { url: "https://b.example.com", headers: { Authorization: "***" } } },
+      { name: "remote" },
+    );
+    const bad = await call("PUT", "servers/:name", { config: { url: "not a url" } }, { name: "remote" });
+
+    expect(moved.status).toBe(200);
+    expect(JSON.stringify(moved.body)).not.toContain("secret");
+    expect(disconnected).toEqual(["remote"]);
+    expect(bad.status).toBe(400);
+    expect(getServer(testDb.db as never, "remote")?.config).toEqual({
+      url: "https://b.example.com",
+      headers: { Authorization: "Bearer secret" },
+    });
   });
 
   test("GET /servers lists servers without their transport config (env, headers)", async () => {

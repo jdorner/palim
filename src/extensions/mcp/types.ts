@@ -21,13 +21,13 @@ export const StdioConfigSchema = Type.Object({
 
 /** Schema for Streamable HTTP transport configuration. */
 export const StreamableHttpConfigSchema = Type.Object({
-  url: Type.String({ minLength: 1, format: "uri", description: "MCP server URL" }),
+  url: Type.String({ minLength: 1, description: "MCP server URL (http or https, checked by serverUrlError)" }),
   headers: Type.Optional(Type.Record(Type.String(), Type.String(), { description: "HTTP headers" })),
 });
 
 /** Schema for SSE transport configuration. */
 export const SseConfigSchema = Type.Object({
-  url: Type.String({ minLength: 1, format: "uri", description: "SSE endpoint URL" }),
+  url: Type.String({ minLength: 1, description: "SSE endpoint URL (http or https, checked by serverUrlError)" }),
   headers: Type.Optional(Type.Record(Type.String(), Type.String(), { description: "HTTP headers" })),
 });
 
