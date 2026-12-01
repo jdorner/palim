@@ -1610,6 +1610,8 @@ The kit is a public API. Only stateless components are exported. A stateful modu
 
 **Tailwind:** pages can use Tailwind utility classes. The build scans `ui/` and emits the utilities the extension uses against the app's theme tokens (`frontend/src/theme.css`: `bg-background`, `text-muted-foreground`, `border-input`, `text-destructive`, ...), so `dark:` variants and theme colors match the app. Component-scoped `<style>` blocks work too.
 
+**Content Security Policy:** pages run under Palim's [CSP](api-security-model.md#security-headers). Scripts, images, fonts and requests come only from Palim's own origin (`data:` and `blob:` images are fine), so bundle assets instead of loading them from a CDN. Inline styles are allowed; inline scripts and `eval` are not. An HTML page that an extension route returns itself gets the same policy unless it sets its own `Content-Security-Policy` header.
+
 **Packages:** besides `svelte` (pinned to Palim's version) and `@palim/ui`, pages may import `phosphor-svelte` (icons, e.g. `phosphor-svelte/lib/StarIcon`), `bits-ui`, `clsx`, `tailwind-merge`, and `tailwind-variants` without installing them. Other packages must be listed in the extension's `package.json`.
 
 ### Server Events

@@ -134,6 +134,31 @@ export function clientAddress(
 }
 
 /**
+ * Determines whether the client reached the server over HTTPS.
+ *
+ * True when the request itself is HTTPS, or when the TCP peer is a trusted
+ * proxy that reports `X-Forwarded-Proto: https`. The header is ignored from
+ * anyone else, since a client could set it freely.
+ *
+ * @param request - The incoming request.
+ * @param server - The Bun server (absent when handled in-process, e.g. in tests).
+ * @param trusted - Trusted proxies; defaults to the `TRUSTED_PROXIES` config.
+ * @returns Whether the client connection is HTTPS.
+ */
+export function isHttpsRequest(
+  request: Request,
+  server: Server<unknown> | null | undefined,
+  trusted: TrustedProxies = defaultTrustedProxies,
+): boolean {
+  if (new URL(request.url).protocol === "https:") return true;
+  const peer = server?.requestIP(request)?.address ?? "unknown";
+  if (!isTrustedProxy(trusted, peer)) return false;
+  // The proxy closest to us appended the last value.
+  const proto = (request.headers.get("x-forwarded-proto") ?? "").split(",").pop()?.trim().toLowerCase();
+  return proto === "https";
+}
+
+/**
  * Extracts the bearer token from an Authorization header value.
  *
  * @param header - The Authorization header value (e.g. "Bearer abc123").

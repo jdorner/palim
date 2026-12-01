@@ -11,11 +11,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Palim Portal">
-    <script>
-    const stored = localStorage.getItem("theme");
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    document.documentElement.classList.toggle("dark", stored === "dark" || (!stored && prefersDark));
-    </script>
+    <script src="./theme.js"></script>
   </head>
   <body>
     <div id="app"></div>
