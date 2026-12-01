@@ -1012,7 +1012,7 @@ onDestroy(() => {
       onRunWithPayload={() => {
         payloadDialogOpen = true;
       }}
-      onDelete={deleteWorkflow}
+      onDelete={activeTab === "definition" ? deleteWorkflow : undefined}
     />
 
     {#if workflow.draft}
