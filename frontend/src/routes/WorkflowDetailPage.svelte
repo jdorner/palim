@@ -13,6 +13,7 @@ import { t } from "$lib/i18n.svelte";
 import { localizeStepType } from "$lib/stepTypes";
 import { extensionTriggerTypes } from "$lib/triggerTypes";
 import { UndoHistory } from "$lib/undoHistory";
+import { responseError } from "$lib/utils";
 import {
   applyWorkflowEvent,
   normalizeWorkflow,
@@ -853,13 +854,9 @@ async function refreshDefinition() {
 
 async function deleteWorkflow() {
   if (!name) return;
-  try {
-    const res = await authFetch(`/ext/workflows/${name}`, { method: "DELETE" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    navigate("/workflows");
-  } catch (err) {
-    console.error("Failed to delete workflow:", err);
-  }
+  const res = await authFetch(`/ext/workflows/${name}`, { method: "DELETE" });
+  if (!res.ok) throw new Error(await responseError(res));
+  navigate("/workflows");
 }
 
 function onStepClick(_step: { slug: string; type: string }, index: number) {
