@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { clientAddress, createTrustedProxies } from "./auth";
+import { clientAddress, createTrustedProxies, isHttpsRequest } from "./auth";
 
 /** A fake Bun server whose TCP peer is `peer`. */
 const serverFrom = (peer: string) => ({ requestIP: () => ({ address: peer, family: "IPv4", port: 1 }) }) as never;
@@ -46,5 +46,36 @@ describe("clientAddress", () => {
 
   test("returns unknown without a server", () => {
     expect(clientAddress(req("1.2.3.4"), undefined, trusted)).toBe("unknown");
+  });
+});
+
+describe("isHttpsRequest", () => {
+  const trusted = createTrustedProxies(["127.0.0.1"]);
+  /** A request to `url` carrying the given X-Forwarded-Proto header (if any). */
+  const protoReq = (url: string, proto?: string) =>
+    new Request(url, { headers: proto === undefined ? {} : { "x-forwarded-proto": proto } });
+
+  test("is true for a direct HTTPS request", () => {
+    expect(isHttpsRequest(protoReq("https://palim.test/"), serverFrom("203.0.113.9"), trusted)).toBe(true);
+  });
+
+  test("is false for plain HTTP without a proxy header", () => {
+    expect(isHttpsRequest(protoReq("http://palim.test/"), serverFrom("127.0.0.1"), trusted)).toBe(false);
+  });
+
+  test("trusts X-Forwarded-Proto from a trusted proxy", () => {
+    expect(isHttpsRequest(protoReq("http://palim.test/", "HTTPS"), serverFrom("127.0.0.1"), trusted)).toBe(true);
+  });
+
+  test("uses the value the nearest proxy appended", () => {
+    expect(isHttpsRequest(protoReq("http://palim.test/", "https, http"), serverFrom("127.0.0.1"), trusted)).toBe(false);
+  });
+
+  test("ignores X-Forwarded-Proto from an untrusted peer", () => {
+    expect(isHttpsRequest(protoReq("http://palim.test/", "https"), serverFrom("203.0.113.9"), trusted)).toBe(false);
+  });
+
+  test("is false without a server", () => {
+    expect(isHttpsRequest(protoReq("http://palim.test/", "https"), undefined, trusted)).toBe(false);
   });
 });

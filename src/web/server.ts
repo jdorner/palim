@@ -44,6 +44,7 @@ import { pushRoutes } from "./routes/push";
 import { secretRoutes } from "./routes/secrets";
 import { sessionRoutes } from "./routes/sessions";
 import { userRoutes } from "./routes/users";
+import { securityHeaders } from "./securityHeaders";
 
 /**
  * Requests per minute for each authenticated token. Keyed by token rather than
@@ -140,6 +141,8 @@ export async function createWebServer(deps: WebServerDeps) {
   const portalEventHub =
     deps.hitlService && authService ? new PortalEventHub(deps.hitlService, authService) : undefined;
   const app = new Elysia()
+    // First, so every response gets the CSP/HSTS headers, including early returns (portal redirect).
+    .use(securityHeaders())
     .get("/health", () => "OK")
     .use(compression())
     // The portal (end-user app), when built and HITL is enabled, at /portal/ (before the operator UI's catch-all).

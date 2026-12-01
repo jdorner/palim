@@ -132,6 +132,19 @@ When a request comes from a trusted proxy, Palim reads `X-Forwarded-For` from ri
 
 Only list proxies that put the address of the connection they received as the last `X-Forwarded-For` entry. nginx does this with `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, and Caddy and Traefik do it by default. A proxy that passes the client's header through unchanged would let clients choose their own address.
 
+### Security headers
+
+Every response carries a Content Security Policy (`src/web/securityHeaders.ts`). The session token is kept in `localStorage`, so any script that runs on Palim's origin could take over the account. The policy is a second line of defense in case markup ever gets injected:
+
+- `script-src 'self'`: no inline scripts and no scripts from other hosts. The early theme switch is a file (`theme.js`) for this reason.
+- `img-src 'self' data: blob:`, `font-src 'self'`, `connect-src 'self'`: a page can't load images, fonts or data from other hosts, so injected markup (a markdown image in agent output, for example) can't send data out.
+- `frame-ancestors 'none'` (and `X-Frame-Options: DENY`): Palim can't be framed by another site (clickjacking). `frame-src 'none'` and `object-src 'none'`: it embeds nothing itself.
+- `style-src 'unsafe-inline'` is allowed, because Svelte style directives, code highlighting and Mermaid diagrams use inline styles.
+
+Responses also carry `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`. Over HTTPS, they add `Strict-Transport-Security: max-age=31536000` (without `includeSubDomains`). Behind a proxy that terminates TLS, Palim sends HSTS only when a [trusted proxy](#reverse-proxies) reports `X-Forwarded-Proto: https`.
+
+A route that returns a `Response` with its own `Content-Security-Policy` header keeps that header. An extension page that needs a different policy sets it there.
+
 ## Authorization
 
 ### Roles and permissions
@@ -264,6 +277,7 @@ Extension and workflow secrets are stored in the SecretVault (SQLite, AES-256-GC
 | Borrowing another user's authority through a trigger | Editing a trigger re-binds it to the editor                                                                                          |
 | Extension or skill acting as a "confused deputy"     | Internal fetch runs as the initiating user and is confined to the extension's own routes                                             |
 | Token leakage to external services                   | Token injected only for local-origin URLs                                                                                            |
+| Script injected into the UI (XSS)                    | Content Security Policy without inline or foreign scripts; no framing by other sites                                                 |
 | Background work with excess privilege                | Dedicated `system` principal without user-management or secret-write permissions                                                     |
 | Admin lockout                                        | Last-admin and self-lockout rules; `bun run reset-admin` for recovery                                                                |
 | Disabled or departed users                           | Disabling revokes all tokens immediately                                                                                             |

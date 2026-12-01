@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { renderMermaidSVG } from "beautiful-mermaid";
 import { parseMarkdown } from "comark";
 import mermaid from "comark/plugins/mermaid";
 import rangi from "comark/plugins/rangi";
@@ -110,5 +111,63 @@ describe("markdown plugins (chat extras)", () => {
     expect(tags).toContain("pre");
     expect(tags).toContain("span");
     expect(tags).toContain("mermaid");
+  });
+});
+
+/**
+ * Diagram sources that try to break out of a label, edge label, style or
+ * class definition. The Mermaid component inserts the rendered SVG with
+ * `{@html}`, the last such sink, so its output must stay inert.
+ */
+const MERMAID_PAYLOADS = [
+  'graph TD\nA["\\"><script>alert(1)</script>"]-->B',
+  'graph TD\nA["<img src=x onerror=alert(1)>"]-->B',
+  'graph TD\nA-->|"\\"><svg onload=alert(1)>"|B',
+  'graph TD\nA["x"] --> B\nstyle A fill:"onload=alert(1)',
+  'graph TD\nA-->B\nstyle A fill:red;" onload="alert(1)',
+  "graph TD\nA-->B\nstyle A fill:</style><script>alert(1)</script>",
+  'graph TD\nA-->B\nclassDef x fill:red" onload="alert(1)\nclass A x',
+  "sequenceDiagram\nA->>B: <script>alert(1)</script>",
+  'stateDiagram-v2\n[*] --> S1: "><script>alert(1)</script>',
+  'classDiagram\nclass A["\\"><script>alert(1)</script>"]',
+];
+
+/** Element tags that must never appear in a rendered diagram. */
+const FORBIDDEN_SVG_TAGS = new Set([...FORBIDDEN_TAGS].filter((tag) => tag !== "style").concat("foreignobject"));
+
+/** Parses an SVG string with a real HTML parser and returns every element's tag and attributes. */
+async function svgElements(svg: string): Promise<Array<[string, Array<[string, string]>]>> {
+  const out: Array<[string, Array<[string, string]>]> = [];
+  const rewriter = new HTMLRewriter().on("*", {
+    element(el) {
+      out.push([el.tagName.toLowerCase(), [...el.attributes]]);
+    },
+  });
+  await rewriter.transform(new Response(svg)).text();
+  return out;
+}
+
+describe("Mermaid rendering", () => {
+  test.each(MERMAID_PAYLOADS)("renders %p without a script-capable element", async (source) => {
+    let svg: string;
+    try {
+      svg = renderMermaidSVG(source);
+    } catch {
+      return; // Rejected sources render the error text, not SVG.
+    }
+    const elements = await svgElements(svg);
+    expect(elements.length).toBeGreaterThan(0);
+    for (const [tag, attrs] of elements) {
+      expect(FORBIDDEN_SVG_TAGS.has(tag)).toBe(false);
+      for (const [key, value] of attrs) {
+        expect(key.toLowerCase().startsWith("on")).toBe(false);
+        expect(value).not.toMatch(/^\s*(javascript|vbscript):/i);
+      }
+    }
+  });
+
+  test("keeps the payload as text", async () => {
+    const svg = renderMermaidSVG('graph TD\nA["<script>alert(1)</script>"]-->B');
+    expect(svg).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
   });
 });
