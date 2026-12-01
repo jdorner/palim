@@ -30,7 +30,7 @@ Each file watcher registration has:
 | `processExisting` | Whether to process files already present on startup          |
 | `enabled`         | Toggle the watcher on/off                                    |
 
-All paths are scoped to the work directory for security.
+All paths are scoped to the work directory for security: a path is resolved against the work directory with `..` segments and symlinks expanded, and is rejected if it ends up outside. The watcher does not follow symlinks while scanning.
 
 ## HTTP API
 

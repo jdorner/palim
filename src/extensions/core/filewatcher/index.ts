@@ -19,6 +19,7 @@ import { FileWatcher, formatValidationErrors } from "@ext/sdk";
 import type { Extension, ExtensionContext, ExtensionManifest, Logger } from "@ext/types";
 import { Value } from "@sinclair/typebox/value";
 import { registerTriggerOwnerCounter } from "@src/web/triggerOwnership";
+import { relativeInsideWorkDir, resolveWatchPath } from "./paths";
 import { CreateFileWatcherPayload, UpdateFileWatcherPayload } from "./schemas";
 import {
   deleteWatcher as deleteWatcherRecord,
@@ -29,23 +30,6 @@ import {
   updateWatcher,
 } from "./store";
 import type { FileWatcherEventType, FileWatcherRegistration } from "./types";
-
-/**
- * Validates that a path resolves within the work directory.
- *
- * @param watchPath - Path relative to workDir (or absolute)
- * @param workDir - Absolute path to the work directory
- * @returns The resolved absolute path
- * @throws If the resolved path escapes workDir
- */
-function validateAndResolvePath(watchPath: string, workDir: string): string {
-  const resolved = path.isAbsolute(watchPath) ? watchPath : path.resolve(workDir, watchPath);
-  const workDirResolved = path.resolve(workDir);
-  if (!resolved.startsWith(workDirResolved + path.sep) && resolved !== workDirResolved) {
-    throw new Error(`Path "${watchPath}" resolves outside WORK_DIR`);
-  }
-  return resolved;
-}
 
 /**
  * Checks whether a filename matches any of the given glob patterns.
@@ -68,7 +52,7 @@ function matchesPatterns(filename: string, patterns: string[]): boolean {
 
 const manifest = {
   name: "filewatcher",
-  version: "1.1.0",
+  version: "1.1.1",
   description: "Configurable directory watchers that emit events on file changes",
   dependencies: [],
   core: true,
@@ -103,32 +87,34 @@ export function createExtension(): Extension {
    * @param ctx - Extension context for event emission
    */
   async function startWatcher(registration: FileWatcherRegistration, ctx: ExtensionContext): Promise<void> {
-    const resolvedPath = validateAndResolvePath(registration.path, ctx.paths.work);
+    const resolvedPath = resolveWatchPath(registration.path, ctx.paths.work);
 
     const watcher = new FileWatcher(resolvedPath, {
       recursive: registration.recursive,
       processExistingOnStart: registration.processExisting,
       usePolling: true,
+      // A symlink inside the work directory must not pull a host directory
+      // into the (recursive) polling scan.
+      followSymlinks: false,
     });
 
     const subscribedEvents = new Set<FileWatcherEventType>(registration.events);
 
     /**
-     * Validates that an absolute file path is within workDir and returns the relative path.
-     * Returns undefined if the path escapes workDir.
+     * Emits a detection event for a matching file inside workDir; files that
+     * resolve outside workDir are logged and dropped.
      */
     function validateAndEmit(filePath: string, event: FileWatcherEventType): void {
       const basename = path.basename(filePath);
       if (!matchesPatterns(basename, registration.patterns)) return;
 
       // Chokidar emits absolute paths. Validate they stay within workDir.
-      const workDirPrefix = ctx.paths.work.endsWith(path.sep) ? ctx.paths.work : ctx.paths.work + path.sep;
-      if (!filePath.startsWith(workDirPrefix) && filePath !== ctx.paths.work) {
+      const relativePath = relativeInsideWorkDir(filePath, ctx.paths.work);
+      if (relativePath === undefined) {
         logger.warn(`File watcher "${registration.slug}": path "${filePath}" escapes WORK_DIR, ignoring`);
         return;
       }
 
-      const relativePath = path.relative(ctx.paths.work, filePath);
       logger.info(`File watcher "${registration.slug}": ${event} "${relativePath}"`);
       ctx.events.emit({
         type: "filewatcher:detected",
@@ -223,7 +209,7 @@ export function createExtension(): Extension {
 
         // Validate path scoping
         try {
-          validateAndResolvePath(body.path as string, ctx.paths.work);
+          resolveWatchPath(body.path as string, ctx.paths.work);
         } catch (err) {
           return Response.json({ error: (err as Error).message }, { status: 400 });
         }
@@ -278,7 +264,7 @@ export function createExtension(): Extension {
         // Validate new path if provided
         if (body.path !== undefined) {
           try {
-            validateAndResolvePath(body.path as string, ctx.paths.work);
+            resolveWatchPath(body.path as string, ctx.paths.work);
           } catch (err) {
             return Response.json({ error: (err as Error).message }, { status: 400 });
           }
