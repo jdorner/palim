@@ -595,15 +595,15 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
             <span class="inline-flex gap-1">
               <span
                 class="w-1.5 h-1.5 rounded-full bg-muted-foreground animate-bounce"
-                style="animation-delay: 0ms"
+                style="animation-delay: 0ms;"
               ></span>
               <span
                 class="w-1.5 h-1.5 rounded-full bg-muted-foreground animate-bounce"
-                style="animation-delay: 150ms"
+                style="animation-delay: 150ms;"
               ></span>
               <span
                 class="w-1.5 h-1.5 rounded-full bg-muted-foreground animate-bounce"
-                style="animation-delay: 300ms"
+                style="animation-delay: 300ms;"
               ></span>
             </span>
           </div>

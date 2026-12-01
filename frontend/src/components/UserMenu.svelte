@@ -96,8 +96,7 @@ function onWindowKeydown(event: KeyboardEvent) {
             role="menuitemradio"
             aria-checked={preference === option.value}
             onclick={() => chooseLanguage(option.value)}
-            class="flex w-full items-center gap-2 whitespace-nowrap rounded-sm px-2 py-1.5 text-sm text-left
-              text-foreground hover:bg-accent hover:text-foreground transition-colors"
+            class="flex w-full items-center gap-2 whitespace-nowrap rounded-sm px-2 py-1.5 text-sm text-left text-foreground hover:bg-accent hover:text-foreground transition-colors"
           >
             <CheckIcon size={16} aria-hidden="true" class={preference === option.value ? "" : "invisible"} />
             {#if option.value}
@@ -117,8 +116,7 @@ function onWindowKeydown(event: KeyboardEvent) {
         type="button"
         role="menuitem"
         onclick={handleLogout}
-        class="flex w-full items-center gap-2 whitespace-nowrap rounded-sm px-2 py-1.5 text-sm text-left
-          text-foreground hover:bg-accent hover:text-foreground transition-colors"
+        class="flex w-full items-center gap-2 whitespace-nowrap rounded-sm px-2 py-1.5 text-sm text-left text-foreground hover:bg-accent hover:text-foreground transition-colors"
       >
         <SignOutIcon size={16} aria-hidden="true" />
         {t("userMenu.logout")}
