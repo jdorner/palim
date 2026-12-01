@@ -1135,7 +1135,6 @@
     "colRuns": "Runs",
     "colTrigger": "Trigger",
     "colWaiting": "Waiting",
-    "confirmDelete": "Delete this workflow?",
     "deleteConfirm": "Workflow \"{name}\" will be deleted permanently.",
     "deleteTitle": "Delete workflow?",
     "descriptionPlaceholder": "Optional description",

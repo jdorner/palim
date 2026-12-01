@@ -8,6 +8,7 @@ import DotsThreeVerticalIcon from "phosphor-svelte/lib/DotsThreeVerticalIcon";
 import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 import PlayIcon from "phosphor-svelte/lib/PlayIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
+import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { buttonVariants } from "$lib/components/ui/button/button.svelte";
@@ -15,7 +16,8 @@ import { buttonVariants } from "$lib/components/ui/button/button.svelte";
  * Header bar of the workflow detail page: back button, title, and the
  * mode-dependent actions (Undo/Redo/Save/Cancel in edit mode; Edit/Run (with an
  * optional payload)/Delete otherwise,
- * collapsing into a dropdown on narrow screens). Owns the delete confirmation.
+ * collapsing into a dropdown on narrow screens). Owns the delete confirmation
+ * dialog and shows a failed deletion next to the actions.
  */
 import { t } from "$lib/i18n.svelte";
 import { navigate } from "../router";
@@ -51,8 +53,8 @@ interface Props {
   onRun: () => void;
   /** Open the dialog that starts a run with a JSON payload. */
   onRunWithPayload: () => void;
-  /** Delete the workflow (after confirmation). */
-  onDelete: () => void;
+  /** Delete the workflow (after confirmation); rejects with the reason when the deletion fails. */
+  onDelete: () => Promise<void>;
 }
 
 let {
@@ -78,6 +80,21 @@ const menuItemClass =
   "flex items-center gap-2 px-2 py-1.5 text-sm rounded-sm cursor-pointer outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground";
 
 let confirmingDelete = $state(false);
+let deleting = $state(false);
+let deleteFailure = $state<string | null>(null);
+
+async function confirmDelete() {
+  confirmingDelete = false;
+  deleting = true;
+  deleteFailure = null;
+  try {
+    await onDelete();
+  } catch (err) {
+    deleteFailure = err instanceof Error ? err.message : String(err);
+  } finally {
+    deleting = false;
+  }
+}
 
 // A closing menu returns focus to its trigger. When the item opens the payload
 // dialog, that would pull focus out of the dialog right after it focused its
@@ -147,18 +164,10 @@ function keepDialogFocus(e: Event) {
         {/if}
       </Button>
       <Button size="sm" variant="outline" onclick={onCancelEdit}>{t("common.cancel")}</Button>
-    {:else if confirmingDelete}
-      <span class="text-sm font-bold text-destructive">{t("workflows.confirmDelete")}</span>
-      <Button size="sm" variant="destructive" onclick={() => onDelete()}>{t("common.confirm")}</Button>
-      <Button
-        size="sm"
-        variant="outline"
-        onclick={() => {
-          confirmingDelete = false;
-        }}
-        >{t("common.cancel")}</Button
-      >
     {:else}
+      {#if deleteFailure}
+        <span class="text-xs text-destructive" title={deleteFailure}>{t("common.deleteFailed")}</span>
+      {/if}
       <!-- Wide: full inline buttons -->
       <div class="hidden xl:flex items-center gap-2">
         <Button size="sm" variant="outline" onclick={onEdit}>
@@ -195,12 +204,13 @@ function keepDialogFocus(e: Event) {
         <Button
           size="sm"
           variant="destructive"
+          disabled={deleting}
           onclick={() => {
             confirmingDelete = true;
           }}
         >
           <TrashIcon size={14} class="mr-1.5" aria-hidden="true" />
-          {t("common.delete")}
+          {deleting ? t("common.deleting") : t("common.delete")}
         </Button>
       </div>
 
@@ -234,7 +244,8 @@ function keepDialogFocus(e: Event) {
               </DropdownMenu.Item>
               <DropdownMenu.Separator class="my-1 h-px bg-border" />
               <DropdownMenu.Item
-                class="flex items-center gap-2 px-2 py-1.5 text-sm rounded-sm cursor-pointer outline-none text-destructive data-highlighted:bg-destructive/10"
+                class="flex items-center gap-2 px-2 py-1.5 text-sm rounded-sm cursor-pointer outline-none text-destructive data-highlighted:bg-destructive/10 data-disabled:opacity-50 data-disabled:cursor-default"
+                disabled={deleting}
                 onSelect={() => {
                   confirmingDelete = true;
                 }}
@@ -249,3 +260,16 @@ function keepDialogFocus(e: Event) {
     {/if}
   </div>
 </div>
+
+<AlertDialog
+  open={confirmingDelete}
+  title={t("workflows.deleteTitle")}
+  description={t("workflows.deleteConfirm", { name })}
+  confirmLabel={t("common.delete")}
+  cancelLabel={t("common.cancel")}
+  confirmVariant="destructive"
+  onConfirm={confirmDelete}
+  onCancel={() => {
+    confirmingDelete = false;
+  }}
+/>

@@ -1135,7 +1135,6 @@
     "colRuns": "Läufe",
     "colTrigger": "Auslöser",
     "colWaiting": "Wartend",
-    "confirmDelete": "Diesen Workflow löschen?",
     "deleteConfirm": "Workflow „{name}“ wird endgültig gelöscht.",
     "deleteTitle": "Workflow löschen?",
     "descriptionPlaceholder": "Optionale Beschreibung",
