@@ -242,6 +242,17 @@ When no user is involved (boot-time or other genuinely background work), calls r
 
 In short, extension and skill code never sees a raw token, can't widen its reach beyond its own routes, and can't do more than the user who triggered it.
 
+## Outbound requests to agent-chosen targets
+
+The agent picks the URLs for `web fetch` and `curl`, and it can write workflows, so it also controls the URL of an `http-request` step. Both go through `safeFetch` (exported from `@ext/sdk`), which keeps them off the local network:
+
+- **Private targets are refused**: loopback, RFC 1918, link-local (including the `169.254.169.254` cloud metadata address), CGNAT, multicast and reserved ranges, for IPv4 and IPv6, including IPv4 embedded in IPv6 (`::ffff:127.0.0.1`, NAT64, 6to4). A name is refused when any of its addresses is private.
+- **Every redirect hop is checked again**, at most 10 redirects are followed, and `Authorization` and `Cookie` headers are dropped when a redirect leaves the origin.
+- **No DNS rebinding**: the request connects to the address that passed the check. TLS still verifies the certificate against the hostname.
+- **Bounded**: the response body is read as a stream and capped (5 MiB for `web`/`curl`, 10 MiB for `http-request`, where a larger body fails the step), and one timeout covers the whole exchange. A failing `http-request` keeps only the first 2,000 characters of the error body in the failure reason.
+
+An administrator allows intentional internal targets (a local LLM endpoint, an intranet API) with the `allowHosts` setting of the `web-fetch` and `core-wf-steps` extensions: hostnames, domain suffixes (`.corp.example`), IPs or CIDR ranges. The setting is stored in the database, so the sandbox can't change it.
+
 ## Webhook endpoint security
 
 Webhook receive endpoints are public but authenticate **per webhook**, independent of user accounts:
@@ -277,6 +288,7 @@ Extension and workflow secrets are stored in the SecretVault (SQLite, AES-256-GC
 | Borrowing another user's authority through a trigger | Editing a trigger re-binds it to the editor                                                                                          |
 | Extension or skill acting as a "confused deputy"     | Internal fetch runs as the initiating user and is confined to the extension's own routes                                             |
 | Token leakage to external services                   | Token injected only for local-origin URLs                                                                                            |
+| Agent reaching internal services (SSRF)              | `web`, `curl` and `http-request` refuse private addresses on every redirect hop, pinned to the checked IP; admin-managed allowlist   |
 | Script injected into the UI (XSS)                    | Content Security Policy without inline or foreign scripts; no framing by other sites                                                 |
 | Background work with excess privilege                | Dedicated `system` principal without user-management or secret-write permissions                                                     |
 | Admin lockout                                        | Last-admin and self-lockout rules; `bun run reset-admin` for recovery                                                                |

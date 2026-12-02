@@ -13,6 +13,9 @@ import { buildCurlCommand, buildWebCommand, parseHeader, parseHeaders } from "./
 // Test helpers
 // ---------------------------------------------------------------------------
 
+/** The test servers listen on localhost, which only an allowlist lets through. */
+const LOCAL = () => ["localhost"];
+
 function makeCtx(): CommandContext {
   return { fs: new InMemoryFs(), cwd: "/home/user/work", env: new Map(), stdin: EMPTY_BYTES };
 }
@@ -93,6 +96,11 @@ describe("web command", () => {
           return Response.redirect(`http://localhost:${server.port}/page`, 302);
         }
 
+        // Redirect to the IPv6 loopback, which no test allowlist covers
+        if (path === "/redirect-ip6") {
+          return Response.redirect(`http://[::1]:${server.port}/page`, 302);
+        }
+
         // Echo headers back as JSON (for header testing)
         if (path === "/echo-headers") {
           const headers: Record<string, string> = {};
@@ -107,7 +115,7 @@ describe("web command", () => {
     });
 
     baseUrl = `http://localhost:${server.port}`;
-    command = buildWebCommand({ defaultMaxLength: 12000 });
+    command = buildWebCommand({ defaultMaxLength: 12000, allowHosts: LOCAL });
   });
 
   afterEach(() => {
@@ -245,7 +253,7 @@ describe("web command", () => {
 
   describe("truncation", () => {
     test("truncates output exceeding default max length", async () => {
-      const cmd = buildWebCommand({ defaultMaxLength: 100 });
+      const cmd = buildWebCommand({ defaultMaxLength: 100, allowHosts: LOCAL });
       const result = await cmd(["fetch", `${baseUrl}/large`], makeCtx());
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain("[Truncated");
@@ -331,6 +339,48 @@ describe("web command", () => {
       const result = await command(["fetch", "http://localhost:1"], makeCtx());
       expect(result.exitCode).toBe(1);
       expect(result.stderr).toContain("Error:");
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // SSRF protection
+  // ---------------------------------------------------------------------------
+
+  describe("private targets", () => {
+    test("refuses localhost without an allowlist entry", async () => {
+      const result = await buildWebCommand()(["fetch", `${baseUrl}/plain`], makeCtx());
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("Refusing to connect");
+    });
+
+    test("refuses the cloud metadata address", async () => {
+      const result = await command(["fetch", "http://169.254.169.254/latest/meta-data/"], makeCtx());
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("Refusing to connect");
+    });
+
+    test("refuses a redirect from an allowed host to a private one", async () => {
+      const cmd = buildWebCommand({ allowHosts: () => ["127.0.0.1"] });
+      expect((await cmd(["fetch", `http://127.0.0.1:${server.port}/plain`], makeCtx())).exitCode).toBe(0);
+
+      // The redirect goes to [::1], which the allowlist does not cover.
+      const result = await cmd(["fetch", `http://127.0.0.1:${server.port}/redirect-ip6`], makeCtx());
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("Refusing to connect to ::1");
+    });
+
+    test("reads the allowlist on every request", async () => {
+      let allowed: string[] = [];
+      const cmd = buildWebCommand({ allowHosts: () => allowed });
+      expect((await cmd(["fetch", `${baseUrl}/plain`], makeCtx())).exitCode).toBe(1);
+      allowed = ["localhost"];
+      expect((await cmd(["fetch", `${baseUrl}/plain`], makeCtx())).exitCode).toBe(0);
+    });
+
+    test("curl refuses localhost without an allowlist entry", async () => {
+      const result = await buildCurlCommand()([`${baseUrl}/plain`], makeCtx());
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("curl: Refusing to connect");
     });
   });
 
@@ -526,7 +576,7 @@ describe("curl command", () => {
     });
 
     baseUrl = `http://localhost:${server.port}`;
-    curl = buildCurlCommand({ defaultMaxLength: 12000 });
+    curl = buildCurlCommand({ defaultMaxLength: 12000, allowHosts: LOCAL });
   });
 
   afterEach(() => {
@@ -621,7 +671,7 @@ describe("curl command", () => {
 
   describe("truncation (--max-length)", () => {
     test("truncates output exceeding default max length", async () => {
-      const shortCurl = buildCurlCommand({ defaultMaxLength: 100 });
+      const shortCurl = buildCurlCommand({ defaultMaxLength: 100, allowHosts: LOCAL });
       const result = await shortCurl([`${baseUrl}/large`], makeCtx());
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain("[Truncated");

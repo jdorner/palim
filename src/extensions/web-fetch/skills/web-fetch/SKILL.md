@@ -68,6 +68,7 @@ web fetch -H "Authorization: Bearer tok" -H "Accept: application/json" -m 8000 "
 - The command converts HTML content automatically to markdown
 - Output is truncated to avoid exceeding context limits (default 12000 chars)
 - Requests have a 15-second timeout
-- A standard browser User-Agent header is sent to avoid bot-blocking (can be overridden via `-H`)
+- Addresses on the local network (`localhost`, `10.x`, `192.168.x`, `169.254.169.254`, …) are refused unless an administrator allowed them; don't retry such a URL, tell the user instead
+- A standard browser User-Agent header is always sent to avoid bot-blocking
 - If a page requires JavaScript rendering, the extracted content may be incomplete
 - Respect robots.txt and terms of service — use responsibly

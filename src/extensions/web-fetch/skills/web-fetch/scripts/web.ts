@@ -5,9 +5,8 @@
  * Subcommands: fetch
  */
 
-import { createCommand, registerProgram, type SkillScriptContext } from "@ext/sdk";
+import { allowHostsFromSetting, createCommand, registerProgram, type SkillScriptContext, safeFetch } from "@ext/sdk";
 import type { CommandContext, ExecResult } from "just-bash";
-import rezo, { isRezoError, RezoStealth } from "rezo";
 import TurndownService from "turndown";
 
 /** Default maximum characters to return from a fetched page. */
@@ -18,6 +17,9 @@ const MAX_REDIRECTS = 10;
 
 /** Request timeout in milliseconds. */
 const TIMEOUT_MS = 15_000;
+
+/** Cap on the downloaded response body, in bytes. */
+const MAX_BYTES = 5 * 1024 * 1024;
 
 /** User-Agent header to reduce bot-blocking. */
 const USER_AGENT =
@@ -70,6 +72,89 @@ export function parseHeaders(input: string): { headers: Record<string, string>; 
 export interface WebCommandOptions {
   /** Maximum characters to return (overrides default). */
   defaultMaxLength?: number;
+  /**
+   * Returns the internal hosts an administrator allows (the extension's
+   * `allowHosts` setting). Read per request, so a settings change applies at
+   * once. Without it, every private or loopback target is refused.
+   */
+  allowHosts?: () => Promise<readonly string[]> | readonly string[];
+}
+
+/**
+ * Reads the allowlist from the options.
+ *
+ * @param options - Command options
+ * @returns The allowlist entries; `[]` when none or the provider fails
+ */
+async function allowHostsOf(options: WebCommandOptions): Promise<readonly string[]> {
+  try {
+    return (await options.allowHosts?.()) ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/** Outcome of {@link doRequest}: the page as text, or an error message. */
+type RequestOutcome = { ok: true; text: string } | { ok: false; error: string };
+
+/** Turns HTML into markdown; one instance serves every request. */
+const turndownService = new TurndownService().remove(["head", "script", "style"]);
+
+/**
+ * Fetches a URL for the `web fetch` and `curl` commands through `safeFetch`
+ * (private targets refused unless allowlisted, redirects re-checked, body
+ * capped) and returns the page as text, HTML converted to markdown.
+ *
+ * @param url - The URL to fetch
+ * @param request - Method, custom headers, body and allowlist
+ * @returns The text, or an error message for a refused target, network error or non-2xx status
+ */
+async function doRequest(
+  url: string,
+  request: { method: string; headers: Record<string, string>; body?: string; allowHosts: readonly string[] },
+): Promise<RequestOutcome> {
+  // The browser User-Agent always wins, whatever case the caller used.
+  const custom = Object.entries(request.headers).filter(([name]) => name.toLowerCase() !== "user-agent");
+  let res: Awaited<ReturnType<typeof safeFetch>>;
+  try {
+    res = await safeFetch(url, {
+      method: request.method,
+      headers: {
+        "User-Agent": USER_AGENT,
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.5",
+        ...Object.fromEntries(custom),
+      },
+      body: request.body,
+      allowHosts: request.allowHosts,
+      maxBytes: MAX_BYTES,
+      timeoutMs: TIMEOUT_MS,
+      maxRedirects: MAX_REDIRECTS,
+    });
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+  if (!res.ok) return { ok: false, error: `HTTP ${res.status} ${res.statusText}`.trim() };
+
+  const body = res.text();
+  const contentType = res.headers.get("content-type") ?? "";
+  const start = body.trimStart();
+  const isHtml = contentType.includes("html") || start.startsWith("<!") || start.startsWith("<html");
+  let text = isHtml ? turndownService.turndown(body) : body;
+  if (res.truncated) text += `\n\n[Download stopped at ${MAX_BYTES} bytes]`;
+  return { ok: true, text };
+}
+
+/**
+ * Cuts text to a character limit, noting the cut.
+ *
+ * @param text - The text
+ * @param maxLength - The limit
+ * @returns The text, truncated with a note when longer than `maxLength`
+ */
+function truncate(text: string, maxLength: number): string {
+  if (text.length <= maxLength) return text;
+  return `${text.slice(0, maxLength)}\n\n[Truncated - ${text.length} total characters, showing first ${maxLength}]`;
 }
 
 /**
@@ -106,7 +191,7 @@ export function buildWebCommand(options: WebCommandOptions = {}) {
             description: 'HTTP header in "Name: Value" format',
           },
         ],
-        handler: buildFetchHandler(maxLen),
+        handler: buildFetchHandler(maxLen, options),
       },
     ],
   });
@@ -123,7 +208,6 @@ export function buildWebCommand(options: WebCommandOptions = {}) {
  */
 export function buildCurlCommand(options: WebCommandOptions = {}) {
   const maxLen = options.defaultMaxLength ?? DEFAULT_MAX_LENGTH;
-  const turndownService = new TurndownService();
 
   return async (args: string[], ctx: CommandContext): Promise<ExecResult> => {
     // Manual arg parsing to match curl's flag style
@@ -268,86 +352,31 @@ export function buildCurlCommand(options: WebCommandOptions = {}) {
     // Build request body from -d args (multiple -d are concatenated with &, like real curl)
     const requestBody = dataArgs.length > 0 ? dataArgs.join("&") : undefined;
 
-    try {
-      // Remove any User-Agent header the user may have set
-      if (customHeaders["User-Agent"]) {
-        delete customHeaders["User-Agent"];
-      }
+    const result = await doRequest(url, {
+      method: method || "GET",
+      headers: customHeaders,
+      body: requestBody,
+      allowHosts: await allowHostsOf(options),
+    });
+    if (!result.ok) return { exitCode: 1, stdout: "", stderr: `curl: ${result.error}` };
+    const text = truncate(result.text, maxLength);
 
-      const stealth = new RezoStealth({
-        headers: {
-          "User-Agent": USER_AGENT,
-          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          "Accept-Language": "en-US,en;q=0.5",
-          "Accept-Encoding": "gzip, deflate, zstd",
-          ...customHeaders,
-        },
-      });
-
-      const client = rezo.create({
-        stealth,
-        timeout: TIMEOUT_MS,
-        retry: 0,
-        followRedirects: true,
-        maxRedirects: MAX_REDIRECTS,
-      });
-
-      const effectiveMethod = method || "GET";
-      const resp = await client.request({
-        url,
-        method: effectiveMethod as "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS",
-        body: requestBody,
-        responseType: "text",
-        throwHttpErrors: false,
-      });
-
-      // Report non-2xx status codes as errors
-      if (resp.status < 200 || resp.status >= 300) {
-        return { exitCode: 1, stdout: "", stderr: `curl: HTTP ${resp.status} ${resp.statusText}` };
-      }
-
-      const contentType = resp.headers.get("content-type") ?? "";
-      const body = resp.data;
-      if (typeof body !== "string") {
-        return { exitCode: 1, stdout: "", stderr: "curl: unexpected response data format" };
-      }
-
-      // Convert HTML to markdown, pass through everything else
-      let text: string;
-      if (contentType.includes("html") || body.trimStart().startsWith("<!") || body.trimStart().startsWith("<html")) {
-        text = turndownService.remove(["head", "script", "style"]).turndown(body);
-      } else {
-        text = body;
-      }
-
-      // Truncate if needed
-      if (text.length > maxLength) {
-        text = `${text.slice(0, maxLength)}\n\n[Truncated - ${text.length} total characters, showing first ${maxLength}]`;
-      }
-
-      // Output to file if -o was specified
-      if (outputFile) {
-        try {
-          const resolvedPath = ctx.fs.resolvePath(ctx.cwd, outputFile);
-          await ctx.fs.writeFile(resolvedPath, text);
-          if (!silent) {
-            return { exitCode: 0, stdout: `Saved to ${outputFile} (${text.length} characters)`, stderr: "" };
-          }
-          return { exitCode: 0, stdout: "", stderr: "" };
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          return { exitCode: 1, stdout: "", stderr: `curl: failed to write to ${outputFile}: ${msg}` };
+    // Output to file if -o was specified
+    if (outputFile) {
+      try {
+        const resolvedPath = ctx.fs.resolvePath(ctx.cwd, outputFile);
+        await ctx.fs.writeFile(resolvedPath, text);
+        if (!silent) {
+          return { exitCode: 0, stdout: `Saved to ${outputFile} (${text.length} characters)`, stderr: "" };
         }
+        return { exitCode: 0, stdout: "", stderr: "" };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        return { exitCode: 1, stdout: "", stderr: `curl: failed to write to ${outputFile}: ${msg}` };
       }
-
-      return { exitCode: 0, stdout: text, stderr: "" };
-    } catch (error) {
-      if (isRezoError(error)) {
-        return { exitCode: 1, stdout: "", stderr: `curl: ${error.toString()}` };
-      }
-      const message = error instanceof Error ? error.message : String(error);
-      return { exitCode: 1, stdout: "", stderr: `curl: ${message}` };
     }
+
+    return { exitCode: 0, stdout: text, stderr: "" };
   };
 }
 
@@ -376,19 +405,38 @@ Examples:
   curl --max-length 5000 https://example.com`;
 
 /**
+ * Reads the extension's `allowHosts` setting from its route. Any failure
+ * yields `[]`, so private targets stay refused.
+ *
+ * @param ctx - The skill script context
+ * @returns The allowlist entries
+ */
+async function fetchAllowHosts(ctx: SkillScriptContext): Promise<string[]> {
+  try {
+    const res = await ctx.fetch(`${ctx.baseUrl}/allow-hosts`);
+    if (!res.ok) return [];
+    const data = (await res.json()) as { allowHosts?: unknown };
+    return allowHostsFromSetting(data.allowHosts);
+  } catch {
+    return [];
+  }
+}
+
+/**
  * Registers the `web` shell command with the sandbox.
  *
  * @param skillName - The skill name this program belongs to
  * @param ctx - Pre-built URLs provided by the extension registry
  */
-export async function registerSkill(skillName: string, _ctx: SkillScriptContext) {
+export async function registerSkill(skillName: string, ctx: SkillScriptContext) {
   const useAlternativeMessage = {
     exitCode: 1,
     stdout: "Use `web fetch` or `curl` instead!",
     stderr: "Use `web fetch` or `curl` instead!",
   };
-  const command = buildWebCommand();
-  const curlCommand = buildCurlCommand();
+  const options: WebCommandOptions = { allowHosts: () => fetchAllowHosts(ctx) };
+  const command = buildWebCommand(options);
+  const curlCommand = buildCurlCommand(options);
 
   registerProgram("web", command, skillName);
   registerProgram("curl", curlCommand, skillName);
@@ -403,11 +451,10 @@ export async function registerSkill(skillName: string, _ctx: SkillScriptContext)
  * Builds the fetch subcommand handler.
  *
  * @param defaultMaxLength - Default max characters for output
+ * @param options - Command options (allowlist provider)
  * @returns Handler function for the fetch subcommand
  */
-function buildFetchHandler(defaultMaxLength: number) {
-  const turndownService = new TurndownService();
-
+function buildFetchHandler(defaultMaxLength: number, options: WebCommandOptions) {
   return async (
     _ctx: CommandContext,
     args: { get(name: string): string; option(name: string): string; options(name: string): string[] },
@@ -453,64 +500,12 @@ function buildFetchHandler(defaultMaxLength: number) {
       customHeaders[parsed[0]] = parsed[1];
     }
 
-    try {
-      // Remove any User-Agent header the user may have set, since we always want to override it
-      if (customHeaders?.["User-Agent"]) {
-        delete customHeaders?.["User-Agent"];
-      }
-
-      const stealth = new RezoStealth({
-        headers: {
-          "User-Agent": USER_AGENT,
-          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          "Accept-Language": "en-US,en;q=0.5",
-          "Accept-Encoding": "gzip, deflate, zstd",
-          ...customHeaders,
-        },
-      });
-
-      const client = rezo.create({
-        stealth,
-        timeout: TIMEOUT_MS,
-        retry: 0,
-        followRedirects: true,
-        maxRedirects: MAX_REDIRECTS,
-      });
-
-      const resp = await client.get(url, { responseType: "text" });
-
-      const contentType = resp.headers.get("content-type") ?? "";
-      const body = resp.data;
-      if (typeof body !== "string") {
-        return { exitCode: 1, stdout: "", stderr: "Error: Unexpected response data format" };
-      }
-
-      // If it looks like HTML, strip tags
-      let text: string = "";
-      if (contentType.includes("html") || body.trimStart().startsWith("<!") || body.trimStart().startsWith("<html")) {
-        text = turndownService.remove(["head", "script", "style"]).turndown(body);
-      } else {
-        // Plain text, JSON, etc. - return as-is
-        text = body;
-      }
-
-      // Truncate if needed
-      if (text.length > maxLength) {
-        text = `${text.slice(0, maxLength)}\n\n[Truncated - ${text.length} total characters, showing first ${maxLength}]`;
-      }
-
-      return { exitCode: 0, stdout: text, stderr: "" };
-    } catch (error) {
-      if (isRezoError(error)) {
-        return {
-          exitCode: 1,
-          stdout: "",
-          stderr: error.toString(),
-        };
-      }
-
-      const message = error instanceof Error ? error.message : String(error);
-      return { exitCode: 1, stdout: "", stderr: `Error: ${message}` };
-    }
+    const result = await doRequest(url, {
+      method: "GET",
+      headers: customHeaders,
+      allowHosts: await allowHostsOf(options),
+    });
+    if (!result.ok) return { exitCode: 1, stdout: "", stderr: `Error: ${result.error}` };
+    return { exitCode: 0, stdout: truncate(result.text, maxLength), stderr: "" };
   };
 }

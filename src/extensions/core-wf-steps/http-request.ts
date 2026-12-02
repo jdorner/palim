@@ -8,13 +8,16 @@
  * - Configurable timeout
  * - Response format selection (json or text)
  * - Expected status code validation
+ * - SSRF protection via the SDK's `safeFetch`: private, loopback and
+ *   link-local targets are refused on every redirect hop unless allowlisted
+ *   in the extension's `allowHosts` setting; the body is capped at 10 MiB
  *
  * When `responseFormat` is `"json"`, the response body is parsed and returned
  * as a structured object, enabling downstream steps to access fields via
  * `{{steps.<slug>.result.<path>}}` expressions.
  */
 
-import { formatValidationErrors } from "@ext/sdk";
+import { formatValidationErrors, RequestTimeoutError, safeFetch } from "@ext/sdk";
 import type { StepExecutionContext, StepTypeHandler } from "@ext/types";
 import { Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
@@ -80,6 +83,47 @@ const HttpRequestStepConfigSchema = Type.Object({
   ),
 });
 
+/** Cap on the response body; a larger response fails the step (it would land in the run blob). */
+export const MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
+
+/** Characters of an error body kept in the failure reason. */
+export const ERROR_BODY_EXCERPT_CHARS = 2000;
+
+/**
+ * Shortens an error response body for the failure reason.
+ *
+ * @param text - The response body
+ * @returns The first {@link ERROR_BODY_EXCERPT_CHARS} characters, with a note when cut
+ */
+function errorExcerpt(text: string): string {
+  if (text.length <= ERROR_BODY_EXCERPT_CHARS) return text;
+  return `${text.slice(0, ERROR_BODY_EXCERPT_CHARS)}… [${text.length - ERROR_BODY_EXCERPT_CHARS} more characters]`;
+}
+
+/** Options for {@link createHttpRequestHandler}. */
+export interface HttpRequestHandlerOptions {
+  /**
+   * Returns the internal hosts an administrator allows (the extension's
+   * `allowHosts` setting), read per request. Without it, every private or
+   * loopback target is refused.
+   */
+  allowHosts?: () => readonly string[];
+}
+
+/**
+ * Reads the allowlist from the options.
+ *
+ * @param options - Handler options
+ * @returns The allowlist entries; `[]` when none or the provider fails
+ */
+async function allowHostsOf(options: HttpRequestHandlerOptions): Promise<readonly string[]> {
+  try {
+    return options.allowHosts?.() ?? [];
+  } catch {
+    return [];
+  }
+}
+
 /** Result shape returned by the http-request step. */
 interface HttpRequestResult {
   /** HTTP status code of the response. */
@@ -91,9 +135,10 @@ interface HttpRequestResult {
 /**
  * Creates the HTTP Request step type handler.
  *
+ * @param options - Allowlist provider for intentional internal targets
  * @returns A {@link StepTypeHandler} for the `http-request` step type
  */
-export function createHttpRequestHandler(): StepTypeHandler {
+export function createHttpRequestHandler(options: HttpRequestHandlerOptions = {}): StepTypeHandler {
   return {
     schema: HttpRequestStepConfigSchema,
     outputSchema: Type.Object({
@@ -163,46 +208,41 @@ export function createHttpRequestHandler(): StepTypeHandler {
       // path (e.g. `/bot<token>/`). The template shows only `{{secret.X}}` references.
       await ctx.jobLog(`${method} ${config.url}`);
 
-      // Execute the request with timeout; cancelling the step aborts it too.
-      const timeoutSignal = AbortSignal.timeout(timeout);
-      const signal = ctx.signal ? AbortSignal.any([ctx.signal, timeoutSignal]) : timeoutSignal;
-      const abortReason = (err: unknown): unknown => {
-        if (ctx.signal?.aborted) return ctx.signal.reason;
-        if (timeoutSignal.aborted) return new Error(`HTTP request timed out after ${timeout}ms`);
-        return err;
-      };
+      // safeFetch refuses private targets on every hop, caps the body and maps
+      // a timeout to an error; cancelling the step aborts with its reason.
+      const response = await safeFetch(url, {
+        method,
+        headers,
+        body,
+        signal: ctx.signal,
+        timeoutMs: timeout,
+        maxBytes: MAX_RESPONSE_BYTES,
+        allowHosts: await allowHostsOf(options),
+      }).catch((err: unknown) => {
+        if (err instanceof RequestTimeoutError) {
+          throw new Error(`HTTP request timed out after ${timeout}ms`);
+        }
+        throw err;
+      });
 
-      let response: Response;
-      try {
-        response = await fetch(url, {
-          method,
-          headers,
-          body: method !== "GET" && method !== "HEAD" ? body : undefined,
-          signal,
-        });
-      } catch (err) {
-        throw abortReason(err);
-      }
-
-      /** Reads the response body, mapping a cancel or timeout like the request itself. */
-      const readText = (): Promise<string> => response.text().catch((err: unknown) => Promise.reject(abortReason(err)));
-
-      // Validate status code
+      // Validate status code. The failure reason and job log are readable by
+      // every signed-in user, so only the start of an error body goes there.
       const expectedStatuses = config.expectedStatus;
+      const statusLine = `HTTP ${response.status} ${response.statusText}`;
       if (expectedStatuses && expectedStatuses.length > 0) {
         if (!expectedStatuses.includes(response.status)) {
-          const text = await readText();
-          throw new Error(
-            `HTTP ${response.status} ${response.statusText} (expected ${expectedStatuses.join("|")}): ${text}`,
-          );
+          throw new Error(`${statusLine} (expected ${expectedStatuses.join("|")}): ${errorExcerpt(response.text())}`);
         }
       } else if (!response.ok) {
-        const text = await readText();
-        throw new Error(`HTTP ${response.status} ${response.statusText}: ${text}`);
+        throw new Error(`${statusLine}: ${errorExcerpt(response.text())}`);
+      }
+
+      if (response.truncated) {
+        throw new Error(`${statusLine}: response body exceeds ${MAX_RESPONSE_BYTES} bytes`);
       }
 
       // Parse response
-      const responseText = await readText();
+      const responseText = response.text();
       let responseBody: unknown = responseText;
 
       if (responseFormat === "json") {
