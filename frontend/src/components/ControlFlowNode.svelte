@@ -2,6 +2,7 @@
 import { Handle, Position } from "@xyflow/svelte";
 import WarningCircleIcon from "phosphor-svelte/lib/WarningCircleIcon";
 import { t } from "$lib/i18n.svelte";
+import { statusLabel } from "$lib/i18nCore";
 import { type NodeStatus, statusVisual, visualForStepType } from "$lib/nodeVisuals";
 
 interface Props {
@@ -25,6 +26,8 @@ let isSkipped = $derived(status === "skipped");
 
 let visual = $derived(visualForStepType(data.type));
 let statusInfo = $derived(statusVisual(status));
+// Text for the badge, so screen readers and accessibility snapshots see the status.
+let statusText = $derived(t("graph.stepStatus", { status: statusLabel(status) }));
 let branches = $derived(data.branches ?? []);
 
 // Selection ring takes precedence; otherwise reflect run status. Applied to the
@@ -54,7 +57,12 @@ let ringClass = $derived(data.selected ? "ring-2 ring-primary" : `ring-2 ${statu
   <!-- Status badge, pinned to the top point of the diamond -->
   {#if statusInfo.icon}
     {@const StatusIcon = statusInfo.icon}
-    <div class="absolute right-3 top-3 z-20 rounded-full bg-background">
+    <div
+      class="absolute right-3 top-3 z-20 rounded-full bg-background"
+      role="img"
+      aria-label={statusText}
+      title={statusText}
+    >
       <StatusIcon
         size={14}
         weight="fill"
