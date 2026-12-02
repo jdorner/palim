@@ -412,7 +412,8 @@
     "aggregatorShape": "Form des Aggregator-Knotens",
     "configError": "Konfigurationsfehler",
     "insertStep": "Hier Schritt einfügen",
-    "iteratorShape": "Form des Iterator-Knotens"
+    "iteratorShape": "Form des Iterator-Knotens",
+    "stepStatus": "Status: {status}"
   },
   "humanTask": {
     "heading": "Wartet auf eine Person",

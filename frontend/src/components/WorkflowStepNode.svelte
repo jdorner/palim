@@ -3,6 +3,7 @@ import { Handle, Position } from "@xyflow/svelte";
 import WarningCircleIcon from "phosphor-svelte/lib/WarningCircleIcon";
 import { extensions } from "$lib/extensionStore";
 import { t } from "$lib/i18n.svelte";
+import { statusLabel } from "$lib/i18nCore";
 import { type NodeStatus, statusVisual, visualForStepType } from "$lib/nodeVisuals";
 import { labelForStepType } from "$lib/stepTypes";
 import { extensionTriggerType } from "$lib/triggerTypes";
@@ -38,6 +39,8 @@ let iconId = $derived(
 );
 let visual = $derived(visualForStepType(data.type, { triggerType: data.triggerType, iconId, category: data.category }));
 let statusInfo = $derived(statusVisual(status));
+// Text for the badge, so screen readers and accessibility snapshots see the status.
+let statusText = $derived(t("graph.stepStatus", { status: statusLabel(status) }));
 
 // Plain-text type label for the card subtitle; the icon tile conveys the
 // type visually.
@@ -74,12 +77,14 @@ let ringClass = $derived(data.selected ? "ring-2 ring-primary" : `ring-2 ${statu
   <!-- Status badge -->
   {#if statusInfo.icon}
     {@const StatusIcon = statusInfo.icon}
-    <StatusIcon
-      size={16}
-      weight="fill"
-      class="shrink-0 {statusInfo.colorClass} {statusInfo.spin ? "animate-spin" : ""}"
-      aria-hidden="true"
-    />
+    <span class="flex shrink-0" role="img" aria-label={statusText} title={statusText}>
+      <StatusIcon
+        size={16}
+        weight="fill"
+        class="{statusInfo.colorClass} {statusInfo.spin ? "animate-spin" : ""}"
+        aria-hidden="true"
+      />
+    </span>
   {/if}
 
   {#if !isTerminal}

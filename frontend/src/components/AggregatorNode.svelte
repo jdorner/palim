@@ -2,6 +2,7 @@
 import { Handle, Position } from "@xyflow/svelte";
 import WarningCircleIcon from "phosphor-svelte/lib/WarningCircleIcon";
 import { t } from "$lib/i18n.svelte";
+import { statusLabel } from "$lib/i18nCore";
 import { type NodeStatus, statusVisual, visualForStepType } from "$lib/nodeVisuals";
 
 interface Props {
@@ -23,6 +24,8 @@ let isSkipped = $derived(status === "skipped");
 
 let visual = $derived(visualForStepType(data.type));
 let statusInfo = $derived(statusVisual(status));
+// Text for the badge, so screen readers and accessibility snapshots see the status.
+let statusText = $derived(t("graph.stepStatus", { status: statusLabel(status) }));
 
 let strokeClass = $derived(data.selected ? "stroke-primary" : "stroke-sky-400/70");
 </script>
@@ -55,7 +58,12 @@ let strokeClass = $derived(data.selected ? "stroke-primary" : "stroke-sky-400/70
   <!-- Status badge -->
   {#if statusInfo.icon}
     {@const StatusIcon = statusInfo.icon}
-    <div class="absolute right-2.5 top-5.5 z-20 rounded-full bg-background">
+    <div
+      class="absolute right-2.5 top-5.5 z-20 rounded-full bg-background"
+      role="img"
+      aria-label={statusText}
+      title={statusText}
+    >
       <StatusIcon
         size={16}
         weight="fill"

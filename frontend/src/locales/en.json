@@ -412,7 +412,8 @@
     "aggregatorShape": "Aggregator node shape",
     "configError": "Configuration error",
     "insertStep": "Insert step here",
-    "iteratorShape": "Iterator node shape"
+    "iteratorShape": "Iterator node shape",
+    "stepStatus": "Status: {status}"
   },
   "humanTask": {
     "heading": "Waiting for a person",
