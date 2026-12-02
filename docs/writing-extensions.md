@@ -83,6 +83,7 @@ Allowed imports:
 | Skill script utilities (`createCommand`, `SkillScriptContext`, etc.)                                                                           | `@ext/sdk`                               |
 | JSON / schema helpers (`extractJson`, `validateJsonOutput`, `validateJsonSchema`, `compileOutputSchema` for a step's `outputSchema` shorthand) | `@ext/sdk`                               |
 | TypeBox error formatting (`formatValidationErrors`) and file watching (`FileWatcher`)                                                          | `@ext/sdk`                               |
+| Outbound HTTP to agent- or user-chosen URLs (`safeFetch`, `allowHostsFromSetting`): refuses private targets, caps the body                     | `@ext/sdk`                               |
 | Files within your own extension                                                                                                                | `./store`, `./schema`, etc.              |
 | External npm packages                                                                                                                          | `@sinclair/typebox`, `drizzle-orm`, etc. |
 | Node built-ins                                                                                                                                 | `node:path`, `node:fs`, etc.             |

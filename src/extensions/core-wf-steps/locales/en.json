@@ -1,5 +1,11 @@
 {
   "description": "Built-in workflow step types (HTTP Request, etc.)",
+  "settings": {
+    "allowHosts": {
+      "description": "Private or loopback targets the http-request step may call: hostnames (llm.lan), domain suffixes (.corp.example), IPs or CIDR ranges (192.168.1.0/24). Everything else on the local network is refused.",
+      "title": "Allowed internal hosts"
+    }
+  },
   "steps": {
     "chunk": {
       "config": {

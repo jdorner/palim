@@ -4,6 +4,14 @@ The Core Workflow Steps extension provides built-in, non-LLM step types for work
 
 This is a core extension and cannot be disabled.
 
+## Settings
+
+| Setting      | Env override                    | Default | Description                                                                                                                                                    |
+| ------------ | ------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `allowHosts` | `EXT_CORE_WF_STEPS_ALLOW_HOSTS` | `[]`    | Private or loopback targets the `http-request` step may call: hostnames (`llm.lan`), domain suffixes (`.corp.example`), IPs or CIDR ranges (`192.168.1.0/24`). |
+
+A hostname entry allows every address the name resolves to; an IP or CIDR entry allows those addresses whatever name points at them. The env override takes a comma-separated list or a JSON array.
+
 ## Step Types
 
 ### http-request
@@ -40,7 +48,9 @@ Makes an outbound HTTP request. The response becomes the step result. In a workf
 
 - When `responseFormat` is `"json"`, the response body is parsed and returned as a structured object. Downstream steps can access fields via `{{steps.<slug>.result.body.<path>}}`.
 - When no `Content-Type` header is set and a body is provided, `Content-Type: application/json` is added automatically.
-- If the response status does not match `expectedStatus` (or is not 2xx when `expectedStatus` is empty), the step fails with the status code and response body in the error message.
+- If the response status does not match `expectedStatus` (or is not 2xx when `expectedStatus` is empty), the step fails with the status code and the first 2,000 characters of the response body in the error message.
+- Private, loopback and link-local targets (for example `localhost`, `192.168.x.x`, `169.254.169.254`) are refused, on the first request and on every redirect, unless they are listed in the [`allowHosts` setting](#settings). Up to 10 redirects are followed.
+- A response body larger than 10 MiB fails the step.
 - Template expressions (`{{...}}`) in `url`, `body`, and header values are resolved before the request is made.
 
 #### Result Shape

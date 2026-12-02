@@ -1,3 +1,9 @@
 {
-  "description": "Fetch and read webpages"
+  "description": "Fetch and read webpages",
+  "settings": {
+    "allowHosts": {
+      "description": "Private or loopback targets the agent may fetch: hostnames (llm.lan), domain suffixes (.corp.example), IPs or CIDR ranges (192.168.1.0/24). Everything else on the local network is refused.",
+      "title": "Allowed internal hosts"
+    }
+  }
 }

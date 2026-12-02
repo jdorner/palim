@@ -1,5 +1,11 @@
 {
   "description": "Integrierte Workflow-Schritttypen (HTTP-Anfrage usw.)",
+  "settings": {
+    "allowHosts": {
+      "description": "Private oder Loopback-Ziele, die der Schritt http-request aufrufen darf: Hostnamen (llm.lan), Domain-Suffixe (.corp.example), IPs oder CIDR-Bereiche (192.168.1.0/24). Alles andere im lokalen Netz wird abgelehnt.",
+      "title": "Erlaubte interne Hosts"
+    }
+  },
   "steps": {
     "chunk": {
       "config": {

@@ -32,6 +32,15 @@ export type { JsonValidationFailure, JsonValidationResult, JsonValidationSuccess
 export { extractJson, validateJsonInput, validateJsonOutput } from "../utils/json";
 export type { JsonSchemaValidationError, JsonSchemaValidationResult } from "../utils/jsonSchema";
 export { validateJsonSchema } from "../utils/jsonSchema";
+export type { HostResolver, ResolvedAddress, SafeFetchOptions, SafeFetchResponse } from "../utils/safeFetch";
+export {
+  allowHostsFromSetting,
+  BlockedTargetError,
+  DEFAULT_MAX_BYTES,
+  isBlockedAddress,
+  RequestTimeoutError,
+  safeFetch,
+} from "../utils/safeFetch";
 export { formatValidationErrors } from "../utils/validation";
 export { compileOutputSchema } from "./core/workflows/outputSchemaCompiler";
 export type { SkillScriptContext } from "./types";
