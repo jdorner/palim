@@ -330,7 +330,7 @@
           "title": "Client secret"
         },
         "scopes": {
-          "description": "Separated by spaces, e.g. https://www.googleapis.com/auth/drive.readonly. Palim adds openid and email to show the account.",
+          "description": "Separated by spaces, e.g. https://www.googleapis.com/auth/drive.readonly. https://mail.google.com/ gives Gmail over IMAP, POP3 and SMTP. Palim adds openid and email to show the account.",
           "title": "Scopes"
         }
       },
@@ -380,6 +380,56 @@
       },
       "label": "HTTP API"
     },
+    "mail": {
+      "authModes": {
+        "password": {
+          "description": "The account's password, or an app password where the provider requires one",
+          "label": "Password"
+        }
+      },
+      "description": "A mailbox read over IMAP or POP3, optionally with an SMTP server to send from. For Gmail or Microsoft 365 with OAuth2 sign-in, use a Google or Microsoft connection with mail scopes.",
+      "fields": {
+        "allowSelfSigned": {
+          "description": "Accept untrusted TLS certificates (e.g. a local server); never for a real mailbox",
+          "title": "Allow self-signed certificates"
+        },
+        "incomingHost": {
+          "description": "e.g. imap.example.com",
+          "title": "Incoming mail server"
+        },
+        "incomingPort": {
+          "description": "Leave empty for the usual port: IMAP 993 (143 without TLS), POP3 995 (110 without TLS)",
+          "title": "Incoming mail port"
+        },
+        "incomingProtocol": {
+          "title": "Incoming mail protocol"
+        },
+        "incomingSecurity": {
+          "description": "tls: encrypted from the start; starttls: upgraded after connecting; none: unencrypted (test servers only)",
+          "title": "Incoming mail security"
+        },
+        "password": {
+          "title": "Password"
+        },
+        "smtpHost": {
+          "description": "e.g. smtp.example.com; leave empty if the account only receives",
+          "title": "Outgoing mail server (SMTP)"
+        },
+        "smtpPort": {
+          "description": "Leave empty for the usual port: 587 with starttls, 465 with tls, 25 without",
+          "title": "Outgoing mail port"
+        },
+        "smtpSecurity": {
+          "description": "tls: encrypted from the start; starttls: upgraded after connecting; none: unencrypted (test servers only)",
+          "title": "Outgoing mail security"
+        },
+        "username": {
+          "description": "Usually the e-mail address",
+          "title": "User name"
+        }
+      },
+      "label": "Mail account"
+    },
     "microsoft": {
       "authModes": {
         "authorizationCode": {
@@ -410,7 +460,7 @@
           "title": "Client secret"
         },
         "scopes": {
-          "description": "Separated by spaces, e.g. User.Read Mail.Read. App-only sign-in: https://graph.microsoft.com/.default",
+          "description": "Separated by spaces, e.g. User.Read Mail.Read. App-only sign-in: https://graph.microsoft.com/.default. Mail over IMAP, POP3 or SMTP needs a connection of its own with https://outlook.office.com/IMAP.AccessAsUser.All, …/POP.AccessAsUser.All or …/SMTP.Send.",
           "title": "Scopes"
         },
         "tenant": {

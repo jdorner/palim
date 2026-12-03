@@ -32,6 +32,21 @@ export const CONNECTION_TYPE_PATTERN = "^[a-z][a-z0-9-]{0,63}$";
  */
 export const HTTP_CAPABILITY = "http";
 
+/** Capability of connections that read a mailbox over IMAP. */
+export const IMAP_CAPABILITY = "imap";
+
+/** Capability of connections that read a mailbox over POP3. */
+export const POP3_CAPABILITY = "pop3";
+
+/** Capability of connections that send mail over SMTP. */
+export const SMTP_CAPABILITY = "smtp";
+
+/**
+ * The mail capabilities. A connection type with one of them hands out the
+ * server, user and credential of each (see `ConnectionMailAccess`).
+ */
+export const MAIL_CAPABILITIES: readonly string[] = [IMAP_CAPABILITY, POP3_CAPABILITY, SMTP_CAPABILITY];
+
 /**
  * Status of a connection.
  *
@@ -142,7 +157,11 @@ export interface ConnectionInfo {
   lastTestedAt: number | null;
   /** The OAuth2 sign-in state; set when the sign-in method is an OAuth2 sign-in. */
   oauth?: ConnectionOAuthInfo;
-  /** Capabilities of the connection's type (empty when the type is unavailable). */
+  /**
+   * What the connection can be used for: its type's capabilities, narrowed by
+   * its settings where the type says so (e.g. IMAP or POP3, mail scopes).
+   * Empty when the type is unavailable.
+   */
   capabilities: string[];
   /** False when no active extension provides the connection's type. */
   typeAvailable: boolean;

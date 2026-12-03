@@ -113,6 +113,61 @@ export interface ResolvedConnection {
    * capability `http` (from {@link ConnectionTypeDefinition.httpAccess}).
    */
   http?: ConnectionHttpAccess;
+  /**
+   * The mail servers of the connection and how to sign in to them; set for a
+   * connection with a mail capability (`imap`, `pop3`, `smtp`), from
+   * {@link ConnectionTypeDefinition.mailAccess}.
+   */
+  mail?: ConnectionMailAccess;
+}
+
+/**
+ * How a connection protects a mail server connection.
+ *
+ * - `tls`: TLS from the start (implicit TLS, e.g. IMAP port 993)
+ * - `starttls`: plain connection upgraded with STARTTLS (e.g. SMTP port 587)
+ * - `none`: no encryption (only for local test servers)
+ */
+export type MailSecurity = "tls" | "starttls" | "none";
+
+/** One mail server of a connection, with the credential to sign in. */
+export interface MailServerAccess {
+  /** Host name. */
+  host: string;
+  /** Port. */
+  port: number;
+  /** How the connection is protected. */
+  security: MailSecurity;
+  /** Whether self-signed or otherwise untrusted TLS certificates are accepted. */
+  allowSelfSigned: boolean;
+  /** User name (often the e-mail address). */
+  user: string;
+  /** Password (LOGIN / AUTH PLAIN); set when the connection signs in with a password. */
+  password?: string;
+  /** OAuth2 access token (XOAUTH2); set when the connection signs in with OAuth2. */
+  accessToken?: string;
+}
+
+/**
+ * The mail servers of a connection: one per mail capability it has. Steps read
+ * the server they need (e.g. `mail.imap`) and sign in with its password or
+ * access token.
+ */
+export interface ConnectionMailAccess {
+  /** IMAP server; set with the capability `imap`. */
+  imap?: MailServerAccess;
+  /** POP3 server; set with the capability `pop3`. */
+  pop3?: MailServerAccess;
+  /** SMTP server; set with the capability `smtp`. */
+  smtp?: MailServerAccess;
+}
+
+/** The parts of a connection its capabilities may depend on. */
+export interface ConnectionCapabilityInput {
+  /** Selected sign-in method. */
+  authMode: string;
+  /** Plain (non-secret) settings. */
+  config: Record<string, unknown>;
 }
 
 /**
@@ -146,8 +201,21 @@ export interface ConnectionTypeDefinition {
   description?: string;
   /** Optional icon from the shared icon registry. */
   icon?: StepIconName;
-  /** What a connection of this type can be used for (e.g. `["http"]`). */
+  /**
+   * What a connection of this type can be used for (e.g. `["http"]`). With
+   * {@link capabilitiesOf}, what it can be used for at most.
+   */
   capabilities: string[];
+  /**
+   * The capabilities of one connection, when they depend on its settings (e.g.
+   * IMAP or POP3, or the scopes it asks for). Values not in
+   * {@link capabilities} are ignored; a throw counts as no capability. Without
+   * it, every connection has all of {@link capabilities}.
+   *
+   * @param connection - The connection's sign-in method and plain settings
+   * @returns The connection's capabilities
+   */
+  capabilitiesOf?: (connection: ConnectionCapabilityInput) => string[];
   /**
    * TypeBox object schema of the settings every sign-in method shares (e.g.
    * the base URL). Secret properties are marked `sensitive: true`.
@@ -175,6 +243,16 @@ export interface ConnectionTypeDefinition {
    * @returns The access for HTTP requests
    */
   httpAccess?: (connection: ResolvedConnection) => ConnectionHttpAccess | Promise<ConnectionHttpAccess>;
+  /**
+   * The mail servers of a connection and how to sign in to them. Required for
+   * a type with a mail capability (`imap`, `pop3`, `smtp`); called when a
+   * connection that has one is resolved. Should set a server for each mail
+   * capability the connection has; a throw fails the resolve.
+   *
+   * @param connection - The connection with its secrets and OAuth2 access (without `http` and `mail`)
+   * @returns The mail servers
+   */
+  mailAccess?: (connection: ResolvedConnection) => ConnectionMailAccess | Promise<ConnectionMailAccess>;
 }
 
 /** Options for resolving a connection's access data. */

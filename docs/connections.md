@@ -2,7 +2,7 @@
 
 ## Overview
 
-A **connection** is a named, reusable set of access data for an outside service: an HTTP API with a token, a user name and password, or an API key; an account at Google, Microsoft, GitHub, or another OAuth2 provider; and (in later versions) mail accounts. Connections are set up once on the **Connections** page and then referred to by name.
+A **connection** is a named, reusable set of access data for an outside service: an HTTP API with a token, a user name and password, or an API key; an account at Google, Microsoft, GitHub, or another OAuth2 provider; or a mail account (IMAP or POP3, optionally SMTP). Connections are set up once on the **Connections** page and then referred to by name.
 
 A connection consists of:
 
@@ -18,7 +18,7 @@ A connection consists of:
 | Sign-in state   | account, granted scopes               | `connections` table (JSON)             |
 | Status          | see [Status](#status)                 | `connections` table                    |
 
-Connections belong to the core, not to an extension. Each connection type declares **capabilities** (e.g. `http`); users of connections (workflow steps) ask for a capability, not for a specific type.
+Connections belong to the core, not to an extension. Each connection type declares **capabilities** (e.g. `http`, `imap`); users of connections (workflow steps) ask for a capability, not for a specific type. A type may narrow the capabilities per connection by its settings: a mail account reading over POP3 has `pop3`, not `imap`, and a Google connection has `imap` only with the mail scope. The page and `workflow connections` show each connection's own capabilities.
 
 ## The Connections Page
 
@@ -105,6 +105,21 @@ Palim adds the scopes it needs for itself: `openid email` (Google, Microsoft) to
 - When the provider refuses the grant (`invalid_grant`, `invalid_client`: revoked, expired, wrong secret), the connection becomes `needs_reauth` and its users fail with "sign in again". A provider that cannot be reached fails the step but keeps the sign-in.
 - Changing the sign-in method, the client ID, or an endpoint (e.g. Microsoft's tenant) drops the tokens; the connection needs a new sign-in. Other changes (description, consumers, base URL, client secret, scopes) keep them.
 
+### Mail over OAuth2
+
+Google and Microsoft connections also read and send mail when their scopes allow it. They then get the mail capabilities and sign in to the provider's servers with XOAUTH2, as the signed-in account:
+
+| Type        | Scope                                              | Capability | Server                              |
+| ----------- | -------------------------------------------------- | ---------- | ----------------------------------- |
+| `google`    | `https://mail.google.com/`                         | `imap`     | `imap.gmail.com:993` (TLS)          |
+|             |                                                    | `pop3`     | `pop.gmail.com:995` (TLS)           |
+|             |                                                    | `smtp`     | `smtp.gmail.com:465` (TLS)          |
+| `microsoft` | `https://outlook.office.com/IMAP.AccessAsUser.All` | `imap`     | `outlook.office365.com:993` (TLS)   |
+|             | `https://outlook.office.com/POP.AccessAsUser.All`  | `pop3`     | `outlook.office365.com:995` (TLS)   |
+|             | `https://outlook.office.com/SMTP.Send`             | `smtp`     | `smtp.office365.com:587` (STARTTLS) |
+
+Microsoft issues a token for one resource at a time, so mail needs a Microsoft connection of its own with only Outlook scopes (no Microsoft Graph scope such as `User.Read`). Google's web sign-in is the only method for Gmail scopes (Google refuses them for the code sign-in). The test of such a connection also signs in to its mail servers.
+
 ### Scopes and "Extend Permission"
 
 The `scopes` field lists the scopes the connection needs. After the sign-in, Palim compares them with the scopes the provider granted. A missing one makes the connection `missing_scopes`: the list shows which, and **Extend permission** signs in again, asking for the scopes granted before plus the missing ones. Adding a scope to an existing connection works the same way: the tokens stay, the status shows the missing scope until the permission is extended.
@@ -128,6 +143,25 @@ All methods share the field `baseUrl` (must start with `http://` or `https://`).
 
 **Test:** a `GET` request to the base URL with the access data. `401` and `403` count as refused access data; every other answer means the server is reachable and accepts them. The base URL's own host may be a private address (whoever may change connections chose it); every other private target, e.g. after a redirect, is refused as in `http-request`.
 
+### `mail` (core)
+
+A mailbox on any mail server, signed in with a user name and password (or app password).
+
+| Field                                  | Description                                                                                  |
+| -------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `username`                             | User name, usually the e-mail address                                                        |
+| `incomingProtocol`                     | `imap` (default) or `pop3`                                                                   |
+| `incomingHost`, `incomingPort`         | Incoming server; the port defaults to IMAP 993 / POP3 995 with TLS, 143 / 110 without        |
+| `incomingSecurity`                     | `tls` (default), `starttls`, or `none`                                                       |
+| `smtpHost`, `smtpPort`                 | Outgoing server, optional (empty: the account only receives); port 587 / 465 / 25 by default |
+| `smtpSecurity`                         | `starttls` (default), `tls`, or `none`                                                       |
+| `allowSelfSigned`                      | Accept untrusted TLS certificates (local test servers only)                                  |
+| `password` (sign-in method `password`) | Secret                                                                                       |
+
+Capabilities: `imap` or `pop3` (by `incomingProtocol`), plus `smtp` when `smtpHost` is set. For Gmail or Microsoft 365 with OAuth2 use a Google or Microsoft connection (see [Mail over OAuth2](#mail-over-oauth2)).
+
+**Test:** connects to each server, signs in, and logs out. The hosts may be private addresses (whoever may change connections chose them).
+
 ### Extension types
 
 Extensions can add connection types with `ctx.connectionTypes.register()`; see [Custom Connection Types](./writing-extensions.md#custom-connection-types). When the extension is disabled, its connections stay listed (marked "type not available") but cannot be used or tested.
@@ -135,6 +169,10 @@ Extensions can add connection types with `ctx.connectionTypes.register()`; see [
 ### Capability `http`
 
 A type with the capability `http` must provide `httpAccess()`: the base URL plus the headers and query parameters that sign in a request. Steps such as `http-request` use only that, so they work with every type that has the capability, not just the core `http` type.
+
+### Capabilities `imap`, `pop3`, `smtp`
+
+A type with a mail capability must provide `mailAccess()`: per capability the server (`host`, `port`, `security`: `tls`, `starttls`, or `none`, `allowSelfSigned`), the `user`, and either a `password` or an OAuth2 `accessToken` (for XOAUTH2). Mail steps (e.g. `imap-fetch` of the imap-fetch extension) use only that, so a mail account, a Google connection, and a Microsoft connection work alike.
 
 ## API Endpoints
 

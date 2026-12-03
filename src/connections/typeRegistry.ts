@@ -5,12 +5,18 @@
  * @module
  */
 
-import { CONNECTION_TYPE_PATTERN, type ConnectionTypeInfo, HTTP_CAPABILITY } from "@shared/connections";
+import {
+  CONNECTION_TYPE_PATTERN,
+  type ConnectionTypeInfo,
+  HTTP_CAPABILITY,
+  MAIL_CAPABILITIES,
+} from "@shared/connections";
 import type { TObject } from "@sinclair/typebox";
 import { HTTP_CONNECTION_TYPE, httpConnectionType } from "./httpType";
+import { MAIL_CONNECTION_TYPE, mailConnectionType } from "./mailType";
 import { OAUTH_KEY_PREFIX } from "./oauth/tokens";
 import { OAUTH_CONNECTION_TYPES } from "./oauthTypes";
-import type { ConnectionTypeDefinition } from "./types";
+import type { ConnectionCapabilityInput, ConnectionTypeDefinition } from "./types";
 
 /** A connection type with where it comes from. */
 export interface RegisteredConnectionType {
@@ -25,6 +31,7 @@ export interface RegisteredConnectionType {
 /** The connection types built into the core, keyed by type. */
 const CORE_CONNECTION_TYPES: Readonly<Record<string, ConnectionTypeDefinition>> = {
   [HTTP_CONNECTION_TYPE]: httpConnectionType,
+  [MAIL_CONNECTION_TYPE]: mailConnectionType,
   ...OAUTH_CONNECTION_TYPES,
 };
 
@@ -61,6 +68,13 @@ export function connectionTypeProblem(type: string, definition: ConnectionTypeDe
   if (definition.capabilities.includes(HTTP_CAPABILITY) && typeof definition.httpAccess !== "function") {
     return `has the capability "${HTTP_CAPABILITY}" but no httpAccess()`;
   }
+  const mail = definition.capabilities.filter((c) => MAIL_CAPABILITIES.includes(c));
+  if (mail.length > 0 && typeof definition.mailAccess !== "function") {
+    return `has the capability "${mail[0]}" but no mailAccess()`;
+  }
+  if (definition.capabilitiesOf !== undefined && typeof definition.capabilitiesOf !== "function") {
+    return "has a capabilitiesOf that is not a function";
+  }
   const modes = Object.keys(definition.authModes ?? {});
   if (modes.length === 0) return "needs at least one sign-in method (authModes)";
   const shared = new Set(Object.keys(definition.fields?.properties ?? {}));
@@ -79,6 +93,28 @@ export function connectionTypeProblem(type: string, definition: ConnectionTypeDe
     }
   }
   return null;
+}
+
+/**
+ * The capabilities of one connection: its type's capabilities, narrowed by the
+ * type's {@link ConnectionTypeDefinition.capabilitiesOf} when it has one.
+ *
+ * @param definition - The connection's type
+ * @param connection - The connection's sign-in method and plain settings
+ * @returns The capabilities, in the type's order (empty when `capabilitiesOf` throws)
+ */
+export function connectionCapabilities(
+  definition: ConnectionTypeDefinition,
+  connection: ConnectionCapabilityInput,
+): string[] {
+  if (!definition.capabilitiesOf) return [...definition.capabilities];
+  let own: string[];
+  try {
+    own = definition.capabilitiesOf(connection);
+  } catch {
+    return [];
+  }
+  return definition.capabilities.filter((capability) => Array.isArray(own) && own.includes(capability));
 }
 
 /**

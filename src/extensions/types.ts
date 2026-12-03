@@ -1522,7 +1522,9 @@ export interface Extension {
 
 export type {
   ConnectionAuthModeDefinition,
+  ConnectionCapabilityInput,
   ConnectionHttpAccess,
+  ConnectionMailAccess,
   ConnectionTestOptions,
   ConnectionTestResult,
   HitlApi,
@@ -1530,6 +1532,8 @@ export type {
   HitlSourceHandler,
   HitlTaskRecord,
   IdentityApi,
+  MailSecurity,
+  MailServerAccess,
   PortalApi,
   PortalLauncherDef,
   PortalLauncherProvider,

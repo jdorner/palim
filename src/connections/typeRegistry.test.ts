@@ -65,7 +65,15 @@ describe("connectionTypeProblem (OAuth2)", () => {
 describe("ConnectionTypeRegistry", () => {
   test("lists core types first, then extension types, and finds both", () => {
     const registry = new ConnectionTypeRegistry(() => [{ type: "bot", definition, extensionName: "bot-ext" }]);
-    expect(registry.list().map((t) => t.type)).toEqual(["http", "google", "microsoft", "github", "oauth2", "bot"]);
+    expect(registry.list().map((t) => t.type)).toEqual([
+      "http",
+      "mail",
+      "google",
+      "microsoft",
+      "github",
+      "oauth2",
+      "bot",
+    ]);
     expect(registry.get("http")?.extensionName).toBeNull();
     expect(registry.get("bot")?.extensionName).toBe("bot-ext");
     expect(registry.get("nope")).toBeUndefined();

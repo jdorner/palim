@@ -2,7 +2,9 @@
  * The core OAuth2 connection types: one per provider template (Google,
  * Microsoft, GitHub) and one for any other provider (`oauth2`). Each signs in
  * HTTP requests with its access token (capability `http`), so `http-request`
- * works with all of them.
+ * works with all of them. Google and Microsoft connections whose scopes allow
+ * mail also get the capabilities `imap`, `pop3` and `smtp`, and sign in to the
+ * provider's mail servers with XOAUTH2.
  *
  * A type's sign-in methods are the grants the provider supports. The core runs
  * the sign-in, stores and refreshes the tokens (see `oauth/tokens.ts`); the
@@ -11,14 +13,25 @@
  * @module
  */
 
-import { HTTP_CAPABILITY, type OAuthGrant } from "@shared/connections";
+import {
+  type ConnectionTestResult,
+  HTTP_CAPABILITY,
+  type IMAP_CAPABILITY,
+  type OAuthGrant,
+  type POP3_CAPABILITY,
+  type SMTP_CAPABILITY,
+} from "@shared/connections";
 import { type TObject, type TProperties, Type } from "@sinclair/typebox";
 import { safeFetch } from "@src/utils/safeFetch";
+import { testMailAccess } from "./mailType";
 import type {
   ConnectionAuthModeDefinition,
+  ConnectionCapabilityInput,
   ConnectionHttpAccess,
+  ConnectionMailAccess,
   ConnectionOAuthSettings,
   ConnectionTypeDefinition,
+  MailServerAccess,
   ResolvedConnection,
 } from "./types";
 
@@ -113,17 +126,77 @@ function oauthHttpAccess(connection: ResolvedConnection): ConnectionHttpAccess {
 
 /**
  * Tests an OAuth2 connection: resolving it already got a valid access token
- * (refreshing it when needed), so the test reports who is signed in.
+ * (refreshing it when needed), so the test reports who is signed in. A
+ * connection with mail capabilities also signs in to its mail servers.
  *
  * @param connection - The resolved connection
+ * @param options - Abort signal for the time limit
  * @returns The test result
  */
-async function testOAuthConnection(connection: ResolvedConnection): Promise<{ ok: boolean; message?: string }> {
+async function testOAuthConnection(
+  connection: ResolvedConnection,
+  options: { signal: AbortSignal },
+): Promise<ConnectionTestResult> {
   if (!connection.oauth) return { ok: false, message: "Not signed in" };
-  return {
-    ok: true,
-    message: connection.oauth.account ? `Signed in as ${connection.oauth.account}` : "Access token received",
-  };
+  const signedIn = connection.oauth.account ? `Signed in as ${connection.oauth.account}` : "Access token received";
+  if (!connection.mail) return { ok: true, message: signedIn };
+  const mail = await testMailAccess(connection.mail, options.signal);
+  return { ok: mail.ok, message: `${signedIn}; ${mail.message}` };
+}
+
+/** A mail server of a provider: host, port, and how the connection is protected. */
+type ProviderMailServer = Pick<MailServerAccess, "host" | "port" | "security">;
+
+/** The mail servers of a provider, and the scope each needs. */
+type ProviderMail = Partial<
+  Record<
+    typeof IMAP_CAPABILITY | typeof POP3_CAPABILITY | typeof SMTP_CAPABILITY,
+    ProviderMailServer & { scope: string }
+  >
+>;
+
+/**
+ * The mail capabilities a connection's scopes give.
+ *
+ * @param mail - The provider's mail servers
+ * @param config - Plain settings
+ * @returns The capabilities whose scope is among the connection's scopes
+ */
+function mailCapabilitiesOf(mail: ProviderMail, config: Record<string, unknown>): string[] {
+  const scopes = scopesOf(config);
+  return Object.entries(mail)
+    .filter(([, server]) => server && scopes.includes(server.scope))
+    .map(([capability]) => capability);
+}
+
+/**
+ * The mail servers of an OAuth2 connection, signed in with its access token as
+ * the signed-in account.
+ *
+ * @param mail - The provider's mail servers
+ * @param connection - The resolved connection
+ * @returns A server for each mail capability the connection's scopes give
+ * @throws If the connection is not signed in or the signed-in account is unknown
+ */
+function oauthMailAccess(mail: ProviderMail, connection: ResolvedConnection): ConnectionMailAccess {
+  if (!connection.oauth) throw new Error(`Connection "${connection.name}" is not signed in`);
+  const user = connection.oauth.account;
+  if (!user) {
+    throw new Error(`Connection "${connection.name}" does not know the signed-in account; sign in again`);
+  }
+  const access: ConnectionMailAccess = {};
+  for (const capability of mailCapabilitiesOf(mail, connection.config) as Array<keyof ProviderMail>) {
+    const server = mail[capability]!;
+    access[capability] = {
+      host: server.host,
+      port: server.port,
+      security: server.security,
+      allowSelfSigned: false,
+      user,
+      accessToken: connection.oauth.accessToken,
+    };
+  }
+  return access;
 }
 
 /** A provider template: what differs between the OAuth2 connection types. */
@@ -144,6 +217,11 @@ interface ProviderTemplate {
   scopesDescription: string;
   /** Default of the `baseUrl` field (no default: required). */
   defaultBaseUrl?: string;
+  /**
+   * The provider's mail servers: a connection whose scopes include a server's
+   * scope gets that mail capability and signs in to the server with XOAUTH2.
+   */
+  mail?: ProviderMail;
   /** The supported grants with their client secret rule and own fields, in display order. */
   grants: Partial<Record<OAuthGrant, { secret: SecretRule; fields?: TProperties }>>;
   /**
@@ -204,15 +282,30 @@ function oauthConnectionType(template: ProviderTemplate): ConnectionTypeDefiniti
       },
     };
   }
+  const mail = template.mail;
+  if (!mail) {
+    return {
+      label: template.label,
+      description: template.description,
+      icon: template.icon,
+      capabilities: [HTTP_CAPABILITY],
+      fields: Type.Object(fields),
+      authModes,
+      test: testOAuthConnection,
+      httpAccess: oauthHttpAccess,
+    };
+  }
   return {
     label: template.label,
     description: template.description,
     icon: template.icon,
-    capabilities: [HTTP_CAPABILITY],
+    capabilities: [HTTP_CAPABILITY, ...Object.keys(mail)],
+    capabilitiesOf: ({ config }: ConnectionCapabilityInput) => [HTTP_CAPABILITY, ...mailCapabilitiesOf(mail, config)],
     fields: Type.Object(fields),
     authModes,
     test: testOAuthConnection,
     httpAccess: oauthHttpAccess,
+    mailAccess: (connection) => oauthMailAccess(mail, connection),
   };
 }
 
@@ -221,6 +314,12 @@ const GOOGLE_SCOPE_ALIASES: Record<string, string> = {
   email: "https://www.googleapis.com/auth/userinfo.email",
   profile: "https://www.googleapis.com/auth/userinfo.profile",
 };
+
+/** The Google scope for full mail access (IMAP, POP3, SMTP). */
+const GOOGLE_MAIL_SCOPE = "https://mail.google.com/";
+
+/** Resource prefix of the Exchange Online mail scopes (IMAP, POP3, SMTP). */
+const OUTLOOK_SCOPE_PREFIX = "https://outlook.office.com/";
 
 /** Prefix Microsoft leaves out of Microsoft Graph scopes when it reports them. */
 const GRAPH_SCOPE_PREFIX = "https://graph.microsoft.com/";
@@ -268,8 +367,13 @@ const GOOGLE: ProviderTemplate = {
   icon: "GoogleLogoIcon",
   defaultScopes: "",
   scopesDescription:
-    "Separated by spaces, e.g. https://www.googleapis.com/auth/drive.readonly. Palim adds openid and email to show the account.",
+    "Separated by spaces, e.g. https://www.googleapis.com/auth/drive.readonly. https://mail.google.com/ gives Gmail over IMAP, POP3 and SMTP. Palim adds openid and email to show the account.",
   defaultBaseUrl: "https://www.googleapis.com",
+  mail: {
+    imap: { host: "imap.gmail.com", port: 993, security: "tls", scope: GOOGLE_MAIL_SCOPE },
+    pop3: { host: "pop.gmail.com", port: 995, security: "tls", scope: GOOGLE_MAIL_SCOPE },
+    smtp: { host: "smtp.gmail.com", port: 465, security: "tls", scope: GOOGLE_MAIL_SCOPE },
+  },
   // Google always wants the client secret, also for installed apps.
   grants: { authorizationCode: { secret: "required" }, deviceCode: { secret: "required" } },
   settings: () => ({
@@ -300,8 +404,28 @@ const MICROSOFT: ProviderTemplate = {
   },
   defaultScopes: "User.Read",
   scopesDescription:
-    "Separated by spaces, e.g. User.Read Mail.Read. App-only sign-in: https://graph.microsoft.com/.default",
+    "Separated by spaces, e.g. User.Read Mail.Read. App-only sign-in: https://graph.microsoft.com/.default. Mail over IMAP, POP3 or SMTP needs a connection of its own with https://outlook.office.com/IMAP.AccessAsUser.All, …/POP.AccessAsUser.All or …/SMTP.Send.",
   defaultBaseUrl: "https://graph.microsoft.com/v1.0",
+  mail: {
+    imap: {
+      host: "outlook.office365.com",
+      port: 993,
+      security: "tls",
+      scope: `${OUTLOOK_SCOPE_PREFIX}IMAP.AccessAsUser.All`,
+    },
+    pop3: {
+      host: "outlook.office365.com",
+      port: 995,
+      security: "tls",
+      scope: `${OUTLOOK_SCOPE_PREFIX}POP.AccessAsUser.All`,
+    },
+    smtp: {
+      host: "smtp.office365.com",
+      port: 587,
+      security: "starttls",
+      scope: `${OUTLOOK_SCOPE_PREFIX}SMTP.Send`,
+    },
+  },
   grants: {
     authorizationCode: { secret: "optional" },
     deviceCode: { secret: "none" },

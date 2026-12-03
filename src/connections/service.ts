@@ -21,6 +21,7 @@ import {
   type ConnectionOAuthInfo,
   type ConnectionStatus,
   type ConnectionTestResult,
+  MAIL_CAPABILITIES,
   type OAuthGrant,
   requiredFieldKeys,
   sensitiveFieldKeys,
@@ -43,7 +44,7 @@ import {
   oauthSettingsKey,
 } from "./oauth/tokens";
 import { connections } from "./schema";
-import type { ConnectionTypeRegistry, RegisteredConnectionType } from "./typeRegistry";
+import { type ConnectionTypeRegistry, connectionCapabilities, type RegisteredConnectionType } from "./typeRegistry";
 import type { ConnectionOAuthMode, ConnectionOAuthSettings, ResolvedConnection } from "./types";
 
 const logger = createLogger("Connections");
@@ -449,7 +450,7 @@ export class ConnectionService {
    *
    * @param name - Connection name
    * @param consumer - Consumer identity (e.g. `workflow:daily-report`)
-   * @returns The resolved connection (with a valid access token for an OAuth2 sign-in)
+   * @returns The resolved connection (with a valid access token for an OAuth2 sign-in, and the HTTP and mail access its type and capabilities give)
    * @throws {ConnectionError} 404 when there is no such connection or its type is not available, 403 when the consumer is not allowed, 409 when an OAuth2 sign-in is needed, 502 when the token endpoint fails, 503 when the vault is needed but off
    */
   async resolve(name: string, consumer: string): Promise<ResolvedConnection> {
@@ -471,8 +472,13 @@ export class ConnectionService {
         throw err;
       }
     }
-    const httpAccess = registered.definition.httpAccess;
-    if (httpAccess) resolved.http = await httpAccess({ ...resolved });
+    const { httpAccess, mailAccess } = registered.definition;
+    const base = { ...resolved };
+    if (httpAccess) resolved.http = await httpAccess(base);
+    const capabilities = connectionCapabilities(registered.definition, resolved);
+    if (mailAccess && capabilities.some((c) => MAIL_CAPABILITIES.includes(c))) {
+      resolved.mail = await mailAccess(base);
+    }
     return resolved;
   }
 
@@ -814,7 +820,7 @@ export class ConnectionService {
       status: row.status as ConnectionStatus,
       lastError: row.lastError,
       lastTestedAt: row.lastTestedAt,
-      capabilities: registered ? [...registered.definition.capabilities] : [],
+      capabilities: registered ? connectionCapabilities(registered.definition, { authMode: row.authMode, config }) : [],
       typeAvailable: registered !== undefined,
       ...(oauth ? { oauth } : {}),
       createdAt: row.createdAt,
