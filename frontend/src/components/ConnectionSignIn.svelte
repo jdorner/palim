@@ -38,10 +38,16 @@ interface Props {
 
 let { connection, extend = false, onDone, onCancel }: Props = $props();
 
+/** A failed sign-in. */
+type SignInError = { status: "error"; error?: string };
+
+/** A status answer: finished, failed, or still pending. */
+type SignInStatus = SignInResult | SignInError | { status: "pending" };
+
 type Start =
   | { kind: "redirect"; state: string; authUrl: string; redirectUri: string }
   | { kind: "device"; state: string; userCode: string; verificationUri: string; expiresIn: number; interval: number }
-  | { kind: "complete"; result: SignInResult | { status: "error"; error: string } };
+  | { kind: "complete"; result: SignInResult | SignInError };
 
 let start = $state<Start | null>(null);
 let error = $state<string | null>(null);
@@ -56,10 +62,10 @@ let timer: ReturnType<typeof setInterval> | undefined;
  * @param data - The status (or a start's `complete` result)
  * @returns True when the sign-in is over
  */
-function handleStatus(data: { status: string; error?: string } & Partial<SignInResult>): boolean {
+function handleStatus(data: SignInStatus): boolean {
   if (data.status === "complete") {
     stopPolling();
-    onDone(data as SignInResult);
+    onDone(data);
     return true;
   }
   if (data.status === "error") {
