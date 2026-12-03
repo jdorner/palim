@@ -13,6 +13,8 @@ import type { WebSocketMessage } from "@shared/websocket";
 import type { AuthResolver, UserStore } from "@src/auth";
 import { createIdentityApi } from "@src/auth/identityApi";
 import { PROJECT_DIR } from "@src/config";
+import type { ConnectionService } from "@src/connections/service";
+import type { RegisteredConnectionType } from "@src/connections/typeRegistry";
 import { getDb, schema } from "@src/db";
 import type { HitlService } from "@src/hitl";
 import type { PortalLauncherRegistry } from "@src/portal";
@@ -89,6 +91,8 @@ export interface RegistryInitDeps {
   secretVault?: SecretVault;
   /** The SQLite-backed plaintext variable store (optional - always available in practice, no master key needed). */
   variableStore?: TemplateVariableResolver;
+  /** The connection service (optional in tests). Exposed to extensions via `ctx.connections`. */
+  connectionService?: ConnectionService;
   /** The human task service (optional in tests). */
   hitlService?: HitlService;
   /** The portal workflow launcher registry (absent when the portal is disabled). */
@@ -139,6 +143,7 @@ export class ExtensionRegistry {
   /** Global step type name set - prevents duplicates across extensions. */
   private readonly stepTypeNameSet = new Set<string>();
   private readonly triggerTypeNameSet = new Set<string>();
+  private readonly connectionTypeNameSet = new Set<string>();
 
   /** Skill name -> SkillEntry map, populated during discovery. */
   private readonly skillMap = new Map<string, SkillEntry>();
@@ -435,6 +440,7 @@ export class ExtensionRegistry {
           queues: [],
           stepTypes: [],
           triggerTypes: [],
+          connectionTypes: [],
           state: "suspended",
         });
         logger.debug(`Extension "${name}" is disabled - loaded as suspended`);
@@ -519,6 +525,7 @@ export class ExtensionRegistry {
       queues: [],
       stepTypes: [],
       triggerTypes: [],
+      connectionTypes: [],
       state: "suspended",
     };
     this.loaded.push(entry);
@@ -575,6 +582,15 @@ export class ExtensionRegistry {
    */
   getRegisteredTriggerTypes(): RegisteredTriggerType[] {
     return this.loaded.filter((l) => l.state === "active").flatMap((l) => l.triggerTypes);
+  }
+
+  /**
+   * Returns all connection types registered by active extensions.
+   *
+   * @returns The registered connection types
+   */
+  getRegisteredConnectionTypes(): RegisteredConnectionType[] {
+    return this.loaded.filter((l) => l.state === "active").flatMap((l) => l.connectionTypes);
   }
 
   /**
@@ -775,6 +791,7 @@ export class ExtensionRegistry {
       queues: [],
       stepTypes: [],
       triggerTypes: [],
+      connectionTypes: [],
       state: "suspended",
     });
 
@@ -972,6 +989,7 @@ export class ExtensionRegistry {
       routeKeySet: this.routeKeySet,
       stepTypeNameSet: this.stepTypeNameSet,
       triggerTypeNameSet: this.triggerTypeNameSet,
+      connectionTypeNameSet: this.connectionTypeNameSet,
       routeRegistry: this.initDeps?.routeRegistry,
       eventBus: this.eventBus,
     };
@@ -990,6 +1008,7 @@ export class ExtensionRegistry {
         routeKeySet: this.routeKeySet,
         stepTypeNameSet: this.stepTypeNameSet,
         triggerTypeNameSet: this.triggerTypeNameSet,
+        connectionTypeNameSet: this.connectionTypeNameSet,
         eventBus: this.eventBus,
         broadcastFn: deps.broadcastFn,
         flowProducer: this.flowProducer,
@@ -1003,6 +1022,7 @@ export class ExtensionRegistry {
         isExtensionEnabledFn: (n) => this.isExtensionEnabled(n),
         secretVault: deps.secretVault,
         variableStore: deps.variableStore,
+        connectionService: deps.connectionService,
         hitlService: deps.hitlService,
         portalLaunchers: deps.portalLaunchers,
         externalExtensionsApi: this.externalExtensionsApi,

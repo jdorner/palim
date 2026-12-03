@@ -12,6 +12,8 @@ import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Button } from "$lib/components/ui/button";
 import { t, tx } from "$lib/i18n.svelte";
 import { getAvailableItems, getEmptyValue, getEnumOptions, getInputType, getLabel } from "$lib/schemaForm";
+import { connectionFieldOf } from "../../../shared/connections";
+import ConnectionSelect from "./ConnectionSelect.svelte";
 import MultiSelect from "./MultiSelect.svelte";
 
 interface Props {
@@ -362,6 +364,21 @@ function handleKeydown(event: KeyboardEvent) {
           value={String(formValues[key] ?? "")}
           oninput={(e) => updateValue(key, e.currentTarget.value)}
         ></textarea>
+      {:else if inputType === "connection"}
+        <span class="inline-flex items-center gap-1.5">
+          <label class="text-sm font-medium" for="settings-{key}">{label}</label>
+          {#if description}
+            {@render infoTip(description)}
+          {/if}
+        </span>
+        <ConnectionSelect
+          id="settings-{key}"
+          class="px-3 py-1.5 text-sm {error ? "border-destructive" : ""}"
+          value={String(formValues[key] ?? "")}
+          items={getAvailableItems(prop)}
+          capabilities={connectionFieldOf(prop)?.capabilities ?? []}
+          onchange={(v) => updateValue(key, v)}
+        />
       {:else if inputType === "select"}
         <span class="inline-flex items-center gap-1.5">
           <label class="text-sm font-medium" for="settings-{key}">{label}</label>

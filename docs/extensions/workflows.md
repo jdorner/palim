@@ -186,6 +186,10 @@ Analyze an unsaved workflow definition (the JSON body) without storing it. Retur
 
 Warnings include references to unknown fields on an iterator's loop variable (`{{item.<field>}}`) when the iterated array's element schema is known.
 
+### GET /ext/workflows/meta/connections
+
+List the [connections](../connections.md) without secrets: `{ name, type, description, capabilities, config, consumers, status, typeAvailable }` each. Backs `workflow connections`.
+
 ### GET /ext/workflows/meta/trigger-types
 
 List the trigger types registered by extensions, sorted by type: `{ type, label, description, docs, extensionName, hasRefs, outputSchema }` each. The built-in types are not included. Backs `workflow trigger-types`.
@@ -253,6 +257,7 @@ A run is the unit for deleting and retrying: its step jobs cannot be deleted or 
 The extension provides a `workflows` skill with sandbox commands (plus the `workflow-writing`, `workflow-crystallize`, and `workflow-design` skills on authoring, on turning a chat task into a workflow, and on designing a new workflow with the user):
 
 - `workflow list` - List all workflow definitions
+- `workflow connections [--capability <c>]` - List the connections a step can name (name, type, capabilities, status, base URL, consumers; no secrets)
 - `workflow trigger-types ["<type>"]` - List the trigger types extensions add, or show one type's payload fields, refs, and docs
 - `workflow read "<name>"` - Read a workflow's JSON5 definition
 - `workflow write [--draft] "<name>" "<json5>"` - Validate and write a definition; `--draft` saves it as a draft (an existing draft stays a draft either way); `--file "<path>"` reads the JSON5 from a file in the work directory

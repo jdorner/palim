@@ -78,6 +78,12 @@ const RULES: readonly AuthorizationRule[] = [
     action: "manage",
     subject: "Secret",
   },
+  // Connections: their access data lives in the secret vault, so changing or
+  // testing one needs secrets:write.
+  { methods: WRITE_METHODS, pattern: /^\/api\/connections(\/|$)/, action: "manage", subject: "Secret" },
+  // Connection sign-in stores tokens in the vault. (The provider callback is
+  // public and never reaches this table.)
+  { methods: WRITE_METHODS, pattern: /^\/api\/connection-oauth(\/|$)/, action: "manage", subject: "Secret" },
   // Global variables.
   { methods: WRITE_METHODS, pattern: /^\/api\/variables(\/|$)/, action: "manage", subject: "Variable" },
   // Model selection.

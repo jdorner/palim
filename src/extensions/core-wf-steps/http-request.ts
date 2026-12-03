@@ -12,21 +12,36 @@
  *   link-local targets are refused on every redirect hop unless allowlisted
  *   in the extension's `allowHosts` setting; the body is capped at 10 MiB
  *
+ * - Optional `connection` (capability `http`): the URL becomes a path below
+ *   the connection's base URL and the connection's auth headers and query
+ *   parameters are added; a path that leads to another origin is refused
+ *
  * When `responseFormat` is `"json"`, the response body is parsed and returned
  * as a structured object, enabling downstream steps to access fields via
  * `{{steps.<slug>.result.<path>}}` expressions.
  */
 
-import { formatValidationErrors, RequestTimeoutError, safeFetch } from "@ext/sdk";
+import { connectionField, connectionUrl, formatValidationErrors, RequestTimeoutError, safeFetch } from "@ext/sdk";
 import type { StepExecutionContext, StepTypeHandler } from "@ext/types";
 import { Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 
+/** Capability a connection needs to sign in an http-request step. */
+const HTTP_CAPABILITY = "http";
+
 /** TypeBox schema for the http-request step configuration. */
 const HttpRequestStepConfigSchema = Type.Object({
+  connection: Type.Optional(
+    connectionField({
+      capabilities: [HTTP_CAPABILITY],
+      description:
+        "Connection that signs in the request (set up on the Connections page). The URL is then a path relative to the connection's base URL.",
+    }),
+  ),
   url: Type.String({
     title: "URL",
-    description: "Request URL. Supports {{template}} expressions.",
+    description:
+      "Request URL, or with a connection a path relative to its base URL (e.g. /users/42). Supports {{template}} expressions.",
     minLength: 1,
   }),
   method: Type.Optional(
@@ -160,6 +175,7 @@ export function createHttpRequestHandler(options: HttpRequestHandlerOptions = {}
       }
 
       const config = configFields as {
+        connection?: string;
         url: string;
         method?: string;
         headers?: Record<string, string>;
@@ -188,6 +204,29 @@ export function createHttpRequestHandler(options: HttpRequestHandlerOptions = {}
         }
       }
 
+      // With a connection, the URL is a path below its base URL and the
+      // connection's auth replaces same-named headers of the step.
+      let target: string | URL = url;
+      const connectionHosts: string[] = [];
+      const credentialHeaders: string[] = [];
+      if (config.connection) {
+        if (!ctx.resolveConnection) throw new Error("Connections are not available in this context");
+        const connection = await ctx.resolveConnection(config.connection, [HTTP_CAPABILITY]);
+        if (!connection.http) {
+          throw new Error(`Connection "${config.connection}" cannot sign in HTTP requests`);
+        }
+        target = connectionUrl(connection.http.baseUrl, url, connection.http.query);
+        for (const [name, value] of Object.entries(connection.http.headers)) {
+          for (const key of Object.keys(headers)) {
+            if (key.toLowerCase() === name.toLowerCase()) delete headers[key];
+          }
+          headers[name] = value;
+          credentialHeaders.push(name);
+        }
+        // The base URL's host may be internal: whoever may change connections chose it.
+        connectionHosts.push(target.hostname);
+      }
+
       // Default Content-Type for requests with a body
       if (config.body && !headers["Content-Type"] && !headers["content-type"]) {
         headers["Content-Type"] = "application/json";
@@ -206,18 +245,19 @@ export function createHttpRequestHandler(options: HttpRequestHandlerOptions = {}
       // Log the URL template, not the resolved URL: job logs are visible to every
       // signed-in user, and a resolved secret can sit in the query string or the
       // path (e.g. `/bot<token>/`). The template shows only `{{secret.X}}` references.
-      await ctx.jobLog(`${method} ${config.url}`);
+      await ctx.jobLog(`${method} ${config.url}${config.connection ? ` (connection ${config.connection})` : ""}`);
 
       // safeFetch refuses private targets on every hop, caps the body and maps
       // a timeout to an error; cancelling the step aborts with its reason.
-      const response = await safeFetch(url, {
+      const response = await safeFetch(target, {
         method,
         headers,
         body,
         signal: ctx.signal,
         timeoutMs: timeout,
         maxBytes: MAX_RESPONSE_BYTES,
-        allowHosts: await allowHostsOf(options),
+        allowHosts: [...(await allowHostsOf(options)), ...connectionHosts],
+        credentialHeaders,
       }).catch((err: unknown) => {
         if (err instanceof RequestTimeoutError) {
           throw new Error(`HTTP request timed out after ${timeout}ms`);

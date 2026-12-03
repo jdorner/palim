@@ -31,6 +31,7 @@ Extensions are self-contained modules that hook into the agent system. Each exte
   - [Skills (`ctx.skills`)](#skills-ctxskills)
   - [Step Types (`ctx.stepTypes`)](#step-types-ctxsteptypes)
   - [Trigger Types (`ctx.triggerTypes`)](#trigger-types-ctxtriggertypes)
+  - [Connections (`ctx.connectionTypes`, `ctx.connections`)](#connections-ctxconnectiontypes-ctxconnections)
   - [Dynamic Items (`ctx.dynamicItems`)](#dynamic-items-ctxdynamicitems)
   - [Status (`ctx.status`)](#status-ctxstatus)
   - [State](#state)
@@ -55,6 +56,10 @@ Extensions are self-contained modules that hook into the agent system. Each exte
   - [Using Custom Steps in Workflows](#using-custom-steps-in-workflows)
   - [Frontend Rendering](#frontend-rendering)
 - [Custom Workflow Trigger Types](#custom-workflow-trigger-types)
+- [Custom Connection Types](#custom-connection-types)
+  - [OAuth2 Sign-in Methods](#oauth2-sign-in-methods)
+  - [Using Connections](#using-connections)
+  - [Connection Fields in Step Types](#connection-fields-in-step-types)
   - [Step Type Error Handling](#step-type-error-handling)
   - [Constraints](#constraints)
 - [Extension UI](#extension-ui)
@@ -496,6 +501,16 @@ Secret descriptions from `secretsSchema` are translated through `secrets.<KEY>.d
 | `ctx.triggerTypes.fire(type, payload, options?)` | Start every active workflow with this trigger type (only for types this extension registered); returns the runs |
 | `ctx.triggerTypes.get(type)`                     | Look up a registered trigger type by name (any extension's)                                                     |
 | `ctx.triggerTypes.list()`                        | Serialized metadata of all registered trigger types (payload schemas as JSON Schema)                            |
+
+### Connections (`ctx.connectionTypes`, `ctx.connections`)
+
+| Method                                           | Description                                                                                                    |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `ctx.connectionTypes.register(type, definition)` | Register a connection type (see [Custom Connection Types](#custom-connection-types))                           |
+| `ctx.connectionTypes.list()`                     | All available connection types, core and extensions (fields as JSON Schema)                                    |
+| `ctx.connections.list()`                         | All connections set up on the Connections page, without secret values                                          |
+| `ctx.connections.get(name)`                      | One connection without secret values, or `null`                                                                |
+| `ctx.connections.resolve(name, { consumer })`    | The connection's access data with decrypted secrets; throws unless the connection's consumers allow `consumer` |
 
 ### Dynamic Items (`ctx.dynamicItems`)
 
@@ -1220,13 +1235,14 @@ When both `validateInput` and `inputSchema` are present, `validateInput` takes p
 
 The `execute` function receives a `StepExecutionContext` (not the full `ExtensionContext`):
 
-| Property/Method                 | Description                                                                                                                                                                                                                   |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ctx.resolveTemplate(template)` | Resolve `{{...}}` expressions (trigger payload, step results, step configs, env, secrets)                                                                                                                                     |
-| `ctx.log`                       | Logger instance                                                                                                                                                                                                               |
-| `ctx.workDir`                   | Absolute path to the agent's work directory                                                                                                                                                                                   |
-| `ctx.jobLog(message)`           | Write to the job's persistent log (visible in the web UI)                                                                                                                                                                     |
-| `ctx.signal`                    | `AbortSignal`, aborted when the step's job is cancelled. Pass it to `fetch` or the sandbox shell's `exec`, or check it, and stop; a handler that ignores it runs to the end, but the step fails with the cancel reason anyway |
+| Property/Method                              | Description                                                                                                                                                                                                                                  |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ctx.resolveTemplate(template)`              | Resolve `{{...}}` expressions (trigger payload, step results, step configs, env, secrets)                                                                                                                                                    |
+| `ctx.log`                                    | Logger instance                                                                                                                                                                                                                              |
+| `ctx.workDir`                                | Absolute path to the agent's work directory                                                                                                                                                                                                  |
+| `ctx.jobLog(message)`                        | Write to the job's persistent log (visible in the web UI)                                                                                                                                                                                    |
+| `ctx.resolveConnection(name, capabilities?)` | The access data of a connection for the step's workflow (consumer `workflow:<name>`); throws when it is missing, lacks a capability, or does not allow the workflow. See [Connection Fields in Step Types](#connection-fields-in-step-types) |
+| `ctx.signal`                                 | `AbortSignal`, aborted when the step's job is cancelled. Pass it to `fetch` or the sandbox shell's `exec`, or check it, and stop; a handler that ignores it runs to the end, but the step fails with the cancel reason anyway                |
 
 ### Template Expressions Available
 
@@ -1305,6 +1321,7 @@ The form renderer uses TypeBox annotations on schema properties to determine lab
 | `minimum` / `maximum`     | Number input constraints                                                                                                     | `minimum: 1`                                           |
 | `minLength` / `maxLength` | String length constraints                                                                                                    | `minLength: 1`                                         |
 | `dynamicItems`            | Names a provider that populates available items at runtime (arrays only)                                                     | `dynamicItems: "all-skill-names"`                      |
+| `connection`              | Names a connection with the given capabilities; the core fills `availableItems` (strings only). Use `connectionField()`      | `connection: { capabilities: ["http"] }`               |
 | `allowCustomItems`        | Lets a multiselect also accept free-form entries besides the offered items (arrays only; also honored in extension settings) | `allowCustomItems: true`                               |
 
 **Supported property types:**
@@ -1477,6 +1494,121 @@ ctx.triggerTypes.register("extension-update", {
 ### Frontend Rendering
 
 Registered trigger types appear in the trigger type picker of the workflow editor (with label, description, and icon), on the trigger node, and in the workflow list. A type without a registered icon gets a generic bell, and the workflow list colors it like the extension's navigation icon (`iconColor`). Translate the label and description through `triggers.<type>.label` / `.description` in the extension's catalogs (see [Translations](#manifest-and-schema-metadata)).
+
+## Custom Connection Types
+
+[Connections](./connections.md) hold the access data for outside services; the operator sets them up on the Connections page. The core provides the `http` type, the `mail` type, and the OAuth2 types `google`, `microsoft`, `github`, and `oauth2`. An extension can add its own type, e.g. for a service with a special sign-in:
+
+```typescript
+import { Type } from "@sinclair/typebox";
+
+async initialize(ctx) {
+  ctx.connectionTypes.register("telegram-bot", {
+    label: "Telegram bot",
+    description: "A bot account of the Telegram Bot API.",
+    icon: "PaperPlaneTiltIcon", // one of STEP_ICON_NAMES
+    capabilities: ["telegram"],
+    authModes: {
+      token: {
+        label: "Bot token",
+        fields: Type.Object({ token: Type.String({ title: "Bot token", minLength: 1, sensitive: true }) }),
+      },
+    },
+    test: async (connection, { signal }) => {
+      const res = await fetch(`https://api.telegram.org/bot${connection.secrets.token}/getMe`, { signal });
+      return res.ok ? { ok: true, message: "Bot found" } : { ok: false, message: `HTTP ${res.status}` };
+    },
+  });
+}
+```
+
+- **Names** use lowercase letters, digits, and dashes and are global. `register()` throws on a core type (`http`, `mail`, `google`, `microsoft`, `github`, `oauth2`), a name another extension registered, a missing label or capabilities, no sign-in method, a field that a sign-in method repeats from the shared `fields`, a field name starting with `oauth.` (reserved for tokens), or an invalid `oauth` sign-in method.
+- **`fields`** (shared by all sign-in methods) and each method's `fields` are TypeBox objects. Mark secret properties `sensitive: true`: they are stored in the secret vault, never returned by the API, and shown as password inputs. The form translates field titles and descriptions through `connectionTypes.<type>.fields.<field>.title` / `.description` in the extension's catalogs; the type's label, description, and method labels and descriptions through `connectionTypes.<type>.label`, `.description`, `.authModes.<mode>.label`, and `.authModes.<mode>.description`.
+- **Capability `http`:** a type that has it must provide `httpAccess(connection)`, returning `{ baseUrl, headers, query }` that sign in a request. `register()` throws without it. Steps such as `http-request` use only this, so they work with your type too. It runs on every resolve, so it may refresh a token.
+- **Mail capabilities** (`imap`, `pop3`, `smtp`, exported as `IMAP_CAPABILITY` etc. from `@ext/sdk`): a type that has one must provide `mailAccess(connection)`, returning a server per mail capability: `{ host, port, security, allowSelfSigned, user }` plus `password` or `accessToken` (XOAUTH2). `register()` throws without it. It is called when a connection that has a mail capability is resolved, after the OAuth2 access token is fetched.
+- **`capabilitiesOf(connection)`** (optional) narrows the capabilities per connection from its `authMode` and plain `config`, e.g. `imap` or `pop3` by a protocol field, or a capability only with a scope. Values not in `capabilities` are ignored, a throw counts as none. The result is what the connection lists, what connection fields offer, and what `ctx.resolveConnection()` checks.
+- **OAuth2:** a sign-in method with `oauth: { grant, settings }` is an OAuth2 sign-in; see [OAuth2 Sign-in Methods](#oauth2-sign-in-methods).
+- **`test()`** gets the connection with its secrets and an abort signal (20 s limit). Return `{ ok, message }`; a throw counts as a failure with the error's message. Without `test`, the page offers no test for the type.
+- **Lifecycle:** the registration is removed when the extension is disabled. The connections of the type stay stored and listed ("type not available") and work again once the extension is back.
+
+### OAuth2 Sign-in Methods
+
+The core runs OAuth2 for any connection type: the sign-in on the Connections page, token storage in the vault, the refresh (cached, one at a time per connection, rotated refresh tokens stored), and the states `needs_reauth` and `missing_scopes`. A type only says, per sign-in method, which grant it uses and where the provider's endpoints are:
+
+```typescript
+ctx.connectionTypes.register("acme", {
+  label: "Acme",
+  capabilities: ["http"],
+  fields: Type.Object({
+    clientId: Type.String({ title: "Client ID", minLength: 1 }),
+    scopes: Type.String({ title: "Scopes", default: "read" }),
+  }),
+  authModes: {
+    browser: {
+      label: "Sign in in the browser",
+      fields: Type.Object({ clientSecret: Type.String({ title: "Client secret", minLength: 1, sensitive: true }) }),
+      oauth: {
+        grant: "authorizationCode", // or "deviceCode", "clientCredentials"
+        settings: ({ config, secrets }) => ({
+          authUrl: "https://acme.example/oauth/authorize",
+          tokenUrl: "https://acme.example/oauth/token",
+          clientId: String(config.clientId),
+          clientSecret: secrets.clientSecret,
+          scopes: String(config.scopes).split(" ").filter(Boolean),
+          extraScopes: ["offline_access"],
+        }),
+      },
+    },
+  },
+  httpAccess: (connection) => ({
+    baseUrl: "https://api.acme.example",
+    headers: { Authorization: `Bearer ${connection.oauth!.accessToken}` },
+    query: {},
+  }),
+});
+```
+
+- **`settings()`** returns the endpoints (`authUrl` for `authorizationCode`, `deviceCodeUrl` for `deviceCode`, always `tokenUrl`), the client, the `scopes` the connection needs, and optionally `extraScopes` (asked for, not checked, e.g. `openid`), `authParams` (extra consent URL parameters), `allowHosts` (endpoint hosts that may be private addresses, for endpoints the operator entered), `normalizeScope` (so requested and granted scopes compare), and `account(accessToken)` (the account name when the provider sends no ID token). It must not throw when a secret is absent: the core also calls it without secrets to compare settings.
+- **Resolving** such a connection gets a valid access token first; it is in `connection.oauth` (`accessToken`, granted `scopes`, `account`) for `test()`, `httpAccess()`, and the caller. Without a sign-in (or after the provider refused the grant) `resolve()` throws and the connection shows "Sign-in needed".
+- **Tokens** are kept under the reserved vault keys `oauth.refreshToken` / `oauth.accessToken` of the connection, read with the resolving consumer (ACL and audit). They are dropped when the sign-in method, the client ID, or an endpoint changes.
+
+### Using Connections
+
+To use a connection, resolve it for the consumer you act for. The connection's consumers must allow it, and every secret read is audited:
+
+```typescript
+const github = await ctx.connections.resolve("github-api", { consumer: `workflow:${workflowName}` });
+// github.config.baseUrl, github.secrets.token, github.http (types with the capability http),
+// github.oauth.accessToken (OAuth2 sign-in methods), github.mail.imap (connections with a mail capability)
+```
+
+### Connection Fields in Step Types
+
+A step type that needs access data asks for a connection by capability with `connectionField()` from `@ext/sdk`, and resolves it with `ctx.resolveConnection()` in `execute`. The engine resolves it for the step's workflow (consumer `workflow:<name>`) and refuses a connection without the capabilities:
+
+```typescript
+import { connectionField, connectionUrl, safeFetch } from "@ext/sdk";
+import { Type } from "@sinclair/typebox";
+
+const schema = Type.Object({
+  connection: connectionField({ capabilities: ["http"], description: "API to call" }),
+  path: Type.String({ title: "Path" }),
+});
+
+async execute(stepDef, ctx) {
+  const connection = await ctx.resolveConnection!(stepDef.connection as string, ["http"]);
+  const { baseUrl, headers, query } = connection.http!;
+  const url = connectionUrl(baseUrl, stepDef.path as string, query); // throws if the path leaves the base origin
+  const res = await safeFetch(url, { headers, credentialHeaders: Object.keys(headers), allowHosts: [url.hostname] });
+  // ...
+}
+```
+
+`connectionField()` returns a string schema with the annotation `connection: { capabilities }` and the connection name pattern (no templates). The core then:
+
+- fills the field's `availableItems` with the fitting connections, so the editor shows a dropdown (with a link to the Connections page when none fits) and `workflow step-types <type>` lists them for the agent. No `ctx.dynamicItems` provider is needed; editors refresh when a connection changes;
+- warns in the workflow validator when the named connection does not exist, its type is not available, it lacks a capability, or its consumers do not allow the workflow;
+- lists the step under **Used by** on the Connections page.
 
 ## Extension UI
 

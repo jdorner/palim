@@ -148,6 +148,7 @@ export const sessionMessages = sqliteTable(
 
 // Re-export auth/RBAC tables so drizzle-kit sees the complete schema.
 export { rolePermissions, roles, userRoles, userSessions, users } from "@src/auth/schema";
+export { connections } from "@src/connections/schema";
 export { fileWatchers as extFilewatcherWatchers } from "@src/extensions/core/filewatcher/schema";
 export { webhooks as extWebhooksRegistrations } from "@src/extensions/core/webhooks/schema";
 export { workflowRuns as extWorkflowRuns } from "@src/extensions/core/workflows/runSchema";

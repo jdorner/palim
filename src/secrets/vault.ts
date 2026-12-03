@@ -546,7 +546,17 @@ export class SecretVault {
    * @returns Resolution result with value (if granted), origin scope, and access metadata
    */
   async resolveByKey(key: string, consumer: string): Promise<SecretResolution> {
-    const rows = this.db.select().from(secretsVault).where(eq(secretsVault.secretKey, key)).all();
+    // Connection secrets are reachable only through their connection.
+    const rows = this.db
+      .select()
+      .from(secretsVault)
+      .where(
+        and(
+          eq(secretsVault.secretKey, key),
+          sql`${secretsVault.scope} NOT LIKE ${`${SecretVault.CONNECTION_SCOPE_PREFIX}%`}`,
+        ),
+      )
+      .all();
 
     // Key not found in any scope
     if (rows.length === 0) {
@@ -623,12 +633,61 @@ export class SecretVault {
       .all() as SecretAuditRecord[];
   }
 
+  /**
+   * Replace the ACL consumers of every secret in a scope, without
+   * re-encrypting the values.
+   *
+   * @param scope - The logical scope
+   * @param consumers - New consumer patterns (replaces the existing ones)
+   * @param actor - The consumer identity making the change (for audit)
+   * @returns The number of secrets updated
+   */
+  updateScopeAcl(scope: string, consumers: string[], actor: string): number {
+    const keys = this.listKeys(scope);
+    if (keys.length === 0) return 0;
+    this.db
+      .update(secretsVault)
+      .set({ aclConsumers: JSON.stringify([...new Set(consumers)]), updatedAt: Date.now() })
+      .where(eq(secretsVault.scope, scope))
+      .run();
+    for (const key of keys) {
+      this.audit.log({
+        secretName: `${scope}/${key}`,
+        consumer: actor,
+        action: "write",
+        result: "granted",
+        reason: "acl_updated",
+      });
+    }
+    return keys.length;
+  }
+
+  /**
+   * Remove every secret in a scope.
+   *
+   * @param scope - The logical scope
+   * @param actor - The consumer identity performing the deletion (for audit)
+   * @returns The number of secrets removed
+   */
+  removeScope(scope: string, actor: string): number {
+    const keys = this.listKeys(scope);
+    for (const key of keys) this.remove(scope, key, actor);
+    return keys.length;
+  }
+
   // -------------------------------------------------------------------------
   // Global scope helpers
   // -------------------------------------------------------------------------
 
   /** The reserved scope name for non-extension secrets. */
   static readonly GLOBAL_SCOPE = "global";
+
+  /**
+   * Prefix of the scopes holding connection secrets (`connection:<name>`).
+   * Such rows are never found by {@link resolveByKey}, so `{{secret.KEY}}`
+   * cannot read them; only the connection service resolves them.
+   */
+  static readonly CONNECTION_SCOPE_PREFIX = "connection:";
 
   /**
    * List all secrets stored under the global scope.

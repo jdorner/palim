@@ -45,6 +45,10 @@
           "description": "Request body. Supports {{template}} expressions.",
           "title": "Body"
         },
+        "connection": {
+          "description": "Connection that signs in the request (set up on the Connections page). The URL is then a path relative to the connection's base URL.",
+          "title": "Connection"
+        },
         "expectedStatus": {
           "description": "Acceptable HTTP status codes. If empty, any 2xx is accepted.",
           "title": "Expected Status Codes"
@@ -66,7 +70,7 @@
           "title": "Timeout (ms)"
         },
         "url": {
-          "description": "Request URL. Supports {{template}} expressions.",
+          "description": "Request URL, or with a connection a path relative to its base URL (e.g. /users/42). Supports {{template}} expressions.",
           "title": "URL"
         }
       },

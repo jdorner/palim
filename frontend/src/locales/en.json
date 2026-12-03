@@ -273,6 +273,312 @@
     "retryNow": "Retry Now",
     "title": "Connection Error"
   },
+  "connectionTypes": {
+    "github": {
+      "authModes": {
+        "authorizationCode": {
+          "description": "You sign in at the provider; it sends the browser back to Palim (authorization code with PKCE).",
+          "label": "Sign in in the browser"
+        },
+        "deviceCode": {
+          "description": "You enter a short code at the provider's page, on any device. No redirect address needed.",
+          "label": "Sign in with a code"
+        }
+      },
+      "description": "The GitHub API with an OAuth app or GitHub App.",
+      "fields": {
+        "baseUrl": {
+          "description": "Address the request paths are relative to",
+          "title": "API base URL"
+        },
+        "clientId": {
+          "description": "Of the app registration at the provider",
+          "title": "Client ID"
+        },
+        "clientSecret": {
+          "title": "Client secret"
+        },
+        "scopes": {
+          "description": "Separated by spaces, e.g. repo read:user. Empty for public data only.",
+          "title": "Scopes"
+        }
+      },
+      "label": "GitHub"
+    },
+    "google": {
+      "authModes": {
+        "authorizationCode": {
+          "description": "You sign in at the provider; it sends the browser back to Palim (authorization code with PKCE).",
+          "label": "Sign in in the browser"
+        },
+        "deviceCode": {
+          "description": "You enter a short code at the provider's page, on any device. No redirect address needed.",
+          "label": "Sign in with a code"
+        }
+      },
+      "description": "Google APIs (Gmail, Drive, Calendar, …) with an OAuth app from the Google Cloud console.",
+      "fields": {
+        "baseUrl": {
+          "description": "Address the request paths are relative to",
+          "title": "API base URL"
+        },
+        "clientId": {
+          "description": "Of the app registration at the provider",
+          "title": "Client ID"
+        },
+        "clientSecret": {
+          "title": "Client secret"
+        },
+        "scopes": {
+          "description": "Separated by spaces, e.g. https://www.googleapis.com/auth/drive.readonly. https://mail.google.com/ gives Gmail over IMAP, POP3 and SMTP. Palim adds openid and email to show the account.",
+          "title": "Scopes"
+        }
+      },
+      "label": "Google"
+    },
+    "http": {
+      "authModes": {
+        "apiKey": {
+          "label": "API key"
+        },
+        "basic": {
+          "label": "User name and password"
+        },
+        "bearer": {
+          "label": "Bearer token"
+        },
+        "none": {
+          "label": "No sign-in"
+        }
+      },
+      "description": "A web API reached at a base URL, with a token, user name and password, or API key.",
+      "fields": {
+        "baseUrl": {
+          "description": "Address the request paths are relative to, e.g. https://api.example.com/v1",
+          "title": "Base URL"
+        },
+        "key": {
+          "title": "API key"
+        },
+        "keyName": {
+          "description": "e.g. X-API-Key or api_key",
+          "title": "Header or parameter name"
+        },
+        "password": {
+          "title": "Password"
+        },
+        "placement": {
+          "description": "Send the key as a request header or as a query parameter",
+          "title": "Sent as"
+        },
+        "token": {
+          "title": "Token"
+        },
+        "username": {
+          "title": "User name"
+        }
+      },
+      "label": "HTTP API"
+    },
+    "mail": {
+      "authModes": {
+        "password": {
+          "description": "The account's password, or an app password where the provider requires one",
+          "label": "Password"
+        }
+      },
+      "description": "A mailbox read over IMAP or POP3, optionally with an SMTP server to send from. For Gmail or Microsoft 365 with OAuth2 sign-in, use a Google or Microsoft connection with mail scopes.",
+      "fields": {
+        "allowSelfSigned": {
+          "description": "Accept untrusted TLS certificates (e.g. a local server); never for a real mailbox",
+          "title": "Allow self-signed certificates"
+        },
+        "incomingHost": {
+          "description": "e.g. imap.example.com",
+          "title": "Incoming mail server"
+        },
+        "incomingPort": {
+          "description": "Leave empty for the usual port: IMAP 993 (143 without TLS), POP3 995 (110 without TLS)",
+          "title": "Incoming mail port"
+        },
+        "incomingProtocol": {
+          "title": "Incoming mail protocol"
+        },
+        "incomingSecurity": {
+          "description": "tls: encrypted from the start; starttls: upgraded after connecting; none: unencrypted (test servers only)",
+          "title": "Incoming mail security"
+        },
+        "password": {
+          "title": "Password"
+        },
+        "smtpHost": {
+          "description": "e.g. smtp.example.com; leave empty if the account only receives",
+          "title": "Outgoing mail server (SMTP)"
+        },
+        "smtpPort": {
+          "description": "Leave empty for the usual port: 587 with starttls, 465 with tls, 25 without",
+          "title": "Outgoing mail port"
+        },
+        "smtpSecurity": {
+          "description": "tls: encrypted from the start; starttls: upgraded after connecting; none: unencrypted (test servers only)",
+          "title": "Outgoing mail security"
+        },
+        "username": {
+          "description": "Usually the e-mail address",
+          "title": "User name"
+        }
+      },
+      "label": "Mail account"
+    },
+    "microsoft": {
+      "authModes": {
+        "authorizationCode": {
+          "description": "You sign in at the provider; it sends the browser back to Palim (authorization code with PKCE).",
+          "label": "Sign in in the browser"
+        },
+        "clientCredentials": {
+          "description": "The app signs in as itself with its client secret, without a user.",
+          "label": "App only (client credentials)"
+        },
+        "deviceCode": {
+          "description": "You enter a short code at the provider's page, on any device. No redirect address needed.",
+          "label": "Sign in with a code"
+        }
+      },
+      "description": "Microsoft Graph (Outlook, OneDrive, Teams, …) with an app registration in Microsoft Entra ID.",
+      "fields": {
+        "baseUrl": {
+          "description": "Address the request paths are relative to",
+          "title": "API base URL"
+        },
+        "clientId": {
+          "description": "Of the app registration at the provider",
+          "title": "Client ID"
+        },
+        "clientSecret": {
+          "description": "Needed for app-only sign-in; leave empty for a public client",
+          "title": "Client secret"
+        },
+        "scopes": {
+          "description": "Separated by spaces, e.g. User.Read Mail.Read. App-only sign-in: https://graph.microsoft.com/.default. Mail over IMAP, POP3 or SMTP needs a connection of its own with https://outlook.office.com/IMAP.AccessAsUser.All, …/POP.AccessAsUser.All or …/SMTP.Send.",
+          "title": "Scopes"
+        },
+        "tenant": {
+          "description": "Directory (tenant) ID or domain; common for any account, organizations for work accounts only. App-only sign-in needs the tenant ID.",
+          "title": "Tenant"
+        }
+      },
+      "label": "Microsoft"
+    },
+    "oauth2": {
+      "authModes": {
+        "authorizationCode": {
+          "description": "You sign in at the provider; it sends the browser back to Palim (authorization code with PKCE).",
+          "label": "Sign in in the browser"
+        },
+        "clientCredentials": {
+          "description": "The app signs in as itself with its client secret, without a user.",
+          "label": "App only (client credentials)"
+        },
+        "deviceCode": {
+          "description": "You enter a short code at the provider's page, on any device. No redirect address needed.",
+          "label": "Sign in with a code"
+        }
+      },
+      "description": "Any API that signs in with OAuth2; you enter the provider's endpoints.",
+      "fields": {
+        "authUrl": {
+          "title": "Authorization endpoint"
+        },
+        "baseUrl": {
+          "description": "Address the request paths are relative to",
+          "title": "API base URL"
+        },
+        "clientId": {
+          "description": "Of the app registration at the provider",
+          "title": "Client ID"
+        },
+        "clientSecret": {
+          "description": "Needed for app-only sign-in; leave empty for a public client",
+          "title": "Client secret"
+        },
+        "deviceCodeUrl": {
+          "title": "Device authorization endpoint"
+        },
+        "scopes": {
+          "description": "Separated by spaces. Add offline_access if the provider needs it for a refresh token.",
+          "title": "Scopes"
+        },
+        "tokenUrl": {
+          "title": "Token endpoint"
+        }
+      },
+      "label": "OAuth2 (other provider)"
+    }
+  },
+  "connections": {
+    "add": "Add Connection",
+    "addTitle": "Add Connection",
+    "authMode": "Sign-in method",
+    "colLastTested": "Last tested",
+    "colStatus": "Status",
+    "consumers": "Who may use it (consumer patterns, comma-separated)",
+    "consumersHint": "e.g. workflow:daily-report or workflow:* for all workflows. Empty: only for testing here.",
+    "deleteConfirm": "Delete the connection \"{name}\" and its stored access data? Workflows that use it will fail.",
+    "deleteTitle": "Delete connection",
+    "description": "Description (optional)",
+    "editTitle": "Edit: {name}",
+    "empty": "No connections set up, yet.",
+    "intro": "Connections hold the access data for outside services in one place. Secret values are stored encrypted and are never shown again.",
+    "lastTested": "Last tested: {time}",
+    "loadFailed": "Could not load connections: {error}",
+    "missingScopes": "Not granted: {scopes}",
+    "nameFormat": "Name: lowercase letters, digits, and dashes, starting with a letter (e.g. github-api)",
+    "notUsed": "No workflow uses this connection.",
+    "redirectUriHint": "Register this redirect address with the provider's app:",
+    "saved": "Connection \"{name}\" saved",
+    "secretsKept": "Stored secret values are kept when their field is left empty: {keys}",
+    "signIn": {
+      "action": "Sign in",
+      "again": "Sign in again",
+      "copied": "Copied",
+      "copy": "Copy code",
+      "deviceIntro": "Open the provider's page, on any device, and enter this code:",
+      "done": "Connection \"{name}\" is signed in",
+      "doneAs": "Connection \"{name}\" is signed in as {account}",
+      "doneMissing": "Connection \"{name}\" is signed in, but the provider did not grant every permission",
+      "extend": "Extend permission",
+      "extendTitle": "Extend permission: {name}",
+      "failed": "Sign-in failed",
+      "failedWith": "Sign-in failed: {message}",
+      "finish": "Finish",
+      "open": "Open sign-in page",
+      "openDevice": "Open the provider's page",
+      "pasteHint": "If the provider's page could not reach Palim, copy the full address from that tab and paste it here.",
+      "pasteLabel": "Address after the sign-in (only if needed)",
+      "redirectIntro": "Sign in at the provider in a new tab. It sends you back to Palim afterwards.",
+      "retry": "Try again",
+      "starting": "Starting sign-in…",
+      "title": "Sign in: {name}",
+      "waiting": "Waiting for the sign-in…"
+    },
+    "signInAfterSave": "After saving you sign in at the provider.",
+    "signedInAs": "Signed in as {account}",
+    "status": {
+      "error": "Error",
+      "missing_scopes": "Permission missing",
+      "needs_reauth": "Sign-in needed",
+      "ok": "OK",
+      "untested": "Untested"
+    },
+    "test": "Test connection",
+    "testFailed": "Connection \"{name}\" failed: {message}",
+    "testOk": "Connection \"{name}\" works: {message}",
+    "type": "Type",
+    "typeUnavailable": "Type \"{type}\" not available",
+    "usedBy": "Used by",
+    "vaultUnavailable": "The secret vault is not available (no master key). Connections with secret values cannot be saved."
+  },
   "extPage": {
     "buildFailed": "The page \"{title}\" could not be built.",
     "disabled": "Extension \"{name}\" is disabled.",
@@ -533,6 +839,7 @@
     "chat": "Chat",
     "collapse": "Collapse",
     "collapseSidebar": "Collapse sidebar",
+    "connections": "Connections",
     "expandSidebar": "Expand sidebar",
     "fileWatchers": "File Watchers",
     "jobQueues": "Job Queues",
@@ -620,6 +927,11 @@
     "addItem": "Add item",
     "anyNotSet": "Any (not set)",
     "complexField": "Complex field - use \"JSON view\" to configure.",
+    "connectionEmpty": "No connection with {capabilities} set up yet.",
+    "connectionManage": "Set up connections",
+    "connectionMissing": "{name} (not found)",
+    "connectionNone": "No connection",
+    "connectionSelect": "Select a connection",
     "moveItemDown": "Move item {index} down",
     "moveItemUp": "Move item {index} up",
     "no": "No",

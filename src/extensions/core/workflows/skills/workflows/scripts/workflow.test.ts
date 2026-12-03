@@ -195,6 +195,31 @@ describe("workflow command", () => {
           return Response.json({ valid: true, warnings, errors: [] });
         }
 
+        // GET /meta/connections - connections without secrets
+        if (reqPath === "/meta/connections" && req.method === "GET") {
+          return Response.json([
+            {
+              name: "github-api",
+              type: "http",
+              description: "GitHub REST API",
+              capabilities: ["http"],
+              config: { baseUrl: "https://api.github.com" },
+              consumers: ["workflow:*"],
+              status: "ok",
+              typeAvailable: true,
+            },
+            {
+              name: "work-mail",
+              type: "mail",
+              capabilities: ["imap", "smtp"],
+              config: {},
+              consumers: [],
+              status: "untested",
+              typeAvailable: false,
+            },
+          ]);
+        }
+
         // GET /meta/trigger-types - extension trigger type metadata
         if (reqPath === "/meta/trigger-types" && req.method === "GET") {
           return Response.json([
@@ -268,6 +293,13 @@ describe("workflow command", () => {
                     availableItems: ["work", "home"],
                   },
                   label: { type: "string", dynamicItems: "mail-labels", availableItems: [] },
+                  inbox: {
+                    type: "string",
+                    description: "Mail connection",
+                    connection: { capabilities: ["imap"] },
+                    availableItems: ["work-mail"],
+                  },
+                  relay: { type: "string", connection: { capabilities: ["smtp"] }, availableItems: [] },
                   flag: { type: "string", availableItems: ["\\Seen", "\\Flagged"] },
                   search: {
                     type: "object",
@@ -560,6 +592,34 @@ describe("workflow command", () => {
   // trigger-types
   // ---------------------------------------------------------------------------
 
+  describe("connections", () => {
+    test("lists the connections with type, capabilities, status, base URL, and consumers", async () => {
+      const result = await command(["connections"], makeCtx());
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toContain(
+        [
+          "Connections (2):",
+          "  github-api (type http; capabilities: http; status: ok)",
+          "      GitHub REST API",
+          "      base URL: https://api.github.com",
+          "      usable by: workflow:*",
+          "  work-mail (type mail; capabilities: imap, smtp; status: type not available)",
+          "      usable by: no workflow yet (the user adds consumers on the Connections page)",
+        ].join("\n"),
+      );
+      expect(result.stdout).toContain('"connection": "<name>"');
+    });
+
+    test("filters by capability and says when none fits", async () => {
+      const http = await command(["connections", "--capability", "http"], makeCtx());
+      expect(http.stdout).toContain('Connections with capability "http" (1):');
+      expect(http.stdout).not.toContain("work-mail");
+      const none = await command(["connections", "--capability", "ftp"], makeCtx());
+      expect(none.exitCode).toBe(0);
+      expect(none.stdout).toContain('No connection with capability "ftp" set up yet.');
+    });
+  });
+
   describe("trigger-types", () => {
     test("lists the extension trigger types and names the built-in ones", async () => {
       const result = await command(["trigger-types"], makeCtx());
@@ -666,6 +726,22 @@ describe("workflow command", () => {
       );
       expect(stdout).toContain(["  - label (string)", "      available now: none (nothing set up yet)"].join("\n"));
       expect(stdout).toContain("  - flag (string)\n  - search");
+    });
+
+    test("lists the fitting connections of a connection field", async () => {
+      const { stdout } = await command(["step-types", "mail-fetch"], makeCtx());
+      expect(stdout).toContain(
+        [
+          "  - inbox (string): Mail connection",
+          '      connections with imap available now: "work-mail" (details: workflow connections)',
+        ].join("\n"),
+      );
+      expect(stdout).toContain(
+        [
+          "  - relay (string)",
+          "      connections with smtp available now: none (the user sets them up on the Connections page)",
+        ].join("\n"),
+      );
     });
 
     test("shows the item fields of an array of objects, with required flags", async () => {

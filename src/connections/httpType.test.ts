@@ -1,0 +1,106 @@
+/**
+ * Tests for the core `http` connection type: auth headers, URL building, and
+ * the connection test against a local server.
+ */
+
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { httpAccessOf, httpAuthOf, httpConnectionType } from "./httpType";
+import { connectionUrl } from "./httpUrl";
+import type { ResolvedConnection } from "./types";
+
+function connection(
+  authMode: string,
+  config: Record<string, unknown> = {},
+  secrets: Record<string, string> = {},
+): ResolvedConnection {
+  return { name: "c", type: "http", authMode, config: { baseUrl: "https://api.example.com/v1", ...config }, secrets };
+}
+
+describe("httpAuthOf", () => {
+  test("none adds nothing", () => {
+    expect(httpAuthOf(connection("none"))).toEqual({ headers: {}, query: {} });
+  });
+
+  test("bearer sets the Authorization header", () => {
+    expect(httpAuthOf(connection("bearer", {}, { token: "t" })).headers).toEqual({ Authorization: "Bearer t" });
+  });
+
+  test("basic encodes user name and password", () => {
+    const auth = httpAuthOf(connection("basic", { username: "me" }, { password: "pw" }));
+    expect(auth.headers.Authorization).toBe(`Basic ${Buffer.from("me:pw").toString("base64")}`);
+  });
+
+  test("apiKey goes into a header or the query", () => {
+    expect(httpAuthOf(connection("apiKey", { placement: "header", keyName: "X-Key" }, { key: "k" }))).toEqual({
+      headers: { "X-Key": "k" },
+      query: {},
+    });
+    expect(httpAuthOf(connection("apiKey", { placement: "query", keyName: "api_key" }, { key: "k" }))).toEqual({
+      headers: {},
+      query: { api_key: "k" },
+    });
+  });
+
+  test("a missing secret throws", () => {
+    expect(() => httpAuthOf(connection("bearer"))).toThrow('no value for "token"');
+  });
+});
+
+describe("connectionUrl", () => {
+  test("joins the path to the base URL and adds query parameters", () => {
+    expect(connectionUrl("https://api.example.com/v1", "/users/1", { a: "b" }).href).toBe(
+      "https://api.example.com/v1/users/1?a=b",
+    );
+    expect(connectionUrl("https://x.example/api/", "").href).toBe("https://x.example/api/");
+    expect(connectionUrl("https://x.example/api", "items?page=2").href).toBe("https://x.example/api/items?page=2");
+  });
+
+  test("refuses a path that leads to another origin", () => {
+    expect(() => connectionUrl("https://api.example.com", "https://evil.example/x")).toThrow("leads away");
+    expect(() => connectionUrl("https://api.example.com", "http://api.example.com/x")).toThrow("leads away");
+    // A protocol-relative path loses its leading slashes and stays on the base origin.
+    expect(connectionUrl("https://api.example.com", "//evil.example/x").host).toBe("api.example.com");
+  });
+});
+
+describe("httpAccessOf", () => {
+  test("returns the base URL with the auth", () => {
+    expect(httpAccessOf(connection("bearer", {}, { token: "t" }))).toEqual({
+      baseUrl: "https://api.example.com/v1",
+      headers: { Authorization: "Bearer t" },
+      query: {},
+    });
+  });
+});
+
+describe("http connection test", () => {
+  let server: ReturnType<typeof Bun.serve>;
+  let baseUrl: string;
+
+  beforeAll(() => {
+    server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: (req) =>
+        req.headers.get("authorization") === "Bearer good"
+          ? new Response("ok")
+          : new Response("no", { status: 401, statusText: "Unauthorized" }),
+    });
+    baseUrl = `http://127.0.0.1:${server.port}`;
+  });
+
+  afterAll(() => server.stop(true));
+
+  const run = (token: string) =>
+    httpConnectionType.test!(connection("bearer", { baseUrl }, { token }), { signal: AbortSignal.timeout(5000) });
+
+  test("succeeds when the server accepts the access data (private base URL host allowed)", async () => {
+    expect(await run("good")).toEqual({ ok: true, message: "HTTP 200 OK" });
+  });
+
+  test("fails on 401", async () => {
+    const result = await run("bad");
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("HTTP 401");
+  });
+});

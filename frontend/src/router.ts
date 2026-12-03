@@ -9,6 +9,7 @@ export const { navigate, route } = createRouter({
   "/jobs": () => import("./routes/JobsPage.svelte"),
   "/chat": () => import("./routes/ChatPage.svelte"),
   "/chat/:conversationId": () => import("./routes/ChatPage.svelte"),
+  "/connections": () => import("./routes/ConnectionsPage.svelte"),
   "/filewatchers": () => import("./routes/FileWatchersPage.svelte"),
   "/login": () => import("./routes/LoginPage.svelte"),
   "/mcp": () => import("./routes/McpServersPage.svelte"),

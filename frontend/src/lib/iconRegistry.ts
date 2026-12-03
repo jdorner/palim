@@ -10,7 +10,10 @@ import FileTextIcon from "phosphor-svelte/lib/FileTextIcon";
 import FlagCheckeredIcon from "phosphor-svelte/lib/FlagCheckeredIcon";
 import FlowArrowIcon from "phosphor-svelte/lib/FlowArrowIcon";
 import GearIcon from "phosphor-svelte/lib/GearIcon";
+import GithubLogoIcon from "phosphor-svelte/lib/GithubLogoIcon";
 import GlobeIcon from "phosphor-svelte/lib/GlobeIcon";
+import GoogleLogoIcon from "phosphor-svelte/lib/GoogleLogoIcon";
+import KeyIcon from "phosphor-svelte/lib/KeyIcon";
 import KnifeIcon from "phosphor-svelte/lib/KnifeIcon";
 import LinkIcon from "phosphor-svelte/lib/LinkIcon";
 import PaperPlaneTiltIcon from "phosphor-svelte/lib/PaperPlaneTiltIcon";
@@ -25,6 +28,7 @@ import StackIcon from "phosphor-svelte/lib/StackIcon";
 import TableIcon from "phosphor-svelte/lib/TableIcon";
 import TerminalWindowIcon from "phosphor-svelte/lib/TerminalWindowIcon";
 import TrayIcon from "phosphor-svelte/lib/TrayIcon";
+import WindowsLogoIcon from "phosphor-svelte/lib/WindowsLogoIcon";
 import type { Component } from "svelte";
 import type { StepIconName } from "../../../shared/extensions";
 
@@ -54,6 +58,9 @@ const iconRegistry: Record<StepIconName, Component> & Record<string, Component> 
   FlagCheckeredIcon,
   FlowArrowIcon,
   GearIcon,
+  GithubLogoIcon,
+  GoogleLogoIcon,
+  KeyIcon,
   KnifeIcon,
   LinkIcon,
   PaperPlaneTiltIcon,
@@ -67,6 +74,7 @@ const iconRegistry: Record<StepIconName, Component> & Record<string, Component> 
   TableIcon,
   TerminalWindowIcon,
   TrayIcon,
+  WindowsLogoIcon,
   GlobeIcon,
   PuzzlePieceIcon,
 };

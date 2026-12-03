@@ -57,7 +57,7 @@ export function serverOrigin(): string {
 
 /**
  * Public base URL of the operator UI, for links that leave the server (e.g. in
- * notifications sent by workflows). Set it when Palim is reached through a
+ * notifications sent by workflows) and the OAuth2 redirect address of connections. Set it when Palim is reached through a
  * reverse proxy or another host name than `WEB_HOST`. Empty when not
  * configured. A trailing slash is removed.
  */

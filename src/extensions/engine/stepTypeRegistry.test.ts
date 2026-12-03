@@ -21,6 +21,7 @@ function createTestDeps(extensionName = "test-ext"): ExtensionContextDeps {
     routeKeySet: new Set<string>(),
     stepTypeNameSet: new Set<string>(),
     triggerTypeNameSet: new Set<string>(),
+    connectionTypeNameSet: new Set<string>(),
     eventBus: new EventBus(),
     flowProducer: { addChain: async () => ({ jobIds: [] }) } as any,
     runAgentFn: async () => ({ answer: "", state: null, timestamp: Date.now() }),

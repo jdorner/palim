@@ -273,6 +273,312 @@
     "retryNow": "Jetzt erneut versuchen",
     "title": "Verbindungsfehler"
   },
+  "connectionTypes": {
+    "github": {
+      "authModes": {
+        "authorizationCode": {
+          "description": "Du meldest dich beim Anbieter an; er leitet den Browser zurück zu Palim (Authorization Code mit PKCE).",
+          "label": "Im Browser anmelden"
+        },
+        "deviceCode": {
+          "description": "Du gibst einen kurzen Code auf der Seite des Anbieters ein, auf einem beliebigen Gerät. Keine Weiterleitungsadresse nötig.",
+          "label": "Mit Code anmelden"
+        }
+      },
+      "description": "Die GitHub-API mit einer OAuth-App oder GitHub-App.",
+      "fields": {
+        "baseUrl": {
+          "description": "Adresse, zu der die Anfragepfade relativ sind",
+          "title": "API-Basis-URL"
+        },
+        "clientId": {
+          "description": "Der App-Registrierung beim Anbieter",
+          "title": "Client-ID"
+        },
+        "clientSecret": {
+          "title": "Client Secret"
+        },
+        "scopes": {
+          "description": "Durch Leerzeichen getrennt, z. B. repo read:user. Leer nur für öffentliche Daten.",
+          "title": "Scopes"
+        }
+      },
+      "label": "GitHub"
+    },
+    "google": {
+      "authModes": {
+        "authorizationCode": {
+          "description": "Du meldest dich beim Anbieter an; er leitet den Browser zurück zu Palim (Authorization Code mit PKCE).",
+          "label": "Im Browser anmelden"
+        },
+        "deviceCode": {
+          "description": "Du gibst einen kurzen Code auf der Seite des Anbieters ein, auf einem beliebigen Gerät. Keine Weiterleitungsadresse nötig.",
+          "label": "Mit Code anmelden"
+        }
+      },
+      "description": "Google-APIs (Gmail, Drive, Kalender, …) mit einer OAuth-App aus der Google Cloud Console.",
+      "fields": {
+        "baseUrl": {
+          "description": "Adresse, zu der die Anfragepfade relativ sind",
+          "title": "API-Basis-URL"
+        },
+        "clientId": {
+          "description": "Der App-Registrierung beim Anbieter",
+          "title": "Client-ID"
+        },
+        "clientSecret": {
+          "title": "Client Secret"
+        },
+        "scopes": {
+          "description": "Durch Leerzeichen getrennt, z. B. https://www.googleapis.com/auth/drive.readonly. https://mail.google.com/ erlaubt Gmail über IMAP, POP3 und SMTP. Palim ergänzt openid und email, um das Konto anzuzeigen.",
+          "title": "Scopes"
+        }
+      },
+      "label": "Google"
+    },
+    "http": {
+      "authModes": {
+        "apiKey": {
+          "label": "API-Schlüssel"
+        },
+        "basic": {
+          "label": "Benutzername und Passwort"
+        },
+        "bearer": {
+          "label": "Bearer-Token"
+        },
+        "none": {
+          "label": "Keine Anmeldung"
+        }
+      },
+      "description": "Eine Web-API unter einer Basis-URL, mit Token, Benutzername und Passwort oder API-Schlüssel.",
+      "fields": {
+        "baseUrl": {
+          "description": "Adresse, auf die sich die Pfade der Anfragen beziehen, z. B. https://api.example.com/v1",
+          "title": "Basis-URL"
+        },
+        "key": {
+          "title": "API-Schlüssel"
+        },
+        "keyName": {
+          "description": "z. B. X-API-Key oder api_key",
+          "title": "Name des Headers oder Parameters"
+        },
+        "password": {
+          "title": "Passwort"
+        },
+        "placement": {
+          "description": "Schlüssel als Header oder als Query-Parameter senden",
+          "title": "Gesendet als"
+        },
+        "token": {
+          "title": "Token"
+        },
+        "username": {
+          "title": "Benutzername"
+        }
+      },
+      "label": "HTTP-API"
+    },
+    "mail": {
+      "authModes": {
+        "password": {
+          "description": "Das Passwort des Kontos oder ein App-Passwort, wo der Anbieter eines verlangt",
+          "label": "Passwort"
+        }
+      },
+      "description": "Ein Postfach, gelesen über IMAP oder POP3, optional mit SMTP-Server zum Senden. Für Gmail oder Microsoft 365 mit OAuth2-Anmeldung eine Google- oder Microsoft-Verbindung mit Mail-Scopes verwenden.",
+      "fields": {
+        "allowSelfSigned": {
+          "description": "Nicht vertrauenswürdige TLS-Zertifikate akzeptieren (z. B. lokaler Server); nie für ein echtes Postfach",
+          "title": "Selbstsignierte Zertifikate erlauben"
+        },
+        "incomingHost": {
+          "description": "z. B. imap.example.com",
+          "title": "Server für eingehende Mail"
+        },
+        "incomingPort": {
+          "description": "Leer lassen für den üblichen Port: IMAP 993 (143 ohne TLS), POP3 995 (110 ohne TLS)",
+          "title": "Port für eingehende Mail"
+        },
+        "incomingProtocol": {
+          "title": "Protokoll für eingehende Mail"
+        },
+        "incomingSecurity": {
+          "description": "tls: von Anfang an verschlüsselt; starttls: nach dem Verbinden verschlüsselt; none: unverschlüsselt (nur für Testserver)",
+          "title": "Verschlüsselung eingehend"
+        },
+        "password": {
+          "title": "Passwort"
+        },
+        "smtpHost": {
+          "description": "z. B. smtp.example.com; leer lassen, wenn das Konto nur empfängt",
+          "title": "Server für ausgehende Mail (SMTP)"
+        },
+        "smtpPort": {
+          "description": "Leer lassen für den üblichen Port: 587 mit starttls, 465 mit tls, 25 ohne",
+          "title": "Port für ausgehende Mail"
+        },
+        "smtpSecurity": {
+          "description": "tls: von Anfang an verschlüsselt; starttls: nach dem Verbinden verschlüsselt; none: unverschlüsselt (nur für Testserver)",
+          "title": "Verschlüsselung ausgehend"
+        },
+        "username": {
+          "description": "Meist die E-Mail-Adresse",
+          "title": "Benutzername"
+        }
+      },
+      "label": "Mail-Konto"
+    },
+    "microsoft": {
+      "authModes": {
+        "authorizationCode": {
+          "description": "Du meldest dich beim Anbieter an; er leitet den Browser zurück zu Palim (Authorization Code mit PKCE).",
+          "label": "Im Browser anmelden"
+        },
+        "clientCredentials": {
+          "description": "Die App meldet sich selbst mit ihrem Client Secret an, ohne Benutzer.",
+          "label": "Nur App (Client Credentials)"
+        },
+        "deviceCode": {
+          "description": "Du gibst einen kurzen Code auf der Seite des Anbieters ein, auf einem beliebigen Gerät. Keine Weiterleitungsadresse nötig.",
+          "label": "Mit Code anmelden"
+        }
+      },
+      "description": "Microsoft Graph (Outlook, OneDrive, Teams, …) mit einer App-Registrierung in Microsoft Entra ID.",
+      "fields": {
+        "baseUrl": {
+          "description": "Adresse, zu der die Anfragepfade relativ sind",
+          "title": "API-Basis-URL"
+        },
+        "clientId": {
+          "description": "Der App-Registrierung beim Anbieter",
+          "title": "Client-ID"
+        },
+        "clientSecret": {
+          "description": "Nötig für die Nur-App-Anmeldung; leer lassen bei einem öffentlichen Client",
+          "title": "Client Secret"
+        },
+        "scopes": {
+          "description": "Durch Leerzeichen getrennt, z. B. User.Read Mail.Read. Nur-App-Anmeldung: https://graph.microsoft.com/.default. Mail über IMAP, POP3 oder SMTP braucht eine eigene Verbindung mit https://outlook.office.com/IMAP.AccessAsUser.All, …/POP.AccessAsUser.All oder …/SMTP.Send.",
+          "title": "Scopes"
+        },
+        "tenant": {
+          "description": "Verzeichnis-ID (Tenant-ID) oder Domain; common für alle Konten, organizations nur für Geschäftskonten. Nur-App-Anmeldung braucht die Tenant-ID.",
+          "title": "Mandant (Tenant)"
+        }
+      },
+      "label": "Microsoft"
+    },
+    "oauth2": {
+      "authModes": {
+        "authorizationCode": {
+          "description": "Du meldest dich beim Anbieter an; er leitet den Browser zurück zu Palim (Authorization Code mit PKCE).",
+          "label": "Im Browser anmelden"
+        },
+        "clientCredentials": {
+          "description": "Die App meldet sich selbst mit ihrem Client Secret an, ohne Benutzer.",
+          "label": "Nur App (Client Credentials)"
+        },
+        "deviceCode": {
+          "description": "Du gibst einen kurzen Code auf der Seite des Anbieters ein, auf einem beliebigen Gerät. Keine Weiterleitungsadresse nötig.",
+          "label": "Mit Code anmelden"
+        }
+      },
+      "description": "Jede API mit OAuth2-Anmeldung; du gibst die Endpunkte des Anbieters ein.",
+      "fields": {
+        "authUrl": {
+          "title": "Autorisierungs-Endpunkt"
+        },
+        "baseUrl": {
+          "description": "Adresse, zu der die Anfragepfade relativ sind",
+          "title": "API-Basis-URL"
+        },
+        "clientId": {
+          "description": "Der App-Registrierung beim Anbieter",
+          "title": "Client-ID"
+        },
+        "clientSecret": {
+          "description": "Nötig für die Nur-App-Anmeldung; leer lassen bei einem öffentlichen Client",
+          "title": "Client Secret"
+        },
+        "deviceCodeUrl": {
+          "title": "Geräte-Autorisierungs-Endpunkt"
+        },
+        "scopes": {
+          "description": "Durch Leerzeichen getrennt. offline_access ergänzen, falls der Anbieter es für ein Refresh-Token braucht.",
+          "title": "Scopes"
+        },
+        "tokenUrl": {
+          "title": "Token-Endpunkt"
+        }
+      },
+      "label": "OAuth2 (anderer Anbieter)"
+    }
+  },
+  "connections": {
+    "add": "Verbindung hinzufügen",
+    "addTitle": "Verbindung hinzufügen",
+    "authMode": "Anmeldeart",
+    "colLastTested": "Zuletzt getestet",
+    "colStatus": "Status",
+    "consumers": "Wer sie benutzen darf (Consumer-Muster, durch Kommas getrennt)",
+    "consumersHint": "z. B. workflow:daily-report oder workflow:* für alle Workflows. Leer: nur zum Testen hier.",
+    "deleteConfirm": "Verbindung \"{name}\" und ihre gespeicherten Zugangsdaten löschen? Workflows, die sie benutzen, schlagen dann fehl.",
+    "deleteTitle": "Verbindung löschen",
+    "description": "Beschreibung (optional)",
+    "editTitle": "Bearbeiten: {name}",
+    "empty": "Noch keine Verbindungen eingerichtet.",
+    "intro": "Verbindungen bündeln die Zugangsdaten für externe Dienste an einer Stelle. Geheime Werte werden verschlüsselt gespeichert und nie wieder angezeigt.",
+    "lastTested": "Zuletzt getestet: {time}",
+    "loadFailed": "Verbindungen konnten nicht geladen werden: {error}",
+    "missingScopes": "Nicht gewährt: {scopes}",
+    "nameFormat": "Name: Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben (z. B. github-api)",
+    "notUsed": "Kein Workflow benutzt diese Verbindung.",
+    "redirectUriHint": "Diese Weiterleitungsadresse bei der App des Anbieters eintragen:",
+    "saved": "Verbindung \"{name}\" gespeichert",
+    "secretsKept": "Gespeicherte geheime Werte bleiben erhalten, wenn ihr Feld leer bleibt: {keys}",
+    "signIn": {
+      "action": "Anmelden",
+      "again": "Erneut anmelden",
+      "copied": "Kopiert",
+      "copy": "Code kopieren",
+      "deviceIntro": "Öffne die Seite des Anbieters, auf einem beliebigen Gerät, und gib diesen Code ein:",
+      "done": "Verbindung „{name}“ ist angemeldet",
+      "doneAs": "Verbindung „{name}“ ist angemeldet als {account}",
+      "doneMissing": "Verbindung „{name}“ ist angemeldet, aber der Anbieter hat nicht alle Berechtigungen gewährt",
+      "extend": "Berechtigung erweitern",
+      "extendTitle": "Berechtigung erweitern: {name}",
+      "failed": "Anmeldung fehlgeschlagen",
+      "failedWith": "Anmeldung fehlgeschlagen: {message}",
+      "finish": "Abschließen",
+      "open": "Anmeldeseite öffnen",
+      "openDevice": "Seite des Anbieters öffnen",
+      "pasteHint": "Falls die Seite des Anbieters Palim nicht erreicht hat: die vollständige Adresse aus diesem Tab kopieren und hier einfügen.",
+      "pasteLabel": "Adresse nach der Anmeldung (nur falls nötig)",
+      "redirectIntro": "Melde dich in einem neuen Tab beim Anbieter an. Danach leitet er dich zurück zu Palim.",
+      "retry": "Erneut versuchen",
+      "starting": "Anmeldung wird gestartet…",
+      "title": "Anmelden: {name}",
+      "waiting": "Warte auf die Anmeldung…"
+    },
+    "signInAfterSave": "Nach dem Speichern meldest du dich beim Anbieter an.",
+    "signedInAs": "Angemeldet als {account}",
+    "status": {
+      "error": "Fehler",
+      "missing_scopes": "Berechtigung fehlt",
+      "needs_reauth": "Anmeldung nötig",
+      "ok": "OK",
+      "untested": "Ungetestet"
+    },
+    "test": "Verbindung testen",
+    "testFailed": "Verbindung \"{name}\" fehlgeschlagen: {message}",
+    "testOk": "Verbindung \"{name}\" funktioniert: {message}",
+    "type": "Typ",
+    "typeUnavailable": "Typ \"{type}\" nicht verfügbar",
+    "usedBy": "Verwendet von",
+    "vaultUnavailable": "Der Secret-Vault ist nicht verfügbar (kein Master-Key). Verbindungen mit geheimen Werten können nicht gespeichert werden."
+  },
   "extPage": {
     "buildFailed": "Die Seite „{title}“ konnte nicht erstellt werden.",
     "disabled": "Erweiterung „{name}“ ist deaktiviert.",
@@ -533,6 +839,7 @@
     "chat": "Chat",
     "collapse": "Einklappen",
     "collapseSidebar": "Seitenleiste einklappen",
+    "connections": "Verbindungen",
     "expandSidebar": "Seitenleiste ausklappen",
     "fileWatchers": "Dateiwächter",
     "jobQueues": "Jobs",
@@ -620,6 +927,11 @@
     "addItem": "Eintrag hinzufügen",
     "anyNotSet": "Beliebig (nicht gesetzt)",
     "complexField": "Komplexes Feld – zum Konfigurieren die „JSON-Ansicht“ verwenden.",
+    "connectionEmpty": "Noch keine Verbindung mit {capabilities} eingerichtet.",
+    "connectionManage": "Verbindungen einrichten",
+    "connectionMissing": "{name} (nicht gefunden)",
+    "connectionNone": "Keine Verbindung",
+    "connectionSelect": "Verbindung auswählen",
     "moveItemDown": "Eintrag {index} nach unten verschieben",
     "moveItemUp": "Eintrag {index} nach oben verschieben",
     "no": "Nein",

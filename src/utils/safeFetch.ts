@@ -60,6 +60,12 @@ export interface SafeFetchOptions {
   timeoutMs?: number;
   /** Redirects to follow; 0 returns the 3xx response as is. Default 10. */
   maxRedirects?: number;
+  /**
+   * More headers that carry credentials (e.g. an API key header such as
+   * `X-API-Key`). Like `Authorization` and `Cookie`, they are dropped when a
+   * redirect leaves the origin.
+   */
+  credentialHeaders?: readonly string[];
   /** Aborts the request (e.g. a cancelled workflow step). */
   signal?: AbortSignal;
   /** Hostname resolver. Default `dns.lookup` with `all: true`. */
@@ -453,7 +459,7 @@ export async function safeFetch(input: string | URL, options: SafeFetchOptions =
         throw new Error(`Invalid redirect location: ${location}`);
       }
       if (next.origin !== url.origin) {
-        for (const h of CREDENTIAL_HEADERS) headers.delete(h);
+        for (const h of [...CREDENTIAL_HEADERS, ...(options.credentialHeaders ?? [])]) headers.delete(h);
       }
       // 303 always, and 301/302 for POST, turn into a body-less GET (as browsers do).
       if (res.status === 303 || ((res.status === 301 || res.status === 302) && method === "POST")) {

@@ -96,10 +96,11 @@ Without a canary (first boot, or the first boot after upgrading from a version w
 
 Secrets are organized by scope (stored per-row):
 
-| Scope                                       | Purpose                                                                            | Managed via                                |
-| ------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------ |
-| `global`                                    | Shared secrets not bound to any extension. Used by workflows via `{{secret.KEY}}`. | Web UI > Settings > Secrets tab            |
-| `<extension-name>` (e.g. `telegram`, `mcp`) | Extension-specific secrets declared in `secretsSchema`.                            | Web UI > Settings > Extensions > gear icon |
+| Scope                                       | Purpose                                                                               | Managed via                                |
+| ------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `global`                                    | Shared secrets not bound to any extension. Used by workflows via `{{secret.KEY}}`.    | Web UI > Settings > Secrets tab            |
+| `<extension-name>` (e.g. `telegram`, `mcp`) | Extension-specific secrets declared in `secretsSchema`.                               | Web UI > Settings > Extensions > gear icon |
+| `connection:<name>`                         | Secret settings of a [connection](./connections.md). Never found by `{{secret.KEY}}`. | Web UI > Connections                       |
 
 ## Encryption
 
@@ -194,7 +195,7 @@ Workflow step prompts use the `{{secret.KEY}}` template syntax:
 }
 ```
 
-Resolution uses `resolveByKey()` which searches all scopes for the first row where the workflow's consumer identity (`workflow:<name>`) passes the ACL check. The secret is decrypted only at runtime, never stored in plain text in workflow definitions.
+Resolution uses `resolveByKey()` which searches all scopes except the `connection:<name>` scopes for the first row where the workflow's consumer identity (`workflow:<name>`) passes the ACL check. The secret is decrypted only at runtime, never stored in plain text in workflow definitions.
 
 ### From the Web UI
 

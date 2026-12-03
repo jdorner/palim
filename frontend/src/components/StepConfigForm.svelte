@@ -38,6 +38,8 @@ import {
   type SchemaProperty,
 } from "$lib/schemaForm";
 import type { OutputSchemas, SlugEdge } from "$lib/templateScope";
+import { connectionFieldOf } from "../../../shared/connections";
+import ConnectionSelect from "./ConnectionSelect.svelte";
 import ExpandButton from "./ExpandButton.svelte";
 import ExpandedTextEditor from "./ExpandedTextEditor.svelte";
 import InfoTip from "./InfoTip.svelte";
@@ -464,6 +466,17 @@ function parseNumberList(raw: string): number[] {
             onChange={(newValue) => updateValue(key, newValue)}
           />
         {/if}
+      {:else if inputType === "connection"}
+        {@render fieldLabel(key, label, description)}
+        <ConnectionSelect
+          id="{idPrefix}{key}"
+          class="px-2 py-1.5 text-xs"
+          value={String(formValues[key] ?? "")}
+          items={getAvailableItems(prop)}
+          capabilities={connectionFieldOf(prop)?.capabilities ?? []}
+          required={requiredKeys.has(key)}
+          onchange={(v) => updateValue(key, v)}
+        />
       {:else if inputType === "select"}
         {@render fieldLabel(key, label, description)}
         <input

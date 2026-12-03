@@ -16,6 +16,10 @@ import type { Logger } from "logging";
 // paths so this module (aliased @ext/types) stays resolvable by external
 // extensions without any @src/@shared alias. See ./publicTypes for the rationale.
 import type {
+  ConnectionInfo,
+  ConnectionResolveOptions,
+  ConnectionTypeDefinition,
+  ConnectionTypeInfo,
   HitlApi,
   IdentityApi,
   JobInfo,
@@ -28,6 +32,7 @@ import type {
   PushMessageResult,
   QueueJob,
   QueueJobLogs,
+  ResolvedConnection,
   SchedulerInfo,
   SelfReferenceOrder,
   SessionStorePort,
@@ -358,6 +363,19 @@ export interface StepExecutionContext {
 
   /** The workflow run ID this step belongs to (available for run-aware handlers). */
   readonly workflowRunId?: string;
+
+  /**
+   * Hands out the access data of a connection for this step's workflow: the
+   * engine resolves it as consumer `workflow:<name>`, so the connection's
+   * consumers must allow the workflow. Every secret read is audited. Use it
+   * for a config field built with `connectionField()`.
+   *
+   * @param name - Connection name (the field's value)
+   * @param capabilities - Capabilities the step needs; a connection without one of them is refused
+   * @returns The connection with its secrets decrypted
+   * @throws If there is no such connection, its type is not available or lacks a capability, the workflow is not allowed, or the vault is off
+   */
+  resolveConnection?(name: string, capabilities?: readonly string[]): Promise<ResolvedConnection>;
 
   /** The slug of the step being executed (available for self-referencing handlers). */
   readonly stepSlug?: string;
@@ -1224,6 +1242,66 @@ export interface ExtensionContext {
   };
 
   // -------------------------------------------------------------------------
+  // Connections
+  // -------------------------------------------------------------------------
+
+  /** Connection types: register your own, list all available ones. */
+  readonly connectionTypes: {
+    /**
+     * Register a connection type. Names must be globally unique and must not
+     * reuse a core type (`http`). The registration is removed when the
+     * extension is disabled; its connections are kept but cannot be used or
+     * tested until the type returns.
+     *
+     * @param type - The type identifier (lowercase letters, digits, dashes; e.g. "telegram-bot")
+     * @param definition - Label, capabilities, fields, sign-in methods, and optional test
+     * @throws If the name or definition is invalid, the name is a core type, or already registered
+     */
+    register(type: string, definition: ConnectionTypeDefinition): void;
+
+    /**
+     * List every available connection type (core and active extensions).
+     *
+     * @returns Plain {@link ConnectionTypeInfo} objects (fields as JSON Schema)
+     */
+    list(): ConnectionTypeInfo[];
+  };
+
+  /**
+   * The connections an operator set up on the connections page. Listing shows
+   * no secret values; `resolve()` hands out the access data to an allowed
+   * consumer.
+   */
+  readonly connections: {
+    /**
+     * List all connections, without secret values.
+     *
+     * @returns The connections (empty when connections are not available)
+     */
+    list(): ConnectionInfo[];
+
+    /**
+     * Look up one connection, without secret values.
+     *
+     * @param name - Connection name
+     * @returns The connection, or null when there is none
+     */
+    get(name: string): ConnectionInfo | null;
+
+    /**
+     * Hand out a connection's access data with its secrets decrypted. The
+     * consumer must be allowed by the connection's consumers; every secret read
+     * is audited.
+     *
+     * @param name - Connection name
+     * @param options - The consumer identity (e.g. `workflow:<name>`)
+     * @returns The resolved connection
+     * @throws If there is no such connection, its type is not available, the consumer is not allowed, or the vault is off
+     */
+    resolve(name: string, options: ConnectionResolveOptions): Promise<ResolvedConnection>;
+  };
+
+  // -------------------------------------------------------------------------
   // Dynamic items (settings UI)
   // -------------------------------------------------------------------------
 
@@ -1443,21 +1521,34 @@ export interface Extension {
 // ---------------------------------------------------------------------------
 
 export type {
+  ConnectionAuthModeDefinition,
+  ConnectionCapabilityInput,
+  ConnectionHttpAccess,
+  ConnectionMailAccess,
+  ConnectionTestOptions,
+  ConnectionTestResult,
   HitlApi,
   HitlCreateTaskInput,
   HitlSourceHandler,
   HitlTaskRecord,
   IdentityApi,
+  MailSecurity,
+  MailServerAccess,
   PortalApi,
   PortalLauncherDef,
   PortalLauncherProvider,
 } from "./publicTypes";
 export type {
+  ConnectionInfo,
+  ConnectionResolveOptions,
+  ConnectionTypeDefinition,
+  ConnectionTypeInfo,
   JobProcessor,
   ManagedQueueOptions,
   ManagedQueuePort,
   QueueJob,
   QueueJobLogs,
+  ResolvedConnection,
   SchedulerInfo,
   StepTypeCategory,
   StepTypeInfo,

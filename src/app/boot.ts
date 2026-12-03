@@ -10,6 +10,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { AgentTool } from "@mariozechner/pi-agent-core";
 import type { Model } from "@mariozechner/pi-ai";
+import { OAUTH_CALLBACK_PATH } from "@shared/connections";
 import { isCancelReason } from "@shared/jobs";
 import type { WebSocketMessage } from "@shared/websocket";
 import { AuthService, seedAuth, setIdentityMinter, UserStore } from "@src/auth";
@@ -22,10 +23,15 @@ import {
   EXTERNAL_EXTENSIONS_DIR,
   HITL_ENABLED,
   PROJECT_DIR,
+  publicBaseUrl,
   WEB_HOST,
   WEB_PORT,
   WORK_DIR,
 } from "@src/config";
+import { defaultOAuthHttp } from "@src/connections/oauth/protocol";
+import { OAuthSignIn } from "@src/connections/oauth/signIn";
+import { ConnectionService } from "@src/connections/service";
+import { ConnectionTypeRegistry } from "@src/connections/typeRegistry";
 import { appConfig, closeDb, getDb } from "@src/db";
 import type {
   CoreQueueName,
@@ -58,6 +64,7 @@ import { setSystemToken } from "@src/utils/fetch";
 import { mainLogger as log } from "@src/utils/logger";
 import { VariableStore } from "@src/variables/store";
 import { mapAgentEventToChatEvent } from "@src/web/chatEvents";
+import { setConnectionLister } from "@src/web/dynamicProviders";
 import type { QueueMonitor } from "@src/web/monitor";
 import { createWebServer, startWebServer } from "@src/web/server";
 import { registerSessionChat, unregisterSessionChat } from "@src/web/sessionChatMap";
@@ -250,6 +257,18 @@ export class AppBootstrap {
     const variableStore = new VariableStore(getDb());
 
     // ---------------------------------------------------------------------------
+    // Initialize connections (core types now; extension types once the registry exists)
+    // ---------------------------------------------------------------------------
+    const connectionTypes = new ConnectionTypeRegistry();
+    const connectionService = new ConnectionService(getDb(), () => secretVault, connectionTypes);
+    const connectionSignIn = new OAuthSignIn({
+      service: connectionService,
+      http: defaultOAuthHttp,
+      redirectUri: () => `${publicBaseUrl()}${OAUTH_CALLBACK_PATH}`,
+    });
+    setConnectionLister(() => connectionService.list());
+
+    // ---------------------------------------------------------------------------
     // Initialize user management (users, roles, RBAC) and seed the admin.
     // ---------------------------------------------------------------------------
     const userStore = new UserStore(getDb());
@@ -323,6 +342,7 @@ export class AppBootstrap {
         log.info("Skill map changed - system prompts will update on next job");
       },
     });
+    connectionTypes.setExtensionTypes(() => registry.getRegisteredConnectionTypes());
 
     registry.registerCoreTools(
       [...SANDBOX_TOOL_NAMES].map(
@@ -400,6 +420,8 @@ export class AppBootstrap {
       getRegistry: () => registry,
       secretVault,
       variableStore,
+      connectionService,
+      connectionSignIn,
       authService,
       userStore,
       hitlService,
@@ -417,6 +439,9 @@ export class AppBootstrap {
       },
     };
 
+    // Open editors refetch the step types, whose connection dropdowns list the connections.
+    connectionService.onChange(() => monitoring.broadcast({ type: "extension_schemas_changed", name: "connections" }));
+
     // Wire lazy deps into the registry so extensions can access them during init
     const registryInitDeps = {
       routeRegistry,
@@ -433,6 +458,7 @@ export class AppBootstrap {
       pushMessageFn: pushMessage,
       secretVault,
       variableStore,
+      connectionService,
       authService,
       userStore,
       hitlService,

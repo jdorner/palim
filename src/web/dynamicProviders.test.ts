@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import {
   clearDynamicProviders,
+  connectionChoices,
   enrichSchema,
   registerDynamicDefaultProvider,
   registerDynamicItemProvider,
   resolveDynamicDefault,
   resolveDynamicItems,
+  setConnectionLister,
 } from "./dynamicProviders";
 
 describe("dynamicProviders", () => {
@@ -272,6 +274,48 @@ describe("dynamicProviders", () => {
       expect(resolveDynamicItems("a")).toBeNull();
       expect(resolveDynamicItems("b")).toBeNull();
       expect(resolveDynamicDefault("d")).toBeNull();
+    });
+  });
+
+  describe("enrichSchema - connection fields", () => {
+    const schema = () => ({
+      type: "object",
+      properties: {
+        connection: { type: "string", connection: { capabilities: ["http"] } },
+        url: { type: "string" },
+      },
+    });
+
+    test("lists the connections with every capability the field asks for, sorted", () => {
+      setConnectionLister(() => [
+        { name: "zeta", capabilities: ["http"] },
+        { name: "mail", capabilities: ["imap"] },
+        { name: "alpha", capabilities: ["http", "oauth"] },
+        { name: "gone", capabilities: [] },
+      ]);
+      try {
+        const original = schema();
+        const enriched = enrichSchema(original) as { properties: Record<string, Record<string, unknown>> };
+        expect(enriched.properties.connection!.availableItems).toEqual(["alpha", "zeta"]);
+        expect(enriched.properties.url!.availableItems).toBeUndefined();
+        // The original schema is untouched.
+        expect((original.properties.connection as Record<string, unknown>).availableItems).toBeUndefined();
+      } finally {
+        setConnectionLister(undefined);
+      }
+    });
+
+    test("gives an empty list when connections are not wired or the lister throws", () => {
+      const enriched = enrichSchema(schema()) as { properties: Record<string, Record<string, unknown>> };
+      expect(enriched.properties.connection!.availableItems).toEqual([]);
+      setConnectionLister(() => {
+        throw new Error("db closed");
+      });
+      try {
+        expect(connectionChoices(["http"])).toEqual([]);
+      } finally {
+        setConnectionLister(undefined);
+      }
     });
   });
 });

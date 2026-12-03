@@ -7,6 +7,8 @@
  * @module
  */
 
+import { connectionFieldOf } from "../../../shared/connections";
+
 /** Supported input types that the schema form renderer can produce. */
 export type SchemaInputType =
   | "text"
@@ -15,6 +17,7 @@ export type SchemaInputType =
   | "boolean"
   | "enum"
   | "select"
+  | "connection"
   | "password"
   | "multiselect"
   | "tags"
@@ -107,6 +110,9 @@ export function getInputType(schema: SchemaProperty): SchemaInputType {
   if (prop.type === "boolean") return "boolean";
   if (prop.type === "number" || prop.type === "integer") return "number";
   if (prop.type === "string" && prop.multiline === true) return "textarea";
+  // A field that names a connection: a dropdown of the fitting connections,
+  // which the server put into `availableItems` (possibly none).
+  if (prop.type === "string" && connectionFieldOf(prop)) return "connection";
   // A single-string field with a suggestion list renders as a datalist-backed
   // input: it offers the known options as a dropdown while still accepting free
   // text (e.g. {{template}} expressions).

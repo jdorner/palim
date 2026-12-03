@@ -45,6 +45,10 @@
           "description": "Request-Body. Unterstützt {{template}}-Ausdrücke.",
           "title": "Body"
         },
+        "connection": {
+          "description": "Verbindung, die die Anfrage anmeldet (eingerichtet auf der Seite Verbindungen). Die URL ist dann ein Pfad relativ zur Basis-URL der Verbindung.",
+          "title": "Verbindung"
+        },
         "expectedStatus": {
           "description": "Akzeptierte HTTP-Statuscodes. Wenn leer, wird jeder 2xx-Code akzeptiert.",
           "title": "Erwartete Statuscodes"
@@ -66,7 +70,7 @@
           "title": "Zeitlimit (ms)"
         },
         "url": {
-          "description": "Request-URL. Unterstützt {{template}}-Ausdrücke.",
+          "description": "Request-URL, mit einer Verbindung ein Pfad relativ zu deren Basis-URL (z. B. /users/42). Unterstützt {{template}}-Ausdrücke.",
           "title": "URL"
         }
       },

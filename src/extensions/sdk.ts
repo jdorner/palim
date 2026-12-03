@@ -12,7 +12,6 @@
  * ```
  */
 
-export type { OutputSchema, OutputSchemaShorthand, OutputSchemaShorthandValue } from "../../shared/workflows";
 // NOTE: imports here use RELATIVE paths into the core tree rather than the
 // `@src/*` alias. `@ext/sdk` maps to this real file, so an external extension
 // type-checking against it must resolve every re-exported module. Relative
@@ -20,6 +19,16 @@ export type { OutputSchema, OutputSchemaShorthand, OutputSchemaShorthandValue } 
 // tsconfig, keeping `@ext/sdk` resolvable with only the `@ext/*` aliases
 // (mirrors the approach in ./publicTypes for `@ext/types`). The modules in
 // this closure are correspondingly kept free of `@src`/`@shared` imports.
+export {
+  HTTP_CAPABILITY,
+  IMAP_CAPABILITY,
+  POP3_CAPABILITY,
+  SMTP_CAPABILITY,
+} from "../../shared/connections";
+export type { OutputSchema, OutputSchemaShorthand, OutputSchemaShorthandValue } from "../../shared/workflows";
+export { connectionUrl } from "../connections/httpUrl";
+export type { ConnectionFieldOptions } from "../connections/stepField";
+export { connectionField } from "../connections/stepField";
 export { parseSkillMd } from "../skills/frontmatter";
 export { getSkillsForContext } from "../skills/skills";
 export type { CreateShellOptions } from "../tools/sandbox";

@@ -1,7 +1,7 @@
 /**
  * Registers the `workflow` shell command for managing workflow JSON5 definitions.
  *
- * Subcommands: list, step-types, trigger-types, read, outline, write (`--draft`, `--file`), set-step, remove-step,
+ * Subcommands: list, step-types, connections, trigger-types, read, outline, write (`--draft`, `--file`), set-step, remove-step,
  * add-edge, remove-edge, set-meta, add-loop, validate, delete, trigger, runs, logs, wait, cancel
  */
 
@@ -102,6 +102,15 @@ export function buildWorkflowCommand(scriptCtx: SkillScriptContext, waitOptions:
           },
         ],
         handler: buildStepTypesHandler(scriptCtx),
+      },
+      {
+        name: "connections",
+        description:
+          "List the connections (sign-ins to outside services) set up on the Connections page, for step fields such as http-request's connection",
+        options: [
+          { name: "capability", short: "c", description: "Only list connections with this capability (e.g. http)" },
+        ],
+        handler: buildConnectionsHandler(scriptCtx),
       },
       {
         name: "trigger-types",
@@ -981,6 +990,8 @@ interface SchemaProperty {
   required?: string[];
   /** Name of the provider whose live values the server put into `availableItems`. */
   dynamicItems?: string;
+  /** Set on a field that names a connection; the server put the fitting connections into `availableItems`. */
+  connection?: { capabilities?: string[] };
   availableItems?: unknown[];
 }
 
@@ -1031,19 +1042,25 @@ const MAX_LIVE_VALUES = 30;
 
 /**
  * Lists the values a field accepts right now, for a field whose values come
- * from the running system (`dynamicItems`, e.g. connected accounts or table
- * names). The server resolves them into `availableItems`. Static suggestion
+ * from the running system (`dynamicItems`, e.g. table names, or a
+ * `connection` field). The server resolves them into `availableItems`. Static suggestion
  * lists are not printed: they are long and the description covers them.
  *
  * @param def - The property schema
  * @returns The line to print under the field, or `undefined` when the field has no live values
  */
 function formatLiveValues(def: SchemaProperty | undefined): string | undefined {
-  if (typeof def?.dynamicItems !== "string" || !Array.isArray(def.availableItems)) return undefined;
+  if (!Array.isArray(def?.availableItems)) return undefined;
   const values = def.availableItems.map((v) => JSON.stringify(v));
-  if (values.length === 0) return "available now: none (nothing set up yet)";
   const shown = values.slice(0, MAX_LIVE_VALUES).join(", ");
   const more = values.length > MAX_LIVE_VALUES ? `, ... (${values.length - MAX_LIVE_VALUES} more)` : "";
+  if (def.connection) {
+    const label = `connections with ${(def.connection.capabilities ?? []).join(", ")}`;
+    if (values.length === 0) return `${label} available now: none (the user sets them up on the Connections page)`;
+    return `${label} available now: ${shown}${more} (details: workflow connections)`;
+  }
+  if (typeof def.dynamicItems !== "string") return undefined;
+  if (values.length === 0) return "available now: none (nothing set up yet)";
   return `available now: ${shown}${more}`;
 }
 
@@ -1374,6 +1391,72 @@ function buildTriggerTypesHandler(scriptCtx: SkillScriptContext) {
       "",
       "Built-in: manual, webhook, schedule, filewatcher, portal.",
       "Run 'workflow trigger-types <type>' for the payload, refs, and docs.",
+    ];
+    return { exitCode: 0, stdout: lines.join("\n"), stderr: "" };
+  };
+}
+
+/** Response shape for a single entry from GET /ext/workflows/meta/connections */
+interface ConnectionMetaEntry {
+  name: string;
+  type: string;
+  description?: string;
+  capabilities: string[];
+  config: Record<string, unknown>;
+  consumers: string[];
+  status: string;
+  typeAvailable: boolean;
+}
+
+/**
+ * Renders one connection for `workflow connections`: name, type,
+ * capabilities, and status on the first line, then the description, base URL,
+ * and which workflows may use it.
+ *
+ * @param entry - The connection
+ * @returns The rendered lines
+ */
+function formatConnection(entry: ConnectionMetaEntry): string[] {
+  const capabilities = entry.capabilities.length > 0 ? entry.capabilities.join(", ") : "none";
+  const state = entry.typeAvailable ? entry.status : "type not available";
+  const lines = [`  ${entry.name} (type ${entry.type}; capabilities: ${capabilities}; status: ${state})`];
+  if (entry.description) lines.push(`      ${entry.description}`);
+  if (typeof entry.config.baseUrl === "string") lines.push(`      base URL: ${entry.config.baseUrl}`);
+  lines.push(
+    `      usable by: ${entry.consumers.length > 0 ? entry.consumers.join(", ") : "no workflow yet (the user adds consumers on the Connections page)"}`,
+  );
+  return lines;
+}
+
+function buildConnectionsHandler(scriptCtx: SkillScriptContext) {
+  return async (_ctx: CommandContext, args: ParsedArgs): Promise<ExecResult> => {
+    let entries: ConnectionMetaEntry[];
+    try {
+      const resp = await scriptCtx.fetch(`${scriptCtx.baseUrl}/meta/connections`);
+      if (!resp.ok) {
+        return { exitCode: 1, stdout: "", stderr: `Error: HTTP ${resp.status} fetching connections` };
+      }
+      entries = (await resp.json()) as ConnectionMetaEntry[];
+    } catch (err) {
+      return { exitCode: 1, stdout: "", stderr: formatFetchError(err as Error) };
+    }
+
+    const capability = args.option("capability").trim();
+    const shown = capability ? entries.filter((e) => e.capabilities.includes(capability)) : entries;
+    if (shown.length === 0) {
+      const what = capability ? `No connection with capability "${capability}"` : "No connections";
+      return {
+        exitCode: 0,
+        stdout: `${what} set up yet. The user adds connections on the Connections page; a workflow then names one in a step's connection field.`,
+        stderr: "",
+      };
+    }
+    const lines = [
+      capability ? `Connections with capability "${capability}" (${shown.length}):` : `Connections (${shown.length}):`,
+      ...shown.flatMap(formatConnection),
+      "",
+      'A step names a connection by its name (e.g. "connection": "<name>"). The workflow must be among the',
+      'connection\'s consumers ("workflow:<workflow-name>" or "workflow:*"); otherwise the step fails.',
     ];
     return { exitCode: 0, stdout: lines.join("\n"), stderr: "" };
   };

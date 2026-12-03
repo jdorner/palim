@@ -3,6 +3,7 @@ import ArrowLineLeftIcon from "phosphor-svelte/lib/ArrowLineLeftIcon";
 import ArrowLineRightIcon from "phosphor-svelte/lib/ArrowLineRightIcon";
 import ChatTextIcon from "phosphor-svelte/lib/ChatTextIcon";
 import GearIcon from "phosphor-svelte/lib/GearIcon";
+import PlugsConnectedIcon from "phosphor-svelte/lib/PlugsConnectedIcon";
 import TrayIcon from "phosphor-svelte/lib/TrayIcon";
 import UsersIcon from "phosphor-svelte/lib/UsersIcon";
 import { derived } from "svelte/store";
@@ -28,6 +29,7 @@ let isChatActive = $derived($pathname === "/" || $pathname === "/chat" || $pathn
 let isJobsActive = $derived($pathname === "/jobs");
 let isSettingsActive = $derived($pathname === "/settings");
 let isUsersActive = $derived($pathname === "/users");
+let isConnectionsActive = $derived($pathname === "/connections");
 /** Whether the current user may manage users (admin), for the Users nav entry. */
 let canManageUsers = $derived(identity.can("manage", "User"));
 
@@ -212,6 +214,22 @@ const badgeCounts = derived(
       {:else}
         <ArrowLineLeftIcon class="{collapsed ? "w-6 h-6" : "w-4 h-4"} shrink-0" aria-hidden="true" />
         {t("nav.collapse")}
+      {/if}
+    </button>
+
+    <button
+      type="button"
+      class="relative flex items-center rounded-md text-sm font-medium transition-colors w-full
+        {collapsed ? "justify-center p-2" : "gap-2 px-3 py-2 text-left"}
+        {isConnectionsActive
+        ? "bg-accent text-accent-foreground"
+        : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"}"
+      onclick={() => navigate("/connections")}
+      title={collapsed ? t("nav.connections") : undefined}
+    >
+      <PlugsConnectedIcon class="{collapsed ? "w-6 h-6" : "w-4 h-4"} shrink-0" aria-hidden="true" />
+      {#if !collapsed}
+        {t("nav.connections")}
       {/if}
     </button>
 

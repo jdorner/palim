@@ -7,8 +7,11 @@ import path from "node:path";
 import { cors } from "@elysia/cors";
 import { staticPlugin } from "@elysiajs/static";
 import { isPortalPath } from "@shared/auth";
+import { OAUTH_CALLBACK_PATH } from "@shared/connections";
 import { type AuthService, hashToken, type UserStore } from "@src/auth";
-import { EXT_UI_DIR, IS_DEV, MAX_REQUEST_BODY_BYTES, PROJECT_DIR } from "@src/config";
+import { EXT_UI_DIR, IS_DEV, MAX_REQUEST_BODY_BYTES, PROJECT_DIR, publicBaseUrl } from "@src/config";
+import type { OAuthSignIn } from "@src/connections/oauth/signIn";
+import type { ConnectionService } from "@src/connections/service";
 import type { ExtensionRegistry } from "@src/extensions";
 import type { HitlService } from "@src/hitl";
 import type { AgentJob, ChatJob } from "@src/jobs";
@@ -33,6 +36,8 @@ import { QueueMonitor, WS_CLOSE_PORTAL_ACCOUNT } from "./monitor";
 import { PortalEventHub } from "./portalEvents";
 import { authRoutes } from "./routes/auth";
 import { chatRoutes } from "./routes/chat";
+import { connectionOAuthRoutes } from "./routes/connectionOAuth";
+import { connectionRoutes } from "./routes/connections";
 import { extensionRoutes } from "./routes/extensions";
 import { globalSecretRoutes } from "./routes/globalSecrets";
 import { globalVariableRoutes } from "./routes/globalVariables";
@@ -72,6 +77,10 @@ interface WebServerDeps {
   secretVault?: SecretVault;
   /** VariableStore instance for plaintext global variables (always available). */
   variableStore?: VariableStore;
+  /** Connection service (connections and their types). */
+  connectionService?: ConnectionService;
+  /** OAuth2 sign-in of connections. */
+  connectionSignIn?: OAuthSignIn;
   /** Authentication service resolving bearer tokens to principals and issuing logins. */
   authService?: AuthService;
   /** User store for account/role lookups (used by admin routes). */
@@ -291,6 +300,17 @@ export function apiRoutes(d: ApiRouteDeps) {
     .use(globalSecretRoutes(() => d.secretVault))
     .use(globalVariableRoutes(() => d.variableStore))
     .use(
+      connectionRoutes(
+        () => d.connectionService,
+        (type) =>
+          d
+            .getRegistry()
+            ?.getRegisteredStepTypes()
+            .find((st) => st.type === type)?.handler.schema,
+      ),
+    )
+    .use(connectionOAuthRoutes(() => d.connectionSignIn, publicBaseUrl))
+    .use(
       portalRoutes(
         () => d.hitlService,
         d.getPortalEventHub,
@@ -338,6 +358,8 @@ export function authCheck(
   if (path === "/api/auth/login") return;
   // Extension routes that authenticate callers themselves (webhook HMAC, OAuth state).
   if (extensionRouter?.isPublic(params.request.method, path)) return;
+  // The OAuth2 provider redirect of a connection sign-in (authorized by its single-use state).
+  if (params.request.method === "GET" && path === OAUTH_CALLBACK_PATH) return;
 
   // Fail closed if the auth service is missing (misconfiguration).
   if (!authService) {

@@ -78,7 +78,10 @@ export const STEP_ICON_NAMES = [
   "FlagCheckeredIcon",
   "FlowArrowIcon",
   "GearIcon",
+  "GithubLogoIcon",
   "GlobeIcon",
+  "GoogleLogoIcon",
+  "KeyIcon",
   "KnifeIcon",
   "LinkIcon",
   "PaperPlaneTiltIcon",
@@ -91,6 +94,7 @@ export const STEP_ICON_NAMES = [
   "TableIcon",
   "TerminalWindowIcon",
   "TrayIcon",
+  "WindowsLogoIcon",
 ] as const;
 
 /**
@@ -299,12 +303,12 @@ export interface ExtensionLifecycleEvent {
 
 /**
  * WebSocket event broadcast when the data behind an extension's dynamic schema
- * providers (`dynamicItems`/`dynamicDefault`) changed, e.g. a data table was
- * created or deleted. Clients refetch the extension list so settings forms and
+ * providers (`dynamicItems`/`dynamicDefault`) or the connections behind
+ * connection fields changed, e.g. a data table was created or deleted. Clients refetch the extension list so settings forms and
  * workflow step-type dropdowns show the current options.
  */
 export interface ExtensionSchemasChangedEvent {
   type: "extension_schemas_changed";
-  /** Extension manifest name. */
+  /** Extension manifest name, or `connections` when a connection changed (step-type connection fields). */
   name: string;
 }
