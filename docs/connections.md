@@ -2,19 +2,21 @@
 
 ## Overview
 
-A **connection** is a named, reusable set of access data for an outside service: an HTTP API with a token, a user name and password, an API key, and (in later versions) OAuth accounts and mail accounts. Connections are set up once on the **Connections** page and then referred to by name.
+A **connection** is a named, reusable set of access data for an outside service: an HTTP API with a token, a user name and password, or an API key; an account at Google, Microsoft, GitHub, or another OAuth2 provider; and (in later versions) mail accounts. Connections are set up once on the **Connections** page and then referred to by name.
 
 A connection consists of:
 
-| Part            | Example                                | Stored where                           |
-| --------------- | -------------------------------------- | -------------------------------------- |
-| Name            | `github-api`                           | `connections` table                    |
-| Type            | `http`                                 | `connections` table                    |
-| Sign-in method  | `bearer`                               | `connections` table                    |
-| Plain settings  | `baseUrl: https://api.github.com`      | `connections` table (JSON)             |
-| Secret settings | `token: ghp_…`                         | [SecretVault](./secrets.md), encrypted |
-| Consumers       | `workflow:daily-report`, `workflow:*`  | `connections` table and the vault ACL  |
-| Status          | `untested`, `ok`, `error` + last error | `connections` table                    |
+| Part            | Example                               | Stored where                           |
+| --------------- | ------------------------------------- | -------------------------------------- |
+| Name            | `github-api`                          | `connections` table                    |
+| Type            | `http`                                | `connections` table                    |
+| Sign-in method  | `bearer`                              | `connections` table                    |
+| Plain settings  | `baseUrl: https://api.github.com`     | `connections` table (JSON)             |
+| Secret settings | `token: ghp_…`                        | [SecretVault](./secrets.md), encrypted |
+| Consumers       | `workflow:daily-report`, `workflow:*` | `connections` table and the vault ACL  |
+| OAuth2 tokens   | refresh token (or access token)       | [SecretVault](./secrets.md), encrypted |
+| Sign-in state   | account, granted scopes               | `connections` table (JSON)             |
+| Status          | see [Status](#status)                 | `connections` table                    |
 
 Connections belong to the core, not to an extension. Each connection type declares **capabilities** (e.g. `http`); users of connections (workflow steps) ask for a capability, not for a specific type.
 
@@ -25,7 +27,18 @@ The page lists every connection with its type, status, and the time of the last 
 - **Add** a connection: pick a type and sign-in method; the form shows the type's fields. Secret fields are password inputs.
 - **Edit** it: the name and type are fixed. Secret fields left empty keep their stored value. Changing the sign-in method removes the secrets of the old method.
 - **Test** it: runs the type's test and stores the result as the status. Any change to the sign-in method, plain settings, or secrets resets the status to `untested`.
-- **Delete** it, together with its stored secrets.
+- **Sign in** an OAuth2 connection, and **extend its permission** when it lacks scopes; see [OAuth2](#oauth2).
+- **Delete** it, together with its stored secrets and tokens.
+
+### Status
+
+| Status           | Meaning                                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------- |
+| `untested`       | Never tested, or changed since the last test                                                            |
+| `ok`             | The last test or OAuth2 sign-in succeeded                                                               |
+| `error`          | The last test failed (see the last error)                                                               |
+| `needs_reauth`   | OAuth2 sign-in needed: never signed in, the provider refused the grant, or the client/endpoints changed |
+| `missing_scopes` | Signed in, but the provider did not grant every scope the connection needs                              |
 
 The edit form also shows **Used by**: the workflow steps whose `connection` field names the connection.
 
@@ -60,7 +73,41 @@ Connections follow the rules of [secrets](./secrets.md):
 
 The secret settings are stored in the vault under the scope `connection:<name>`, one row per field, with the connection's consumers (plus `core:connections`) as ACL. These rows are excluded from `{{secret.KEY}}` lookups: a connection's secrets can only be read through the connection, with an ACL check and an audit log entry per field.
 
-Without a vault (no master key), connections without secrets (sign-in method `none`) still work; saving a connection with secret fields answers `503`.
+OAuth2 tokens live in the same scope under the reserved keys `oauth.refreshToken` and `oauth.accessToken`; they are not listed as secret fields. The sign-in state (account, granted scopes, a fingerprint of client and endpoints) is stored in the `auth_state` column.
+
+Without a vault (no master key), connections without secrets (sign-in method `none`) still work; saving a connection with secret fields, or signing in with OAuth2, answers `503`.
+
+## OAuth2
+
+The OAuth2 connection types sign in once on the Connections page; the core then keeps the tokens and hands out a valid access token whenever the connection is used. They have the capability `http` (the access token is sent as `Authorization: Bearer …`), so they work in `http-request` like an `http` connection.
+
+### Provider Templates
+
+| Type        | Provider                   | Sign-in methods                       | Fields                                          | Default base URL                   |
+| ----------- | -------------------------- | ------------------------------------- | ----------------------------------------------- | ---------------------------------- |
+| `google`    | Google APIs                | browser, code                         | client ID, scopes, base URL, client secret      | `https://www.googleapis.com`       |
+| `microsoft` | Microsoft Graph / Entra ID | browser, code, app only               | tenant (default `common`), client ID, scopes, … | `https://graph.microsoft.com/v1.0` |
+| `github`    | GitHub API                 | browser (with secret), code (without) | client ID, scopes, base URL                     | `https://api.github.com`           |
+| `oauth2`    | Any other provider         | browser, code, app only               | token/authorization/device endpoints, …         | – (required)                       |
+
+The sign-in methods are the OAuth2 grants:
+
+- **Sign in in the browser** (`authorizationCode`, with PKCE): the page opens the provider's sign-in in a new tab; the provider sends the browser back to `<public base URL>/api/connection-oauth/callback`, which stores the tokens and returns to the Connections page. Register that **redirect address** with the provider's app (the form shows it). It is built from `WEB_PUBLIC_URL`, or from `WEB_SCHEME`/`WEB_HOST`/`WEB_PORT` when unset. When the redirect cannot reach Palim, copy the address from the provider's tab and paste it into the sign-in panel.
+- **Sign in with a code** (`deviceCode`): the page shows a short code to enter at the provider's page on any device. No redirect address needed. (Google allows it only for some scopes, not for Gmail.)
+- **App only** (`clientCredentials`): the app signs in as itself with its client secret, without a user; there is no sign-in step. For Microsoft Graph use the tenant ID and the scope `https://graph.microsoft.com/.default`.
+
+Palim adds the scopes it needs for itself: `openid email` (Google, Microsoft) to show the account, `offline_access` (Microsoft) for the refresh token. Google is asked for `access_type=offline` and a fresh consent, as it returns a refresh token only then.
+
+### Tokens and Refresh
+
+- The refresh token is stored in the vault under the connection's scope (key `oauth.refreshToken`), with the connection's consumers as ACL. When the provider issues no refresh token (GitHub OAuth apps), the access token itself is stored (`oauth.accessToken`). App-only connections store no token.
+- Access tokens are kept in memory until a minute before they expire. A connection refreshes once at a time: parallel steps share one token request. A refresh token the provider rotates (Microsoft does on every use) is stored before the new access token is used.
+- When the provider refuses the grant (`invalid_grant`, `invalid_client`: revoked, expired, wrong secret), the connection becomes `needs_reauth` and its users fail with "sign in again". A provider that cannot be reached fails the step but keeps the sign-in.
+- Changing the sign-in method, the client ID, or an endpoint (e.g. Microsoft's tenant) drops the tokens; the connection needs a new sign-in. Other changes (description, consumers, base URL, client secret, scopes) keep them.
+
+### Scopes and "Extend Permission"
+
+The `scopes` field lists the scopes the connection needs. After the sign-in, Palim compares them with the scopes the provider granted. A missing one makes the connection `missing_scopes`: the list shows which, and **Extend permission** signs in again, asking for the scopes granted before plus the missing ones. Adding a scope to an existing connection works the same way: the tokens stay, the status shows the missing scope until the permission is extended.
 
 ## Connection Types
 
@@ -101,6 +148,18 @@ A type with the capability `http` must provide `httpAccess()`: the base URL plus
 | `PUT`    | `/api/connections/:name`       | Change (secret fields absent from `secrets` keep their value; `null` clears)       |
 | `DELETE` | `/api/connections/:name`       | Delete (`409` with the using steps while workflows use it, unless `?confirm=true`) |
 | `POST`   | `/api/connections/:name/test`  | Test and store the result                                                          |
+
+OAuth2 sign-in:
+
+| Method | Path                                  | Description                                                                                            |
+| ------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `GET`  | `/api/connection-oauth/config`        | `{ redirectUri }` to register with providers                                                           |
+| `POST` | `/api/connection-oauth/start`         | `{ name, extend? }`: start the sign-in; answers a consent URL, a device code, or (app only) the result |
+| `GET`  | `/api/connection-oauth/status?state=` | Status of a started sign-in (`pending`, `complete`, `error`); polls a device sign-in                   |
+| `POST` | `/api/connection-oauth/complete`      | `{ redirectedUrl }`: finish with the pasted address the provider redirected to                         |
+| `GET`  | `/api/connection-oauth/callback`      | **Public.** The provider's redirect; authorized only by the single-use `state` (expires after 15 min)  |
+
+Starting and finishing need `secrets:write`. Connections answer `oauth` (grant, `signedIn`, `account`, `grantedScopes`, `missingScopes`, `signedInAt`) for OAuth2 sign-in methods; tokens are never returned.
 
 Write body:
 

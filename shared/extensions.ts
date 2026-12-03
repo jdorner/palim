@@ -78,7 +78,10 @@ export const STEP_ICON_NAMES = [
   "FlagCheckeredIcon",
   "FlowArrowIcon",
   "GearIcon",
+  "GithubLogoIcon",
   "GlobeIcon",
+  "GoogleLogoIcon",
+  "KeyIcon",
   "KnifeIcon",
   "LinkIcon",
   "PaperPlaneTiltIcon",
@@ -91,6 +94,7 @@ export const STEP_ICON_NAMES = [
   "TableIcon",
   "TerminalWindowIcon",
   "TrayIcon",
+  "WindowsLogoIcon",
 ] as const;
 
 /**

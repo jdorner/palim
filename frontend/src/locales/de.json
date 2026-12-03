@@ -274,6 +274,68 @@
     "title": "Verbindungsfehler"
   },
   "connectionTypes": {
+    "github": {
+      "authModes": {
+        "authorizationCode": {
+          "description": "Du meldest dich beim Anbieter an; er leitet den Browser zurück zu Palim (Authorization Code mit PKCE).",
+          "label": "Im Browser anmelden"
+        },
+        "deviceCode": {
+          "description": "Du gibst einen kurzen Code auf der Seite des Anbieters ein, auf einem beliebigen Gerät. Keine Weiterleitungsadresse nötig.",
+          "label": "Mit Code anmelden"
+        }
+      },
+      "description": "Die GitHub-API mit einer OAuth-App oder GitHub-App.",
+      "fields": {
+        "baseUrl": {
+          "description": "Adresse, zu der die Anfragepfade relativ sind",
+          "title": "API-Basis-URL"
+        },
+        "clientId": {
+          "description": "Der App-Registrierung beim Anbieter",
+          "title": "Client-ID"
+        },
+        "clientSecret": {
+          "title": "Client Secret"
+        },
+        "scopes": {
+          "description": "Durch Leerzeichen getrennt, z. B. repo read:user. Leer nur für öffentliche Daten.",
+          "title": "Scopes"
+        }
+      },
+      "label": "GitHub"
+    },
+    "google": {
+      "authModes": {
+        "authorizationCode": {
+          "description": "Du meldest dich beim Anbieter an; er leitet den Browser zurück zu Palim (Authorization Code mit PKCE).",
+          "label": "Im Browser anmelden"
+        },
+        "deviceCode": {
+          "description": "Du gibst einen kurzen Code auf der Seite des Anbieters ein, auf einem beliebigen Gerät. Keine Weiterleitungsadresse nötig.",
+          "label": "Mit Code anmelden"
+        }
+      },
+      "description": "Google-APIs (Gmail, Drive, Kalender, …) mit einer OAuth-App aus der Google Cloud Console.",
+      "fields": {
+        "baseUrl": {
+          "description": "Adresse, zu der die Anfragepfade relativ sind",
+          "title": "API-Basis-URL"
+        },
+        "clientId": {
+          "description": "Der App-Registrierung beim Anbieter",
+          "title": "Client-ID"
+        },
+        "clientSecret": {
+          "title": "Client Secret"
+        },
+        "scopes": {
+          "description": "Durch Leerzeichen getrennt, z. B. https://www.googleapis.com/auth/drive.readonly. Palim ergänzt openid und email, um das Konto anzuzeigen.",
+          "title": "Scopes"
+        }
+      },
+      "label": "Google"
+    },
     "http": {
       "authModes": {
         "apiKey": {
@@ -317,6 +379,91 @@
         }
       },
       "label": "HTTP-API"
+    },
+    "microsoft": {
+      "authModes": {
+        "authorizationCode": {
+          "description": "Du meldest dich beim Anbieter an; er leitet den Browser zurück zu Palim (Authorization Code mit PKCE).",
+          "label": "Im Browser anmelden"
+        },
+        "clientCredentials": {
+          "description": "Die App meldet sich selbst mit ihrem Client Secret an, ohne Benutzer.",
+          "label": "Nur App (Client Credentials)"
+        },
+        "deviceCode": {
+          "description": "Du gibst einen kurzen Code auf der Seite des Anbieters ein, auf einem beliebigen Gerät. Keine Weiterleitungsadresse nötig.",
+          "label": "Mit Code anmelden"
+        }
+      },
+      "description": "Microsoft Graph (Outlook, OneDrive, Teams, …) mit einer App-Registrierung in Microsoft Entra ID.",
+      "fields": {
+        "baseUrl": {
+          "description": "Adresse, zu der die Anfragepfade relativ sind",
+          "title": "API-Basis-URL"
+        },
+        "clientId": {
+          "description": "Der App-Registrierung beim Anbieter",
+          "title": "Client-ID"
+        },
+        "clientSecret": {
+          "description": "Nötig für die Nur-App-Anmeldung; leer lassen bei einem öffentlichen Client",
+          "title": "Client Secret"
+        },
+        "scopes": {
+          "description": "Durch Leerzeichen getrennt, z. B. User.Read Mail.Read. Nur-App-Anmeldung: https://graph.microsoft.com/.default",
+          "title": "Scopes"
+        },
+        "tenant": {
+          "description": "Verzeichnis-ID (Tenant-ID) oder Domain; common für alle Konten, organizations nur für Geschäftskonten. Nur-App-Anmeldung braucht die Tenant-ID.",
+          "title": "Mandant (Tenant)"
+        }
+      },
+      "label": "Microsoft"
+    },
+    "oauth2": {
+      "authModes": {
+        "authorizationCode": {
+          "description": "Du meldest dich beim Anbieter an; er leitet den Browser zurück zu Palim (Authorization Code mit PKCE).",
+          "label": "Im Browser anmelden"
+        },
+        "clientCredentials": {
+          "description": "Die App meldet sich selbst mit ihrem Client Secret an, ohne Benutzer.",
+          "label": "Nur App (Client Credentials)"
+        },
+        "deviceCode": {
+          "description": "Du gibst einen kurzen Code auf der Seite des Anbieters ein, auf einem beliebigen Gerät. Keine Weiterleitungsadresse nötig.",
+          "label": "Mit Code anmelden"
+        }
+      },
+      "description": "Jede API mit OAuth2-Anmeldung; du gibst die Endpunkte des Anbieters ein.",
+      "fields": {
+        "authUrl": {
+          "title": "Autorisierungs-Endpunkt"
+        },
+        "baseUrl": {
+          "description": "Adresse, zu der die Anfragepfade relativ sind",
+          "title": "API-Basis-URL"
+        },
+        "clientId": {
+          "description": "Der App-Registrierung beim Anbieter",
+          "title": "Client-ID"
+        },
+        "clientSecret": {
+          "description": "Nötig für die Nur-App-Anmeldung; leer lassen bei einem öffentlichen Client",
+          "title": "Client Secret"
+        },
+        "deviceCodeUrl": {
+          "title": "Geräte-Autorisierungs-Endpunkt"
+        },
+        "scopes": {
+          "description": "Durch Leerzeichen getrennt. offline_access ergänzen, falls der Anbieter es für ein Refresh-Token braucht.",
+          "title": "Scopes"
+        },
+        "tokenUrl": {
+          "title": "Token-Endpunkt"
+        }
+      },
+      "label": "OAuth2 (anderer Anbieter)"
     }
   },
   "connections": {
@@ -335,12 +482,42 @@
     "intro": "Verbindungen bündeln die Zugangsdaten für externe Dienste an einer Stelle. Geheime Werte werden verschlüsselt gespeichert und nie wieder angezeigt.",
     "lastTested": "Zuletzt getestet: {time}",
     "loadFailed": "Verbindungen konnten nicht geladen werden: {error}",
+    "missingScopes": "Nicht gewährt: {scopes}",
     "nameFormat": "Name: Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben (z. B. github-api)",
     "notUsed": "Kein Workflow benutzt diese Verbindung.",
+    "redirectUriHint": "Diese Weiterleitungsadresse bei der App des Anbieters eintragen:",
     "saved": "Verbindung \"{name}\" gespeichert",
     "secretsKept": "Gespeicherte geheime Werte bleiben erhalten, wenn ihr Feld leer bleibt: {keys}",
+    "signIn": {
+      "action": "Anmelden",
+      "again": "Erneut anmelden",
+      "copied": "Kopiert",
+      "copy": "Code kopieren",
+      "deviceIntro": "Öffne die Seite des Anbieters, auf einem beliebigen Gerät, und gib diesen Code ein:",
+      "done": "Verbindung „{name}“ ist angemeldet",
+      "doneAs": "Verbindung „{name}“ ist angemeldet als {account}",
+      "doneMissing": "Verbindung „{name}“ ist angemeldet, aber der Anbieter hat nicht alle Berechtigungen gewährt",
+      "extend": "Berechtigung erweitern",
+      "extendTitle": "Berechtigung erweitern: {name}",
+      "failed": "Anmeldung fehlgeschlagen",
+      "failedWith": "Anmeldung fehlgeschlagen: {message}",
+      "finish": "Abschließen",
+      "open": "Anmeldeseite öffnen",
+      "openDevice": "Seite des Anbieters öffnen",
+      "pasteHint": "Falls die Seite des Anbieters Palim nicht erreicht hat: die vollständige Adresse aus diesem Tab kopieren und hier einfügen.",
+      "pasteLabel": "Adresse nach der Anmeldung (nur falls nötig)",
+      "redirectIntro": "Melde dich in einem neuen Tab beim Anbieter an. Danach leitet er dich zurück zu Palim.",
+      "retry": "Erneut versuchen",
+      "starting": "Anmeldung wird gestartet…",
+      "title": "Anmelden: {name}",
+      "waiting": "Warte auf die Anmeldung…"
+    },
+    "signInAfterSave": "Nach dem Speichern meldest du dich beim Anbieter an.",
+    "signedInAs": "Angemeldet als {account}",
     "status": {
       "error": "Fehler",
+      "missing_scopes": "Berechtigung fehlt",
+      "needs_reauth": "Anmeldung nötig",
       "ok": "OK",
       "untested": "Ungetestet"
     },

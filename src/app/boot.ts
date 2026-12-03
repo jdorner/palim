@@ -10,6 +10,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { AgentTool } from "@mariozechner/pi-agent-core";
 import type { Model } from "@mariozechner/pi-ai";
+import { OAUTH_CALLBACK_PATH } from "@shared/connections";
 import { isCancelReason } from "@shared/jobs";
 import type { WebSocketMessage } from "@shared/websocket";
 import { AuthService, seedAuth, setIdentityMinter, UserStore } from "@src/auth";
@@ -22,10 +23,13 @@ import {
   EXTERNAL_EXTENSIONS_DIR,
   HITL_ENABLED,
   PROJECT_DIR,
+  publicBaseUrl,
   WEB_HOST,
   WEB_PORT,
   WORK_DIR,
 } from "@src/config";
+import { defaultOAuthHttp } from "@src/connections/oauth/protocol";
+import { OAuthSignIn } from "@src/connections/oauth/signIn";
 import { ConnectionService } from "@src/connections/service";
 import { ConnectionTypeRegistry } from "@src/connections/typeRegistry";
 import { appConfig, closeDb, getDb } from "@src/db";
@@ -257,6 +261,11 @@ export class AppBootstrap {
     // ---------------------------------------------------------------------------
     const connectionTypes = new ConnectionTypeRegistry();
     const connectionService = new ConnectionService(getDb(), () => secretVault, connectionTypes);
+    const connectionSignIn = new OAuthSignIn({
+      service: connectionService,
+      http: defaultOAuthHttp,
+      redirectUri: () => `${publicBaseUrl()}${OAUTH_CALLBACK_PATH}`,
+    });
     setConnectionLister(() => connectionService.list());
 
     // ---------------------------------------------------------------------------
@@ -412,6 +421,7 @@ export class AppBootstrap {
       secretVault,
       variableStore,
       connectionService,
+      connectionSignIn,
       authService,
       userStore,
       hitlService,

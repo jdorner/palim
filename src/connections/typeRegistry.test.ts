@@ -42,10 +42,30 @@ describe("connectionTypeProblem", () => {
   });
 });
 
+describe("connectionTypeProblem (OAuth2)", () => {
+  test("refuses field names in the reserved oauth. namespace", () => {
+    expect(
+      connectionTypeProblem("bot", {
+        ...definition,
+        fields: Type.Object({ "oauth.refreshToken": Type.String() }),
+      }),
+    ).toContain("reserved");
+  });
+
+  test("refuses an OAuth2 sign-in method with an unknown grant", () => {
+    expect(
+      connectionTypeProblem("bot", {
+        ...definition,
+        authModes: { odd: { label: "Odd", oauth: { grant: "implicit" as never, settings: () => ({}) as never } } },
+      }),
+    ).toContain("OAuth2");
+  });
+});
+
 describe("ConnectionTypeRegistry", () => {
   test("lists core types first, then extension types, and finds both", () => {
     const registry = new ConnectionTypeRegistry(() => [{ type: "bot", definition, extensionName: "bot-ext" }]);
-    expect(registry.list().map((t) => t.type)).toEqual(["http", "bot"]);
+    expect(registry.list().map((t) => t.type)).toEqual(["http", "google", "microsoft", "github", "oauth2", "bot"]);
     expect(registry.get("http")?.extensionName).toBeNull();
     expect(registry.get("bot")?.extensionName).toBe("bot-ext");
     expect(registry.get("nope")).toBeUndefined();

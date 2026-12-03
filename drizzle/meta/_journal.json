@@ -176,6 +176,13 @@
       "when": 1796301000000,
       "tag": "0025_add-connections",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1796400000000,
+      "tag": "0026_add-connection-auth-state",
+      "breakpoints": true
     }
   ]
 }

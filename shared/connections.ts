@@ -36,10 +36,42 @@ export const HTTP_CAPABILITY = "http";
  * Status of a connection.
  *
  * - `untested`: never tested, or changed since the last test
- * - `ok`: the last test succeeded
+ * - `ok`: the last test (or OAuth2 sign-in) succeeded
  * - `error`: the last test failed (see `lastError`)
+ * - `needs_reauth`: OAuth2 sign-in needed: never signed in, or the provider
+ *   refused the stored grant (expired, revoked, settings changed)
+ * - `missing_scopes`: signed in, but without every scope the connection needs
+ *   (see `oauth.missingScopes`); signing in again extends the permission
  */
-export type ConnectionStatus = "untested" | "ok" | "error";
+export type ConnectionStatus = "untested" | "ok" | "error" | "needs_reauth" | "missing_scopes";
+
+/**
+ * How an OAuth2 sign-in method signs in.
+ *
+ * - `authorizationCode`: the user signs in in the browser (authorization code with PKCE)
+ * - `deviceCode`: the user enters a short code at the provider (device authorization)
+ * - `clientCredentials`: the app signs in as itself, without a user
+ */
+export type OAuthGrant = "authorizationCode" | "deviceCode" | "clientCredentials";
+
+/** Path of the public OAuth2 callback route (the redirect URI is the public base URL plus this). */
+export const OAUTH_CALLBACK_PATH = "/api/connection-oauth/callback";
+
+/** The OAuth2 sign-in state of a connection. */
+export interface ConnectionOAuthInfo {
+  /** The sign-in method's grant. */
+  grant: OAuthGrant;
+  /** Whether tokens are stored (always true for `clientCredentials` with a client secret). */
+  signedIn: boolean;
+  /** The signed-in account (e.g. the e-mail address), when known. */
+  account: string | null;
+  /** Scopes granted at the last sign-in or refresh. */
+  grantedScopes: string[];
+  /** Scopes the connection needs but was not granted. */
+  missingScopes: string[];
+  /** Epoch ms of the last sign-in, or null. */
+  signedInAt: number | null;
+}
 
 /** One sign-in method of a connection type, as sent to the frontend. */
 export interface ConnectionAuthModeInfo {
@@ -54,6 +86,8 @@ export interface ConnectionAuthModeInfo {
    * `sensitive: true` are secret and stored in the vault.
    */
   fields?: Record<string, unknown>;
+  /** The grant, when the method is an OAuth2 sign-in. */
+  oauth?: { grant: OAuthGrant };
 }
 
 /** A connection type, as sent to the frontend and listed for extensions. */
@@ -106,6 +140,8 @@ export interface ConnectionInfo {
   lastError: string | null;
   /** Epoch ms of the last test, or null when never tested. */
   lastTestedAt: number | null;
+  /** The OAuth2 sign-in state; set when the sign-in method is an OAuth2 sign-in. */
+  oauth?: ConnectionOAuthInfo;
   /** Capabilities of the connection's type (empty when the type is unavailable). */
   capabilities: string[];
   /** False when no active extension provides the connection's type. */

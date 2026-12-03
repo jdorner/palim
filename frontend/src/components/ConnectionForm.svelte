@@ -3,8 +3,9 @@
   Create or edit a connection: name and type (fixed once created), sign-in
   method, the type's fields (secret ones as password inputs; left blank they
   keep their stored value), description, and who may use it. Edit mode also
-  lists the workflow steps that use the connection. Escape cancels, Ctrl/Cmd+S
-  or Ctrl/Cmd+Enter saves.
+  lists the workflow steps that use the connection. For an OAuth2 sign-in in the
+  browser it shows the redirect address to register with the provider. Escape
+  cancels, Ctrl/Cmd+S or Ctrl/Cmd+Enter saves.
 -->
 <script lang="ts">
 import { untrack } from "svelte";
@@ -12,6 +13,7 @@ import { authFetch } from "$lib/auth";
 import { Button } from "$lib/components/ui/button";
 import { Card, CardContent, CardHeader } from "$lib/components/ui/card";
 import {
+  authModeDescription,
   authModeLabel,
   connectionFieldScope,
   connectionTypeDescription,
@@ -55,6 +57,8 @@ let values = $state<Record<string, unknown>>(untrack(() => ({ ...(connection?.co
 let error = $state<string | null>(null);
 let saving = $state(false);
 let usages = $state<Usage[] | null>(null);
+/** Redirect address of OAuth2 sign-ins in the browser, loaded when such a method is chosen. */
+let redirectUri = $state<string | null>(null);
 
 let type = $derived(types.find((candidate) => candidate.type === typeId));
 let mode = $derived(type?.authModes.find((candidate) => candidate.id === authMode));
@@ -89,6 +93,21 @@ $effect(() => {
   if (!current) return;
   untrack(() => loadUsages(current.name));
 });
+
+$effect(() => {
+  if (mode?.oauth?.grant !== "authorizationCode" || redirectUri !== null) return;
+  untrack(() => loadRedirectUri());
+});
+
+/** Loads the redirect address of OAuth2 sign-ins in the browser. */
+async function loadRedirectUri() {
+  try {
+    const res = await authFetch("/api/connection-oauth/config");
+    if (res.ok) redirectUri = (await res.json()).redirectUri as string;
+  } catch {
+    redirectUri = null;
+  }
+}
 
 /**
  * Loads the workflow steps that use the connection.
@@ -232,6 +251,9 @@ function handleKeydown(event: KeyboardEvent) {
             <option value={candidate.id}>{authModeLabel(type, candidate)}</option>
           {/each}
         </select>
+        {#if mode && authModeDescription(type, mode)}
+          <p class="text-xs text-muted-foreground">{authModeDescription(type, mode)}</p>
+        {/if}
       </div>
 
       {#if Object.keys(schema.properties).length > 0}
@@ -244,6 +266,15 @@ function handleKeydown(event: KeyboardEvent) {
             i18nScope={connectionFieldScope(type)}
           />
         {/key}
+      {/if}
+      {#if mode?.oauth?.grant === "authorizationCode" && redirectUri}
+        <p class="text-xs text-muted-foreground">
+          {t("connections.redirectUriHint")}
+          <code class="select-all break-all rounded bg-background px-1">{redirectUri}</code>
+        </p>
+      {/if}
+      {#if mode?.oauth && mode.oauth.grant !== "clientCredentials" && !connection?.oauth?.signedIn}
+        <p class="text-xs text-muted-foreground">{t("connections.signInAfterSave")}</p>
       {/if}
       {#if storedSecrets.length > 0}
         <p class="text-xs text-muted-foreground">{t("connections.secretsKept", { keys: storedSecrets.join(", ") })}</p>

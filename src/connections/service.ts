@@ -7,14 +7,21 @@
  * connection's consumers as ACL. `{{secret.KEY}}` cannot reach those rows (see
  * {@link SecretVault.resolveByKey}); only {@link ConnectionService.resolve} does.
  *
+ * A sign-in method can be an OAuth2 sign-in (`authModes.<id>.oauth`). Its
+ * tokens are stored in the same vault scope under reserved keys, its sign-in
+ * state (account, granted scopes) in the `auth_state` column; see
+ * `oauth/tokens.ts` for the refresh and `oauth/signIn.ts` for the sign-in.
+ *
  * @module
  */
 
 import {
   CONNECTION_NAME_PATTERN,
   type ConnectionInfo,
+  type ConnectionOAuthInfo,
   type ConnectionStatus,
   type ConnectionTestResult,
+  type OAuthGrant,
   requiredFieldKeys,
   sensitiveFieldKeys,
 } from "@shared/connections";
@@ -26,9 +33,18 @@ import { formatValidationErrors } from "@src/utils/validation";
 import { eq } from "drizzle-orm";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
 import createLogger from "logging";
+import { defaultOAuthHttp, OAuthError, type OAuthHttp, type TokenSet } from "./oauth/protocol";
+import {
+  missingScopes,
+  OAUTH_KEY_PREFIX,
+  OAuthSignInRequiredError,
+  type OAuthState,
+  OAuthTokens,
+  oauthSettingsKey,
+} from "./oauth/tokens";
 import { connections } from "./schema";
 import type { ConnectionTypeRegistry, RegisteredConnectionType } from "./typeRegistry";
-import type { ResolvedConnection } from "./types";
+import type { ConnectionOAuthMode, ConnectionOAuthSettings, ResolvedConnection } from "./types";
 
 const logger = createLogger("Connections");
 
@@ -47,16 +63,44 @@ const MAX_DESCRIPTION_LENGTH = 1024;
 /** Why a connection operation failed, with the HTTP status to answer with. */
 export class ConnectionError extends Error {
   /**
-   * @param status - HTTP status for the API (400, 403, 404, 409, 503)
+   * @param status - HTTP status for the API (400, 403, 404, 409, 502 for a failing provider, 503)
    * @param message - English explanation
+   * @param signInRequired - True when the connection needs a new OAuth2 sign-in
    */
   constructor(
-    readonly status: 400 | 403 | 404 | 409 | 503,
+    readonly status: 400 | 403 | 404 | 409 | 502 | 503,
     message: string,
+    readonly signInRequired = false,
   ) {
     super(message);
     this.name = "ConnectionError";
   }
+}
+
+/** What an OAuth2 sign-in of a connection needs. */
+export interface OAuthSignInTarget {
+  /** Connection name. */
+  name: string;
+  /** Vault scope of the connection's secrets. */
+  scope: string;
+  /** ACL of the connection's secrets. */
+  acl: string[];
+  /** The sign-in method's grant. */
+  grant: OAuthGrant;
+  /** The OAuth2 settings, with the client secret. */
+  settings: ConnectionOAuthSettings;
+  /** Fingerprint of the settings, to notice changes during the sign-in. */
+  settingsKey: string;
+  /** Scopes granted at the last sign-in (kept when extending the permission). */
+  grantedScopes: string[];
+}
+
+/** Options of {@link ConnectionService}. */
+export interface ConnectionServiceOptions {
+  /** HTTP client for OAuth2 token endpoints (injectable for tests). */
+  oauthHttp?: OAuthHttp;
+  /** Clock (injectable for tests). */
+  now?: () => number;
 }
 
 /** The settings of a connection, as written by the API. */
@@ -130,6 +174,30 @@ function scopeOf(name: string): string {
 }
 
 /**
+ * The OAuth2 part of a sign-in method.
+ *
+ * @param registered - The connection type, or undefined when it is not available
+ * @param authMode - The sign-in method
+ * @returns The OAuth2 definition, or undefined when the method is no OAuth2 sign-in
+ */
+function oauthModeOf(
+  registered: RegisteredConnectionType | undefined,
+  authMode: string,
+): ConnectionOAuthMode | undefined {
+  return registered?.definition.authModes[authMode]?.oauth;
+}
+
+/**
+ * Whether a vault key holds an OAuth2 token rather than a field value.
+ *
+ * @param key - Vault key of a connection secret
+ * @returns True for a token key
+ */
+function isTokenKey(key: string): boolean {
+  return key.startsWith(OAUTH_KEY_PREFIX);
+}
+
+/**
  * Parses a JSON column, falling back when the value is broken.
  *
  * @param raw - The stored JSON
@@ -155,16 +223,37 @@ export class ConnectionService {
   readonly types: ConnectionTypeRegistry;
   /** Called after a connection was created, changed, or deleted. */
   private readonly changeListeners: Array<() => void> = [];
+  /** OAuth2 tokens: cache, refresh, storage. */
+  private readonly tokens: OAuthTokens;
+  private readonly now: () => number;
 
   /**
    * @param db - The shared Drizzle database
    * @param getVault - Returns the secret vault, or undefined when it is disabled
    * @param types - The connection type lookup
+   * @param options - OAuth2 HTTP client and clock (for tests)
    */
-  constructor(db: BunSQLiteDatabase<any>, getVault: () => SecretVault | undefined, types: ConnectionTypeRegistry) {
+  constructor(
+    db: BunSQLiteDatabase<any>,
+    getVault: () => SecretVault | undefined,
+    types: ConnectionTypeRegistry,
+    options: ConnectionServiceOptions = {},
+  ) {
     this.db = db;
     this.getVault = getVault;
     this.types = types;
+    this.now = options.now ?? Date.now;
+    this.tokens = new OAuthTokens({
+      vault: getVault,
+      http: options.oauthHttp ?? defaultOAuthHttp,
+      now: this.now,
+      readState: (name) => this.authStateOf(this.row(name)),
+      writeState: (name, state) => this.setAuthState(name, state),
+      markSignInRequired: (name, message) => {
+        this.setStatus(name, "needs_reauth", message);
+        this.notifyChange();
+      },
+    });
   }
 
   /**
@@ -244,7 +333,8 @@ export class ConnectionService {
     const plan = this.planWrite(registered, input, []);
     await this.writeSecrets(name, plan.write, plan.remove, input.consumers, actor);
 
-    const now = Date.now();
+    const now = this.now();
+    const oauth = oauthModeOf(registered, input.authMode);
     this.db
       .insert(connections)
       .values({
@@ -254,7 +344,7 @@ export class ConnectionService {
         description: plan.description,
         config: JSON.stringify(plan.config),
         consumers: JSON.stringify(plan.consumers),
-        status: "untested",
+        status: oauth && oauth.grant !== "clientCredentials" ? "needs_reauth" : "untested",
         createdAt: now,
         updatedAt: now,
       })
@@ -267,7 +357,10 @@ export class ConnectionService {
   /**
    * Changes a connection. Its type cannot change. Secret fields absent from
    * the input keep their stored values. A change to the sign-in method, the
-   * settings or the secrets resets the status to `untested`.
+   * settings or the secrets resets the status to `untested`. OAuth2 tokens are
+   * kept unless the sign-in method, the client or an endpoint changed; then
+   * the status becomes `needs_reauth`. Scopes that are needed but not granted
+   * make it `missing_scopes`.
    *
    * @param name - Connection name
    * @param input - The new settings
@@ -281,9 +374,27 @@ export class ConnectionService {
     if (input.type !== row.type) throw new ConnectionError(400, "The type of a connection cannot be changed");
 
     const registered = this.requireType(input.type);
-    const stored = this.getVault()?.listKeys(scopeOf(name)) ?? [];
-    const plan = this.planWrite(registered, input, stored);
-    await this.writeSecrets(name, plan.write, plan.remove, input.consumers, actor);
+    const storedKeys = this.getVault()?.listKeys(scopeOf(name)) ?? [];
+    const plan = this.planWrite(
+      registered,
+      input,
+      storedKeys.filter((key) => !isTokenKey(key)),
+    );
+
+    // OAuth2 tokens stay valid only for the same grant, client and endpoints.
+    const oauth = oauthModeOf(registered, input.authMode);
+    const settings = oauth?.settings({ config: plan.config, secrets: {} });
+    let authState = this.authStateOf(row);
+    const tokensValid =
+      authState !== null &&
+      oauth !== undefined &&
+      settings !== undefined &&
+      input.authMode === row.authMode &&
+      oauthSettingsKey(oauth.grant, settings) === authState.settingsKey;
+    const dropTokens = storedKeys.filter(isTokenKey);
+    if (tokensValid) dropTokens.length = 0;
+    else authState = null;
+    await this.writeSecrets(name, plan.write, [...plan.remove, ...dropTokens], input.consumers, actor);
 
     const configJson = JSON.stringify(plan.config);
     const changed =
@@ -291,6 +402,12 @@ export class ConnectionService {
       configJson !== row.config ||
       Object.keys(plan.write).length > 0 ||
       plan.remove.length > 0;
+    if (changed || dropTokens.length > 0) this.tokens.forget(name);
+    let status: ConnectionStatus = "untested";
+    if (oauth && settings && oauth.grant !== "clientCredentials") {
+      if (!authState) status = "needs_reauth";
+      else if (missingScopes(settings, authState.grantedScopes).length > 0) status = "missing_scopes";
+    }
     this.db
       .update(connections)
       .set({
@@ -298,8 +415,9 @@ export class ConnectionService {
         description: plan.description,
         config: configJson,
         consumers: JSON.stringify(plan.consumers),
-        ...(changed ? { status: "untested", lastError: null, lastTestedAt: null } : {}),
-        updatedAt: Date.now(),
+        authState: authState ? JSON.stringify(authState) : null,
+        ...(changed ? { status, lastError: null, lastTestedAt: null } : {}),
+        updatedAt: this.now(),
       })
       .where(eq(connections.name, name))
       .run();
@@ -319,6 +437,7 @@ export class ConnectionService {
     if (!this.row(name)) return false;
     this.getVault()?.removeScope(scopeOf(name), actor);
     this.db.delete(connections).where(eq(connections.name, name)).run();
+    this.tokens.forget(name);
     logger.info(`Connection "${name}" deleted`);
     this.notifyChange();
     return true;
@@ -330,10 +449,107 @@ export class ConnectionService {
    *
    * @param name - Connection name
    * @param consumer - Consumer identity (e.g. `workflow:daily-report`)
-   * @returns The resolved connection
-   * @throws {ConnectionError} 404 when there is no such connection or its type is not available, 403 when the consumer is not allowed, 503 when the vault is needed but off
+   * @returns The resolved connection (with a valid access token for an OAuth2 sign-in)
+   * @throws {ConnectionError} 404 when there is no such connection or its type is not available, 403 when the consumer is not allowed, 409 when an OAuth2 sign-in is needed, 502 when the token endpoint fails, 503 when the vault is needed but off
    */
   async resolve(name: string, consumer: string): Promise<ResolvedConnection> {
+    const { row, registered, resolved } = await this.resolveSettings(name, consumer);
+    const oauth = oauthModeOf(registered, row.authMode);
+    if (oauth) {
+      try {
+        resolved.oauth = await this.tokens.access({
+          name,
+          scope: scopeOf(name),
+          grant: oauth.grant,
+          settings: oauth.settings(resolved),
+          consumer,
+          acl: this.aclOf(row),
+        });
+      } catch (err) {
+        if (err instanceof OAuthSignInRequiredError) throw new ConnectionError(409, err.message, true);
+        if (err instanceof OAuthError) throw new ConnectionError(502, err.message);
+        throw err;
+      }
+    }
+    const httpAccess = registered.definition.httpAccess;
+    if (httpAccess) resolved.http = await httpAccess({ ...resolved });
+    return resolved;
+  }
+
+  /**
+   * What an OAuth2 sign-in of a connection needs: its grant and settings, with
+   * the client secret read as the core.
+   *
+   * @param name - Connection name
+   * @returns The sign-in target
+   * @throws {ConnectionError} 404 when there is no such connection or its type is not available, 400 when its sign-in method is no OAuth2 sign-in, 503 when the vault is off
+   */
+  async oauthSignInTarget(name: string): Promise<OAuthSignInTarget> {
+    const { row, registered, resolved } = await this.resolveSettings(name, CONNECTION_CORE_CONSUMER);
+    const oauth = oauthModeOf(registered, row.authMode);
+    if (!oauth) throw new ConnectionError(400, `Connection "${name}" does not sign in with OAuth2`);
+    if (!this.getVault()) throw new ConnectionError(503, "Secret vault not available");
+    const settings = oauth.settings(resolved);
+    return {
+      name,
+      scope: scopeOf(name),
+      acl: this.aclOf(row),
+      grant: oauth.grant,
+      settings,
+      settingsKey: oauthSettingsKey(oauth.grant, settings),
+      grantedScopes: this.authStateOf(row)?.grantedScopes ?? [],
+    };
+  }
+
+  /**
+   * Stores the tokens of a finished OAuth2 sign-in and sets the status: `ok`,
+   * or `missing_scopes` when the provider granted less than needed.
+   *
+   * @param name - Connection name
+   * @param settingsKey - Fingerprint of the settings the sign-in started with
+   * @param tokens - The tokens from the provider
+   * @returns The signed-in account (when known) and the scopes still missing
+   * @throws {ConnectionError} 409 when the connection changed during the sign-in, as {@link oauthSignInTarget}
+   */
+  async completeOAuthSignIn(
+    name: string,
+    settingsKey: string,
+    tokens: TokenSet,
+  ): Promise<{ account?: string; missingScopes: string[] }> {
+    const target = await this.oauthSignInTarget(name);
+    if (target.settingsKey !== settingsKey) {
+      throw new ConnectionError(409, `Connection "${name}" was changed during the sign-in; sign in again`);
+    }
+    const state = await this.tokens.store(target, tokens);
+    const missing = missingScopes(target.settings, state.grantedScopes);
+    this.db
+      .update(connections)
+      .set({
+        authState: JSON.stringify(state),
+        status: missing.length > 0 ? "missing_scopes" : "ok",
+        lastError: null,
+        lastTestedAt: this.now(),
+      })
+      .where(eq(connections.name, name))
+      .run();
+    logger.info(`Connection "${name}" signed in${state.account ? ` as ${state.account}` : ""}`);
+    this.notifyChange();
+    return { ...(state.account ? { account: state.account } : {}), missingScopes: missing };
+  }
+
+  /**
+   * Resolves a connection's settings and secrets, without OAuth2 tokens and
+   * HTTP access: the shared part of {@link resolve} and {@link oauthSignInTarget}.
+   *
+   * @param name - Connection name
+   * @param consumer - Consumer identity
+   * @returns The row, its type, and the resolved settings
+   * @throws {ConnectionError} As {@link resolve}
+   */
+  private async resolveSettings(
+    name: string,
+    consumer: string,
+  ): Promise<{ row: ConnectionRow; registered: RegisteredConnectionType; resolved: ResolvedConnection }> {
     const row = this.row(name);
     if (!row) throw new ConnectionError(404, `Connection not found: ${name}`);
     const consumers = parseJson<string[]>(row.consumers, []);
@@ -364,13 +580,13 @@ export class ConnectionService {
       config: parseJson<Record<string, unknown>>(row.config, {}),
       secrets,
     };
-    const httpAccess = registered.definition.httpAccess;
-    if (httpAccess) resolved.http = await httpAccess({ ...resolved });
-    return resolved;
+    return { row, registered, resolved };
   }
 
   /**
-   * Tests a connection with its type's test and stores the result as its status.
+   * Tests a connection with its type's test and stores the result as its
+   * status: `ok`, `error`, `needs_reauth` when an OAuth2 sign-in is needed, or
+   * `missing_scopes` when it works but lacks needed scopes.
    *
    * @param name - Connection name
    * @returns The test result
@@ -384,21 +600,75 @@ export class ConnectionService {
     if (registered && !testFn) throw new ConnectionError(400, `Connection type "${row.type}" cannot be tested`);
 
     let result: ConnectionTestResult;
+    let status: ConnectionStatus;
     try {
       if (!testFn) throw new Error(`Connection type "${row.type}" is not available`);
       const resolved = await this.resolve(name, CONNECTION_CORE_CONSUMER);
       result = await testFn(resolved, { signal: AbortSignal.timeout(TEST_TIMEOUT_MS) });
+      status = result.ok ? "ok" : "error";
+      const oauth = oauthModeOf(registered, row.authMode);
+      if (result.ok && oauth && resolved.oauth) {
+        if (missingScopes(oauth.settings(resolved), resolved.oauth.scopes).length > 0) status = "missing_scopes";
+      }
     } catch (err) {
       result = { ok: false, message: err instanceof Error ? err.message : String(err) };
+      status = err instanceof ConnectionError && err.signInRequired ? "needs_reauth" : "error";
     }
 
-    const status: ConnectionStatus = result.ok ? "ok" : "error";
+    this.setStatus(name, status, result.ok ? null : (result.message ?? "Test failed"));
+    this.notifyChange();
+    return result;
+  }
+
+  /**
+   * Stores a connection's status and last error, as of now.
+   *
+   * @param name - Connection name
+   * @param status - The new status
+   * @param lastError - The error, or null
+   */
+  private setStatus(name: string, status: ConnectionStatus, lastError: string | null): void {
     this.db
       .update(connections)
-      .set({ status, lastError: result.ok ? null : (result.message ?? "Test failed"), lastTestedAt: Date.now() })
+      .set({ status, lastError, lastTestedAt: this.now() })
       .where(eq(connections.name, name))
       .run();
-    return result;
+  }
+
+  /**
+   * Stores a connection's OAuth2 sign-in state.
+   *
+   * @param name - Connection name
+   * @param state - The new state
+   */
+  private setAuthState(name: string, state: OAuthState): void {
+    this.db
+      .update(connections)
+      .set({ authState: JSON.stringify(state) })
+      .where(eq(connections.name, name))
+      .run();
+  }
+
+  /**
+   * Reads a connection's OAuth2 sign-in state.
+   *
+   * @param row - The stored row, or undefined
+   * @returns The state, or null when not signed in
+   */
+  private authStateOf(row: ConnectionRow | undefined): OAuthState | null {
+    if (!row?.authState) return null;
+    const state = parseJson<OAuthState | null>(row.authState, null);
+    return state && typeof state.settingsKey === "string" && Array.isArray(state.grantedScopes) ? state : null;
+  }
+
+  /**
+   * The ACL of a connection's secrets: the core plus its consumers.
+   *
+   * @param row - The stored row
+   * @returns The consumer patterns
+   */
+  private aclOf(row: ConnectionRow): string[] {
+    return [CONNECTION_CORE_CONSUMER, ...parseJson<string[]>(row.consumers, [])];
   }
 
   /**
@@ -531,21 +801,51 @@ export class ConnectionService {
    */
   private toInfo(row: ConnectionRow): ConnectionInfo {
     const registered = this.types.get(row.type);
+    const config = parseJson<Record<string, unknown>>(row.config, {});
+    const oauth = this.oauthInfoOf(row, oauthModeOf(registered, row.authMode), config);
     return {
       name: row.name,
       type: row.type,
       authMode: row.authMode,
       description: row.description ?? undefined,
-      config: parseJson<Record<string, unknown>>(row.config, {}),
-      secretsSet: this.getVault()?.listKeys(scopeOf(row.name)) ?? [],
+      config,
+      secretsSet: (this.getVault()?.listKeys(scopeOf(row.name)) ?? []).filter((key) => !isTokenKey(key)),
       consumers: parseJson<string[]>(row.consumers, []),
       status: row.status as ConnectionStatus,
       lastError: row.lastError,
       lastTestedAt: row.lastTestedAt,
       capabilities: registered ? [...registered.definition.capabilities] : [],
       typeAvailable: registered !== undefined,
+      ...(oauth ? { oauth } : {}),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+    };
+  }
+
+  /**
+   * The OAuth2 sign-in state of a connection, for the API.
+   *
+   * @param row - The stored row
+   * @param mode - The OAuth2 part of its sign-in method, or undefined
+   * @param config - Its plain settings
+   * @returns The sign-in state, or undefined when the method is no OAuth2 sign-in
+   */
+  private oauthInfoOf(
+    row: ConnectionRow,
+    mode: ConnectionOAuthMode | undefined,
+    config: Record<string, unknown>,
+  ): ConnectionOAuthInfo | undefined {
+    if (!mode) return undefined;
+    const state = this.authStateOf(row);
+    const appOnly = mode.grant === "clientCredentials";
+    return {
+      grant: mode.grant,
+      signedIn: appOnly || state !== null,
+      account: state?.account ?? null,
+      grantedScopes: state?.grantedScopes ?? [],
+      missingScopes:
+        state && !appOnly ? missingScopes(mode.settings({ config, secrets: {} }), state.grantedScopes) : [],
+      signedInAt: state?.signedInAt ?? null,
     };
   }
 }

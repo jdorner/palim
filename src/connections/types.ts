@@ -8,7 +8,7 @@
 import type { TObject } from "@sinclair/typebox";
 // Relative imports: this module is part of the public extension types (see
 // src/extensions/publicTypes.ts), which must resolve without path aliases.
-import type { ConnectionTestResult } from "../../shared/connections";
+import type { ConnectionTestResult, OAuthGrant } from "../../shared/connections";
 import type { StepIconName } from "../../shared/extensions";
 
 /** One sign-in method of a connection type. */
@@ -20,9 +20,78 @@ export interface ConnectionAuthModeDefinition {
   /**
    * TypeBox object schema of the mode's own settings. Mark secret properties
    * with `sensitive: true`: they are stored in the secret vault, never listed
-   * and shown as password inputs.
+   * and shown as password inputs. Keys starting with `oauth.` are reserved.
    */
   fields?: TObject;
+  /**
+   * Makes the method an OAuth2 sign-in: the core runs the sign-in on the
+   * connections page, keeps the tokens in the vault, refreshes the access
+   * token, and hands it out as {@link ResolvedConnection.oauth}.
+   */
+  oauth?: ConnectionOAuthMode;
+}
+
+/** An OAuth2 sign-in method: which grant, and the provider settings of a connection. */
+export interface ConnectionOAuthMode {
+  /** How the user (or the app) signs in. */
+  grant: OAuthGrant;
+  /**
+   * The endpoints, client and scopes of a connection, from its settings.
+   * Must not throw when a secret is absent (it is called without secrets to
+   * compare settings).
+   *
+   * @param connection - The connection's plain settings and secrets
+   * @returns The OAuth2 settings
+   */
+  settings: (connection: Pick<ResolvedConnection, "config" | "secrets">) => ConnectionOAuthSettings;
+}
+
+/** The OAuth2 settings of a connection. */
+export interface ConnectionOAuthSettings {
+  /** Authorization (consent) endpoint; needed by the grant `authorizationCode`. */
+  authUrl?: string;
+  /** Token endpoint. */
+  tokenUrl: string;
+  /** Device-authorization endpoint; needed by the grant `deviceCode`. */
+  deviceCodeUrl?: string;
+  /** Client ID of the app registration. */
+  clientId: string;
+  /** Client secret; absent for public clients. */
+  clientSecret?: string;
+  /** The scopes the connection needs. A grant without one of them is reported as missing permission. */
+  scopes: string[];
+  /** Scopes always asked for but not checked (e.g. `openid`, `offline_access`). */
+  extraScopes?: string[];
+  /** Extra query parameters of the consent URL (e.g. `access_type=offline`). */
+  authParams?: Record<string, string>;
+  /** Endpoint hosts that may be private addresses (endpoints the operator entered). */
+  allowHosts?: string[];
+  /**
+   * Brings a scope into the form the provider reports granted scopes in, so
+   * requested and granted scopes compare (e.g. Google's `email`).
+   *
+   * @param scope - A scope
+   * @returns The normalized scope
+   */
+  normalizeScope?: (scope: string) => string;
+  /**
+   * Finds the signed-in account's name when the ID token does not carry it
+   * (e.g. GitHub's user API). A throw or undefined leaves it unknown.
+   *
+   * @param accessToken - The new access token
+   * @returns The account name, or undefined
+   */
+  account?: (accessToken: string) => Promise<string | undefined>;
+}
+
+/** The OAuth2 access of a connection, for its users. */
+export interface ConnectionOAuthAccess {
+  /** A valid access token. */
+  accessToken: string;
+  /** The granted scopes. */
+  scopes: string[];
+  /** The signed-in account (e.g. the e-mail address), when known. */
+  account?: string;
 }
 
 /** The access data of a connection, with its secrets decrypted. */
@@ -37,6 +106,8 @@ export interface ResolvedConnection {
   config: Record<string, unknown>;
   /** Secret settings, decrypted. Keys without a stored value are absent. */
   secrets: Record<string, string>;
+  /** The access token and scopes; set for an OAuth2 sign-in method. */
+  oauth?: ConnectionOAuthAccess;
   /**
    * How to sign in HTTP requests with the connection; set for types with the
    * capability `http` (from {@link ConnectionTypeDefinition.httpAccess}).

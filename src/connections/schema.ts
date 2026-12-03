@@ -36,6 +36,11 @@ export const connections = sqliteTable(
     lastError: text("last_error"),
     /** Epoch timestamp (ms) of the last test. */
     lastTestedAt: integer("last_tested_at"),
+    /**
+     * JSON of the OAuth2 sign-in state (account, granted scopes, settings
+     * fingerprint); null when not signed in. The tokens live in the vault.
+     */
+    authState: text("auth_state"),
     /** Epoch timestamp (ms) of creation. */
     createdAt: integer("created_at").notNull(),
     /** Epoch timestamp (ms) of the last change. */

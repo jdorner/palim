@@ -1,13 +1,18 @@
 <!--
   @component
   Connections page: lists every connection with its type, status and last
-  test, and lets users with `secrets:write` add, edit, test, and delete them.
+  test, and lets users with `secrets:write` add, edit, test, and delete them,
+  and sign in OAuth2 connections (or extend their permission). The OAuth2
+  callback sends the browser back here with the result in the query.
 -->
 <script lang="ts">
 import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 import PlugsConnectedIcon from "phosphor-svelte/lib/PlugsConnectedIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import PulseIcon from "phosphor-svelte/lib/PulseIcon";
+import ShieldPlusIcon from "phosphor-svelte/lib/ShieldPlusIcon";
+import SignInIcon from "phosphor-svelte/lib/SignInIcon";
+import { untrack } from "svelte";
 import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import NotificationBanner from "$lib/components/NotificationBanner.svelte";
@@ -21,6 +26,7 @@ import { identity } from "$lib/identity.svelte";
 import { formatTimestamp } from "$lib/utils";
 import type { ConnectionInfo, ConnectionStatus, ConnectionTypeInfo } from "../../../shared/connections";
 import ConnectionForm from "../components/ConnectionForm.svelte";
+import ConnectionSignIn, { type SignInResult } from "../components/ConnectionSignIn.svelte";
 import DeleteButton from "../components/DeleteButton.svelte";
 import IconAction from "../components/IconAction.svelte";
 
@@ -33,6 +39,9 @@ let notification = $state<string | null>(null);
 /** `"new"` while creating, a connection name while editing, null otherwise. */
 let editing = $state<string | null>(null);
 let testing = $state<string | null>(null);
+/** The connection being signed in, and whether the sign-in extends its permission. */
+let signingIn = $state<{ name: string; extend: boolean } | null>(null);
+let notificationVariant = $state<"accent" | "success" | "error">("accent");
 
 /** Whether the user may change connections (their access data lives in the secret vault). */
 let canWrite = $derived(identity.can("manage", "Secret"));
@@ -40,11 +49,36 @@ let editedConnection = $derived(
   editing && editing !== "new" ? (connections.find((c) => c.name === editing) ?? null) : null,
 );
 
-const STATUS_VARIANT: Record<ConnectionStatus, "success" | "destructive" | "outline"> = {
+const STATUS_VARIANT: Record<ConnectionStatus, "success" | "destructive" | "outline" | "warning-outline"> = {
   ok: "success",
   error: "destructive",
   untested: "outline",
+  needs_reauth: "warning-outline",
+  missing_scopes: "warning-outline",
 };
+
+let signingInConnection = $derived(signingIn ? (connections.find((c) => c.name === signingIn?.name) ?? null) : null);
+
+/**
+ * Whether a connection signs in a user with OAuth2 (and so can be signed in here).
+ *
+ * @param connection - The connection
+ * @returns True for an OAuth2 sign-in with a user
+ */
+function canSignIn(connection: ConnectionInfo): boolean {
+  return connection.oauth !== undefined && connection.oauth.grant !== "clientCredentials" && connection.typeAvailable;
+}
+
+/**
+ * Shows a message above the list.
+ *
+ * @param message - The message
+ * @param variant - Its look
+ */
+function notify(message: string, variant: "accent" | "success" | "error" = "accent") {
+  notificationVariant = variant;
+  notification = message;
+}
 
 /** Loads the connections and the available types. */
 async function load() {
@@ -89,15 +123,14 @@ async function test(connection: ConnectionInfo) {
     const res = await authFetch(`/api/connections/${encodeURIComponent(connection.name)}/test`, { method: "POST" });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
-    notification = data.result.ok
-      ? t("connections.testOk", { name: connection.name, message: data.result.message ?? "" })
-      : t("connections.testFailed", { name: connection.name, message: data.result.message ?? "" });
+    if (data.result.ok) notify(t("connections.testOk", { name: connection.name, message: data.result.message ?? "" }));
+    else notify(t("connections.testFailed", { name: connection.name, message: data.result.message ?? "" }), "error");
     await load();
   } catch (err) {
-    notification = t("connections.testFailed", {
-      name: connection.name,
-      message: err instanceof Error ? err.message : String(err),
-    });
+    notify(
+      t("connections.testFailed", { name: connection.name, message: err instanceof Error ? err.message : String(err) }),
+      "error",
+    );
   } finally {
     testing = null;
   }
@@ -109,10 +142,55 @@ async function test(connection: ConnectionInfo) {
  * @param saved - The saved connection
  */
 async function handleSaved(saved: ConnectionInfo) {
-  notification = t("connections.saved", { name: saved.name });
+  notify(t("connections.saved", { name: saved.name }));
   editing = null;
   await load();
+  // A new or changed OAuth2 connection without tokens goes straight to the sign-in.
+  if (canSignIn(saved) && !saved.oauth?.signedIn) signingIn = { name: saved.name, extend: false };
 }
+
+/**
+ * Closes the sign-in and reloads after it finished.
+ *
+ * @param result - The sign-in result
+ */
+async function handleSignedIn(result: SignInResult) {
+  signingIn = null;
+  showSignInResult(result.name, result.missingScopes.length > 0 ? "missing_scopes" : "ok", result.account);
+  await load();
+}
+
+/**
+ * Shows the result of a sign-in.
+ *
+ * @param name - Connection name
+ * @param outcome - `ok`, `missing_scopes`, or `error`
+ * @param detail - The account (ok) or the error message (error)
+ */
+function showSignInResult(name: string, outcome: string, detail?: string) {
+  if (outcome === "ok") {
+    notify(
+      detail ? t("connections.signIn.doneAs", { name, account: detail }) : t("connections.signIn.done", { name }),
+      "success",
+    );
+  } else if (outcome === "missing_scopes") {
+    notify(t("connections.signIn.doneMissing", { name }), "error");
+  } else {
+    notify(t("connections.signIn.failedWith", { message: detail ?? "" }), "error");
+  }
+}
+
+// The OAuth2 callback returns here with ?signIn=ok|missing_scopes|error before
+// the hash; show the result once and drop the query from the address.
+$effect(() => {
+  const query = new URLSearchParams(window.location.search);
+  const outcome = query.get("signIn");
+  if (!outcome) return;
+  untrack(() => {
+    showSignInResult(query.get("connection") ?? "", outcome, query.get("message") ?? undefined);
+    history.replaceState(history.state, "", `${window.location.pathname}${window.location.hash}`);
+  });
+});
 
 /**
  * Reloads after a deletion (the DELETE itself is sent by DeleteButton).
@@ -147,13 +225,48 @@ $effect(() => {
 {/snippet}
 
 {#snippet statusBadge(connection: ConnectionInfo)}
-  <Badge variant={STATUS_VARIANT[connection.status]} title={connection.lastError ?? undefined}>
+  {@const missing = connection.oauth?.missingScopes ?? []}
+  <Badge
+    variant={STATUS_VARIANT[connection.status]}
+    title={connection.lastError ??
+      (missing.length > 0 ? t("connections.missingScopes", { scopes: missing.join(" ") }) : undefined)}
+  >
     {t(`connections.status.${connection.status}`)}
   </Badge>
 {/snippet}
 
+{#snippet details(connection: ConnectionInfo)}
+  {#if connection.description}
+    <p class="text-xs text-muted-foreground mt-0.5">{connection.description}</p>
+  {/if}
+  {#if connection.oauth?.account}
+    <p class="text-xs text-muted-foreground mt-0.5">
+      {t("connections.signedInAs", { account: connection.oauth.account })}
+    </p>
+  {/if}
+  {#if (connection.oauth?.missingScopes.length ?? 0) > 0}
+    <p class="text-xs text-yellow-600 dark:text-yellow-400 mt-0.5">
+      {t("connections.missingScopes", { scopes: connection.oauth?.missingScopes.join(" ") ?? "" })}
+    </p>
+  {/if}
+{/snippet}
+
 {#snippet actions(connection: ConnectionInfo)}
   {#if canWrite}
+    {#if canSignIn(connection)}
+      <IconAction
+        label={connection.oauth?.signedIn ? t("connections.signIn.again") : t("connections.signIn.action")}
+        icon={SignInIcon}
+        onclick={() => (signingIn = { name: connection.name, extend: false })}
+      />
+      {#if (connection.oauth?.missingScopes.length ?? 0) > 0}
+        <IconAction
+          label={t("connections.signIn.extend")}
+          icon={ShieldPlusIcon}
+          onclick={() => (signingIn = { name: connection.name, extend: true })}
+        />
+      {/if}
+    {/if}
     {#if typeOf(connection)?.testable}
       <IconAction
         label={t("connections.test")}
@@ -194,12 +307,23 @@ $effect(() => {
     </div>
   {/if}
 
-  <NotificationBanner message={notification} />
+  <NotificationBanner bind:message={notification} variant={notificationVariant} />
 
   {#if error}
     <div class="error-card">
       <p class="error-card-message">{error}</p>
     </div>
+  {/if}
+
+  {#if signingInConnection && signingIn}
+    {#key `${signingIn.name}:${signingIn.extend}`}
+      <ConnectionSignIn
+        connection={signingInConnection}
+        extend={signingIn.extend}
+        onDone={handleSignedIn}
+        onCancel={() => (signingIn = null)}
+      />
+    {/key}
   {/if}
 
   {#if editing === "new"}
@@ -222,9 +346,7 @@ $effect(() => {
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0 flex-1">
               <span class="font-medium block">{connection.name}</span>
-              {#if connection.description}
-                <p class="text-xs text-muted-foreground mt-0.5">{connection.description}</p>
-              {/if}
+              {@render details(connection)}
               {#if connection.lastError}
                 <p class="text-xs text-destructive mt-0.5 line-clamp-2">{connection.lastError}</p>
               {/if}
@@ -262,9 +384,7 @@ $effect(() => {
             <TableRow class={editing === connection.name ? "bg-accent" : ""}>
               <TableCell>
                 <span class="font-medium">{connection.name}</span>
-                {#if connection.description}
-                  <p class="text-xs text-muted-foreground mt-0.5">{connection.description}</p>
-                {/if}
+                {@render details(connection)}
                 {#if connection.lastError}
                   <p class="text-xs text-destructive mt-0.5">{connection.lastError}</p>
                 {/if}

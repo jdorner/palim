@@ -58,6 +58,17 @@ export function authModeLabel(type: ConnectionTypeInfo, mode: ConnectionAuthMode
 }
 
 /**
+ * The translated description of a sign-in method.
+ *
+ * @param type - The connection type
+ * @param mode - The sign-in method
+ * @returns The description, or an empty string when the method has none
+ */
+export function authModeDescription(type: ConnectionTypeInfo, mode: ConnectionAuthModeInfo): string {
+  return mode.description ? typeText(type, `authModes.${mode.id}.description`, mode.description) : "";
+}
+
+/**
  * Where the field texts of a connection type are translated, for `StepConfigForm`'s `i18nScope`.
  *
  * @param type - The connection type

@@ -23,6 +23,10 @@ function buildApp(auth: AuthService) {
       .get("/ext/demo/public/:id", ({ status }) => status(200, { ok: true }))
       .post("/ext/demo/public/:id", ({ status }) => status(200, { ok: true }))
       .get("/ext/demo/private", ({ status }) => status(200, { ok: true }))
+      // The connection sign-in callback (public) and its protected siblings.
+      .get("/api/connection-oauth/callback", ({ status }) => status(200, { ok: true }))
+      .post("/api/connection-oauth/callback", ({ status }) => status(200, { ok: true }))
+      .get("/api/connection-oauth/config", ({ status }) => status(200, { ok: true }))
   );
 }
 
@@ -217,6 +221,19 @@ describe("web auth (authCheck + auth routes)", () => {
     test("still protects non-public extension routes", async () => {
       const res = await app.handle(new Request("http://localhost/ext/demo/private"));
       expect(res.status).toBe(401);
+    });
+  });
+
+  describe("connection sign-in callback", () => {
+    test("lets the provider redirect (GET) through without a token", async () => {
+      const res = await app.handle(new Request("http://localhost/api/connection-oauth/callback?state=x&code=y"));
+      expect(res.status).toBe(200);
+    });
+
+    test("protects every other method and sign-in route", async () => {
+      const post = await app.handle(new Request("http://localhost/api/connection-oauth/callback", { method: "POST" }));
+      expect(post.status).toBe(401);
+      expect((await app.handle(new Request("http://localhost/api/connection-oauth/config"))).status).toBe(401);
     });
   });
 });

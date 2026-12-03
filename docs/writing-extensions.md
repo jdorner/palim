@@ -57,6 +57,8 @@ Extensions are self-contained modules that hook into the agent system. Each exte
   - [Frontend Rendering](#frontend-rendering)
 - [Custom Workflow Trigger Types](#custom-workflow-trigger-types)
 - [Custom Connection Types](#custom-connection-types)
+  - [OAuth2 Sign-in Methods](#oauth2-sign-in-methods)
+  - [Using Connections](#using-connections)
   - [Connection Fields in Step Types](#connection-fields-in-step-types)
   - [Step Type Error Handling](#step-type-error-handling)
   - [Constraints](#constraints)
@@ -1457,7 +1459,6 @@ async initialize(ctx) {
 - **`fire()`** starts every enabled, non-draft workflow with this trigger type. A workflow that fails to start is logged and skipped; the others still start. It throws when the type is not registered by the calling extension or the workflows extension is not running. Runs are attributed to `options.initiatorUserId`, else to the user of the job or request `fire()` runs in, else they are unowned.
 - **`outputSchema`** describes `{{trigger.payload}}`: the editor completes and checks `{{trigger.payload.<field>}}` against it. A workflow may still declare its own `trigger.outputSchema`, which then wins.
 - **`docs`** (Markdown, English only) is shown by the sandbox `workflow trigger-types <type>` command, so the agent learns when the trigger fires and what the payload holds.
-- **Capability `http`:** a type that has it must provide `httpAccess(connection)`, returning `{ baseUrl, headers, query }` that sign in a request. `register()` throws without it. Steps such as `http-request` use only this, so they work with your type too. It runs on every resolve, so it may refresh a token.
 - **Lifecycle:** the registration is removed when the extension is disabled. Its workflows stay loaded and editable, show a warning ("not registered by any active extension"), and do not start until the extension is enabled again.
 
 ### Refs
@@ -1496,7 +1497,7 @@ Registered trigger types appear in the trigger type picker of the workflow edito
 
 ## Custom Connection Types
 
-[Connections](./connections.md) hold the access data for outside services; the operator sets them up on the Connections page. The core provides the `http` type. An extension can add its own type, e.g. for a service with a special sign-in:
+[Connections](./connections.md) hold the access data for outside services; the operator sets them up on the Connections page. The core provides the `http` type and the OAuth2 types `google`, `microsoft`, `github`, and `oauth2`. An extension can add its own type, e.g. for a service with a special sign-in:
 
 ```typescript
 import { Type } from "@sinclair/typebox";
@@ -1521,16 +1522,62 @@ async initialize(ctx) {
 }
 ```
 
-- **Names** use lowercase letters, digits, and dashes and are global. `register()` throws on a core type (`http`), a name another extension registered, a missing label or capabilities, no sign-in method, or a field that a sign-in method repeats from the shared `fields`.
-- **`fields`** (shared by all sign-in methods) and each method's `fields` are TypeBox objects. Mark secret properties `sensitive: true`: they are stored in the secret vault, never returned by the API, and shown as password inputs. The form translates field titles and descriptions through `connectionTypes.<type>.fields.<field>.title` / `.description` in the extension's catalogs; the type's label, description, and method labels through `connectionTypes.<type>.label`, `.description`, and `.authModes.<mode>.label`.
+- **Names** use lowercase letters, digits, and dashes and are global. `register()` throws on a core type (`http`, `google`, `microsoft`, `github`, `oauth2`), a name another extension registered, a missing label or capabilities, no sign-in method, a field that a sign-in method repeats from the shared `fields`, a field name starting with `oauth.` (reserved for tokens), or an invalid `oauth` sign-in method.
+- **`fields`** (shared by all sign-in methods) and each method's `fields` are TypeBox objects. Mark secret properties `sensitive: true`: they are stored in the secret vault, never returned by the API, and shown as password inputs. The form translates field titles and descriptions through `connectionTypes.<type>.fields.<field>.title` / `.description` in the extension's catalogs; the type's label, description, and method labels and descriptions through `connectionTypes.<type>.label`, `.description`, `.authModes.<mode>.label`, and `.authModes.<mode>.description`.
+- **Capability `http`:** a type that has it must provide `httpAccess(connection)`, returning `{ baseUrl, headers, query }` that sign in a request. `register()` throws without it. Steps such as `http-request` use only this, so they work with your type too. It runs on every resolve, so it may refresh a token.
+- **OAuth2:** a sign-in method with `oauth: { grant, settings }` is an OAuth2 sign-in; see [OAuth2 Sign-in Methods](#oauth2-sign-in-methods).
 - **`test()`** gets the connection with its secrets and an abort signal (20 s limit). Return `{ ok, message }`; a throw counts as a failure with the error's message. Without `test`, the page offers no test for the type.
 - **Lifecycle:** the registration is removed when the extension is disabled. The connections of the type stay stored and listed ("type not available") and work again once the extension is back.
+
+### OAuth2 Sign-in Methods
+
+The core runs OAuth2 for any connection type: the sign-in on the Connections page, token storage in the vault, the refresh (cached, one at a time per connection, rotated refresh tokens stored), and the states `needs_reauth` and `missing_scopes`. A type only says, per sign-in method, which grant it uses and where the provider's endpoints are:
+
+```typescript
+ctx.connectionTypes.register("acme", {
+  label: "Acme",
+  capabilities: ["http"],
+  fields: Type.Object({
+    clientId: Type.String({ title: "Client ID", minLength: 1 }),
+    scopes: Type.String({ title: "Scopes", default: "read" }),
+  }),
+  authModes: {
+    browser: {
+      label: "Sign in in the browser",
+      fields: Type.Object({ clientSecret: Type.String({ title: "Client secret", minLength: 1, sensitive: true }) }),
+      oauth: {
+        grant: "authorizationCode", // or "deviceCode", "clientCredentials"
+        settings: ({ config, secrets }) => ({
+          authUrl: "https://acme.example/oauth/authorize",
+          tokenUrl: "https://acme.example/oauth/token",
+          clientId: String(config.clientId),
+          clientSecret: secrets.clientSecret,
+          scopes: String(config.scopes).split(" ").filter(Boolean),
+          extraScopes: ["offline_access"],
+        }),
+      },
+    },
+  },
+  httpAccess: (connection) => ({
+    baseUrl: "https://api.acme.example",
+    headers: { Authorization: `Bearer ${connection.oauth!.accessToken}` },
+    query: {},
+  }),
+});
+```
+
+- **`settings()`** returns the endpoints (`authUrl` for `authorizationCode`, `deviceCodeUrl` for `deviceCode`, always `tokenUrl`), the client, the `scopes` the connection needs, and optionally `extraScopes` (asked for, not checked, e.g. `openid`), `authParams` (extra consent URL parameters), `allowHosts` (endpoint hosts that may be private addresses, for endpoints the operator entered), `normalizeScope` (so requested and granted scopes compare), and `account(accessToken)` (the account name when the provider sends no ID token). It must not throw when a secret is absent: the core also calls it without secrets to compare settings.
+- **Resolving** such a connection gets a valid access token first; it is in `connection.oauth` (`accessToken`, granted `scopes`, `account`) for `test()`, `httpAccess()`, and the caller. Without a sign-in (or after the provider refused the grant) `resolve()` throws and the connection shows "Sign-in needed".
+- **Tokens** are kept under the reserved vault keys `oauth.refreshToken` / `oauth.accessToken` of the connection, read with the resolving consumer (ACL and audit). They are dropped when the sign-in method, the client ID, or an endpoint changes.
+
+### Using Connections
 
 To use a connection, resolve it for the consumer you act for. The connection's consumers must allow it, and every secret read is audited:
 
 ```typescript
 const github = await ctx.connections.resolve("github-api", { consumer: `workflow:${workflowName}` });
-// github.config.baseUrl, github.secrets.token, github.http (types with the capability http)
+// github.config.baseUrl, github.secrets.token, github.http (types with the capability http),
+// github.oauth.accessToken (OAuth2 sign-in methods)
 ```
 
 ### Connection Fields in Step Types

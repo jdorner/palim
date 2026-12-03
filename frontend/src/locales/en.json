@@ -274,6 +274,68 @@
     "title": "Connection Error"
   },
   "connectionTypes": {
+    "github": {
+      "authModes": {
+        "authorizationCode": {
+          "description": "You sign in at the provider; it sends the browser back to Palim (authorization code with PKCE).",
+          "label": "Sign in in the browser"
+        },
+        "deviceCode": {
+          "description": "You enter a short code at the provider's page, on any device. No redirect address needed.",
+          "label": "Sign in with a code"
+        }
+      },
+      "description": "The GitHub API with an OAuth app or GitHub App.",
+      "fields": {
+        "baseUrl": {
+          "description": "Address the request paths are relative to",
+          "title": "API base URL"
+        },
+        "clientId": {
+          "description": "Of the app registration at the provider",
+          "title": "Client ID"
+        },
+        "clientSecret": {
+          "title": "Client secret"
+        },
+        "scopes": {
+          "description": "Separated by spaces, e.g. repo read:user. Empty for public data only.",
+          "title": "Scopes"
+        }
+      },
+      "label": "GitHub"
+    },
+    "google": {
+      "authModes": {
+        "authorizationCode": {
+          "description": "You sign in at the provider; it sends the browser back to Palim (authorization code with PKCE).",
+          "label": "Sign in in the browser"
+        },
+        "deviceCode": {
+          "description": "You enter a short code at the provider's page, on any device. No redirect address needed.",
+          "label": "Sign in with a code"
+        }
+      },
+      "description": "Google APIs (Gmail, Drive, Calendar, …) with an OAuth app from the Google Cloud console.",
+      "fields": {
+        "baseUrl": {
+          "description": "Address the request paths are relative to",
+          "title": "API base URL"
+        },
+        "clientId": {
+          "description": "Of the app registration at the provider",
+          "title": "Client ID"
+        },
+        "clientSecret": {
+          "title": "Client secret"
+        },
+        "scopes": {
+          "description": "Separated by spaces, e.g. https://www.googleapis.com/auth/drive.readonly. Palim adds openid and email to show the account.",
+          "title": "Scopes"
+        }
+      },
+      "label": "Google"
+    },
     "http": {
       "authModes": {
         "apiKey": {
@@ -317,6 +379,91 @@
         }
       },
       "label": "HTTP API"
+    },
+    "microsoft": {
+      "authModes": {
+        "authorizationCode": {
+          "description": "You sign in at the provider; it sends the browser back to Palim (authorization code with PKCE).",
+          "label": "Sign in in the browser"
+        },
+        "clientCredentials": {
+          "description": "The app signs in as itself with its client secret, without a user.",
+          "label": "App only (client credentials)"
+        },
+        "deviceCode": {
+          "description": "You enter a short code at the provider's page, on any device. No redirect address needed.",
+          "label": "Sign in with a code"
+        }
+      },
+      "description": "Microsoft Graph (Outlook, OneDrive, Teams, …) with an app registration in Microsoft Entra ID.",
+      "fields": {
+        "baseUrl": {
+          "description": "Address the request paths are relative to",
+          "title": "API base URL"
+        },
+        "clientId": {
+          "description": "Of the app registration at the provider",
+          "title": "Client ID"
+        },
+        "clientSecret": {
+          "description": "Needed for app-only sign-in; leave empty for a public client",
+          "title": "Client secret"
+        },
+        "scopes": {
+          "description": "Separated by spaces, e.g. User.Read Mail.Read. App-only sign-in: https://graph.microsoft.com/.default",
+          "title": "Scopes"
+        },
+        "tenant": {
+          "description": "Directory (tenant) ID or domain; common for any account, organizations for work accounts only. App-only sign-in needs the tenant ID.",
+          "title": "Tenant"
+        }
+      },
+      "label": "Microsoft"
+    },
+    "oauth2": {
+      "authModes": {
+        "authorizationCode": {
+          "description": "You sign in at the provider; it sends the browser back to Palim (authorization code with PKCE).",
+          "label": "Sign in in the browser"
+        },
+        "clientCredentials": {
+          "description": "The app signs in as itself with its client secret, without a user.",
+          "label": "App only (client credentials)"
+        },
+        "deviceCode": {
+          "description": "You enter a short code at the provider's page, on any device. No redirect address needed.",
+          "label": "Sign in with a code"
+        }
+      },
+      "description": "Any API that signs in with OAuth2; you enter the provider's endpoints.",
+      "fields": {
+        "authUrl": {
+          "title": "Authorization endpoint"
+        },
+        "baseUrl": {
+          "description": "Address the request paths are relative to",
+          "title": "API base URL"
+        },
+        "clientId": {
+          "description": "Of the app registration at the provider",
+          "title": "Client ID"
+        },
+        "clientSecret": {
+          "description": "Needed for app-only sign-in; leave empty for a public client",
+          "title": "Client secret"
+        },
+        "deviceCodeUrl": {
+          "title": "Device authorization endpoint"
+        },
+        "scopes": {
+          "description": "Separated by spaces. Add offline_access if the provider needs it for a refresh token.",
+          "title": "Scopes"
+        },
+        "tokenUrl": {
+          "title": "Token endpoint"
+        }
+      },
+      "label": "OAuth2 (other provider)"
     }
   },
   "connections": {
@@ -335,12 +482,42 @@
     "intro": "Connections hold the access data for outside services in one place. Secret values are stored encrypted and are never shown again.",
     "lastTested": "Last tested: {time}",
     "loadFailed": "Could not load connections: {error}",
+    "missingScopes": "Not granted: {scopes}",
     "nameFormat": "Name: lowercase letters, digits, and dashes, starting with a letter (e.g. github-api)",
     "notUsed": "No workflow uses this connection.",
+    "redirectUriHint": "Register this redirect address with the provider's app:",
     "saved": "Connection \"{name}\" saved",
     "secretsKept": "Stored secret values are kept when their field is left empty: {keys}",
+    "signIn": {
+      "action": "Sign in",
+      "again": "Sign in again",
+      "copied": "Copied",
+      "copy": "Copy code",
+      "deviceIntro": "Open the provider's page, on any device, and enter this code:",
+      "done": "Connection \"{name}\" is signed in",
+      "doneAs": "Connection \"{name}\" is signed in as {account}",
+      "doneMissing": "Connection \"{name}\" is signed in, but the provider did not grant every permission",
+      "extend": "Extend permission",
+      "extendTitle": "Extend permission: {name}",
+      "failed": "Sign-in failed",
+      "failedWith": "Sign-in failed: {message}",
+      "finish": "Finish",
+      "open": "Open sign-in page",
+      "openDevice": "Open the provider's page",
+      "pasteHint": "If the provider's page could not reach Palim, copy the full address from that tab and paste it here.",
+      "pasteLabel": "Address after the sign-in (only if needed)",
+      "redirectIntro": "Sign in at the provider in a new tab. It sends you back to Palim afterwards.",
+      "retry": "Try again",
+      "starting": "Starting sign-in…",
+      "title": "Sign in: {name}",
+      "waiting": "Waiting for the sign-in…"
+    },
+    "signInAfterSave": "After saving you sign in at the provider.",
+    "signedInAs": "Signed in as {account}",
     "status": {
       "error": "Error",
+      "missing_scopes": "Permission missing",
+      "needs_reauth": "Sign-in needed",
       "ok": "OK",
       "untested": "Untested"
     },

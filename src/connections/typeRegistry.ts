@@ -8,6 +8,8 @@
 import { CONNECTION_TYPE_PATTERN, type ConnectionTypeInfo, HTTP_CAPABILITY } from "@shared/connections";
 import type { TObject } from "@sinclair/typebox";
 import { HTTP_CONNECTION_TYPE, httpConnectionType } from "./httpType";
+import { OAUTH_KEY_PREFIX } from "./oauth/tokens";
+import { OAUTH_CONNECTION_TYPES } from "./oauthTypes";
 import type { ConnectionTypeDefinition } from "./types";
 
 /** A connection type with where it comes from. */
@@ -23,7 +25,11 @@ export interface RegisteredConnectionType {
 /** The connection types built into the core, keyed by type. */
 const CORE_CONNECTION_TYPES: Readonly<Record<string, ConnectionTypeDefinition>> = {
   [HTTP_CONNECTION_TYPE]: httpConnectionType,
+  ...OAUTH_CONNECTION_TYPES,
 };
+
+/** The grants an OAuth2 sign-in method may use. */
+const OAUTH_GRANTS: readonly string[] = ["authorizationCode", "deviceCode", "clientCredentials"];
 
 /**
  * Whether a connection type is built into the core (and so cannot be
@@ -58,9 +64,18 @@ export function connectionTypeProblem(type: string, definition: ConnectionTypeDe
   const modes = Object.keys(definition.authModes ?? {});
   if (modes.length === 0) return "needs at least one sign-in method (authModes)";
   const shared = new Set(Object.keys(definition.fields?.properties ?? {}));
+  for (const key of shared) {
+    if (key.startsWith(OAUTH_KEY_PREFIX)) return `uses the reserved field name "${key}"`;
+  }
   for (const mode of modes) {
-    for (const key of Object.keys(definition.authModes[mode]?.fields?.properties ?? {})) {
+    const modeDefinition = definition.authModes[mode];
+    for (const key of Object.keys(modeDefinition?.fields?.properties ?? {})) {
       if (shared.has(key)) return `repeats the field "${key}" in sign-in method "${mode}"`;
+      if (key.startsWith(OAUTH_KEY_PREFIX)) return `uses the reserved field name "${key}"`;
+    }
+    const oauth = modeDefinition?.oauth;
+    if (oauth && (!OAUTH_GRANTS.includes(oauth.grant) || typeof oauth.settings !== "function")) {
+      return `has an invalid OAuth2 sign-in method "${mode}" (needs a grant and settings())`;
     }
   }
   return null;
@@ -148,6 +163,7 @@ export function serializeConnectionType(registered: RegisteredConnectionType): C
       label: mode.label,
       description: mode.description,
       fields: plainSchema(mode.fields),
+      ...(mode.oauth ? { oauth: { grant: mode.oauth.grant } } : {}),
     })),
     testable: typeof test === "function",
     extensionName: registered.extensionName,
