@@ -273,6 +273,85 @@
     "retryNow": "Jetzt erneut versuchen",
     "title": "Verbindungsfehler"
   },
+  "connectionTypes": {
+    "http": {
+      "authModes": {
+        "apiKey": {
+          "label": "API-Schlüssel"
+        },
+        "basic": {
+          "label": "Benutzername und Passwort"
+        },
+        "bearer": {
+          "label": "Bearer-Token"
+        },
+        "none": {
+          "label": "Keine Anmeldung"
+        }
+      },
+      "description": "Eine Web-API unter einer Basis-URL, mit Token, Benutzername und Passwort oder API-Schlüssel.",
+      "fields": {
+        "baseUrl": {
+          "description": "Adresse, auf die sich die Pfade der Anfragen beziehen, z. B. https://api.example.com/v1",
+          "title": "Basis-URL"
+        },
+        "key": {
+          "title": "API-Schlüssel"
+        },
+        "keyName": {
+          "description": "z. B. X-API-Key oder api_key",
+          "title": "Name des Headers oder Parameters"
+        },
+        "password": {
+          "title": "Passwort"
+        },
+        "placement": {
+          "description": "Schlüssel als Header oder als Query-Parameter senden",
+          "title": "Gesendet als"
+        },
+        "token": {
+          "title": "Token"
+        },
+        "username": {
+          "title": "Benutzername"
+        }
+      },
+      "label": "HTTP-API"
+    }
+  },
+  "connections": {
+    "add": "Verbindung hinzufügen",
+    "addTitle": "Verbindung hinzufügen",
+    "authMode": "Anmeldeart",
+    "colLastTested": "Zuletzt getestet",
+    "colStatus": "Status",
+    "consumers": "Wer sie benutzen darf (Consumer-Muster, durch Kommas getrennt)",
+    "consumersHint": "z. B. workflow:daily-report oder workflow:* für alle Workflows. Leer: nur zum Testen hier.",
+    "deleteConfirm": "Verbindung \"{name}\" und ihre gespeicherten Zugangsdaten löschen? Workflows, die sie benutzen, schlagen dann fehl.",
+    "deleteTitle": "Verbindung löschen",
+    "description": "Beschreibung (optional)",
+    "editTitle": "Bearbeiten: {name}",
+    "empty": "Noch keine Verbindungen eingerichtet.",
+    "intro": "Verbindungen bündeln die Zugangsdaten für externe Dienste an einer Stelle. Geheime Werte werden verschlüsselt gespeichert und nie wieder angezeigt.",
+    "lastTested": "Zuletzt getestet: {time}",
+    "loadFailed": "Verbindungen konnten nicht geladen werden: {error}",
+    "nameFormat": "Name: Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben (z. B. github-api)",
+    "notUsed": "Kein Workflow benutzt diese Verbindung.",
+    "saved": "Verbindung \"{name}\" gespeichert",
+    "secretsKept": "Gespeicherte geheime Werte bleiben erhalten, wenn ihr Feld leer bleibt: {keys}",
+    "status": {
+      "error": "Fehler",
+      "ok": "OK",
+      "untested": "Ungetestet"
+    },
+    "test": "Verbindung testen",
+    "testFailed": "Verbindung \"{name}\" fehlgeschlagen: {message}",
+    "testOk": "Verbindung \"{name}\" funktioniert: {message}",
+    "type": "Typ",
+    "typeUnavailable": "Typ \"{type}\" nicht verfügbar",
+    "usedBy": "Verwendet von",
+    "vaultUnavailable": "Der Secret-Vault ist nicht verfügbar (kein Master-Key). Verbindungen mit geheimen Werten können nicht gespeichert werden."
+  },
   "extPage": {
     "buildFailed": "Die Seite „{title}“ konnte nicht erstellt werden.",
     "disabled": "Erweiterung „{name}“ ist deaktiviert.",
@@ -533,6 +612,7 @@
     "chat": "Chat",
     "collapse": "Einklappen",
     "collapseSidebar": "Seitenleiste einklappen",
+    "connections": "Verbindungen",
     "expandSidebar": "Seitenleiste ausklappen",
     "fileWatchers": "Dateiwächter",
     "jobQueues": "Jobs",

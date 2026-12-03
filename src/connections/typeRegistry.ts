@@ -1,0 +1,152 @@
+/**
+ * Lookup of connection types: the core types plus those registered by active
+ * extensions, and their serialization for the frontend.
+ *
+ * @module
+ */
+
+import { CONNECTION_TYPE_PATTERN, type ConnectionTypeInfo } from "@shared/connections";
+import type { TObject } from "@sinclair/typebox";
+import { HTTP_CONNECTION_TYPE, httpConnectionType } from "./httpType";
+import type { ConnectionTypeDefinition } from "./types";
+
+/** A connection type with where it comes from. */
+export interface RegisteredConnectionType {
+  /** Type identifier (e.g. "http"). */
+  type: string;
+  /** The type's definition. */
+  definition: ConnectionTypeDefinition;
+  /** Extension that registered the type, or null for a core type. */
+  extensionName: string | null;
+}
+
+/** The connection types built into the core, keyed by type. */
+const CORE_CONNECTION_TYPES: Readonly<Record<string, ConnectionTypeDefinition>> = {
+  [HTTP_CONNECTION_TYPE]: httpConnectionType,
+};
+
+/**
+ * Whether a connection type is built into the core (and so cannot be
+ * registered by an extension).
+ *
+ * @param type - Type identifier
+ * @returns True for a core type
+ */
+export function isCoreConnectionType(type: string): boolean {
+  return Object.hasOwn(CORE_CONNECTION_TYPES, type);
+}
+
+/**
+ * Checks a connection type's name and definition before registration.
+ *
+ * @param type - Type identifier
+ * @param definition - The definition to check
+ * @returns The reason it is invalid, or null when valid
+ */
+export function connectionTypeProblem(type: string, definition: ConnectionTypeDefinition | undefined): string | null {
+  if (!new RegExp(CONNECTION_TYPE_PATTERN).test(type)) {
+    return "is not a valid name (lowercase letters, digits, and dashes, starting with a letter)";
+  }
+  if (isCoreConnectionType(type)) return "is a core type and cannot be overridden";
+  if (typeof definition?.label !== "string" || definition.label.trim() === "") return "needs a label";
+  if (!Array.isArray(definition.capabilities) || definition.capabilities.some((c) => typeof c !== "string")) {
+    return "needs a list of capabilities";
+  }
+  const modes = Object.keys(definition.authModes ?? {});
+  if (modes.length === 0) return "needs at least one sign-in method (authModes)";
+  const shared = new Set(Object.keys(definition.fields?.properties ?? {}));
+  for (const mode of modes) {
+    for (const key of Object.keys(definition.authModes[mode]?.fields?.properties ?? {})) {
+      if (shared.has(key)) return `repeats the field "${key}" in sign-in method "${mode}"`;
+    }
+  }
+  return null;
+}
+
+/**
+ * Resolves connection types: the core types first, then the types of active
+ * extensions (read lazily, so types appear and disappear with their extension).
+ */
+export class ConnectionTypeRegistry {
+  private extensionTypes: () => readonly RegisteredConnectionType[];
+
+  /**
+   * @param extensionTypes - Returns the connection types of the active extensions
+   */
+  constructor(extensionTypes: () => readonly RegisteredConnectionType[] = () => []) {
+    this.extensionTypes = extensionTypes;
+  }
+
+  /**
+   * Sets where the extension types come from (the extension registry is
+   * created after the connection service).
+   *
+   * @param extensionTypes - Returns the connection types of the active extensions
+   */
+  setExtensionTypes(extensionTypes: () => readonly RegisteredConnectionType[]): void {
+    this.extensionTypes = extensionTypes;
+  }
+
+  /**
+   * Looks up a connection type.
+   *
+   * @param type - Type identifier
+   * @returns The type, or undefined when neither the core nor an active extension provides it
+   */
+  get(type: string): RegisteredConnectionType | undefined {
+    const core = CORE_CONNECTION_TYPES[type];
+    if (core && isCoreConnectionType(type)) return { type, definition: core, extensionName: null };
+    return this.extensionTypes().find((t) => t.type === type);
+  }
+
+  /**
+   * Lists every available connection type: core types first, then extension types.
+   *
+   * @returns The registered types
+   */
+  list(): RegisteredConnectionType[] {
+    const core = Object.entries(CORE_CONNECTION_TYPES).map(([type, definition]) => ({
+      type,
+      definition,
+      extensionName: null,
+    }));
+    return [...core, ...this.extensionTypes()];
+  }
+}
+
+/**
+ * Deep-clones a TypeBox schema to plain JSON Schema.
+ *
+ * @param schema - The schema, or undefined
+ * @returns The plain JSON Schema, or undefined
+ */
+function plainSchema(schema: TObject | undefined): Record<string, unknown> | undefined {
+  return schema ? (JSON.parse(JSON.stringify(schema)) as Record<string, unknown>) : undefined;
+}
+
+/**
+ * Serializes a connection type for the frontend and for extensions: the
+ * TypeBox schemas become plain JSON Schema, and the test function a flag.
+ *
+ * @param registered - The registered type
+ * @returns A plain, serializable {@link ConnectionTypeInfo}
+ */
+export function serializeConnectionType(registered: RegisteredConnectionType): ConnectionTypeInfo {
+  const { label, description, icon, capabilities, fields, authModes, test } = registered.definition;
+  return {
+    type: registered.type,
+    label,
+    description,
+    icon,
+    capabilities: [...capabilities],
+    fields: plainSchema(fields),
+    authModes: Object.entries(authModes).map(([id, mode]) => ({
+      id,
+      label: mode.label,
+      description: mode.description,
+      fields: plainSchema(mode.fields),
+    })),
+    testable: typeof test === "function",
+    extensionName: registered.extensionName,
+  };
+}

@@ -26,6 +26,8 @@ import {
   WEB_PORT,
   WORK_DIR,
 } from "@src/config";
+import { ConnectionService } from "@src/connections/service";
+import { ConnectionTypeRegistry } from "@src/connections/typeRegistry";
 import { appConfig, closeDb, getDb } from "@src/db";
 import type {
   CoreQueueName,
@@ -250,6 +252,12 @@ export class AppBootstrap {
     const variableStore = new VariableStore(getDb());
 
     // ---------------------------------------------------------------------------
+    // Initialize connections (core types now; extension types once the registry exists)
+    // ---------------------------------------------------------------------------
+    const connectionTypes = new ConnectionTypeRegistry();
+    const connectionService = new ConnectionService(getDb(), () => secretVault, connectionTypes);
+
+    // ---------------------------------------------------------------------------
     // Initialize user management (users, roles, RBAC) and seed the admin.
     // ---------------------------------------------------------------------------
     const userStore = new UserStore(getDb());
@@ -323,6 +331,7 @@ export class AppBootstrap {
         log.info("Skill map changed - system prompts will update on next job");
       },
     });
+    connectionTypes.setExtensionTypes(() => registry.getRegisteredConnectionTypes());
 
     registry.registerCoreTools(
       [...SANDBOX_TOOL_NAMES].map(
@@ -400,6 +409,7 @@ export class AppBootstrap {
       getRegistry: () => registry,
       secretVault,
       variableStore,
+      connectionService,
       authService,
       userStore,
       hitlService,
@@ -433,6 +443,7 @@ export class AppBootstrap {
       pushMessageFn: pushMessage,
       secretVault,
       variableStore,
+      connectionService,
       authService,
       userStore,
       hitlService,

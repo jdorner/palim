@@ -273,6 +273,85 @@
     "retryNow": "Retry Now",
     "title": "Connection Error"
   },
+  "connectionTypes": {
+    "http": {
+      "authModes": {
+        "apiKey": {
+          "label": "API key"
+        },
+        "basic": {
+          "label": "User name and password"
+        },
+        "bearer": {
+          "label": "Bearer token"
+        },
+        "none": {
+          "label": "No sign-in"
+        }
+      },
+      "description": "A web API reached at a base URL, with a token, user name and password, or API key.",
+      "fields": {
+        "baseUrl": {
+          "description": "Address the request paths are relative to, e.g. https://api.example.com/v1",
+          "title": "Base URL"
+        },
+        "key": {
+          "title": "API key"
+        },
+        "keyName": {
+          "description": "e.g. X-API-Key or api_key",
+          "title": "Header or parameter name"
+        },
+        "password": {
+          "title": "Password"
+        },
+        "placement": {
+          "description": "Send the key as a request header or as a query parameter",
+          "title": "Sent as"
+        },
+        "token": {
+          "title": "Token"
+        },
+        "username": {
+          "title": "User name"
+        }
+      },
+      "label": "HTTP API"
+    }
+  },
+  "connections": {
+    "add": "Add Connection",
+    "addTitle": "Add Connection",
+    "authMode": "Sign-in method",
+    "colLastTested": "Last tested",
+    "colStatus": "Status",
+    "consumers": "Who may use it (consumer patterns, comma-separated)",
+    "consumersHint": "e.g. workflow:daily-report or workflow:* for all workflows. Empty: only for testing here.",
+    "deleteConfirm": "Delete the connection \"{name}\" and its stored access data? Workflows that use it will fail.",
+    "deleteTitle": "Delete connection",
+    "description": "Description (optional)",
+    "editTitle": "Edit: {name}",
+    "empty": "No connections set up, yet.",
+    "intro": "Connections hold the access data for outside services in one place. Secret values are stored encrypted and are never shown again.",
+    "lastTested": "Last tested: {time}",
+    "loadFailed": "Could not load connections: {error}",
+    "nameFormat": "Name: lowercase letters, digits, and dashes, starting with a letter (e.g. github-api)",
+    "notUsed": "No workflow uses this connection.",
+    "saved": "Connection \"{name}\" saved",
+    "secretsKept": "Stored secret values are kept when their field is left empty: {keys}",
+    "status": {
+      "error": "Error",
+      "ok": "OK",
+      "untested": "Untested"
+    },
+    "test": "Test connection",
+    "testFailed": "Connection \"{name}\" failed: {message}",
+    "testOk": "Connection \"{name}\" works: {message}",
+    "type": "Type",
+    "typeUnavailable": "Type \"{type}\" not available",
+    "usedBy": "Used by",
+    "vaultUnavailable": "The secret vault is not available (no master key). Connections with secret values cannot be saved."
+  },
   "extPage": {
     "buildFailed": "The page \"{title}\" could not be built.",
     "disabled": "Extension \"{name}\" is disabled.",
@@ -533,6 +612,7 @@
     "chat": "Chat",
     "collapse": "Collapse",
     "collapseSidebar": "Collapse sidebar",
+    "connections": "Connections",
     "expandSidebar": "Expand sidebar",
     "fileWatchers": "File Watchers",
     "jobQueues": "Job Queues",

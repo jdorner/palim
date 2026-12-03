@@ -16,6 +16,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   appConfig,
+  connections,
   extensionSettings,
   globalVariables,
   hitlTaskAssignees,
@@ -75,6 +76,7 @@ const schema = {
   secretAuditLog,
   secretsVault,
   globalVariables,
+  connections,
   hitlTasks,
   hitlTaskAssignees,
   hitlTaskEvents,

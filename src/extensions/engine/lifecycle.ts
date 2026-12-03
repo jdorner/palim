@@ -38,6 +38,8 @@ export interface LifecycleState {
   stepTypeNameSet: Set<string>;
   /** Global trigger type name set — prevents duplicates across extensions. */
   triggerTypeNameSet: Set<string>;
+  /** Global connection type name set — prevents duplicates across extensions. */
+  connectionTypeNameSet: Set<string>;
   /** HTTP route table; routes are removed from it on teardown. */
   routeRegistry?: RouteRegistry;
   /** The shared event bus instance. */
@@ -84,6 +86,9 @@ export async function cleanupRegistrations(entry: LoadedEntry, state: LifecycleS
   }
   for (const tt of entry.triggerTypes) {
     state.triggerTypeNameSet.delete(tt.type);
+  }
+  for (const ct of entry.connectionTypes) {
+    state.connectionTypeNameSet.delete(ct.type);
   }
   for (const route of entry.routes) {
     state.routeKeySet.delete(`${route.method}:${route.fullPath}`);
@@ -146,6 +151,7 @@ export async function activateExtension(
   entry.queues = loaded.queues;
   entry.stepTypes = loaded.stepTypes;
   entry.triggerTypes = loaded.triggerTypes;
+  entry.connectionTypes = loaded.connectionTypes;
   entry.state = "active";
   entry.error = null;
 
@@ -218,6 +224,7 @@ export async function deactivateExtension(
   entry.queues = [];
   entry.stepTypes = [];
   entry.triggerTypes = [];
+  entry.connectionTypes = [];
   entry.state = "suspended";
   entry.warnings = [];
 
@@ -255,6 +262,9 @@ async function cleanupPartialRegistrations(
   }
   for (const tt of loaded.triggerTypes) {
     state.triggerTypeNameSet.delete(tt.type);
+  }
+  for (const ct of loaded.connectionTypes) {
+    state.connectionTypeNameSet.delete(ct.type);
   }
   for (const route of loaded.routes) {
     state.routeKeySet.delete(`${route.method}:${route.fullPath}`);

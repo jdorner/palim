@@ -7,6 +7,7 @@ import FlowArrowIcon from "phosphor-svelte/lib/FlowArrowIcon";
 import GearIcon from "phosphor-svelte/lib/GearIcon";
 import LinkIcon from "phosphor-svelte/lib/LinkIcon";
 import PlugIcon from "phosphor-svelte/lib/PlugIcon";
+import PlugsConnectedIcon from "phosphor-svelte/lib/PlugsConnectedIcon";
 import TrayIcon from "phosphor-svelte/lib/TrayIcon";
 import UsersIcon from "phosphor-svelte/lib/UsersIcon";
 import { Router } from "sv-router";
@@ -261,6 +262,7 @@ const PAGE_HEADERS: Array<{ match: (path: string) => boolean; icon: Component; l
     },
     { match: (p) => p === "/settings", icon: GearIcon, label: t("nav.settings"), color: "" },
     { match: (p) => p === "/users", icon: UsersIcon, label: t("nav.usersAndRoles"), color: "" },
+    { match: (p) => p === "/connections", icon: PlugsConnectedIcon, label: t("nav.connections"), color: "" },
     { match: (p) => p === "/mcp", icon: PlugIcon, label: t("nav.mcpServers"), color: automationStyle("mcp").color },
   ]);
 

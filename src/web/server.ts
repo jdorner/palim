@@ -9,6 +9,7 @@ import { staticPlugin } from "@elysiajs/static";
 import { isPortalPath } from "@shared/auth";
 import { type AuthService, hashToken, type UserStore } from "@src/auth";
 import { EXT_UI_DIR, IS_DEV, MAX_REQUEST_BODY_BYTES, PROJECT_DIR } from "@src/config";
+import type { ConnectionService } from "@src/connections/service";
 import type { ExtensionRegistry } from "@src/extensions";
 import type { HitlService } from "@src/hitl";
 import type { AgentJob, ChatJob } from "@src/jobs";
@@ -33,6 +34,7 @@ import { QueueMonitor, WS_CLOSE_PORTAL_ACCOUNT } from "./monitor";
 import { PortalEventHub } from "./portalEvents";
 import { authRoutes } from "./routes/auth";
 import { chatRoutes } from "./routes/chat";
+import { connectionRoutes } from "./routes/connections";
 import { extensionRoutes } from "./routes/extensions";
 import { globalSecretRoutes } from "./routes/globalSecrets";
 import { globalVariableRoutes } from "./routes/globalVariables";
@@ -72,6 +74,8 @@ interface WebServerDeps {
   secretVault?: SecretVault;
   /** VariableStore instance for plaintext global variables (always available). */
   variableStore?: VariableStore;
+  /** Connection service (connections and their types). */
+  connectionService?: ConnectionService;
   /** Authentication service resolving bearer tokens to principals and issuing logins. */
   authService?: AuthService;
   /** User store for account/role lookups (used by admin routes). */
@@ -290,6 +294,7 @@ export function apiRoutes(d: ApiRouteDeps) {
     .use(secretRoutes(d.getRegistry, () => d.secretVault))
     .use(globalSecretRoutes(() => d.secretVault))
     .use(globalVariableRoutes(() => d.variableStore))
+    .use(connectionRoutes(() => d.connectionService))
     .use(
       portalRoutes(
         () => d.hitlService,

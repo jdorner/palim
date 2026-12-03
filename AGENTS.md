@@ -6,7 +6,7 @@
 
 The agent works in a just-bash sandbox: `AGENT_WORK_DIR` is mounted read/write at `/home/user/work`, skills at `/home/user/skills`; nothing else on the host is reachable. Skills are markdown (`<ext>/skills/<skill>/SKILL.md` with `name`/`description` frontmatter), read at runtime via `skill read <name>`.
 
-**Further reading:** `ARCHITECTURE.md` (implementation internals: workflow engine, signals, human tasks, template expressions, extension UI build, extension hub, i18n, auth), `docs/writing-extensions.md` (full `ExtensionContext` API), `docs/api-security-model.md`, `docs/secrets.md`, `docs/portal.md`, `docs/extensions/<name>.md`.
+**Further reading:** `ARCHITECTURE.md` (implementation internals: workflow engine, signals, human tasks, template expressions, extension UI build, extension hub, i18n, auth), `docs/writing-extensions.md` (full `ExtensionContext` API), `docs/api-security-model.md`, `docs/secrets.md`, `docs/connections.md`, `docs/portal.md`, `docs/extensions/<name>.md`.
 
 ## Runtime & Tooling
 
@@ -32,6 +32,7 @@ src/
 │   ├── core/         # Core extensions: filewatcher, scheduler, webhooks, workflows
 │   └── <name>/       # Other extensions (index.ts default-exports an Extension)
 ├── auth/ secrets/ variables/   # RBAC + identity API, SecretVault, plaintext VariableStore
+├── connections/      # Connections: core types (http), service (table + vault scope), type registry
 ├── hitl/ portal/     # Human tasks service, portal workflow launchers
 ├── skills/ tools/    # Skill loading, file tools + sandbox setup
 └── utils/

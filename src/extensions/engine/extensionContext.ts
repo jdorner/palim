@@ -13,6 +13,13 @@ import type { WebSocketMessage } from "@shared/websocket";
 import { type BuiltinStepType, isBuiltinStepType, isBuiltinTriggerType, TRIGGER_TYPE_PATTERN } from "@shared/workflows";
 import type { IdentityApi } from "@src/auth/identityTypes";
 import { publicBaseUrl, serverOrigin } from "@src/config";
+import type { ConnectionService } from "@src/connections/service";
+import {
+  connectionTypeProblem,
+  type RegisteredConnectionType,
+  serializeConnectionType,
+} from "@src/connections/typeRegistry";
+import type { ConnectionTypeDefinition } from "@src/connections/types";
 import type { HitlService } from "@src/hitl";
 import type { PortalLauncherRegistry } from "@src/portal";
 import type { PushMessageFn } from "@src/push";
@@ -153,6 +160,8 @@ export interface ExtContextRegistration {
   stepTypeNameSet: Set<string>;
   /** Global set of trigger type names already claimed (for duplicate detection). */
   triggerTypeNameSet: Set<string>;
+  /** Global set of connection type names already claimed (for duplicate detection). */
+  connectionTypeNameSet: Set<string>;
   /** Route registry for wiring routes directly into the HTTP server. */
   routeRegistry?: RouteRegistry;
 }
@@ -232,6 +241,8 @@ export interface ExtensionContextDeps
    * extensions via `ctx.internal.variables` for workflow template resolution.
    */
   variableStore?: TemplateVariableResolver;
+  /** The connection service (optional). Exposed to extensions via `ctx.connections` and `ctx.connectionTypes.list()`. */
+  connectionService?: ConnectionService;
   /** The human task service (optional). Exposed to core extensions via `ctx.internal.hitl`. */
   hitlService?: HitlService;
   /** The portal workflow launcher registry (optional). Exposed to core extensions via `ctx.internal.portal`. */
@@ -288,6 +299,8 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
     getStepHandlerFn,
     listStepTypesFn,
     triggerTypeNameSet,
+    connectionTypeNameSet,
+    connectionService,
     getTriggerTypeFn,
     listTriggerTypesFn,
     setWarningsFn,
@@ -298,6 +311,7 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
   const queues: ManagedQueuePort[] = [];
   const stepTypes: RegisteredStepType[] = [];
   const triggerTypes: RegisteredTriggerType[] = [];
+  const connectionTypes: RegisteredConnectionType[] = [];
 
   // -------------------------------------------------------------------------
   // Config resolution - delegated to the focused configResolver module.
@@ -470,6 +484,27 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
     triggerTypeNameSet.add(type);
     triggerTypes.push({ type, definition, extensionName });
     logger.debug(`Extension "${extensionName}" registered trigger type "${type}"`);
+  }
+
+  /**
+   * Register a connection type. Names must be valid, globally unique, and must
+   * not reuse a core connection type.
+   *
+   * @param type The connection type identifier
+   * @param definition Label, capabilities, fields, sign-in methods, and optional test
+   * @throws If the name or definition is invalid, a core type, or already registered
+   */
+  function registerConnectionType(type: string, definition: ConnectionTypeDefinition): void {
+    const problem = connectionTypeProblem(type, definition);
+    const reason = problem ?? (connectionTypeNameSet.has(type) ? "conflicts with an already-registered type" : null);
+    if (reason) {
+      const msg = `Extension "${extensionName}": connection type "${type}" ${reason}`;
+      logger.error(msg);
+      throw new Error(msg);
+    }
+    connectionTypeNameSet.add(type);
+    connectionTypes.push({ type, definition, extensionName });
+    logger.debug(`Extension "${extensionName}" registered connection type "${type}"`);
   }
 
   /**
@@ -865,6 +900,18 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
       list: () => listTriggerTypesFn?.() ?? [],
       fire: fireTriggerType,
     },
+    connectionTypes: {
+      register: registerConnectionType,
+      list: () => connectionService?.types.list().map(serializeConnectionType) ?? [],
+    },
+    connections: {
+      list: () => connectionService?.list() ?? [],
+      get: (name) => connectionService?.get(name) ?? null,
+      resolve: (name, options) => {
+        if (!connectionService) return Promise.reject(new Error("Connections not available"));
+        return connectionService.resolve(name, options.consumer);
+      },
+    },
     dynamicItems: {
       register: registerProviderFn,
       registerDefault: registerDefaultProviderFn,
@@ -906,5 +953,8 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
     },
   };
 
-  return { context, loaded: { tools, routes, queues, stepTypes, triggerTypes, state: "active" as const } };
+  return {
+    context,
+    loaded: { tools, routes, queues, stepTypes, triggerTypes, connectionTypes, state: "active" as const },
+  };
 }

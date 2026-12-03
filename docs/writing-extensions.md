@@ -31,6 +31,7 @@ Extensions are self-contained modules that hook into the agent system. Each exte
   - [Skills (`ctx.skills`)](#skills-ctxskills)
   - [Step Types (`ctx.stepTypes`)](#step-types-ctxsteptypes)
   - [Trigger Types (`ctx.triggerTypes`)](#trigger-types-ctxtriggertypes)
+  - [Connections (`ctx.connectionTypes`, `ctx.connections`)](#connections-ctxconnectiontypes-ctxconnections)
   - [Dynamic Items (`ctx.dynamicItems`)](#dynamic-items-ctxdynamicitems)
   - [Status (`ctx.status`)](#status-ctxstatus)
   - [State](#state)
@@ -55,6 +56,7 @@ Extensions are self-contained modules that hook into the agent system. Each exte
   - [Using Custom Steps in Workflows](#using-custom-steps-in-workflows)
   - [Frontend Rendering](#frontend-rendering)
 - [Custom Workflow Trigger Types](#custom-workflow-trigger-types)
+- [Custom Connection Types](#custom-connection-types)
   - [Step Type Error Handling](#step-type-error-handling)
   - [Constraints](#constraints)
 - [Extension UI](#extension-ui)
@@ -496,6 +498,16 @@ Secret descriptions from `secretsSchema` are translated through `secrets.<KEY>.d
 | `ctx.triggerTypes.fire(type, payload, options?)` | Start every active workflow with this trigger type (only for types this extension registered); returns the runs |
 | `ctx.triggerTypes.get(type)`                     | Look up a registered trigger type by name (any extension's)                                                     |
 | `ctx.triggerTypes.list()`                        | Serialized metadata of all registered trigger types (payload schemas as JSON Schema)                            |
+
+### Connections (`ctx.connectionTypes`, `ctx.connections`)
+
+| Method                                           | Description                                                                                                    |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `ctx.connectionTypes.register(type, definition)` | Register a connection type (see [Custom Connection Types](#custom-connection-types))                           |
+| `ctx.connectionTypes.list()`                     | All available connection types, core and extensions (fields as JSON Schema)                                    |
+| `ctx.connections.list()`                         | All connections set up on the Connections page, without secret values                                          |
+| `ctx.connections.get(name)`                      | One connection without secret values, or `null`                                                                |
+| `ctx.connections.resolve(name, { consumer })`    | The connection's access data with decrypted secrets; throws unless the connection's consumers allow `consumer` |
 
 ### Dynamic Items (`ctx.dynamicItems`)
 
@@ -1477,6 +1489,45 @@ ctx.triggerTypes.register("extension-update", {
 ### Frontend Rendering
 
 Registered trigger types appear in the trigger type picker of the workflow editor (with label, description, and icon), on the trigger node, and in the workflow list. A type without a registered icon gets a generic bell, and the workflow list colors it like the extension's navigation icon (`iconColor`). Translate the label and description through `triggers.<type>.label` / `.description` in the extension's catalogs (see [Translations](#manifest-and-schema-metadata)).
+
+## Custom Connection Types
+
+[Connections](./connections.md) hold the access data for outside services; the operator sets them up on the Connections page. The core provides the `http` type. An extension can add its own type, e.g. for a service with a special sign-in:
+
+```typescript
+import { Type } from "@sinclair/typebox";
+
+async initialize(ctx) {
+  ctx.connectionTypes.register("telegram-bot", {
+    label: "Telegram bot",
+    description: "A bot account of the Telegram Bot API.",
+    icon: "PaperPlaneTiltIcon", // one of STEP_ICON_NAMES
+    capabilities: ["telegram"],
+    authModes: {
+      token: {
+        label: "Bot token",
+        fields: Type.Object({ token: Type.String({ title: "Bot token", minLength: 1, sensitive: true }) }),
+      },
+    },
+    test: async (connection, { signal }) => {
+      const res = await fetch(`https://api.telegram.org/bot${connection.secrets.token}/getMe`, { signal });
+      return res.ok ? { ok: true, message: "Bot found" } : { ok: false, message: `HTTP ${res.status}` };
+    },
+  });
+}
+```
+
+- **Names** use lowercase letters, digits, and dashes and are global. `register()` throws on a core type (`http`), a name another extension registered, a missing label or capabilities, no sign-in method, or a field that a sign-in method repeats from the shared `fields`.
+- **`fields`** (shared by all sign-in methods) and each method's `fields` are TypeBox objects. Mark secret properties `sensitive: true`: they are stored in the secret vault, never returned by the API, and shown as password inputs. The form translates field titles and descriptions through `connectionTypes.<type>.fields.<field>.title` / `.description` in the extension's catalogs; the type's label, description, and method labels through `connectionTypes.<type>.label`, `.description`, and `.authModes.<mode>.label`.
+- **`test()`** gets the connection with its secrets and an abort signal (20 s limit). Return `{ ok, message }`; a throw counts as a failure with the error's message. Without `test`, the page offers no test for the type.
+- **Lifecycle:** the registration is removed when the extension is disabled. The connections of the type stay stored and listed ("type not available") and work again once the extension is back.
+
+To use a connection, resolve it for the consumer you act for. The connection's consumers must allow it, and every secret read is audited:
+
+```typescript
+const github = await ctx.connections.resolve("github-api", { consumer: `workflow:${workflowName}` });
+// github.config.baseUrl, github.secrets.token
+```
 
 ## Extension UI
 

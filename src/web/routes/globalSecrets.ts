@@ -14,6 +14,7 @@
  */
 
 import { type Static, Type } from "@sinclair/typebox";
+import { isValidConsumerPattern } from "@src/secrets/acl";
 import { SecretVault } from "@src/secrets/vault";
 import { Elysia } from "elysia";
 
@@ -21,24 +22,8 @@ import { Elysia } from "elysia";
 // Validation helpers
 // ---------------------------------------------------------------------------
 
-/** Valid consumer pattern: exact identity, wildcard suffix, or global wildcard. */
-const CONSUMER_PATTERN_RE = /^(\*|[a-z][a-z0-9-]*:[a-z0-9_-]+|[a-z][a-z0-9-]*:\*)$/;
-
 /** Valid secret key: uppercase letters, digits, and underscores. */
 const SECRET_KEY_RE = /^[A-Z][A-Z0-9_]{0,63}$/;
-
-/**
- * Validates that a consumer pattern string matches one of the allowed formats:
- * - Global wildcard: `*`
- * - Exact identity: `prefix:name` (e.g. `ext:telegram`, `workflow:daily`)
- * - Wildcard suffix: `prefix:*` (e.g. `ext:*`, `workflow:*`)
- *
- * @param pattern - The consumer pattern to validate
- * @returns True if the pattern is valid
- */
-function isValidConsumerPattern(pattern: string): boolean {
-  return CONSUMER_PATTERN_RE.test(pattern);
-}
 
 /** Request body schema shared by `POST` and `PUT /api/secrets`. */
 const WriteBody = Type.Object({

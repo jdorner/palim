@@ -20,6 +20,7 @@ function createTestDeps(extensionName = "test-ext", triggerTypeNameSet = new Set
     routeKeySet: new Set<string>(),
     stepTypeNameSet: new Set<string>(),
     triggerTypeNameSet,
+    connectionTypeNameSet: new Set<string>(),
     eventBus: new EventBus(),
     flowProducer: { addChain: async () => ({ jobIds: [] }) } as any,
     runAgentFn: async () => ({ answer: "", state: null, timestamp: Date.now() }),
@@ -117,5 +118,39 @@ describe("serializeTriggerType", () => {
       hasRefs: true,
       outputSchema: { type: "object", properties: {} },
     });
+  });
+});
+
+describe("ctx.connectionTypes.register", () => {
+  const bot = {
+    label: "Bot",
+    capabilities: ["chat"],
+    authModes: { token: { label: "Token", fields: Type.Object({ token: Type.String({ sensitive: true }) }) } },
+  };
+
+  test("records the registration and claims the name", () => {
+    const deps = createTestDeps();
+    const { context, loaded } = createExtensionContext(deps);
+    context.connectionTypes.register("bot", bot);
+    expect(loaded.connectionTypes).toEqual([{ type: "bot", definition: bot, extensionName: "test-ext" }]);
+    expect(deps.connectionTypeNameSet.has("bot")).toBe(true);
+  });
+
+  test("rejects core, invalid, and already registered names", () => {
+    const deps = createTestDeps();
+    const { context } = createExtensionContext(deps);
+    expect(() => context.connectionTypes.register("http", bot)).toThrow("core type");
+    expect(() => context.connectionTypes.register("Bad Name", bot)).toThrow("not a valid name");
+    context.connectionTypes.register("bot", bot);
+    const other = createExtensionContext({ ...createTestDeps("b"), connectionTypeNameSet: deps.connectionTypeNameSet });
+    expect(() => other.context.connectionTypes.register("bot", bot)).toThrow("already-registered");
+  });
+
+  test("connections are empty and resolve rejects without a connection service", async () => {
+    const { context } = createExtensionContext(createTestDeps());
+    expect(context.connections.list()).toEqual([]);
+    expect(context.connections.get("x")).toBeNull();
+    expect(context.connectionTypes.list()).toEqual([]);
+    await expect(context.connections.resolve("x", { consumer: "workflow:a" })).rejects.toThrow("not available");
   });
 });

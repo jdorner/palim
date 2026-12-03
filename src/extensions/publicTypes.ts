@@ -26,6 +26,7 @@
  * @module
  */
 
+export type { ConnectionInfo, ConnectionTestResult, ConnectionTypeInfo } from "../../shared/connections";
 // Shared (backend + frontend) types.
 export type {
   SelfReferenceOrder,
@@ -38,6 +39,14 @@ export type { ModelIntent } from "../../shared/models";
 export type { WebSocketMessage } from "../../shared/websocket";
 // Identity contract for acting as a configured operator account (self-contained module).
 export type { IdentityApi } from "../auth/identityTypes";
+// Connection type definitions and resolved access data (self-contained module).
+export type {
+  ConnectionAuthModeDefinition,
+  ConnectionResolveOptions,
+  ConnectionTestOptions,
+  ConnectionTypeDefinition,
+  ResolvedConnection,
+} from "../connections/types";
 // Human task (HITL) contract for core task sources (self-contained module).
 export type {
   CreateTaskInput as HitlCreateTaskInput,

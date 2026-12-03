@@ -6,6 +6,7 @@
 import type { AgentTool } from "@mariozechner/pi-agent-core";
 import type { ExtensionUiPage } from "@shared/extensions";
 import type { Locale, Messages } from "@shared/i18n";
+import type { RegisteredConnectionType } from "@src/connections/typeRegistry";
 import type { ManagedQueuePort } from "@src/queue";
 import type {
   Extension,
@@ -59,6 +60,8 @@ export interface LoadedExtension {
   stepTypes: RegisteredStepType[];
   /** Workflow trigger types registered by this extension. */
   triggerTypes: RegisteredTriggerType[];
+  /** Connection types registered by this extension. */
+  connectionTypes: RegisteredConnectionType[];
   /** Absolute path to the extension's index.ts module (used for reload). */
   modulePath?: string;
   /** Current lifecycle state. Active extensions have live registrations; suspended ones do not. */
