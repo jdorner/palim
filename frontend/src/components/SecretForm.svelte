@@ -307,7 +307,7 @@ async function executeDelete() {
                 <Badge variant="secondary" class="text-xs font-normal">{t("secrets.optional")}</Badge>
               {/if}
               {#if isMissingRequired}
-                <WarningIcon class="w-4 h-4 text-amber-500 shrink-0" aria-label={t("secrets.missingRequired")} />
+                <WarningIcon class="w-4 h-4 warning-text shrink-0" aria-label={t("secrets.missingRequired")} />
               {/if}
             {/snippet}
 

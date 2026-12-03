@@ -20,10 +20,10 @@ let expanded = $state(false);
 </script>
 
 {#if warnings.length > 0}
-  <div class="mb-4 px-3 py-2 rounded-md border border-amber-500/50 bg-amber-500/10 text-sm shrink-0">
+  <div class="warning-box mb-4 px-3 py-2 text-sm shrink-0">
     <button
       type="button"
-      class="flex w-full items-center gap-1.5 font-medium text-amber-500 text-left"
+      class="flex w-full items-center gap-1.5 font-medium text-left"
       aria-expanded={expanded}
       onclick={() => {
         expanded = !expanded;
@@ -34,7 +34,7 @@ let expanded = $state(false);
       {t("workflows.templateIssuesHeader", { count: warnings.length })}
     </button>
     {#if expanded}
-      <ul class="list-disc list-inside text-xs text-amber-500/80 space-y-0.5 mt-1" transition:slide={{ duration: 100 }}>
+      <ul class="list-disc list-inside text-xs space-y-0.5 mt-1" transition:slide={{ duration: 100 }}>
         {#each warnings as warning}
           <li><span class="font-mono">{warningLocation(warning)}</span>: {warning.message}</li>
         {/each}

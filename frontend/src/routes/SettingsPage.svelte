@@ -370,7 +370,7 @@ $effect(() => {
                         <WarningIcon class="w-4 h-4" aria-label={t("settings.initError", { error: ext.error })} />
                       </span>
                     {:else if warningsOf(ext).length > 0}
-                      <span title={warningsOf(ext).join("\n")} class="text-amber-500 cursor-help">
+                      <span title={warningsOf(ext).join("\n")} class="warning-text cursor-help">
                         <WarningIcon
                           class="w-4 h-4"
                           aria-label={t("settings.extensionWarnings", { count: warningsOf(ext).length })}
@@ -409,10 +409,7 @@ $effect(() => {
                     <div in:fly={{ y: -10, duration: 300 }} out:slide={{ duration: 200 }}>
                       <div class="p-4 space-y-6">
                         {#if warningsOf(ext).length > 0}
-                          <div
-                            role="alert"
-                            class="flex items-start gap-2 px-3 py-2 rounded-md border border-amber-500/50 bg-amber-500/10 text-sm text-amber-500"
-                          >
+                          <div role="alert" class="warning-box flex items-start gap-2 px-3 py-2 text-sm">
                             <WarningIcon class="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
                             <ul class="space-y-0.5">
                               {#each warningsOf(ext) as warning (warning)}
