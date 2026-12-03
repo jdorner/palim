@@ -518,11 +518,7 @@ $effect(() => {
                       >{t("webhooks.authNoneBadge")}</Badge
                     >
                     <span title={NO_AUTH_WARNING}>
-                      <WarningIcon
-                        size={14}
-                        class="text-yellow-600 dark:text-yellow-400 shrink-0"
-                        aria-label={NO_AUTH_WARNING}
-                      />
+                      <WarningIcon size={14} class="warning-text shrink-0" aria-label={NO_AUTH_WARNING} />
                     </span>
                   </div>
                 {:else}

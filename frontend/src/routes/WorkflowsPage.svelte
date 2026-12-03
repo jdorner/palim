@@ -398,7 +398,7 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
     <span class="truncate {group === null ? "text-muted-foreground" : ""}">{group ?? t("workflows.ungrouped")}</span>
     <span class="text-xs font-normal text-muted-foreground">{count}</span>
     {#if hasWarnings}
-      <span class="inline-flex shrink-0 text-amber-500" title={t("workflows.groupHasWarnings")}>
+      <span class="inline-flex shrink-0 warning-text" title={t("workflows.groupHasWarnings")}>
         <WarningIcon size={14} aria-hidden="true" />
         <span class="sr-only">{t("workflows.groupHasWarnings")}</span>
       </span>
@@ -577,7 +577,7 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
                     {/if}
                     {#if wf.warnings.length > 0}
                       <span
-                        class="inline-flex items-center gap-1 text-xs text-amber-500 mt-1"
+                        class="inline-flex items-center gap-1 text-xs warning-text mt-1"
                         title={wf.warnings.map((w) => `[${warningLocation(w)}] ${w.message}`).join("\n")}
                       >
                         <WarningIcon size={12} aria-hidden="true" />
@@ -693,7 +693,7 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
                         {/if}
                         {#if wf.warnings.length > 0}
                           <span
-                            class="flex items-center gap-1 text-xs text-amber-500 mt-0.5"
+                            class="flex items-center gap-1 text-xs warning-text mt-0.5"
                             title={wf.warnings.map((w) => `[${warningLocation(w)}] ${w.message}`).join("\n")}
                           >
                             <WarningIcon size={12} aria-hidden="true" />

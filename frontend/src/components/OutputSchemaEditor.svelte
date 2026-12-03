@@ -106,7 +106,7 @@ async function infer() {
     <span class="text-xs text-muted-foreground">{t("outputSchema.overridesBuiltin")}</span>
   {/if}
   {#if conflicts.length > 0}
-    <span class="inline-flex items-start gap-1 text-xs text-amber-500">
+    <span class="inline-flex items-start gap-1 text-xs warning-text">
       <WarningIcon size={12} class="mt-0.5 shrink-0" aria-hidden="true" />
       {t("outputSchema.conflicts", { paths: conflicts.join(", ") })}
     </span>

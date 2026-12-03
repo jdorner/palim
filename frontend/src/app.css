@@ -141,9 +141,23 @@
     font-style: italic;
   }
 
-  /* Warning banner: subtle amber background with amber text */
+  /*
+   * Warning box: subtle amber border and background. The text is dark amber in
+   * light mode, since amber-500/600 on the pale background lacks contrast.
+   */
+  .warning-box,
   .warning-banner {
-    @apply flex items-center gap-2 rounded-md bg-yellow-500/10 px-3 py-1.5 text-yellow-600 dark:text-yellow-400;
+    @apply rounded-md border border-amber-500/50 bg-amber-500/10 text-amber-800 dark:text-amber-400;
+  }
+
+  /* Inline warning text and icons outside a box: dark amber for contrast in light mode */
+  .warning-text {
+    @apply text-amber-700 dark:text-amber-400;
+  }
+
+  /* Warning banner: a one-line warning box with a leading icon */
+  .warning-banner {
+    @apply flex items-center gap-2 px-3 py-1.5;
   }
 }
 
