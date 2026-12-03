@@ -16,6 +16,7 @@ import { SANDBOX_TOOL_NAMES } from "@src/tools/file";
 import type { TemplateVariableResolver } from "@src/variables";
 import { getDraftTargetWarnings } from "./autoStart";
 import { getUndeclaredConfigKeyWarnings } from "./configKeys";
+import { getConnectionWarnings } from "./connectionReferenceCheck";
 import { type TemplateWarning, validateDagWorkflowTemplates } from "./dagTemplateValidation";
 import { validateIteratorPairing } from "./dagValidation";
 import { definitionTopology } from "./definitionTopology";
@@ -462,6 +463,11 @@ export function createWorkflowAnalyzer(
         ...getTriggerRefWarnings(def, triggerRefs, describeRunAs, getTriggerType),
         ...templateWarnings,
         ...getDependencyWarnings(def, ctx),
+        ...getConnectionWarnings(
+          def,
+          (type) => ctx.stepTypes.get(type)?.schema,
+          (name) => ctx.connections.get(name),
+        ),
         ...getUndeclaredConfigKeyWarnings(def, (type) => ctx.stepTypes.get(type)?.schema),
         ...(lookupWorkflow ? getDraftTargetWarnings(def, lookupWorkflow) : []),
         ...pairingWarnings,

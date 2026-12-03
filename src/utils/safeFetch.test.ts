@@ -127,7 +127,14 @@ describe("resolveTarget", () => {
 describe("safeFetch", () => {
   let server: ReturnType<typeof Bun.serve>;
   let origin: string;
-  const seen: { path: string; method: string; host: string | null; auth: string | null; body: string }[] = [];
+  const seen: {
+    path: string;
+    method: string;
+    host: string | null;
+    auth: string | null;
+    key: string | null;
+    body: string;
+  }[] = [];
   /** Resolves every name to the IPv4 loopback, where the test server listens. */
   const toLoopback: HostResolver = async () => [{ address: "127.0.0.1", family: 4 }];
 
@@ -142,6 +149,7 @@ describe("safeFetch", () => {
           method: req.method,
           host: req.headers.get("host"),
           auth: req.headers.get("authorization"),
+          key: req.headers.get("x-api-key"),
           body: await req.text(),
         });
         switch (url.pathname) {
@@ -211,6 +219,17 @@ describe("safeFetch", () => {
     await safeFetch(`${origin}/other-origin`, { ...opts, headers: { Authorization: "Bearer t" } });
     expect(seen.map((s) => s.auth)).toEqual(["Bearer t", null]);
     expect(seen[1]?.host).toBe(`other.test:${server.port}`);
+  });
+
+  test("drops the extra credential headers across origins only", async () => {
+    const withKey = { ...opts, headers: { "X-API-Key": "k" }, credentialHeaders: ["X-API-Key"] };
+    seen.length = 0;
+    await safeFetch(`${origin}/same-origin`, withKey);
+    expect(seen.map((s) => s.key)).toEqual(["k", "k"]);
+
+    seen.length = 0;
+    await safeFetch(`${origin}/other-origin`, withKey);
+    expect(seen.map((s) => s.key)).toEqual(["k", null]);
   });
 
   test("stops after maxRedirects", async () => {

@@ -189,3 +189,121 @@ describe("http-request response limits", () => {
     }
   });
 });
+
+describe("http-request with a connection", () => {
+  /**
+   * Builds a step context whose connection resolver hands out the given access.
+   *
+   * @param http - The connection's HTTP access, or undefined for a type without one
+   * @param seen - Collects the resolver calls
+   * @returns The context
+   */
+  function connectionCtx(
+    http: { baseUrl: string; headers: Record<string, string>; query: Record<string, string> } | undefined,
+    seen: Array<{ name: string; capabilities?: readonly string[] }> = [],
+  ): StepExecutionContext {
+    return {
+      ...plainCtx(),
+      resolveConnection: async (name: string, capabilities?: readonly string[]) => {
+        seen.push({ name, capabilities });
+        return { name, type: "http", authMode: "bearer", config: {}, secrets: {}, http };
+      },
+    } as unknown as StepExecutionContext;
+  }
+
+  test("joins the path to the base URL and signs the request; the base URL's own host may be private", async () => {
+    const received: Array<{ path: string; auth: string | null; key: string | null }> = [];
+    const server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: (req) => {
+        const url = new URL(req.url);
+        received.push({
+          path: url.pathname + url.search,
+          auth: req.headers.get("authorization"),
+          key: url.searchParams.get("k"),
+        });
+        return Response.json({ ok: true });
+      },
+    });
+    try {
+      const seen: Array<{ name: string; capabilities?: readonly string[] }> = [];
+      const ctx = connectionCtx(
+        {
+          baseUrl: `http://127.0.0.1:${server.port}/v1`,
+          headers: { Authorization: "Bearer s3cret" },
+          query: { k: "q" },
+        },
+        seen,
+      );
+      // No allowHosts: the connection's host is allowed on its own. The step's own
+      // Authorization header is replaced by the connection's.
+      const result = await createHttpRequestHandler().execute(
+        {
+          connection: "api",
+          url: "/items?page=2",
+          method: "GET",
+          headers: { authorization: "Bearer mine" },
+          responseFormat: "json",
+        },
+        ctx,
+      );
+      expect(result).toEqual({ status: 200, body: { ok: true } });
+      expect(received).toEqual([{ path: "/v1/items?page=2&k=q", auth: "Bearer s3cret", key: "q" }]);
+      expect(seen).toEqual([{ name: "api", capabilities: ["http"] }]);
+    } finally {
+      server.stop(true);
+    }
+  });
+
+  test("refuses a URL that leads away from the base URL", async () => {
+    const ctx = connectionCtx({ baseUrl: "https://api.example.com", headers: {}, query: {} });
+    await expect(
+      createHttpRequestHandler().execute({ connection: "api", url: "https://evil.example/x", method: "GET" }, ctx),
+    ).rejects.toThrow("leads away");
+  });
+
+  test("drops the connection's API key header on a redirect to another origin", async () => {
+    let otherSawKey: string | null | undefined;
+    // Dual-stack, so "localhost" reaches it whether it resolves to ::1 or 127.0.0.1.
+    const other = Bun.serve({
+      port: 0,
+      hostname: "::",
+      fetch: (req) => {
+        otherSawKey = req.headers.get("x-api-key");
+        return new Response("ok");
+      },
+    });
+    // "localhost" and "127.0.0.1" are different origins on the same machine.
+    const api = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: () => Response.redirect(`http://localhost:${other.port}/landing`, 302),
+    });
+    try {
+      const ctx = connectionCtx({ baseUrl: `http://127.0.0.1:${api.port}`, headers: { "X-API-Key": "k" }, query: {} });
+      const result = await createHttpRequestHandler(LOCAL).execute({ connection: "api", url: "/", method: "GET" }, ctx);
+      expect((result as { status: number }).status).toBe(200);
+      expect(otherSawKey).toBeNull();
+    } finally {
+      api.stop(true);
+      other.stop(true);
+    }
+  });
+
+  test("fails clearly without connection support or HTTP access", async () => {
+    await expect(
+      createHttpRequestHandler().execute({ connection: "api", url: "/", method: "GET" }, plainCtx()),
+    ).rejects.toThrow("Connections are not available");
+    await expect(
+      createHttpRequestHandler().execute({ connection: "api", url: "/", method: "GET" }, connectionCtx(undefined)),
+    ).rejects.toThrow("cannot sign in HTTP requests");
+  });
+
+  test("rejects a template as connection name (schema)", async () => {
+    const ctx = connectionCtx({ baseUrl: "https://api.example.com", headers: {}, query: {} });
+    await expect(
+      createHttpRequestHandler().execute({ connection: "{{trigger.payload.c}}", url: "/", method: "GET" }, ctx),
+    ).rejects.toThrow("Invalid http-request step configuration");
+  });
+});

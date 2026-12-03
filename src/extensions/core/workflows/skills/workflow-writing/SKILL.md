@@ -226,6 +226,10 @@ Inside a `"..."` value, write the function arguments in single quotes, as above;
 
 Use `{{secret.<KEY>}}` to inject credentials without hardcoding them (see the prompt example above). The secret is decrypted only at run time, checked against its ACL, and every access is logged. The workflow's identity (`workflow:<name>`) must be listed in the secret's ACL consumers (set in the web UI). If access is denied, the template resolves to an empty string and a warning is logged.
 
+### Using connections
+
+A **connection** is a sign-in to an outside service (an API base URL with its token, password, or key) that the user sets up once on the Connections page. Prefer it over `{{secret.X}}` headers: a step with a connection field (e.g. `http-request`'s `connection`) names the connection, and the connection adds the access data itself. `workflow connections` lists the connections with their capabilities; `workflow step-types <type>` shows which connections fit a step's field. The workflow's identity (`workflow:<name>`) must be among the connection's consumers; the validator warns when it is not, or when the connection does not exist. Never invent a connection name: when none fits, tell the user to set one up.
+
 ## Trigger types
 
 ### Manual

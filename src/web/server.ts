@@ -294,7 +294,16 @@ export function apiRoutes(d: ApiRouteDeps) {
     .use(secretRoutes(d.getRegistry, () => d.secretVault))
     .use(globalSecretRoutes(() => d.secretVault))
     .use(globalVariableRoutes(() => d.variableStore))
-    .use(connectionRoutes(() => d.connectionService))
+    .use(
+      connectionRoutes(
+        () => d.connectionService,
+        (type) =>
+          d
+            .getRegistry()
+            ?.getRegisteredStepTypes()
+            .find((st) => st.type === type)?.handler.schema,
+      ),
+    )
     .use(
       portalRoutes(
         () => d.hitlService,

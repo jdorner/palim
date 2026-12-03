@@ -42,6 +42,7 @@ export type { IdentityApi } from "../auth/identityTypes";
 // Connection type definitions and resolved access data (self-contained module).
 export type {
   ConnectionAuthModeDefinition,
+  ConnectionHttpAccess,
   ConnectionResolveOptions,
   ConnectionTestOptions,
   ConnectionTypeDefinition,

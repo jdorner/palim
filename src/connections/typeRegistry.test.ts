@@ -31,6 +31,14 @@ describe("connectionTypeProblem", () => {
         authModes: { token: { label: "T", fields: Type.Object({ host: Type.String() }) } },
       }),
     ).toContain('repeats the field "host"');
+    expect(connectionTypeProblem("bot", { ...definition, capabilities: ["http"] })).toContain("no httpAccess()");
+    expect(
+      connectionTypeProblem("bot", {
+        ...definition,
+        capabilities: ["http"],
+        httpAccess: () => ({ baseUrl: "https://x.example", headers: {}, query: {} }),
+      }),
+    ).toBeNull();
   });
 });
 

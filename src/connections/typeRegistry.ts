@@ -5,7 +5,7 @@
  * @module
  */
 
-import { CONNECTION_TYPE_PATTERN, type ConnectionTypeInfo } from "@shared/connections";
+import { CONNECTION_TYPE_PATTERN, type ConnectionTypeInfo, HTTP_CAPABILITY } from "@shared/connections";
 import type { TObject } from "@sinclair/typebox";
 import { HTTP_CONNECTION_TYPE, httpConnectionType } from "./httpType";
 import type { ConnectionTypeDefinition } from "./types";
@@ -51,6 +51,9 @@ export function connectionTypeProblem(type: string, definition: ConnectionTypeDe
   if (typeof definition?.label !== "string" || definition.label.trim() === "") return "needs a label";
   if (!Array.isArray(definition.capabilities) || definition.capabilities.some((c) => typeof c !== "string")) {
     return "needs a list of capabilities";
+  }
+  if (definition.capabilities.includes(HTTP_CAPABILITY) && typeof definition.httpAccess !== "function") {
+    return `has the capability "${HTTP_CAPABILITY}" but no httpAccess()`;
   }
   const modes = Object.keys(definition.authModes ?? {});
   if (modes.length === 0) return "needs at least one sign-in method (authModes)";

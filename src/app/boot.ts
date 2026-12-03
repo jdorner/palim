@@ -60,6 +60,7 @@ import { setSystemToken } from "@src/utils/fetch";
 import { mainLogger as log } from "@src/utils/logger";
 import { VariableStore } from "@src/variables/store";
 import { mapAgentEventToChatEvent } from "@src/web/chatEvents";
+import { setConnectionLister } from "@src/web/dynamicProviders";
 import type { QueueMonitor } from "@src/web/monitor";
 import { createWebServer, startWebServer } from "@src/web/server";
 import { registerSessionChat, unregisterSessionChat } from "@src/web/sessionChatMap";
@@ -256,6 +257,7 @@ export class AppBootstrap {
     // ---------------------------------------------------------------------------
     const connectionTypes = new ConnectionTypeRegistry();
     const connectionService = new ConnectionService(getDb(), () => secretVault, connectionTypes);
+    setConnectionLister(() => connectionService.list());
 
     // ---------------------------------------------------------------------------
     // Initialize user management (users, roles, RBAC) and seed the admin.
@@ -426,6 +428,9 @@ export class AppBootstrap {
         extensionRouter.remove(method, path);
       },
     };
+
+    // Open editors refetch the step types, whose connection dropdowns list the connections.
+    connectionService.onChange(() => monitoring.broadcast({ type: "extension_schemas_changed", name: "connections" }));
 
     // Wire lazy deps into the registry so extensions can access them during init
     const registryInitDeps = {

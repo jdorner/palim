@@ -20,6 +20,9 @@ export type { OutputSchema, OutputSchemaShorthand, OutputSchemaShorthandValue } 
 // tsconfig, keeping `@ext/sdk` resolvable with only the `@ext/*` aliases
 // (mirrors the approach in ./publicTypes for `@ext/types`). The modules in
 // this closure are correspondingly kept free of `@src`/`@shared` imports.
+export { connectionUrl } from "../connections/httpUrl";
+export type { ConnectionFieldOptions } from "../connections/stepField";
+export { connectionField } from "../connections/stepField";
 export { parseSkillMd } from "../skills/frontmatter";
 export { getSkillsForContext } from "../skills/skills";
 export type { CreateShellOptions } from "../tools/sandbox";

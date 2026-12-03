@@ -153,6 +153,8 @@ export class ConnectionService {
   private readonly getVault: () => SecretVault | undefined;
   /** The connection types (core and extensions). */
   readonly types: ConnectionTypeRegistry;
+  /** Called after a connection was created, changed, or deleted. */
+  private readonly changeListeners: Array<() => void> = [];
 
   /**
    * @param db - The shared Drizzle database
@@ -163,6 +165,27 @@ export class ConnectionService {
     this.db = db;
     this.getVault = getVault;
     this.types = types;
+  }
+
+  /**
+   * Registers a listener called after a connection was created, changed, or
+   * deleted (e.g. to refresh the connection dropdowns of open editors).
+   *
+   * @param listener - Called without arguments; a throw is logged and ignored
+   */
+  onChange(listener: () => void): void {
+    this.changeListeners.push(listener);
+  }
+
+  /** Calls the change listeners. */
+  private notifyChange(): void {
+    for (const listener of this.changeListeners) {
+      try {
+        listener();
+      } catch (err) {
+        logger.warn(`Connection change listener failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
   }
 
   /**
@@ -237,6 +260,7 @@ export class ConnectionService {
       })
       .run();
     logger.info(`Connection "${name}" (${input.type}/${input.authMode}) created`);
+    this.notifyChange();
     return this.get(name)!;
   }
 
@@ -280,6 +304,7 @@ export class ConnectionService {
       .where(eq(connections.name, name))
       .run();
     logger.info(`Connection "${name}" updated`);
+    this.notifyChange();
     return this.get(name)!;
   }
 
@@ -295,6 +320,7 @@ export class ConnectionService {
     this.getVault()?.removeScope(scopeOf(name), actor);
     this.db.delete(connections).where(eq(connections.name, name)).run();
     logger.info(`Connection "${name}" deleted`);
+    this.notifyChange();
     return true;
   }
 
@@ -331,13 +357,16 @@ export class ConnectionService {
         if (resolution.value !== null) secrets[key] = resolution.value;
       }
     }
-    return {
+    const resolved: ResolvedConnection = {
       name,
       type: row.type,
       authMode: row.authMode,
       config: parseJson<Record<string, unknown>>(row.config, {}),
       secrets,
     };
+    const httpAccess = registered.definition.httpAccess;
+    if (httpAccess) resolved.http = await httpAccess({ ...resolved });
+    return resolved;
   }
 
   /**

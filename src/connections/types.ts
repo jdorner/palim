@@ -37,6 +37,24 @@ export interface ResolvedConnection {
   config: Record<string, unknown>;
   /** Secret settings, decrypted. Keys without a stored value are absent. */
   secrets: Record<string, string>;
+  /**
+   * How to sign in HTTP requests with the connection; set for types with the
+   * capability `http` (from {@link ConnectionTypeDefinition.httpAccess}).
+   */
+  http?: ConnectionHttpAccess;
+}
+
+/**
+ * How a request to an HTTP API is signed in with a connection: what a type
+ * with the capability `http` hands to steps such as `http-request`.
+ */
+export interface ConnectionHttpAccess {
+  /** Address request paths are relative to (e.g. `https://api.example.com/v1`). */
+  baseUrl: string;
+  /** Headers that sign in a request (e.g. `Authorization`). */
+  headers: Record<string, string>;
+  /** Query parameters that sign in a request (e.g. an API key). */
+  query: Record<string, string>;
 }
 
 /** Options for {@link ConnectionTypeDefinition.test}. */
@@ -76,6 +94,16 @@ export interface ConnectionTypeDefinition {
    * @returns Whether the connection works, and a short message
    */
   test?: (connection: ResolvedConnection, options: ConnectionTestOptions) => Promise<ConnectionTestResult>;
+  /**
+   * Base URL, headers and query parameters that sign in an HTTP request with
+   * the connection. Required for a type with the capability `http`: steps such
+   * as `http-request` use it, whatever the type. Called each time the
+   * connection is resolved; a throw fails the resolve.
+   *
+   * @param connection - The connection with its secrets (without `http`)
+   * @returns The access for HTTP requests
+   */
+  httpAccess?: (connection: ResolvedConnection) => ConnectionHttpAccess | Promise<ConnectionHttpAccess>;
 }
 
 /** Options for resolving a connection's access data. */

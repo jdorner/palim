@@ -6,15 +6,14 @@
  * @module
  */
 
+import { HTTP_CAPABILITY } from "@shared/connections";
 import { Type } from "@sinclair/typebox";
 import { safeFetch } from "@src/utils/safeFetch";
-import type { ConnectionTypeDefinition, ResolvedConnection } from "./types";
+import { connectionUrl } from "./httpUrl";
+import type { ConnectionHttpAccess, ConnectionTypeDefinition, ResolvedConnection } from "./types";
 
 /** Identifier of the core HTTP connection type. */
 export const HTTP_CONNECTION_TYPE = "http";
-
-/** Capability of connections that sign in HTTP requests. */
-export const HTTP_CAPABILITY = "http";
 
 /** Headers and query parameters that sign in a request. */
 export interface HttpAuth {
@@ -60,19 +59,14 @@ export function httpAuthOf(connection: ResolvedConnection): HttpAuth {
 }
 
 /**
- * Builds the URL of a request with an `http` connection: the path joined to the
- * base URL, plus the auth query parameters.
+ * The HTTP access of an `http` connection: its base URL and auth.
  *
  * @param connection - The resolved connection (type `http`)
- * @param path - Path relative to the base URL (empty for the base URL itself)
- * @param query - Auth query parameters to add
- * @returns The full URL
+ * @returns Base URL, auth headers and query parameters
+ * @throws If a secret the sign-in method needs is missing
  */
-export function httpUrlOf(connection: ResolvedConnection, path: string, query: Record<string, string>): URL {
-  const base = String(connection.config.baseUrl ?? "");
-  const url = new URL(path.replace(/^\/+/, ""), base.endsWith("/") ? base : `${base}/`);
-  for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
-  return url;
+export function httpAccessOf(connection: ResolvedConnection): ConnectionHttpAccess {
+  return { baseUrl: String(connection.config.baseUrl ?? ""), ...httpAuthOf(connection) };
 }
 
 /**
@@ -90,11 +84,12 @@ async function testHttpConnection(
   connection: ResolvedConnection,
   options: { signal: AbortSignal },
 ): Promise<{ ok: boolean; message?: string }> {
-  const auth = httpAuthOf(connection);
-  const url = httpUrlOf(connection, "", auth.query);
+  const auth = httpAccessOf(connection);
+  const url = connectionUrl(auth.baseUrl, "", auth.query);
   const response = await safeFetch(url, {
     headers: auth.headers,
     allowHosts: [url.hostname],
+    credentialHeaders: Object.keys(auth.headers),
     maxBytes: 64 * 1024,
     signal: options.signal,
   });
@@ -153,4 +148,5 @@ export const httpConnectionType: ConnectionTypeDefinition = {
     },
   },
   test: testHttpConnection,
+  httpAccess: httpAccessOf,
 };

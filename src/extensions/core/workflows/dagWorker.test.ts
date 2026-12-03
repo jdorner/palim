@@ -445,3 +445,58 @@ describe("createDagStepProcessor - run lineage", () => {
     expect(depthOfChild).toBe(5);
   });
 });
+
+describe("createDagStepProcessor - resolveConnection", () => {
+  /**
+   * Runs one custom step whose handler resolves a connection.
+   *
+   * @param connection - What `ctx.connections.get` returns
+   * @param capabilities - Capabilities the handler asks for
+   * @returns The consumer the connection was resolved for, or the error message
+   */
+  async function resolveWith(
+    connection: { type: string; capabilities: string[]; typeAvailable: boolean } | null,
+    capabilities: string[],
+  ): Promise<string> {
+    const runId = `run-conn-${crypto.randomUUID()}`;
+    seedRunWithProbeResult(runId, "x");
+    const ctx = {
+      ...fakeCtx(),
+      connections: {
+        get: () => connection,
+        resolve: async (_name: string, options: { consumer: string }) => ({ consumer: options.consumer }),
+      },
+    } as unknown as DagStepWorkerDeps["ctx"];
+    let outcome = "";
+    const handler: StepTypeHandler = {
+      schema: Type.Object({}),
+      label: "Fake",
+      async execute(_stepDef, stepCtx: StepExecutionContext) {
+        try {
+          const resolved = (await stepCtx.resolveConnection!("api", capabilities)) as unknown as { consumer: string };
+          outcome = resolved.consumer;
+        } catch (err) {
+          outcome = (err as Error).message;
+        }
+        return null;
+      },
+    };
+    await createDagStepProcessor({ ctx, emitEvent: () => {}, log: fakeLog, getStepHandler: () => handler })(
+      fakeJob({ slug: "probe-consumer", type: "fake" }, runId),
+    );
+    return outcome;
+  }
+
+  test("resolves as the step's workflow", async () => {
+    expect(await resolveWith({ type: "http", capabilities: ["http"], typeAvailable: true }, ["http"])).toBe(
+      "workflow:test-wf",
+    );
+  });
+
+  test("refuses a missing connection and one without the capability", async () => {
+    expect(await resolveWith(null, ["http"])).toContain('Connection "api" not found');
+    expect(await resolveWith({ type: "imap", capabilities: ["imap"], typeAvailable: true }, ["http"])).toContain(
+      "it lacks http",
+    );
+  });
+});

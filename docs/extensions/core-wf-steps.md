@@ -34,15 +34,16 @@ Makes an outbound HTTP request. The response becomes the step result. In a workf
 
 #### Configuration
 
-| Field            | Type     | Required | Default | Description                                                                    |
-| ---------------- | -------- | -------- | ------- | ------------------------------------------------------------------------------ |
-| `url`            | string   | Yes      | -       | Request URL. Supports `{{template}}` expressions.                              |
-| `method`         | string   | No       | `POST`  | HTTP method: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`                   |
-| `headers`        | object   | No       | -       | Custom request headers (key-value). Values support `{{template}}` expressions. |
-| `body`           | string   | No       | -       | Request body. Supports `{{template}}` expressions.                             |
-| `timeout`        | number   | No       | `30000` | Request timeout in milliseconds (1000-300000).                                 |
-| `responseFormat` | string   | No       | `text`  | How to parse the response: `json` or `text`.                                   |
-| `expectedStatus` | number[] | No       | -       | Acceptable HTTP status codes. If empty, any 2xx is accepted.                   |
+| Field            | Type     | Required | Default | Description                                                                                                          |
+| ---------------- | -------- | -------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| `connection`     | string   | No       | -       | Name of a [connection](../connections.md) with capability `http` that signs in the request. Plain name, no template. |
+| `url`            | string   | Yes      | -       | Request URL, or with a `connection` a path relative to its base URL. Supports `{{template}}` expressions.            |
+| `method`         | string   | No       | `POST`  | HTTP method: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`                                                         |
+| `headers`        | object   | No       | -       | Custom request headers (key-value). Values support `{{template}}` expressions.                                       |
+| `body`           | string   | No       | -       | Request body. Supports `{{template}}` expressions.                                                                   |
+| `timeout`        | number   | No       | `30000` | Request timeout in milliseconds (1000-300000).                                                                       |
+| `responseFormat` | string   | No       | `text`  | How to parse the response: `json` or `text`.                                                                         |
+| `expectedStatus` | number[] | No       | -       | Acceptable HTTP status codes. If empty, any 2xx is accepted.                                                         |
 
 #### Behavior
 
@@ -52,6 +53,17 @@ Makes an outbound HTTP request. The response becomes the step result. In a workf
 - Private, loopback and link-local targets (for example `localhost`, `192.168.x.x`, `169.254.169.254`) are refused, on the first request and on every redirect, unless they are listed in the [`allowHosts` setting](#settings). Up to 10 redirects are followed.
 - A response body larger than 10 MiB fails the step.
 - Template expressions (`{{...}}`) in `url`, `body`, and header values are resolved before the request is made.
+- With a `connection`, the resolved `url` is joined to the connection's base URL and the connection's auth headers and query parameters are added; they replace same-named headers of the step. A `url` that leads to another origin fails the step. The base URL's host is allowed even when it is private (without an `allowHosts` entry). The workflow must be among the connection's consumers, otherwise the step fails. The job log shows the URL template and the connection name, never the access data.
+
+```json5
+"get-issue": {
+  "type": "http-request",
+  "connection": "github-api",
+  "url": "/repos/acme/app/issues/{{trigger.payload.number}}",
+  "method": "GET",
+  "responseFormat": "json"
+}
+```
 
 #### Result Shape
 

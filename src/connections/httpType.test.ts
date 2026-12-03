@@ -4,7 +4,8 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { httpAuthOf, httpConnectionType, httpUrlOf } from "./httpType";
+import { httpAccessOf, httpAuthOf, httpConnectionType } from "./httpType";
+import { connectionUrl } from "./httpUrl";
 import type { ResolvedConnection } from "./types";
 
 function connection(
@@ -45,12 +46,30 @@ describe("httpAuthOf", () => {
   });
 });
 
-describe("httpUrlOf", () => {
+describe("connectionUrl", () => {
   test("joins the path to the base URL and adds query parameters", () => {
-    expect(httpUrlOf(connection("none"), "/users/1", { a: "b" }).href).toBe("https://api.example.com/v1/users/1?a=b");
-    expect(httpUrlOf(connection("none", { baseUrl: "https://x.example/api/" }), "", {}).href).toBe(
-      "https://x.example/api/",
+    expect(connectionUrl("https://api.example.com/v1", "/users/1", { a: "b" }).href).toBe(
+      "https://api.example.com/v1/users/1?a=b",
     );
+    expect(connectionUrl("https://x.example/api/", "").href).toBe("https://x.example/api/");
+    expect(connectionUrl("https://x.example/api", "items?page=2").href).toBe("https://x.example/api/items?page=2");
+  });
+
+  test("refuses a path that leads to another origin", () => {
+    expect(() => connectionUrl("https://api.example.com", "https://evil.example/x")).toThrow("leads away");
+    expect(() => connectionUrl("https://api.example.com", "http://api.example.com/x")).toThrow("leads away");
+    // A protocol-relative path loses its leading slashes and stays on the base origin.
+    expect(connectionUrl("https://api.example.com", "//evil.example/x").host).toBe("api.example.com");
+  });
+});
+
+describe("httpAccessOf", () => {
+  test("returns the base URL with the auth", () => {
+    expect(httpAccessOf(connection("bearer", {}, { token: "t" }))).toEqual({
+      baseUrl: "https://api.example.com/v1",
+      headers: { Authorization: "Bearer t" },
+      query: {},
+    });
   });
 });
 

@@ -16,6 +16,18 @@ import {
 } from "./schemaForm";
 
 describe("getInputType", () => {
+  describe("connection (string naming a connection)", () => {
+    test("returns 'connection' with or without fitting connections", () => {
+      const annotation = { capabilities: ["http"] };
+      expect(getInputType({ type: "string", connection: annotation, availableItems: ["api"] })).toBe("connection");
+      expect(getInputType({ type: "string", connection: annotation, availableItems: [] })).toBe("connection");
+    });
+
+    test("ignores a malformed annotation", () => {
+      expect(getInputType({ type: "string", connection: true })).toBe("text");
+    });
+  });
+
   describe("select (single string with availableItems)", () => {
     test("returns 'select' for a string with a non-empty availableItems list", () => {
       const prop: SchemaProperty = { type: "string", availableItems: ["a", "b"] };

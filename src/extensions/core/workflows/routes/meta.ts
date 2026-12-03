@@ -152,6 +152,26 @@ export function registerMetaRoutes(deps: WorkflowRouteDeps): void {
   });
 
   /**
+   * Lists the connections set up on the Connections page, without secrets:
+   * name, type, description, capabilities, plain settings, consumers, and
+   * status. Backs the `workflow connections` command.
+   */
+  ctx.routes.register("GET", "/meta/connections", async () => {
+    return Response.json(
+      ctx.connections.list().map((c) => ({
+        name: c.name,
+        type: c.type,
+        description: c.description,
+        capabilities: c.capabilities,
+        config: c.config,
+        consumers: c.consumers,
+        status: c.status,
+        typeAvailable: c.typeAvailable,
+      })),
+    );
+  });
+
+  /**
    * Returns read-only metadata, including docs and payload schema, for every
    * trigger type registered by an extension, sorted by type. Backs the
    * `workflow trigger-types` command; the built-in trigger types are

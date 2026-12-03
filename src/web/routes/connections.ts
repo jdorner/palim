@@ -22,7 +22,7 @@ import { Type } from "@sinclair/typebox";
 import { WORK_DIR } from "@src/config";
 import { ConnectionError, type ConnectionService, type ConnectionWrite } from "@src/connections/service";
 import { serializeConnectionType } from "@src/connections/typeRegistry";
-import { findConnectionUsages } from "@src/extensions/core/workflows/connectionReferenceCheck";
+import { findConnectionUsages, type StepSchemaLookup } from "@src/extensions/core/workflows/connectionReferenceCheck";
 import { loadDagWorkflows } from "@src/extensions/core/workflows/dagLoader";
 import { mainLogger as log } from "@src/utils/logger";
 import { Elysia } from "elysia";
@@ -76,18 +76,22 @@ function actorOf(request: Request): string {
  * @param name - Connection name
  * @returns The using steps
  */
-async function usagesOf(name: string) {
+async function usagesOf(name: string, stepSchema: StepSchemaLookup) {
   const definitions = await loadDagWorkflows(path.join(WORK_DIR, "workflows"), log);
-  return findConnectionUsages(definitions.values(), name);
+  return findConnectionUsages(definitions.values(), name, stepSchema);
 }
 
 /**
  * Creates the connection route group.
  *
  * @param getService - Getter for the connection service (undefined before boot wires it)
+ * @param stepSchema - Config schema lookup of the step types, to find the fields that name a connection
  * @returns Elysia plugin with the connection routes
  */
-export function connectionRoutes(getService: () => ConnectionService | undefined) {
+export function connectionRoutes(
+  getService: () => ConnectionService | undefined,
+  stepSchema: StepSchemaLookup = () => undefined,
+) {
   /**
    * Runs a handler with the service, answering 503 without one and mapping a
    * {@link ConnectionError} to its status.
@@ -131,7 +135,7 @@ export function connectionRoutes(getService: () => ConnectionService | undefined
       ({ params }) =>
         withService(async (service) => {
           if (!service.get(params.name)) return notFound(params.name);
-          return { usages: await usagesOf(params.name) };
+          return { usages: await usagesOf(params.name, stepSchema) };
         }),
       { params: NameParams },
     )
@@ -157,7 +161,7 @@ export function connectionRoutes(getService: () => ConnectionService | undefined
         withService(async (service) => {
           if (!service.get(params.name)) return notFound(params.name);
           if (query.confirm !== true) {
-            const usages = await usagesOf(params.name);
+            const usages = await usagesOf(params.name, stepSchema);
             if (usages.length > 0) return Response.json({ requiresConfirmation: true, usages }, { status: 409 });
           }
           service.remove(params.name, actorOf(request));

@@ -57,6 +57,7 @@ Extensions are self-contained modules that hook into the agent system. Each exte
   - [Frontend Rendering](#frontend-rendering)
 - [Custom Workflow Trigger Types](#custom-workflow-trigger-types)
 - [Custom Connection Types](#custom-connection-types)
+  - [Connection Fields in Step Types](#connection-fields-in-step-types)
   - [Step Type Error Handling](#step-type-error-handling)
   - [Constraints](#constraints)
 - [Extension UI](#extension-ui)
@@ -1232,13 +1233,14 @@ When both `validateInput` and `inputSchema` are present, `validateInput` takes p
 
 The `execute` function receives a `StepExecutionContext` (not the full `ExtensionContext`):
 
-| Property/Method                 | Description                                                                                                                                                                                                                   |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ctx.resolveTemplate(template)` | Resolve `{{...}}` expressions (trigger payload, step results, step configs, env, secrets)                                                                                                                                     |
-| `ctx.log`                       | Logger instance                                                                                                                                                                                                               |
-| `ctx.workDir`                   | Absolute path to the agent's work directory                                                                                                                                                                                   |
-| `ctx.jobLog(message)`           | Write to the job's persistent log (visible in the web UI)                                                                                                                                                                     |
-| `ctx.signal`                    | `AbortSignal`, aborted when the step's job is cancelled. Pass it to `fetch` or the sandbox shell's `exec`, or check it, and stop; a handler that ignores it runs to the end, but the step fails with the cancel reason anyway |
+| Property/Method                              | Description                                                                                                                                                                                                                                  |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ctx.resolveTemplate(template)`              | Resolve `{{...}}` expressions (trigger payload, step results, step configs, env, secrets)                                                                                                                                                    |
+| `ctx.log`                                    | Logger instance                                                                                                                                                                                                                              |
+| `ctx.workDir`                                | Absolute path to the agent's work directory                                                                                                                                                                                                  |
+| `ctx.jobLog(message)`                        | Write to the job's persistent log (visible in the web UI)                                                                                                                                                                                    |
+| `ctx.resolveConnection(name, capabilities?)` | The access data of a connection for the step's workflow (consumer `workflow:<name>`); throws when it is missing, lacks a capability, or does not allow the workflow. See [Connection Fields in Step Types](#connection-fields-in-step-types) |
+| `ctx.signal`                                 | `AbortSignal`, aborted when the step's job is cancelled. Pass it to `fetch` or the sandbox shell's `exec`, or check it, and stop; a handler that ignores it runs to the end, but the step fails with the cancel reason anyway                |
 
 ### Template Expressions Available
 
@@ -1317,6 +1319,7 @@ The form renderer uses TypeBox annotations on schema properties to determine lab
 | `minimum` / `maximum`     | Number input constraints                                                                                                     | `minimum: 1`                                           |
 | `minLength` / `maxLength` | String length constraints                                                                                                    | `minLength: 1`                                         |
 | `dynamicItems`            | Names a provider that populates available items at runtime (arrays only)                                                     | `dynamicItems: "all-skill-names"`                      |
+| `connection`              | Names a connection with the given capabilities; the core fills `availableItems` (strings only). Use `connectionField()`      | `connection: { capabilities: ["http"] }`               |
 | `allowCustomItems`        | Lets a multiselect also accept free-form entries besides the offered items (arrays only; also honored in extension settings) | `allowCustomItems: true`                               |
 
 **Supported property types:**
@@ -1454,6 +1457,7 @@ async initialize(ctx) {
 - **`fire()`** starts every enabled, non-draft workflow with this trigger type. A workflow that fails to start is logged and skipped; the others still start. It throws when the type is not registered by the calling extension or the workflows extension is not running. Runs are attributed to `options.initiatorUserId`, else to the user of the job or request `fire()` runs in, else they are unowned.
 - **`outputSchema`** describes `{{trigger.payload}}`: the editor completes and checks `{{trigger.payload.<field>}}` against it. A workflow may still declare its own `trigger.outputSchema`, which then wins.
 - **`docs`** (Markdown, English only) is shown by the sandbox `workflow trigger-types <type>` command, so the agent learns when the trigger fires and what the payload holds.
+- **Capability `http`:** a type that has it must provide `httpAccess(connection)`, returning `{ baseUrl, headers, query }` that sign in a request. `register()` throws without it. Steps such as `http-request` use only this, so they work with your type too. It runs on every resolve, so it may refresh a token.
 - **Lifecycle:** the registration is removed when the extension is disabled. Its workflows stay loaded and editable, show a warning ("not registered by any active extension"), and do not start until the extension is enabled again.
 
 ### Refs
@@ -1526,8 +1530,36 @@ To use a connection, resolve it for the consumer you act for. The connection's c
 
 ```typescript
 const github = await ctx.connections.resolve("github-api", { consumer: `workflow:${workflowName}` });
-// github.config.baseUrl, github.secrets.token
+// github.config.baseUrl, github.secrets.token, github.http (types with the capability http)
 ```
+
+### Connection Fields in Step Types
+
+A step type that needs access data asks for a connection by capability with `connectionField()` from `@ext/sdk`, and resolves it with `ctx.resolveConnection()` in `execute`. The engine resolves it for the step's workflow (consumer `workflow:<name>`) and refuses a connection without the capabilities:
+
+```typescript
+import { connectionField, connectionUrl, safeFetch } from "@ext/sdk";
+import { Type } from "@sinclair/typebox";
+
+const schema = Type.Object({
+  connection: connectionField({ capabilities: ["http"], description: "API to call" }),
+  path: Type.String({ title: "Path" }),
+});
+
+async execute(stepDef, ctx) {
+  const connection = await ctx.resolveConnection!(stepDef.connection as string, ["http"]);
+  const { baseUrl, headers, query } = connection.http!;
+  const url = connectionUrl(baseUrl, stepDef.path as string, query); // throws if the path leaves the base origin
+  const res = await safeFetch(url, { headers, credentialHeaders: Object.keys(headers), allowHosts: [url.hostname] });
+  // ...
+}
+```
+
+`connectionField()` returns a string schema with the annotation `connection: { capabilities }` and the connection name pattern (no templates). The core then:
+
+- fills the field's `availableItems` with the fitting connections, so the editor shows a dropdown (with a link to the Connections page when none fits) and `workflow step-types <type>` lists them for the agent. No `ctx.dynamicItems` provider is needed; editors refresh when a connection changes;
+- warns in the workflow validator when the named connection does not exist, its type is not available, it lacks a capability, or its consumers do not allow the workflow;
+- lists the step under **Used by** on the Connections page.
 
 ## Extension UI
 

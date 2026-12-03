@@ -16,7 +16,7 @@ A connection consists of:
 | Consumers       | `workflow:daily-report`, `workflow:*`  | `connections` table and the vault ACL  |
 | Status          | `untested`, `ok`, `error` + last error | `connections` table                    |
 
-Connections belong to the core, not to an extension. Each connection type declares **capabilities** (e.g. `http`); users of connections (workflow steps, from the next version on) ask for a capability, not for a specific type.
+Connections belong to the core, not to an extension. Each connection type declares **capabilities** (e.g. `http`); users of connections (workflow steps) ask for a capability, not for a specific type.
 
 ## The Connections Page
 
@@ -28,6 +28,25 @@ The page lists every connection with its type, status, and the time of the last 
 - **Delete** it, together with its stored secrets.
 
 The edit form also shows **Used by**: the workflow steps whose `connection` field names the connection.
+
+## Using Connections in Workflows
+
+A step names a connection in a **connection field**: a config field whose schema asks for capabilities (e.g. the `connection` field of [`http-request`](./extensions/core-wf-steps.md#http-request), which needs `http`). The value is the plain connection name, not a template:
+
+```json5
+"get-issue": {
+  "type": "http-request",
+  "connection": "github-api",
+  "url": "/repos/acme/app/issues/{{trigger.payload.number}}",
+  "method": "GET",
+  "responseFormat": "json"
+}
+```
+
+- **Editor:** a connection field is a dropdown of the connections that have every capability the field needs. When there is none, it links to the Connections page. Creating, changing, or deleting a connection refreshes open editors.
+- **Agent:** `workflow step-types <type>` lists the fitting connections under each connection field, and `workflow connections [--capability <c>]` lists all connections (name, type, capabilities, status, base URL, consumers; never secrets).
+- **Validation:** the workflow gets a warning on the step's field when the connection does not exist, its type is not available, it lacks a capability the field needs, or its consumers do not allow the workflow (`workflow:<name>`).
+- **Run time:** the engine resolves the connection as consumer `workflow:<name>`, so the same checks apply; a refused connection fails the step. Every secret read is audited.
 
 ## Permissions
 
@@ -58,11 +77,17 @@ A web API reached at a base URL.
 
 All methods share the field `baseUrl` (must start with `http://` or `https://`). Capability: `http`.
 
+**Use in `http-request`:** the step's `url` is a path relative to the base URL (an absolute URL on the same origin also works); a URL that leads to another origin fails the step. The connection's headers replace same-named headers of the step, and its query parameter is added. The base URL's own host may be a private address, as in the test. Its auth headers (including an API key header) are dropped when a redirect leaves the origin.
+
 **Test:** a `GET` request to the base URL with the access data. `401` and `403` count as refused access data; every other answer means the server is reachable and accepts them. The base URL's own host may be a private address (whoever may change connections chose it); every other private target, e.g. after a redirect, is refused as in `http-request`.
 
 ### Extension types
 
 Extensions can add connection types with `ctx.connectionTypes.register()`; see [Custom Connection Types](./writing-extensions.md#custom-connection-types). When the extension is disabled, its connections stay listed (marked "type not available") but cannot be used or tested.
+
+### Capability `http`
+
+A type with the capability `http` must provide `httpAccess()`: the base URL plus the headers and query parameters that sign in a request. Steps such as `http-request` use only that, so they work with every type that has the capability, not just the core `http` type.
 
 ## API Endpoints
 

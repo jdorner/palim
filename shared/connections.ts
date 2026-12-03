@@ -27,6 +27,12 @@ export const CONNECTION_NAME_PATTERN = "^[a-z][a-z0-9-]{0,63}$";
 export const CONNECTION_TYPE_PATTERN = "^[a-z][a-z0-9-]{0,63}$";
 
 /**
+ * Capability of connections that sign in HTTP requests. A connection type with
+ * it provides a base URL plus auth headers and query parameters.
+ */
+export const HTTP_CAPABILITY = "http";
+
+/**
  * Status of a connection.
  *
  * - `untested`: never tested, or changed since the last test
@@ -141,4 +147,42 @@ export function sensitiveFieldKeys(schema: Record<string, unknown> | undefined):
 export function requiredFieldKeys(schema: Record<string, unknown> | undefined): string[] {
   const required = schema?.required;
   return Array.isArray(required) ? required.filter((k): k is string => typeof k === "string") : [];
+}
+
+/**
+ * Schema annotation of a step config field that names a connection:
+ * `connection: { capabilities: ["http"] }` on a string property. The core
+ * fills `availableItems` with the names of the connections that have every
+ * listed capability (editor dropdown, agent step docs), and the workflow
+ * validator reports names that do not fit.
+ */
+export interface ConnectionFieldAnnotation {
+  /** Capabilities the connection must have (all of them). */
+  capabilities: string[];
+}
+
+/**
+ * Reads the connection annotation of a JSON Schema property.
+ *
+ * @param prop - A JSON Schema property, or undefined
+ * @returns The annotation, or null when the property does not name a connection
+ */
+export function connectionFieldOf(prop: unknown): ConnectionFieldAnnotation | null {
+  if (prop === null || typeof prop !== "object") return null;
+  const annotation = (prop as Record<string, unknown>).connection;
+  if (annotation === null || typeof annotation !== "object") return null;
+  const capabilities = (annotation as Record<string, unknown>).capabilities;
+  if (!Array.isArray(capabilities)) return null;
+  return { capabilities: capabilities.filter((c): c is string => typeof c === "string") };
+}
+
+/**
+ * The capabilities a connection lacks for a field.
+ *
+ * @param have - The connection's capabilities
+ * @param need - The capabilities the field asks for
+ * @returns The missing capabilities, in the field's order (empty when it fits)
+ */
+export function missingCapabilities(have: readonly string[], need: readonly string[]): string[] {
+  return need.filter((capability) => !have.includes(capability));
 }

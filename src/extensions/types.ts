@@ -364,6 +364,19 @@ export interface StepExecutionContext {
   /** The workflow run ID this step belongs to (available for run-aware handlers). */
   readonly workflowRunId?: string;
 
+  /**
+   * Hands out the access data of a connection for this step's workflow: the
+   * engine resolves it as consumer `workflow:<name>`, so the connection's
+   * consumers must allow the workflow. Every secret read is audited. Use it
+   * for a config field built with `connectionField()`.
+   *
+   * @param name - Connection name (the field's value)
+   * @param capabilities - Capabilities the step needs; a connection without one of them is refused
+   * @returns The connection with its secrets decrypted
+   * @throws If there is no such connection, its type is not available or lacks a capability, the workflow is not allowed, or the vault is off
+   */
+  resolveConnection?(name: string, capabilities?: readonly string[]): Promise<ResolvedConnection>;
+
   /** The slug of the step being executed (available for self-referencing handlers). */
   readonly stepSlug?: string;
 
@@ -1509,6 +1522,7 @@ export interface Extension {
 
 export type {
   ConnectionAuthModeDefinition,
+  ConnectionHttpAccess,
   ConnectionTestOptions,
   ConnectionTestResult,
   HitlApi,

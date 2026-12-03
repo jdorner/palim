@@ -12,11 +12,13 @@ import type {
   ExtensionContext,
   Logger,
   QueueJob,
+  ResolvedConnection,
   StepExecutionContext,
   StepTemplateOverrides,
   StepTypeHandler,
 } from "@ext/types";
 import type { AgentEvent } from "@mariozechner/pi-agent-core";
+import { missingCapabilities } from "@shared/connections";
 import type { OutputSchemaShorthand } from "@shared/workflows";
 import { mintIdentityToken, resolveInitiatorToken } from "@src/auth";
 import { SANDBOX_TOOL_NAMES } from "@src/tools/file";
@@ -41,6 +43,32 @@ export interface DagStepWorkerDeps {
   log: Logger;
   /** Looks up a registered custom step type handler by type name. */
   getStepHandler?: (type: string) => StepTypeHandler | undefined;
+}
+
+/**
+ * Resolves a connection for a step, as consumer `workflow:<workflowName>`,
+ * after checking that it has the capabilities the step needs.
+ *
+ * @param ctx - The workflows extension context
+ * @param workflowName - The step's workflow
+ * @param name - Connection name
+ * @param capabilities - Capabilities the step needs
+ * @returns The connection with its secrets
+ * @throws If there is no such connection, it lacks a capability, or resolving it is refused
+ */
+async function resolveStepConnection(
+  ctx: ExtensionContext,
+  workflowName: string,
+  name: string,
+  capabilities: readonly string[] = [],
+): Promise<ResolvedConnection> {
+  const info = ctx.connections.get(name);
+  if (!info) throw new Error(`Connection "${name}" not found (set it up on the Connections page)`);
+  const missing = missingCapabilities(info.capabilities, capabilities);
+  if (info.typeAvailable && missing.length > 0) {
+    throw new Error(`Connection "${name}" (type ${info.type}) cannot be used here: it lacks ${missing.join(", ")}`);
+  }
+  return ctx.connections.resolve(name, { consumer: `workflow:${workflowName}` });
 }
 
 /**
@@ -246,6 +274,7 @@ export function createDagStepProcessor(deps: DagStepWorkerDeps) {
           jobLog: async (msg: string) => job.log(msg),
           signal: job.signal,
           workflowRunId: job.data.workflowRunId,
+          resolveConnection: (name, capabilities) => resolveStepConnection(deps.ctx, workflowName, name, capabilities),
           stepSlug,
           stepResults: tmplCtx.stepResults,
           triggerPayload: tmplCtx.triggerPayload,

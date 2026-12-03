@@ -17,3 +17,18 @@
 // With custom headers:
 "headers": { "Authorization": "Bearer {{secret.API_TOKEN}}" }
 ```
+
+**With a connection** (preferred for APIs that need a sign-in): set `connection` to the name of a connection with capability `http` (`workflow connections` lists them) and give `url` as a path relative to its base URL. The connection adds the token, password, or API key; the workflow never sees it. Do not add an `Authorization` header yourself: the connection's auth replaces it.
+
+```json5
+"get-issue": {
+  "type": "http-request",
+  "connection": "github-api",
+  "url": "/repos/acme/app/issues/{{trigger.payload.number}}",
+  "method": "GET",
+  "responseFormat": "json",
+}
+```
+
+- `connection` is a plain name, not a template. The connection's consumers must allow the workflow (`workflow:<name>` or `workflow:*`); otherwise the step fails.
+- A `url` that leads to another host than the base URL fails the step.

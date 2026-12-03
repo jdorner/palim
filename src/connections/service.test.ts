@@ -212,6 +212,7 @@ describe("ConnectionService.resolve", () => {
       authMode: "bearer",
       config: { baseUrl: "https://api.example.com" },
       secrets: { token: "s3cret" },
+      http: { baseUrl: "https://api.example.com", headers: { Authorization: "Bearer s3cret" }, query: {} },
     });
     expect((await service.resolve("github", CONNECTION_CORE_CONSUMER)).secrets.token).toBe("s3cret");
     await expectError(service.resolve("github", "ext:other"), 403);

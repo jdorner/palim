@@ -9,6 +9,9 @@
  *   whose result replaces `availableItems`.
  * - `dynamicDefault` on a SCALAR property names a default provider
  *   (`() => string`) whose result replaces `default`.
+ * - `connection: { capabilities }` on a STRING property names a connection:
+ *   the names of the connections with every listed capability replace
+ *   `availableItems` (see {@link setConnectionLister}).
  *
  * @example
  * ```ts
@@ -26,6 +29,7 @@
  * @module
  */
 
+import { connectionFieldOf, missingCapabilities } from "@shared/connections";
 import { mainLogger as log } from "@src/utils/logger";
 
 /** A function that returns the current set of available items for a schema property. */
@@ -43,6 +47,45 @@ const itemProviders = new Map<string, DynamicItemProvider>();
 
 /** Internal registry mapping provider names to scalar-default resolvers. */
 const defaultProviders = new Map<string, DynamicDefaultProvider>();
+
+/** A connection as connection fields need it: its name and capabilities. */
+export interface ConnectionChoice {
+  /** Connection name. */
+  name: string;
+  /** Capabilities of its type (empty when the type is not available). */
+  capabilities: string[];
+}
+
+/** Lists the connections for connection fields; unset until boot wires the connection service. */
+let connectionLister: (() => ConnectionChoice[]) | undefined;
+
+/**
+ * Sets where connection fields get their choices from (the connection
+ * service, wired at boot).
+ *
+ * @param lister - Returns all connections with their capabilities, or undefined to unset
+ */
+export function setConnectionLister(lister: (() => ConnectionChoice[]) | undefined): void {
+  connectionLister = lister;
+}
+
+/**
+ * Names of the connections that have every capability a field asks for.
+ *
+ * @param capabilities - The capabilities the field asks for
+ * @returns The fitting connection names, sorted; empty when connections are not wired
+ */
+export function connectionChoices(capabilities: readonly string[]): string[] {
+  try {
+    return (connectionLister?.() ?? [])
+      .filter((c) => missingCapabilities(c.capabilities, capabilities).length === 0)
+      .map((c) => c.name)
+      .sort();
+  } catch (err) {
+    log.error("Listing connections for a connection field failed:", err);
+    return [];
+  }
+}
 
 /**
  * Register a named dynamic item provider.
@@ -118,8 +161,8 @@ export function resolveDynamicDefault(name: string): string | null {
 }
 
 /**
- * Enrich a JSON Schema object by resolving all `dynamicItems` and
- * `dynamicDefault` references in its properties. Returns a deep clone when any
+ * Enrich a JSON Schema object by resolving all `dynamicItems`,
+ * `dynamicDefault`, and `connection` references in its properties. Returns a deep clone when any
  * enrichment applies (the original is untouched); otherwise returns it as-is.
  *
  * For each property that declares `dynamicItems: "<providerName>"`, the named
@@ -138,7 +181,11 @@ export function enrichSchema(schema: Record<string, unknown>): Record<string, un
   // Check if any property has a dynamic reference (items or default) before cloning
   let hasDynamic = false;
   for (const prop of Object.values(properties)) {
-    if (typeof prop.dynamicItems === "string" || typeof prop.dynamicDefault === "string") {
+    if (
+      typeof prop.dynamicItems === "string" ||
+      typeof prop.dynamicDefault === "string" ||
+      connectionFieldOf(prop) !== null
+    ) {
       hasDynamic = true;
       break;
     }
@@ -159,6 +206,10 @@ export function enrichSchema(schema: Record<string, unknown>): Record<string, un
       }
       // If resolution failed, leave the existing static availableItems untouched
     }
+
+    // Connection fields: the connections with every capability the field asks for.
+    const connectionField = connectionFieldOf(prop);
+    if (connectionField) prop.availableItems = connectionChoices(connectionField.capabilities);
 
     // Scalar properties: resolve `default` from a default provider so a
     // runtime-discovered value (e.g. an auto-detected path) is shown in the
