@@ -21,7 +21,7 @@ import { syncAllSkills } from "./skillGenerator.ts";
 
 const manifest = {
   name: "mcp",
-  version: "1.3.0",
+  version: "1.4.0",
   description: "Bridges MCP servers into the skill system",
   settingsSchema: Type.Object({
     autoSync: Type.Optional(

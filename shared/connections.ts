@@ -72,6 +72,13 @@ export type OAuthGrant = "authorizationCode" | "deviceCode" | "clientCredentials
 /** Path of the public OAuth2 callback route (the redirect URI is the public base URL plus this). */
 export const OAUTH_CALLBACK_PATH = "/api/connection-oauth/callback";
 
+/**
+ * Path of the public OAuth client metadata document (Client ID Metadata
+ * Documents); its full URL is Palim's client ID at authorization servers that
+ * support them.
+ */
+export const OAUTH_CLIENT_METADATA_PATH = "/api/connection-oauth/client-metadata.json";
+
 /** The OAuth2 sign-in state of a connection. */
 export interface ConnectionOAuthInfo {
   /** The sign-in method's grant. */

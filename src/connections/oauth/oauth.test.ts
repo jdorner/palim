@@ -8,10 +8,11 @@ import { describe, expect, test } from "bun:test";
 import { Type } from "@sinclair/typebox";
 import { SecretVault } from "@src/secrets/vault";
 import { createTestDb } from "@src/test/db";
-import { callbackTarget } from "@src/web/routes/connectionOAuth";
+import { callbackTarget, connectionOAuthRoutes } from "@src/web/routes/connectionOAuth";
 import { ConnectionError, ConnectionService, type ConnectionWrite } from "../service";
 import { ConnectionTypeRegistry } from "../typeRegistry";
 import type { ConnectionOAuthDiscoverContext, ConnectionOAuthDiscovery, ConnectionTypeDefinition } from "../types";
+import { oauthClientMetadataDocument, oauthClientMetadataUrl } from "./clientMetadata";
 import {
   buildAuthUrl,
   type OAuthHttp,
@@ -62,7 +63,7 @@ function idToken(claims: Record<string, unknown>): string {
   return `x.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.y`;
 }
 
-async function setup(types = new ConnectionTypeRegistry()) {
+async function setup(types = new ConnectionTypeRegistry(), options: { clientMetadataUrl?: string } = {}) {
   const db = createTestDb();
   const vault = await SecretVault.create({ database: db, masterKey: Buffer.alloc(32, 7) });
   const provider = new FakeProvider();
@@ -72,7 +73,13 @@ async function setup(types = new ConnectionTypeRegistry()) {
     oauthHttp: provider.http,
     now,
   });
-  const signIn = new OAuthSignIn({ service, http: provider.http, redirectUri: () => REDIRECT, now });
+  const signIn = new OAuthSignIn({
+    service,
+    http: provider.http,
+    redirectUri: () => REDIRECT,
+    clientMetadataUrl: () => options.clientMetadataUrl,
+    now,
+  });
   return {
     db,
     vault,
@@ -670,6 +677,90 @@ describe("discovery", () => {
     const refused = await ctx.service.resolve("remote", "ext:mcp").catch((e) => e);
     expect(refused).toBeInstanceOf(ConnectionError);
     expect(refused.signInRequired).toBe(true);
+  });
+});
+
+describe("client metadata document", () => {
+  const URL_ = "https://palim.example/base/api/connection-oauth/client-metadata.json";
+
+  test("is offered only with an https public URL", () => {
+    expect(oauthClientMetadataUrl("https://palim.example/base/")).toBe(URL_);
+    expect(oauthClientMetadataUrl("http://palim.example")).toBeUndefined();
+    expect(oauthClientMetadataUrl("")).toBeUndefined();
+    expect(oauthClientMetadataDocument("http://palim.example")).toBeUndefined();
+  });
+
+  test("names its own URL as client ID and the callback as redirect URI", () => {
+    expect(oauthClientMetadataDocument("https://palim.example/base")).toEqual({
+      client_id: URL_,
+      client_name: "Palim",
+      redirect_uris: ["https://palim.example/base/api/connection-oauth/callback"],
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
+      token_endpoint_auth_method: "none",
+    });
+  });
+
+  test("is served by the sign-in routes, or 404 without an https public URL", async () => {
+    const request = () => new Request("http://localhost/api/connection-oauth/client-metadata.json");
+    const served = await connectionOAuthRoutes(
+      () => undefined,
+      () => "https://palim.example",
+      () => "https://palim.example",
+    ).handle(request());
+    expect(served.status).toBe(200);
+    expect(served.headers.get("cache-control")).toContain("max-age=");
+    expect(((await served.json()) as { client_id: string }).client_id).toBe(
+      "https://palim.example/api/connection-oauth/client-metadata.json",
+    );
+
+    const missing = await connectionOAuthRoutes(
+      () => undefined,
+      () => "http://localhost:3000",
+      () => "",
+    ).handle(request());
+    expect(missing.status).toBe(404);
+  });
+
+  test("its URL is handed to the discovery of a sign-in", async () => {
+    const contexts: ConnectionOAuthDiscoverContext[] = [];
+    const types = new ConnectionTypeRegistry(() => [
+      {
+        type: "discovering",
+        extensionName: "test",
+        definition: {
+          label: "Discovering",
+          capabilities: [],
+          fields: Type.Object({}),
+          authModes: {
+            authorizationCode: {
+              label: "Browser",
+              oauth: {
+                grant: "authorizationCode",
+                settings: () => ({ tokenUrl: "", clientId: "", scopes: [] }),
+                discover: async (_settings, context) => {
+                  contexts.push(context);
+                  return {
+                    authUrl: "https://as.example/authorize",
+                    tokenUrl: "https://as.example/token",
+                    clientId: URL_,
+                  };
+                },
+              },
+            },
+          },
+        },
+      },
+    ]);
+    const ctx = await setup(types, { clientMetadataUrl: URL_ });
+    await ctx.service.create(
+      "remote",
+      { type: "discovering", authMode: "authorizationCode", config: {}, consumers: [] },
+      ACTOR,
+    );
+    const start = await ctx.signIn.start("remote");
+    expect(contexts[0]?.clientMetadataUrl).toBe(URL_);
+    expect(start.kind === "redirect" && new URL(start.authUrl).searchParams.get("client_id")).toBe(URL_);
   });
 });
 

@@ -13,10 +13,13 @@
  * - `GET /api/connection-oauth/status?state=` - Status of a started sign-in (polls a device sign-in)
  * - `POST /api/connection-oauth/complete` - Finish with the address the provider redirected to (pasted)
  * - `GET /api/connection-oauth/callback` - Public provider redirect; finishes and sends the browser to the Connections page
+ * - `GET /api/connection-oauth/client-metadata.json` - Public client metadata document (Palim's client ID at
+ *   authorization servers that support Client ID Metadata Documents); 404 without an `https` `WEB_PUBLIC_URL`
  */
 
-import { OAUTH_CALLBACK_PATH } from "@shared/connections";
+import { OAUTH_CALLBACK_PATH, OAUTH_CLIENT_METADATA_PATH } from "@shared/connections";
 import { Type } from "@sinclair/typebox";
+import { oauthClientMetadataDocument } from "@src/connections/oauth/clientMetadata";
 import type { OAuthSignIn, SignInStatus } from "@src/connections/oauth/signIn";
 import { ConnectionError } from "@src/connections/service";
 import { Elysia } from "elysia";
@@ -34,6 +37,9 @@ const CompleteBody = Type.Object({
 
 /** Query of `GET /api/connection-oauth/status`. */
 const StatusQuery = Type.Object({ state: Type.String({ minLength: 1, description: "The sign-in's nonce" }) });
+
+/** How long authorization servers may cache the client metadata document. */
+const CLIENT_METADATA_MAX_AGE_S = 3600;
 
 /** Query of the provider redirect. */
 const CallbackQuery = Type.Object({
@@ -67,9 +73,14 @@ export function callbackTarget(baseUrl: string, result: SignInStatus): string {
  *
  * @param getSignIn - Getter for the sign-in service (undefined before boot wires it)
  * @param baseUrl - Returns the public base URL of the operator UI
+ * @param publicUrl - Returns the configured `WEB_PUBLIC_URL` (empty when unset), the base of the client metadata document
  * @returns Elysia plugin with the sign-in routes
  */
-export function connectionOAuthRoutes(getSignIn: () => OAuthSignIn | undefined, baseUrl: () => string) {
+export function connectionOAuthRoutes(
+  getSignIn: () => OAuthSignIn | undefined,
+  baseUrl: () => string,
+  publicUrl: () => string,
+) {
   /**
    * Runs a handler with the service, answering 503 without one and mapping a
    * {@link ConnectionError} to its status.
@@ -114,5 +125,12 @@ export function connectionOAuthRoutes(getSignIn: () => OAuthSignIn | undefined, 
           });
         }),
       { query: CallbackQuery },
-    );
+    )
+    .get(OAUTH_CLIENT_METADATA_PATH, () => {
+      const document = oauthClientMetadataDocument(publicUrl());
+      if (!document) return Response.json({ error: "Not found" }, { status: 404 });
+      return Response.json(document, {
+        headers: { "cache-control": `public, max-age=${CLIENT_METADATA_MAX_AGE_S}` },
+      });
+    });
 }

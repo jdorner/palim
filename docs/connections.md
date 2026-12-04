@@ -166,7 +166,7 @@ Capabilities: `imap` or `pop3` (by `incomingProtocol`), plus `smtp` when `smtpHo
 
 Extensions can add connection types with `ctx.connectionTypes.register()`; see [Custom Connection Types](./writing-extensions.md#custom-connection-types). When the extension is disabled, its connections stay listed (marked "type not available") but cannot be used or tested.
 
-The [MCP extension](./extensions/mcp.md#remote-servers-with-oauth) adds the type `mcp`: a remote MCP server that signs in with OAuth 2.1, with the authorization server discovered from the server and Palim registered as a client automatically.
+The [MCP extension](./extensions/mcp.md#remote-servers-with-oauth) adds the type `mcp`: a remote MCP server that signs in with OAuth 2.1, with the authorization server discovered from the server and Palim identified as a client automatically (by its client metadata document, or by dynamic client registration).
 
 ### Capability `http`
 
@@ -191,13 +191,14 @@ A type with a mail capability must provide `mailAccess()`: per capability the se
 
 OAuth2 sign-in:
 
-| Method | Path                                  | Description                                                                                            |
-| ------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `GET`  | `/api/connection-oauth/config`        | `{ redirectUri }` to register with providers                                                           |
-| `POST` | `/api/connection-oauth/start`         | `{ name, extend? }`: start the sign-in; answers a consent URL, a device code, or (app only) the result |
-| `GET`  | `/api/connection-oauth/status?state=` | Status of a started sign-in (`pending`, `complete`, `error`); polls a device sign-in                   |
-| `POST` | `/api/connection-oauth/complete`      | `{ redirectedUrl }`: finish with the pasted address the provider redirected to                         |
-| `GET`  | `/api/connection-oauth/callback`      | **Public.** The provider's redirect; authorized only by the single-use `state` (expires after 15 min)  |
+| Method | Path                                         | Description                                                                                                                 |
+| ------ | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/connection-oauth/config`               | `{ redirectUri }` to register with providers                                                                                |
+| `POST` | `/api/connection-oauth/start`                | `{ name, extend? }`: start the sign-in; answers a consent URL, a device code, or (app only) the result                      |
+| `GET`  | `/api/connection-oauth/status?state=`        | Status of a started sign-in (`pending`, `complete`, `error`); polls a device sign-in                                        |
+| `POST` | `/api/connection-oauth/complete`             | `{ redirectedUrl }`: finish with the pasted address the provider redirected to                                              |
+| `GET`  | `/api/connection-oauth/callback`             | **Public.** The provider's redirect; authorized only by the single-use `state` (expires after 15 min)                       |
+| `GET`  | `/api/connection-oauth/client-metadata.json` | **Public.** Palim's OAuth client metadata document (Client ID Metadata Documents); `404` unless `WEB_PUBLIC_URL` is `https` |
 
 Starting and finishing need `secrets:write`. Connections answer `oauth` (grant, `signedIn`, `account`, `grantedScopes`, `missingScopes`, `signedInAt`) for OAuth2 sign-in methods; tokens are never returned.
 

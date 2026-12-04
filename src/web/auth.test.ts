@@ -27,6 +27,9 @@ function buildApp(auth: AuthService) {
       .get("/api/connection-oauth/callback", ({ status }) => status(200, { ok: true }))
       .post("/api/connection-oauth/callback", ({ status }) => status(200, { ok: true }))
       .get("/api/connection-oauth/config", ({ status }) => status(200, { ok: true }))
+      // The client metadata document (public for GET).
+      .get("/api/connection-oauth/client-metadata.json", ({ status }) => status(200, { ok: true }))
+      .post("/api/connection-oauth/client-metadata.json", ({ status }) => status(200, { ok: true }))
   );
 }
 
@@ -234,6 +237,12 @@ describe("web auth (authCheck + auth routes)", () => {
       const post = await app.handle(new Request("http://localhost/api/connection-oauth/callback", { method: "POST" }));
       expect(post.status).toBe(401);
       expect((await app.handle(new Request("http://localhost/api/connection-oauth/config"))).status).toBe(401);
+    });
+
+    test("serves the client metadata document (GET) without a token, and protects other methods", async () => {
+      const url = "http://localhost/api/connection-oauth/client-metadata.json";
+      expect((await app.handle(new Request(url))).status).toBe(200);
+      expect((await app.handle(new Request(url, { method: "POST" }))).status).toBe(401);
     });
   });
 });
