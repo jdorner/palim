@@ -1,8 +1,8 @@
 /**
  * Tests for the `mcp` connection type's OAuth discovery: the challenge of the
  * server, Protected Resource Metadata, authorization server metadata, the
- * PKCE and resource checks, dynamic client registration and its reuse, and
- * the guarded fetch.
+ * PKCE and resource checks, client metadata documents, dynamic client
+ * registration and its reuse, and the guarded fetch.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -22,6 +22,7 @@ function fakeServer(options: {
   pkce?: string[];
   registration?: boolean;
   authMethods?: string[];
+  clientMetadataDocuments?: boolean;
 }) {
   const requests: Array<{ method: string; url: string; body?: string }> = [];
   const fetchFn: FetchLike = async (input, init) => {
@@ -56,6 +57,7 @@ function fakeServer(options: {
         code_challenge_methods_supported: options.pkce ?? ["S256"],
         ...(options.registration === false ? {} : { registration_endpoint: `${ISSUER}/register` }),
         ...(options.authMethods ? { token_endpoint_auth_methods_supported: options.authMethods } : {}),
+        ...(options.clientMetadataDocuments ? { client_id_metadata_document_supported: true } : {}),
       });
     }
     if (url === `${ISSUER}/register` && method === "POST") {
@@ -72,6 +74,7 @@ function ownSettings(config: Record<string, unknown> = { url: SERVER }): Connect
 }
 
 const context = { redirectUri: REDIRECT, signal: AbortSignal.timeout(5_000) };
+const CLIENT_METADATA_URL = "https://palim.example/api/connection-oauth/client-metadata.json";
 
 describe("mcp connection type", () => {
   test("its own settings are the server as resource and allowed host", () => {
@@ -121,6 +124,48 @@ describe("mcp connection type", () => {
       moved.fetchFn,
     );
     expect(other.clientId).toBe("registered-1");
+  });
+
+  test("uses the client metadata document as client ID when the server supports it", async () => {
+    const server = fakeServer({ clientMetadataDocuments: true });
+    const previous = { clientId: "registered-old", clientSecret: "old-secret", registration: "{}" };
+    const discovery = await discoverMcpOAuth(
+      ownSettings(),
+      { ...context, clientMetadataUrl: CLIENT_METADATA_URL, previous },
+      server.fetchFn,
+    );
+    expect(discovery).toMatchObject({ authUrl: `${ISSUER}/authorize`, clientId: CLIENT_METADATA_URL });
+    expect(discovery.clientSecret).toBeUndefined();
+    expect(discovery.registration).toBeUndefined();
+    expect(server.requests.some((r) => r.url === `${ISSUER}/register`)).toBe(false);
+  });
+
+  test("registers a client when the server or Palim lacks client metadata documents", async () => {
+    const unsupported = await discoverMcpOAuth(
+      ownSettings(),
+      { ...context, clientMetadataUrl: CLIENT_METADATA_URL },
+      fakeServer({}).fetchFn,
+    );
+    expect(unsupported.clientId).toBe("registered-1");
+
+    const noDocument = await discoverMcpOAuth(
+      ownSettings(),
+      context,
+      fakeServer({ clientMetadataDocuments: true }).fetchFn,
+    );
+    expect(noDocument.clientId).toBe("registered-1");
+
+    const notHttps = await discoverMcpOAuth(
+      ownSettings(),
+      { ...context, clientMetadataUrl: "http://palim.example/api/connection-oauth/client-metadata.json" },
+      fakeServer({ clientMetadataDocuments: true }).fetchFn,
+    );
+    expect(notHttps.clientId).toBe("registered-1");
+  });
+
+  test("names client metadata documents when neither they nor registration are possible", async () => {
+    const server = fakeServer({ clientMetadataDocuments: true, registration: false });
+    await expect(discoverMcpOAuth(ownSettings(), context, server.fetchFn)).rejects.toThrow(/https WEB_PUBLIC_URL/);
   });
 
   test("uses a pre-registered client and the connection's own scopes without registering", async () => {

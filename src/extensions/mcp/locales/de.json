@@ -12,7 +12,7 @@
   "connectionTypes": {
     "mcp": {
       "label": "MCP-Server (OAuth)",
-      "description": "Ein entfernter MCP-Server mit OAuth-2.1-Anmeldung. Palim findet den Autorisierungsserver und registriert sich selbst als Client.",
+      "description": "Ein entfernter MCP-Server mit OAuth-2.1-Anmeldung. Palim findet den Autorisierungsserver und meldet sich dort selbst als Client an.",
       "authModes": {
         "authorizationCode": {
           "label": "Im Browser anmelden",
@@ -30,7 +30,7 @@
         },
         "clientId": {
           "title": "Client-ID",
-          "description": "Nur wenn der Autorisierungsserver keine dynamische Client-Registrierung erlaubt: die ID eines dort mit Palims Weiterleitungsadresse registrierten Clients"
+          "description": "Nur wenn der Autorisierungsserver weder dynamische Client-Registrierung erlaubt noch Palims Client-Metadaten-Dokument annimmt: die ID eines dort mit Palims Weiterleitungsadresse registrierten Clients"
         },
         "clientSecret": {
           "title": "Client Secret",

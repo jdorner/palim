@@ -12,7 +12,7 @@
   "connectionTypes": {
     "mcp": {
       "label": "MCP server (OAuth)",
-      "description": "A remote MCP server that signs in with OAuth 2.1. Palim finds the authorization server and registers itself as a client.",
+      "description": "A remote MCP server that signs in with OAuth 2.1. Palim finds the authorization server and identifies itself as a client.",
       "authModes": {
         "authorizationCode": {
           "label": "Sign in in the browser",
@@ -30,7 +30,7 @@
         },
         "clientId": {
           "title": "Client ID",
-          "description": "Only when the authorization server does not allow dynamic client registration: the ID of a client registered there with Palim's redirect address"
+          "description": "Only when the authorization server neither allows dynamic client registration nor accepts Palim's client metadata document: the ID of a client registered there with Palim's redirect address"
         },
         "clientSecret": {
           "title": "Client secret",

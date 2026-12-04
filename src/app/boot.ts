@@ -19,6 +19,7 @@ import {
   AUTH_ADMIN_USER,
   AUTH_SESSION_TTL_MS,
   BUILTIN_EXTENSIONS_DIR,
+  configuredPublicUrl,
   DATA_DIR,
   EXTERNAL_EXTENSIONS_DIR,
   HITL_ENABLED,
@@ -28,6 +29,7 @@ import {
   WEB_PORT,
   WORK_DIR,
 } from "@src/config";
+import { oauthClientMetadataUrl } from "@src/connections/oauth/clientMetadata";
 import { defaultOAuthHttp } from "@src/connections/oauth/protocol";
 import { OAuthSignIn } from "@src/connections/oauth/signIn";
 import { ConnectionService } from "@src/connections/service";
@@ -265,6 +267,7 @@ export class AppBootstrap {
       service: connectionService,
       http: defaultOAuthHttp,
       redirectUri: () => `${publicBaseUrl()}${OAUTH_CALLBACK_PATH}`,
+      clientMetadataUrl: () => oauthClientMetadataUrl(configuredPublicUrl()),
     });
     setConnectionLister(() => connectionService.list());
 

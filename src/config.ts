@@ -79,6 +79,17 @@ export function publicBaseUrl(): string {
 }
 
 /**
+ * Returns `WEB_PUBLIC_URL` as configured (without a trailing slash), for
+ * addresses that only make sense when the operator named a public address,
+ * such as the OAuth client metadata document of connections.
+ *
+ * @returns The configured public URL, or an empty string when unset
+ */
+export function configuredPublicUrl(): string {
+  return WEB_PUBLIC_URL;
+}
+
+/**
  * Reverse proxies whose `X-Forwarded-For` header is trusted when determining
  * the client IP (rate limiting, login throttling). Comma-separated IPs or CIDRs
  * from `TRUSTED_PROXIES`. Empty (default) means forwarding headers are ignored

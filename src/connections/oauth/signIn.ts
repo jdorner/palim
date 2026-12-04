@@ -77,6 +77,8 @@ export interface OAuthSignInDeps {
   http: OAuthHttp;
   /** The redirect URI: the public base URL plus `OAUTH_CALLBACK_PATH`. */
   redirectUri: () => string;
+  /** URL of the client metadata document, when Palim offers one (see `clientMetadata.ts`). */
+  clientMetadataUrl?: () => string | undefined;
   /** Clock (injectable for tests). */
   now?: () => number;
 }
@@ -128,8 +130,10 @@ export class OAuthSignIn {
       let discovery: ConnectionOAuthDiscovery | undefined;
       if (target.discover && target.grant === "authorizationCode") {
         try {
+          const clientMetadataUrl = this.deps.clientMetadataUrl?.();
           discovery = await target.discover({
             redirectUri: this.deps.redirectUri(),
+            ...(clientMetadataUrl ? { clientMetadataUrl } : {}),
             previous: target.discovered,
             signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
           });

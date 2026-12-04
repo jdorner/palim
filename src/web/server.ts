@@ -7,9 +7,16 @@ import path from "node:path";
 import { cors } from "@elysia/cors";
 import { staticPlugin } from "@elysiajs/static";
 import { isPortalPath } from "@shared/auth";
-import { OAUTH_CALLBACK_PATH } from "@shared/connections";
+import { OAUTH_CALLBACK_PATH, OAUTH_CLIENT_METADATA_PATH } from "@shared/connections";
 import { type AuthService, hashToken, type UserStore } from "@src/auth";
-import { EXT_UI_DIR, IS_DEV, MAX_REQUEST_BODY_BYTES, PROJECT_DIR, publicBaseUrl } from "@src/config";
+import {
+  configuredPublicUrl,
+  EXT_UI_DIR,
+  IS_DEV,
+  MAX_REQUEST_BODY_BYTES,
+  PROJECT_DIR,
+  publicBaseUrl,
+} from "@src/config";
 import type { OAuthSignIn } from "@src/connections/oauth/signIn";
 import type { ConnectionService } from "@src/connections/service";
 import type { ExtensionRegistry } from "@src/extensions";
@@ -309,7 +316,7 @@ export function apiRoutes(d: ApiRouteDeps) {
             .find((st) => st.type === type)?.handler.schema,
       ),
     )
-    .use(connectionOAuthRoutes(() => d.connectionSignIn, publicBaseUrl))
+    .use(connectionOAuthRoutes(() => d.connectionSignIn, publicBaseUrl, configuredPublicUrl))
     .use(
       portalRoutes(
         () => d.hitlService,
@@ -360,6 +367,8 @@ export function authCheck(
   if (extensionRouter?.isPublic(params.request.method, path)) return;
   // The OAuth2 provider redirect of a connection sign-in (authorized by its single-use state).
   if (params.request.method === "GET" && path === OAUTH_CALLBACK_PATH) return;
+  // The OAuth client metadata document, fetched by authorization servers (holds no secrets).
+  if (params.request.method === "GET" && path === OAUTH_CLIENT_METADATA_PATH) return;
 
   // Fail closed if the auth service is missing (misconfiguration).
   if (!authService) {

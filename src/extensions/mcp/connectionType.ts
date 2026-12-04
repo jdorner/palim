@@ -11,7 +11,11 @@
  * 2. The Protected Resource Metadata names the authorization server, whose
  *    metadata (RFC 8414 or OpenID Connect discovery) gives the endpoints. The
  *    server must support PKCE with S256.
- * 3. Without a pre-registered client ID, Palim registers itself as a client
+ * 3. Without a pre-registered client ID, Palim needs a client at the
+ *    authorization server. When the server announces
+ *    `client_id_metadata_document_supported` and Palim offers its client
+ *    metadata document (an `https` `WEB_PUBLIC_URL`), the document's URL is the
+ *    client ID (Client ID Metadata Documents). Otherwise Palim registers itself
  *    (Dynamic Client Registration, RFC 7591) and reuses that client for later
  *    sign-ins while the issuer and redirect URI stay the same.
  *
@@ -36,6 +40,7 @@ import {
   discoverOAuthServerInfo,
   extractWWWAuthenticateParams,
   type FetchLike,
+  isHttpsUrl,
   registerClient,
   resourceUrlFromServerUrl,
   StreamableHTTPClientTransport,
@@ -209,13 +214,14 @@ function tokenEndpointAuthMethod(supported: readonly string[] | undefined): stri
 
 /**
  * Discovers the authorization server of an MCP server and, without a
- * pre-registered client, registers Palim as a client; see the module comment.
+ * pre-registered client, uses Palim's client metadata document as client ID or
+ * registers Palim as a client; see the module comment.
  *
  * @param settings - The connection's own settings (`resource` is the server URL)
  * @param context - Redirect URI, the previous discovery, abort signal
  * @param fetchFn - Fetch to use (tests); defaults to {@link guardedFetch}
  * @returns The endpoints, the client, the resource indicator, and the scopes to ask for
- * @throws If the server has no usable authorization server, it lacks PKCE S256, or the registration fails
+ * @throws If the server has no usable authorization server, it lacks PKCE S256, or no client can be had (no metadata document support, no or failing registration)
  */
 export async function discoverMcpOAuth(
   settings: ConnectionOAuthSettings,
@@ -262,6 +268,12 @@ export async function discoverMcpOAuth(
   };
   if (settings.clientId) return discovery;
 
+  // A server that fetches client metadata documents takes the document's URL as client ID: nothing to register.
+  const clientMetadataUrl = context.clientMetadataUrl;
+  if (metadata.client_id_metadata_document_supported === true && clientMetadataUrl && isHttpsUrl(clientMetadataUrl)) {
+    return { ...discovery, clientId: clientMetadataUrl };
+  }
+
   const previous = parseRegistration(context.previous?.registration);
   const now = Math.floor(Date.now() / 1000);
   if (
@@ -279,8 +291,12 @@ export async function discoverMcpOAuth(
   }
 
   if (!metadata.registration_endpoint) {
+    const hint =
+      metadata.client_id_metadata_document_supported === true
+        ? "; it supports client metadata documents, which Palim offers only with an https WEB_PUBLIC_URL"
+        : "";
     throw new Error(
-      `The authorization server ${metadata.issuer} does not support dynamic client registration; register a client there and enter its client ID`,
+      `The authorization server ${metadata.issuer} does not support dynamic client registration${hint}; register a client there and enter its client ID`,
     );
   }
   const client = await registerClient(info.authorizationServerUrl, {
@@ -344,7 +360,7 @@ async function testMcpConnection(
 export const mcpConnectionType: ConnectionTypeDefinition = {
   label: "MCP server (OAuth)",
   description:
-    "A remote MCP server that signs in with OAuth 2.1. Palim finds the authorization server and registers itself as a client.",
+    "A remote MCP server that signs in with OAuth 2.1. Palim finds the authorization server and identifies itself as a client.",
   icon: "PlugIcon",
   capabilities: ["http"],
   fields: Type.Object({
@@ -363,7 +379,7 @@ export const mcpConnectionType: ConnectionTypeDefinition = {
       Type.String({
         title: "Client ID",
         description:
-          "Only when the authorization server does not allow dynamic client registration: the ID of a client registered there with Palim's redirect address",
+          "Only when the authorization server neither allows dynamic client registration nor accepts Palim's client metadata document: the ID of a client registered there with Palim's redirect address",
       }),
     ),
   }),

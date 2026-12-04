@@ -70,16 +70,18 @@ The extension adds the connection type **MCP server (OAuth)** (`mcp`) for remote
 
 1. It sends the server a request without a token. A `401` answer's `WWW-Authenticate` header names the Protected Resource Metadata (RFC 9728) and the scopes to ask for; without it, the well-known addresses are tried.
 2. The Protected Resource Metadata names the authorization server; its metadata (RFC 8414 or OpenID Connect discovery) gives the endpoints. The authorization server must support PKCE with `S256`, and the metadata's resource must cover the server URL.
-3. Without a client ID, Palim registers itself as a client by Dynamic Client Registration (RFC 7591), with the redirect address of the Connections page, as a public client (or `client_secret_post` when the server takes no public clients). Later sign-ins reuse that client while the issuer and redirect address stay the same.
+3. Without a client ID, Palim needs a client at the authorization server:
+   - When the authorization server announces `client_id_metadata_document_supported` and `WEB_PUBLIC_URL` is an `https` address, Palim uses the URL of its client metadata document (`<WEB_PUBLIC_URL>/api/connection-oauth/client-metadata.json`) as client ID (Client ID Metadata Documents, as the MCP specification prefers). Nothing is registered; the authorization server fetches the document during the sign-in, so it must be able to reach that address.
+   - Otherwise Palim registers itself as a client by Dynamic Client Registration (RFC 7591), with the redirect address of the Connections page, as a public client (or `client_secret_post` when the server takes no public clients). Later sign-ins reuse that client while the issuer and redirect address stay the same.
 
 Every consent and token request carries the server URL as resource indicator (RFC 8707). The connection's fields:
 
-| Field         | Description                                                                                                       |
-| ------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Server URL    | The MCP server's endpoint (Streamable HTTP or SSE)                                                                |
-| Scopes        | Optional. Empty: the scopes the server asks for in its challenge, else those its metadata lists                   |
-| Client ID     | Optional. Only for an authorization server without dynamic client registration: a client registered there by hand |
-| Client secret | Optional, for such a pre-registered client                                                                        |
+| Field         | Description                                                                                                                                                       |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server URL    | The MCP server's endpoint (Streamable HTTP or SSE)                                                                                                                |
+| Scopes        | Optional. Empty: the scopes the server asks for in its challenge, else those its metadata lists                                                                   |
+| Client ID     | Optional. Only for an authorization server that takes neither Palim's client metadata document nor dynamic client registration: a client registered there by hand |
+| Client secret | Optional, for such a pre-registered client                                                                                                                        |
 
 Set up an MCP server with OAuth like this:
 

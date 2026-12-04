@@ -67,6 +67,13 @@ export interface ConnectionOAuthDiscoverContext {
   /** The redirect URI the sign-in uses (to register a client with). */
   redirectUri: string;
   /**
+   * URL of Palim's public client metadata document (Client ID Metadata
+   * Documents): use it as client ID at an authorization server that announces
+   * `client_id_metadata_document_supported`, instead of registering a client.
+   * Absent when `WEB_PUBLIC_URL` is unset or not `https`.
+   */
+  clientMetadataUrl?: string;
+  /**
    * The discovery of the last sign-in, when its settings were the same: reuse
    * its client registration when it still fits (e.g. same issuer and redirect URI).
    */
