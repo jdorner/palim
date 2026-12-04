@@ -78,6 +78,12 @@ interface ModelsDataEntry {
   object?: string;
   created?: number;
   owned_by?: string;
+  /** Context length in the OpenRouter-style format (servers without `meta.n_ctx`). */
+  context_length?: number;
+  /** Model architecture in the OpenRouter-style format. */
+  architecture?: {
+    input_modalities?: string[];
+  };
   meta?: {
     vocab_type?: number;
     n_vocab?: number;
@@ -109,7 +115,10 @@ interface ModelsResponse {
 
 /**
  * Parses a models response (same shape from llama-swap and llama.cpp).
- * Extracts `meta.n_ctx` from `data[]` and checks `capabilities` for `"multimodal"`.
+ * Reads the context window from `data[].meta.n_ctx`, falling back to
+ * `data[].context_length`. Vision is true when `models[].capabilities` contains
+ * `"multimodal"` or `data[].architecture.input_modalities` contains `"image"`
+ * (OpenRouter-style servers have no `models` array).
  *
  * @param response - The parsed JSON response
  * @param modelId - The model ID to look up (falls back to first entry)
@@ -117,11 +126,12 @@ interface ModelsResponse {
  */
 function parseModelsResponse(response: ModelsResponse, modelId: string): ModelCapabilities {
   const dataEntry = response.data?.find((d) => d.id === modelId) ?? response.data?.[0];
-  const contextWindow = dataEntry?.meta?.n_ctx ?? null;
+  const contextWindow = dataEntry?.meta?.n_ctx ?? dataEntry?.context_length ?? null;
 
   const modelInfo = response.models?.find((m) => m.model === modelId || m.name === modelId) ?? response.models?.[0];
   const capabilities = modelInfo?.capabilities ?? [];
-  const vision = capabilities.includes("multimodal");
+  const inputModalities = dataEntry?.architecture?.input_modalities ?? [];
+  const vision = capabilities.includes("multimodal") || inputModalities.includes("image");
 
   return { contextWindow, vision };
 }
