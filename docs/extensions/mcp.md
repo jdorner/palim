@@ -49,6 +49,8 @@ Each MCP server entry consists of:
 
 HTTP and SSE servers take a **URL** and optional **Headers** (e.g. `Authorization: Bearer …`) instead of command, args and env.
 
+Palim speaks MCP protocol revision 2026-07-28 and falls back to 2025-11-25 for older servers. On connect it asks the server with `server/discover` which revisions it supports. A stdio server that does not answer within 2 seconds is treated as an older server. The SSE transport still works but is deprecated in the MCP specification: prefer streamable HTTP when a server offers it.
+
 Env and header values often hold API keys. The API never returns them: reading a server shows each env variable and header with the value `***`. When you save a server, a value left as `***` keeps the stored value, so you only retype the values you change. The values are stored in plain text in the extension's database table, not in the secret vault.
 
 ## Generated Skills

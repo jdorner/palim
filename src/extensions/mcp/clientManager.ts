@@ -8,10 +8,8 @@
  * to the target server if not already connected.
  */
 
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { Client, SSEClientTransport, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import type { Logger } from "logging";
 import type {
   McpCallToolResult,
@@ -24,6 +22,14 @@ import type {
 
 /** Connection timeout for boot-time introspection (ms). */
 const CONNECT_TIMEOUT_MS = 5_000;
+
+/**
+ * Timeout for the `server/discover` probe (ms). On stdio a silent probe means
+ * a server from before protocol 2026-07-28, and the client falls back to the
+ * `initialize` handshake, so the probe must end well inside
+ * {@link CONNECT_TIMEOUT_MS}.
+ */
+const PROBE_TIMEOUT_MS = 2_000;
 
 /** Tracks the state of a single MCP server connection. */
 interface ConnectionEntry {
@@ -54,6 +60,17 @@ export interface McpClientManager {
  * @returns A client manager ready to manage MCP connections
  */
 export function createClientManager(logger: Logger): McpClientManager {
+  /**
+   * Creates an MCP client that probes for protocol 2026-07-28 and falls back
+   * to the `initialize` handshake of older servers.
+   */
+  function createClient(): Client {
+    return new Client(
+      { name: "pi-agent-mcp", version: "1.0.0" },
+      { versionNegotiation: { mode: "auto", probe: { timeoutMs: PROBE_TIMEOUT_MS } } },
+    );
+  }
+
   const connections = new Map<string, ConnectionEntry>();
 
   /**
@@ -101,10 +118,7 @@ export function createClientManager(logger: Logger): McpClientManager {
       stderr: "pipe",
     });
 
-    const client = new Client({
-      name: "pi-agent-mcp",
-      version: "1.0.0",
-    });
+    const client = createClient();
 
     // Set up connection timeout
     const timeoutPromise = new Promise<never>((_, reject) => {
@@ -152,10 +166,7 @@ export function createClientManager(logger: Logger): McpClientManager {
       requestInit: config.headers ? { headers: config.headers } : undefined,
     });
 
-    const client = new Client({
-      name: "pi-agent-mcp",
-      version: "1.0.0",
-    });
+    const client = createClient();
 
     const timeoutPromise = new Promise<never>((_, reject) => {
       setTimeout(() => reject(new Error(`Connection timeout (${CONNECT_TIMEOUT_MS}ms)`)), CONNECT_TIMEOUT_MS);
@@ -189,10 +200,7 @@ export function createClientManager(logger: Logger): McpClientManager {
       requestInit: config.headers ? { headers: config.headers } : undefined,
     });
 
-    const client = new Client({
-      name: "pi-agent-mcp",
-      version: "1.0.0",
-    });
+    const client = createClient();
 
     const timeoutPromise = new Promise<never>((_, reject) => {
       setTimeout(() => reject(new Error(`Connection timeout (${CONNECT_TIMEOUT_MS}ms)`)), CONNECT_TIMEOUT_MS);
