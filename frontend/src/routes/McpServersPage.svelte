@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader } from "$lib/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { t } from "$lib/i18n.svelte";
 import { formatTimestamp } from "$lib/utils";
+import ConnectionSelect from "../components/ConnectionSelect.svelte";
 import DeleteButton from "../components/DeleteButton.svelte";
 import IconAction from "../components/IconAction.svelte";
 
@@ -34,6 +35,12 @@ let notificationMessage = $state<string | null>(null);
 
 type TransportType = "stdio" | "streamable-http" | "sse";
 
+/** Capability a connection needs to give an HTTP or SSE server its address and sign-in. */
+const HTTP_CAPABILITY = "http";
+
+/** Names of the connections an HTTP or SSE server can use. */
+let httpConnections = $state<string[]>([]);
+
 // Create/edit form state
 let formMode = $state<"create" | "edit" | null>(null);
 let editingName = $state<string | null>(null);
@@ -45,6 +52,7 @@ let formCommand = $state("");
 let formArgs = $state("");
 let formUrl = $state("");
 let formHeaders = $state("");
+let formConnection = $state("");
 let formError = $state<string | null>(null);
 let submitting = $state(false);
 
@@ -66,6 +74,18 @@ async function loadServers() {
     error = err instanceof Error ? err.message : t("mcp.loadFailed");
   } finally {
     loading = false;
+  }
+}
+
+/** Loads the connections with HTTP access, for the connection dropdown. */
+async function loadConnections() {
+  try {
+    const resp = await authFetch("/api/connections");
+    if (!resp.ok) return;
+    const data = (await resp.json()) as { connections: Array<{ name: string; capabilities: string[] }> };
+    httpConnections = data.connections.filter((c) => c.capabilities.includes(HTTP_CAPABILITY)).map((c) => c.name);
+  } catch {
+    // Without the list the dropdown offers no connections; URL and headers still work.
   }
 }
 
@@ -127,6 +147,7 @@ async function openEditForm(server: McpServer) {
     formCommand = typeof config.command === "string" ? config.command : "";
     formArgs = Array.isArray(config.args) ? config.args.join(", ") : "";
     formUrl = typeof config.url === "string" ? config.url : "";
+    formConnection = typeof config.connection === "string" ? config.connection : "";
     formHeaders =
       config.headers && typeof config.headers === "object"
         ? Object.entries(config.headers as Record<string, string>)
@@ -157,7 +178,7 @@ function buildConfig(): Record<string, unknown> {
       if (idx > 0) headers[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
     }
   }
-  return { url: formUrl, headers };
+  return formConnection ? { url: formUrl, headers, connection: formConnection } : { url: formUrl, headers };
 }
 
 async function submitForm() {
@@ -202,6 +223,7 @@ function resetForm() {
   formArgs = "";
   formUrl = "";
   formHeaders = "";
+  formConnection = "";
   formError = null;
 }
 
@@ -275,6 +297,7 @@ function handleKeydown(event: KeyboardEvent) {
 
 $effect(() => {
   loadServers();
+  loadConnections();
 });
 </script>
 
@@ -354,14 +377,31 @@ $effect(() => {
         </div>
       {:else}
         <div class="space-y-1">
-          <label for="mcp-url" class="text-xs font-medium text-muted-foreground">{t("mcp.url")}</label>
+          <label for="mcp-connection" class="text-xs font-medium text-muted-foreground">{t("mcp.connection")}</label>
+          <ConnectionSelect
+            id="mcp-connection"
+            value={formConnection}
+            items={httpConnections}
+            capabilities={[HTTP_CAPABILITY]}
+            class="px-3 py-1.5 text-sm"
+            onchange={(value) => (formConnection = value)}
+          />
+          <p class="text-xs text-muted-foreground">{t("mcp.connectionHint")}</p>
+        </div>
+        <div class="space-y-1">
+          <label for="mcp-url" class="text-xs font-medium text-muted-foreground">
+            {formConnection ? t("mcp.path") : t("mcp.url")}
+          </label>
           <input
             id="mcp-url"
             type="text"
             bind:value={formUrl}
-            placeholder="https://api.example.com/mcp"
+            placeholder={formConnection ? "" : "https://api.example.com/mcp"}
             class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
           >
+          {#if formConnection}
+            <p class="text-xs text-muted-foreground">{t("mcp.pathHint")}</p>
+          {/if}
         </div>
         <div class="space-y-1">
           <label for="mcp-headers" class="text-xs font-medium text-muted-foreground">{t("mcp.headers")}</label>

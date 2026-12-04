@@ -145,6 +145,35 @@ export function serverUrlError(config: object): string | null {
   return protocol === "http:" || protocol === "https:" ? null : "url must be an absolute http or https URL";
 }
 
+/**
+ * Checks a transport config against its transport type: a stdio config needs
+ * a command; a Streamable HTTP or SSE config needs an absolute http(s) `url`,
+ * or a `connection` (then the `url` is optional and relative to the
+ * connection's address).
+ *
+ * @param type - Transport type
+ * @param config - Transport config from a request
+ * @returns The failed check (JSON path of the value and message), or null when the config fits
+ */
+export function transportConfigError(type: ServerType, config: object): { path: string; message: string } | null {
+  const fields = config as Record<string, unknown>;
+  if (type === "stdio") {
+    return typeof fields.command === "string" && fields.command !== ""
+      ? null
+      : { path: "/config/command", message: "a stdio server needs a command" };
+  }
+  const hasConnection = typeof fields.connection === "string" && fields.connection !== "";
+  if (hasConnection) {
+    if (fields.url === undefined || fields.url === "") return null;
+    return typeof fields.url === "string" ? null : { path: "/config/url", message: "url must be a string" };
+  }
+  if (fields.url === undefined || fields.url === "") {
+    return { path: "/config/url", message: "an http or sse server needs a url or a connection" };
+  }
+  const urlError = serverUrlError(config);
+  return urlError ? { path: "/config/url", message: urlError } : null;
+}
+
 /** The transport fields whose values may hold credentials (API keys, bearer tokens). */
 const SECRET_FIELDS = ["env", "headers"] as const;
 

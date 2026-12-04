@@ -7,6 +7,7 @@
 
 import type { ExtensionContext } from "@ext/types";
 import { Value } from "@sinclair/typebox/value";
+import { connectionProblem } from "./access";
 import type { McpClientManager } from "./clientManager";
 import {
   deleteServer,
@@ -16,10 +17,11 @@ import {
   redactServer,
   restoreRedacted,
   serverUrlError,
+  transportConfigError,
   updateServer,
 } from "./config";
 import { removeSkillDir, syncServer } from "./skillGenerator";
-import type { TransportConfig } from "./types";
+import type { ServerType, TransportConfig } from "./types";
 import { AddServerSchema, CallToolSchema, UpdateServerSchema } from "./types";
 
 /**
@@ -34,6 +36,23 @@ function validationFailed(errors: Iterable<{ path: string; message: string }>): 
   const first = details[0];
   const error = first ? `Validation failed: ${first.path || "/"}: ${first.message}` : "Validation failed";
   return Response.json({ error, details }, { status: 400 });
+}
+
+/**
+ * Checks a transport config against its type and, when it names a
+ * connection, that the connection can serve as the server's access.
+ *
+ * @param ctx - Extension context (connections)
+ * @param type - Transport type
+ * @param config - Transport config to store
+ * @returns The 400 response, or null when the config is fine
+ */
+function configProblem(ctx: ExtensionContext, type: ServerType, config: TransportConfig): Response | null {
+  const error = transportConfigError(type, config);
+  if (error) return validationFailed([error]);
+  const connection = type === "stdio" ? undefined : (config as { connection?: string }).connection;
+  const problem = connection ? connectionProblem(ctx, connection) : null;
+  return problem ? validationFailed([{ path: "/config/connection", message: problem }]) : null;
 }
 
 /**
@@ -82,8 +101,8 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
     if (!Value.Check(AddServerSchema, body)) {
       return validationFailed(Value.Errors(AddServerSchema, body));
     }
-    const addUrlError = serverUrlError(body.config);
-    if (addUrlError) return validationFailed([{ path: "/config/url", message: addUrlError }]);
+    const addProblem = configProblem(ctx, body.type, body.config as TransportConfig);
+    if (addProblem) return addProblem;
 
     // Check for duplicate
     const existing = getServer(db, body.name);
@@ -130,11 +149,12 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
     if (!Value.Check(UpdateServerSchema, body)) {
       return validationFailed(Value.Errors(UpdateServerSchema, body));
     }
-    const updateUrlError = body.config && serverUrlError(body.config);
-    if (updateUrlError) return validationFailed([{ path: "/config/url", message: updateUrlError }]);
-
     // A client edits a config it read redacted: "***" keeps the stored value
     const config = body.config && restoreRedacted(body.config as TransportConfig, existing.config);
+    if (body.type !== undefined || config !== undefined) {
+      const updateProblem = configProblem(ctx, body.type ?? existing.type, config ?? existing.config);
+      if (updateProblem) return updateProblem;
+    }
     updateServer(db, name, { type: body.type, config, enabled: body.enabled });
 
     const transportChanged =

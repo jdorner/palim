@@ -51,6 +51,13 @@ function loadRoutes(tools: (server: McpServerDefinition) => McpToolDefinition[] 
       },
     },
     routes: { register: (method: string, path: string, handler: Handler) => routes.set(`${method} ${path}`, handler) },
+    connections: {
+      get: (name: string) =>
+        ({
+          remote: { name: "remote", typeAvailable: true, capabilities: ["http"], consumers: ["ext:mcp"] },
+          closed: { name: "closed", typeAvailable: true, capabilities: ["http"], consumers: ["workflow:*"] },
+        })[name] ?? null,
+    },
   } as unknown as ExtensionContext;
   const clientManager = {
     listTools: async (server: McpServerDefinition) => tools(server),
@@ -213,6 +220,40 @@ describe("server routes", () => {
       expect(res.body.details).toEqual([{ path: "/config/url", message: expect.stringContaining("http") }]);
     }
     expect(getServer(testDb.db as never, "remote")).toBeNull();
+  });
+
+  test("POST /servers takes a connection instead of a url and checks it", async () => {
+    const { call } = loadRoutes();
+
+    const viaConnection = await call("POST", "servers", {
+      name: "oauth",
+      type: "streamable-http",
+      config: { connection: "remote" },
+    });
+    expect(viaConnection.status).toBe(201);
+    expect(getServer(testDb.db as never, "oauth")?.config).toEqual({ connection: "remote" });
+
+    const neither = await call("POST", "servers", { name: "none", type: "sse", config: {} });
+    expect(neither.status).toBe(400);
+    expect(neither.body.error).toBe(
+      "Validation failed: /config/url: an http or sse server needs a url or a connection",
+    );
+
+    const missing = await call("POST", "servers", { name: "gone", type: "sse", config: { connection: "gone" } });
+    expect(missing.status).toBe(400);
+    expect(missing.body.error).toContain('Connection "gone" does not exist');
+
+    const refused = await call("POST", "servers", {
+      name: "closed",
+      type: "streamable-http",
+      config: { connection: "closed" },
+    });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error).toContain('does not allow "ext:mcp"');
+
+    const stdio = await call("POST", "servers", { name: "cmd", type: "stdio", config: { connection: "remote" } });
+    expect(stdio.status).toBe(400);
+    expect(stdio.body.error).toBe("Validation failed: /config/command: a stdio server needs a command");
   });
 
   test("PUT /servers/:name updates an http server, keeps *** headers and refuses a bad url", async () => {

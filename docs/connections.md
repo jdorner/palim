@@ -73,7 +73,7 @@ Connections follow the rules of [secrets](./secrets.md):
 
 The secret settings are stored in the vault under the scope `connection:<name>`, one row per field, with the connection's consumers (plus `core:connections`) as ACL. These rows are excluded from `{{secret.KEY}}` lookups: a connection's secrets can only be read through the connection, with an ACL check and an audit log entry per field.
 
-OAuth2 tokens live in the same scope under the reserved keys `oauth.refreshToken` and `oauth.accessToken`; they are not listed as secret fields. The sign-in state (account, granted scopes, a fingerprint of client and endpoints) is stored in the `auth_state` column.
+OAuth2 tokens live in the same scope under the reserved keys `oauth.refreshToken` and `oauth.accessToken`; they are not listed as secret fields. The sign-in state (account, granted scopes, a fingerprint of client and endpoints) is stored in the `auth_state` column. For a type that discovers its endpoints and registers a client at sign-in (e.g. `mcp`), the discovered endpoints and client ID are part of the sign-in state, and a client secret the provider issued is kept under `oauth.clientSecret`.
 
 Without a vault (no master key), connections without secrets (sign-in method `none`) still work; saving a connection with secret fields, or signing in with OAuth2, answers `503`.
 
@@ -165,6 +165,8 @@ Capabilities: `imap` or `pop3` (by `incomingProtocol`), plus `smtp` when `smtpHo
 ### Extension types
 
 Extensions can add connection types with `ctx.connectionTypes.register()`; see [Custom Connection Types](./writing-extensions.md#custom-connection-types). When the extension is disabled, its connections stay listed (marked "type not available") but cannot be used or tested.
+
+The [MCP extension](./extensions/mcp.md#remote-servers-with-oauth) adds the type `mcp`: a remote MCP server that signs in with OAuth 2.1, with the authorization server discovered from the server and Palim registered as a client automatically.
 
 ### Capability `http`
 

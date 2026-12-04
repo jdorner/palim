@@ -8,5 +8,35 @@
       "description": "Beim Start automatisch mit allen aktivierten MCP-Servern verbinden und die Skills neu generieren",
       "title": "Beim Start automatisch synchronisieren"
     }
+  },
+  "connectionTypes": {
+    "mcp": {
+      "label": "MCP-Server (OAuth)",
+      "description": "Ein entfernter MCP-Server mit OAuth-2.1-Anmeldung. Palim findet den Autorisierungsserver und registriert sich selbst als Client.",
+      "authModes": {
+        "authorizationCode": {
+          "label": "Im Browser anmelden",
+          "description": "Du meldest dich beim Autorisierungsserver des MCP-Servers an; er leitet den Browser zurück zu Palim."
+        }
+      },
+      "fields": {
+        "url": {
+          "title": "Server-URL",
+          "description": "Adresse des MCP-Servers (Streamable-HTTP- oder SSE-Endpunkt)"
+        },
+        "scopes": {
+          "title": "Scopes",
+          "description": "Durch Leerzeichen getrennt. Leer: die Scopes, die der Server verlangt."
+        },
+        "clientId": {
+          "title": "Client-ID",
+          "description": "Nur wenn der Autorisierungsserver keine dynamische Client-Registrierung erlaubt: die ID eines dort mit Palims Weiterleitungsadresse registrierten Clients"
+        },
+        "clientSecret": {
+          "title": "Client Secret",
+          "description": "Nur für einen vorab registrierten Client, der eines hat"
+        }
+      }
+    }
   }
 }

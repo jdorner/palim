@@ -47,11 +47,46 @@ Each MCP server entry consists of:
 - **Env** - Environment variables passed to the server process
 - **Enabled** - Whether the server should be connected on sync
 
-HTTP and SSE servers take a **URL** and optional **Headers** (e.g. `Authorization: Bearer …`) instead of command, args and env.
+HTTP and SSE servers take a **URL** and optional **Headers** (e.g. `Authorization: Bearer …`) instead of command, args and env, or a **Connection** (see [Remote Servers with Connections](#remote-servers-with-connections)).
 
 Palim speaks MCP protocol revision 2026-07-28 and falls back to 2025-11-25 for older servers. On connect it asks the server with `server/discover` which revisions it supports. A stdio server that does not answer within 2 seconds is treated as an older server. The SSE transport still works but is deprecated in the MCP specification: prefer streamable HTTP when a server offers it.
 
 Env and header values often hold API keys. The API never returns them: reading a server shows each env variable and header with the value `***`. When you save a server, a value left as `***` keeps the stored value, so you only retype the values you change. The values are stored in plain text in the extension's database table, not in the secret vault.
+
+## Remote Servers with Connections
+
+Instead of a URL and headers, an HTTP or SSE server can name a [connection](../connections.md) from the Connections page. The connection gives the server's address and the sign-in: its base URL, sign-in headers, and query parameters. Any connection with the capability `http` fits, e.g. an `http` connection with a bearer token, or an `mcp` connection that signs in with OAuth 2.1.
+
+- **URL:** with a connection the URL is optional. Empty, the connection's address is the server's endpoint; otherwise the URL is a path relative to it. A URL that leads to another origin fails.
+- **Headers:** the server's own headers are sent too; the connection's sign-in headers replace same-named ones.
+- **Consumer:** the extension uses the connection as the consumer `ext:mcp`, so the connection's consumers must allow it (`ext:mcp`, `ext:*`, or `*`). Saving a server checks that the connection exists, has the capability `http`, and allows `ext:mcp`.
+- **Tokens:** the connection is resolved before every use, so an OAuth2 access token is always current; when it changes, the extension reconnects with the new one. When the connection needs a new sign-in, syncing and tool calls fail with "sign in again" until it is signed in on the Connections page.
+
+The header configuration without a connection keeps working.
+
+### Remote Servers with OAuth
+
+The extension adds the connection type **MCP server (OAuth)** (`mcp`) for remote servers that sign in as the [MCP authorization specification](https://modelcontextprotocol.io/specification/latest/basic/authorization) describes (OAuth 2.1 with PKCE). You enter only the **Server URL**; when you sign in on the Connections page, Palim finds the rest:
+
+1. It sends the server a request without a token. A `401` answer's `WWW-Authenticate` header names the Protected Resource Metadata (RFC 9728) and the scopes to ask for; without it, the well-known addresses are tried.
+2. The Protected Resource Metadata names the authorization server; its metadata (RFC 8414 or OpenID Connect discovery) gives the endpoints. The authorization server must support PKCE with `S256`, and the metadata's resource must cover the server URL.
+3. Without a client ID, Palim registers itself as a client by Dynamic Client Registration (RFC 7591), with the redirect address of the Connections page, as a public client (or `client_secret_post` when the server takes no public clients). Later sign-ins reuse that client while the issuer and redirect address stay the same.
+
+Every consent and token request carries the server URL as resource indicator (RFC 8707). The connection's fields:
+
+| Field         | Description                                                                                                       |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Server URL    | The MCP server's endpoint (Streamable HTTP or SSE)                                                                |
+| Scopes        | Optional. Empty: the scopes the server asks for in its challenge, else those its metadata lists                   |
+| Client ID     | Optional. Only for an authorization server without dynamic client registration: a client registered there by hand |
+| Client secret | Optional, for such a pre-registered client                                                                        |
+
+Set up an MCP server with OAuth like this:
+
+1. On the Connections page, add a connection of type **MCP server (OAuth)** with the server URL and the consumer `ext:mcp`, and sign in.
+2. On the MCP Servers page, add a `streamable-http` (or `sse`) server and pick the connection.
+
+The connection's test connects to the server with the access token and reports its name. The server's own host may be a private address (you entered it); the authorization server and every other address its metadata names must be public.
 
 ## Generated Skills
 

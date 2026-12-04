@@ -38,14 +38,22 @@ import { defaultOAuthHttp, OAuthError, type OAuthHttp, type TokenSet } from "./o
 import {
   missingScopes,
   OAUTH_KEY_PREFIX,
+  OAUTH_SECRET_KEYS,
   OAuthSignInRequiredError,
   type OAuthState,
   OAuthTokens,
   oauthSettingsKey,
+  withDiscovery,
 } from "./oauth/tokens";
 import { connections } from "./schema";
 import { type ConnectionTypeRegistry, connectionCapabilities, type RegisteredConnectionType } from "./typeRegistry";
-import type { ConnectionOAuthMode, ConnectionOAuthSettings, ResolvedConnection } from "./types";
+import type {
+  ConnectionOAuthDiscoverContext,
+  ConnectionOAuthDiscovery,
+  ConnectionOAuthMode,
+  ConnectionOAuthSettings,
+  ResolvedConnection,
+} from "./types";
 
 const logger = createLogger("Connections");
 
@@ -88,12 +96,30 @@ export interface OAuthSignInTarget {
   acl: string[];
   /** The sign-in method's grant. */
   grant: OAuthGrant;
-  /** The OAuth2 settings, with the client secret. */
+  /** The OAuth2 settings, with the client secret and the settings the last sign-in discovered. */
   settings: ConnectionOAuthSettings;
-  /** Fingerprint of the settings, to notice changes during the sign-in. */
+  /** The connection's own OAuth2 settings, without discovered ones. */
+  ownSettings: ConnectionOAuthSettings;
+  /** Fingerprint of the own settings, to notice changes during the sign-in. */
   settingsKey: string;
   /** Scopes granted at the last sign-in (kept when extending the permission). */
   grantedScopes: string[];
+  /** What the last sign-in discovered (with its client secret), while the settings are the same. */
+  discovered?: ConnectionOAuthDiscovery;
+  /** Discovers the rest of the settings; set when the sign-in method has a `discover` step. */
+  discover?: (context: ConnectionOAuthDiscoverContext) => Promise<ConnectionOAuthDiscovery>;
+}
+
+/** The OAuth2 settings of a resolved connection. */
+interface EffectiveOAuthSettings {
+  /** The connection's own settings. */
+  own: ConnectionOAuthSettings;
+  /** Fingerprint of the own settings. */
+  settingsKey: string;
+  /** The own settings with the discovered ones laid over them. */
+  settings: ConnectionOAuthSettings;
+  /** The discovery of the current sign-in, with its client secret. */
+  discovered?: ConnectionOAuthDiscovery;
 }
 
 /** Options of {@link ConnectionService}. */
@@ -457,12 +483,14 @@ export class ConnectionService {
     const { row, registered, resolved } = await this.resolveSettings(name, consumer);
     const oauth = oauthModeOf(registered, row.authMode);
     if (oauth) {
+      const { settings, settingsKey } = await this.effectiveOAuthSettings(row, oauth, resolved, consumer);
       try {
         resolved.oauth = await this.tokens.access({
           name,
           scope: scopeOf(name),
           grant: oauth.grant,
-          settings: oauth.settings(resolved),
+          settings,
+          settingsKey,
           consumer,
           acl: this.aclOf(row),
         });
@@ -495,15 +523,59 @@ export class ConnectionService {
     const oauth = oauthModeOf(registered, row.authMode);
     if (!oauth) throw new ConnectionError(400, `Connection "${name}" does not sign in with OAuth2`);
     if (!this.getVault()) throw new ConnectionError(503, "Secret vault not available");
-    const settings = oauth.settings(resolved);
+    const effective = await this.effectiveOAuthSettings(row, oauth, resolved, CONNECTION_CORE_CONSUMER);
+    const discover = oauth.discover;
     return {
       name,
       scope: scopeOf(name),
       acl: this.aclOf(row),
       grant: oauth.grant,
-      settings,
-      settingsKey: oauthSettingsKey(oauth.grant, settings),
+      settings: effective.settings,
+      ownSettings: effective.own,
+      settingsKey: effective.settingsKey,
       grantedScopes: this.authStateOf(row)?.grantedScopes ?? [],
+      ...(effective.discovered ? { discovered: effective.discovered } : {}),
+      ...(discover ? { discover: (context) => discover(effective.own, context) } : {}),
+    };
+  }
+
+  /**
+   * The OAuth2 settings of a connection: its own, and, while the sign-in state
+   * belongs to them, with the settings the sign-in discovered laid over them.
+   * A discovered client secret is read through the vault as the consumer.
+   *
+   * @param row - The stored row
+   * @param oauth - The OAuth2 part of its sign-in method
+   * @param resolved - Its resolved settings and secrets
+   * @param consumer - Consumer identity (vault ACL and audit)
+   * @returns Own and effective settings, the fingerprint, and the discovery
+   * @throws {ConnectionError} 403 when the consumer may not read the discovered client secret
+   */
+  private async effectiveOAuthSettings(
+    row: ConnectionRow,
+    oauth: ConnectionOAuthMode,
+    resolved: ResolvedConnection,
+    consumer: string,
+  ): Promise<EffectiveOAuthSettings> {
+    const own = oauth.settings(resolved);
+    const settingsKey = oauthSettingsKey(oauth.grant, own);
+    const state = this.authStateOf(row);
+    const stored = state?.settingsKey === settingsKey ? state.discovered : undefined;
+    if (!stored) return { own, settingsKey, settings: own };
+    let clientSecret: string | undefined;
+    const vault = this.getVault();
+    if (vault?.listKeys(scopeOf(row.name)).includes(OAUTH_SECRET_KEYS.clientSecret)) {
+      const resolution = await vault.resolve(scopeOf(row.name), OAUTH_SECRET_KEYS.clientSecret, consumer);
+      if (!resolution.granted) {
+        throw new ConnectionError(403, `"${consumer}" may not use connection "${row.name}" (${resolution.reason})`);
+      }
+      clientSecret = resolution.value ?? undefined;
+    }
+    return {
+      own,
+      settingsKey,
+      settings: withDiscovery(own, stored, clientSecret),
+      discovered: { ...stored, ...(clientSecret ? { clientSecret } : {}) },
     };
   }
 
@@ -514,6 +586,7 @@ export class ConnectionService {
    * @param name - Connection name
    * @param settingsKey - Fingerprint of the settings the sign-in started with
    * @param tokens - The tokens from the provider
+   * @param discovery - Settings the sign-in discovered at its start, stored with the tokens
    * @returns The signed-in account (when known) and the scopes still missing
    * @throws {ConnectionError} 409 when the connection changed during the sign-in, as {@link oauthSignInTarget}
    */
@@ -521,12 +594,16 @@ export class ConnectionService {
     name: string,
     settingsKey: string,
     tokens: TokenSet,
+    discovery?: ConnectionOAuthDiscovery,
   ): Promise<{ account?: string; missingScopes: string[] }> {
     const target = await this.oauthSignInTarget(name);
     if (target.settingsKey !== settingsKey) {
       throw new ConnectionError(409, `Connection "${name}" was changed during the sign-in; sign in again`);
     }
-    const state = await this.tokens.store(target, tokens);
+    const settings = discovery
+      ? withDiscovery(target.ownSettings, discovery, discovery.clientSecret)
+      : target.ownSettings;
+    const state = await this.tokens.store({ ...target, settings }, tokens, discovery);
     const missing = missingScopes(target.settings, state.grantedScopes);
     this.db
       .update(connections)

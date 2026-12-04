@@ -19,6 +19,7 @@
  */
 
 import { ConnectionError, type ConnectionService, type OAuthSignInTarget } from "../service";
+import type { ConnectionOAuthDiscovery } from "../types";
 import {
   buildAuthUrl,
   clientCredentialsToken,
@@ -32,10 +33,13 @@ import {
   startDeviceCode,
   type TokenSet,
 } from "./protocol";
-import { requestedScopes } from "./tokens";
+import { requestedScopes, withDiscovery } from "./tokens";
 
 /** How long a started sign-in may take. */
 export const FLOW_TTL_MS = 15 * 60_000;
+
+/** Time limit of the discovery at the start of a sign-in (metadata and client registration). */
+const DISCOVERY_TIMEOUT_MS = 30_000;
 
 /** Status of a sign-in, as reported to the page. */
 export type SignInStatus =
@@ -51,8 +55,10 @@ export type SignInStart =
 
 /** A started sign-in. */
 interface PendingSignIn {
-  /** The connection and its settings at the start. */
+  /** The connection and its settings at the start (with the discovered settings laid over them). */
   target: OAuthSignInTarget;
+  /** The settings discovered at the start, stored with the tokens. */
+  discovery?: ConnectionOAuthDiscovery;
   /** Epoch ms when the sign-in expires. */
   expiresAt: number;
   /** Authorization-code data. */
@@ -117,13 +123,27 @@ export class OAuthSignIn {
    * @throws {ConnectionError} 400 when the connection does not sign in with OAuth2 or lacks an endpoint or client secret, 502 when the provider fails, else as {@link ConnectionService.oauthSignInTarget}
    */
   async start(name: string, options: { extend?: boolean } = {}): Promise<SignInStart> {
-    const target = await this.deps.service.oauthSignInTarget(name);
-    const { settings } = target;
-    const client = { clientId: settings.clientId, clientSecret: settings.clientSecret };
-    const allowHosts = settings.allowHosts ?? [];
-    const scopes = requestedScopes(settings, options.extend ? target.grantedScopes : []);
-    if (!settings.clientId) throw new ConnectionError(400, `Connection "${name}" has no client ID`);
+    let target = await this.deps.service.oauthSignInTarget(name);
     try {
+      let discovery: ConnectionOAuthDiscovery | undefined;
+      if (target.discover && target.grant === "authorizationCode") {
+        try {
+          discovery = await target.discover({
+            redirectUri: this.deps.redirectUri(),
+            previous: target.discovered,
+            signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
+          });
+        } catch (err) {
+          // Metadata and client registration are the provider's side.
+          throw new ConnectionError(502, `Discovery for connection "${name}" failed: ${messageOf(err)}`);
+        }
+        target = { ...target, settings: withDiscovery(target.ownSettings, discovery, discovery.clientSecret) };
+      }
+      const { settings } = target;
+      const client = { clientId: settings.clientId, clientSecret: settings.clientSecret };
+      const allowHosts = settings.allowHosts ?? [];
+      const scopes = requestedScopes(settings, options.extend ? target.grantedScopes : []);
+      if (!settings.clientId) throw new ConnectionError(400, `Connection "${name}" has no client ID`);
       switch (target.grant) {
         case "authorizationCode": {
           if (!settings.authUrl) throw new ConnectionError(400, `Connection "${name}" has no authorization endpoint`);
@@ -131,6 +151,7 @@ export class OAuthSignIn {
           const { verifier, challenge } = await createPkce();
           const state = this.register({
             target,
+            ...(discovery ? { discovery } : {}),
             expiresAt: this.now() + FLOW_TTL_MS,
             code: { redirectUri, verifier, used: false },
           });
@@ -141,6 +162,7 @@ export class OAuthSignIn {
             scopes,
             state,
             challenge,
+            resource: settings.resource,
             params: settings.authParams,
           });
           return { kind: "redirect", state, authUrl, redirectUri };
@@ -149,7 +171,14 @@ export class OAuthSignIn {
           if (!settings.deviceCodeUrl) {
             throw new ConnectionError(400, `Connection "${name}" has no device authorization endpoint`);
           }
-          const grant = await startDeviceCode(this.deps.http, settings.deviceCodeUrl, client, scopes, allowHosts);
+          const grant = await startDeviceCode(
+            this.deps.http,
+            settings.deviceCodeUrl,
+            client,
+            scopes,
+            allowHosts,
+            settings.resource,
+          );
           const state = this.register({
             target,
             expiresAt: this.now() + Math.min(grant.expiresIn * 1000, FLOW_TTL_MS),
@@ -172,6 +201,7 @@ export class OAuthSignIn {
             client,
             requestedScopes(settings),
             allowHosts,
+            settings.resource,
           );
           return { kind: "complete", result: await this.finish(target, tokens) };
         }
@@ -214,8 +244,9 @@ export class OAuthSignIn {
         flow.code.redirectUri,
         flow.code.verifier,
         settings.allowHosts ?? [],
+        settings.resource,
       );
-      flow.result = await this.finish(flow.target, tokens);
+      flow.result = await this.finish(flow.target, tokens, flow.discovery);
     } catch (err) {
       flow.result = { status: "error", error: messageOf(err) };
     }
@@ -257,6 +288,7 @@ export class OAuthSignIn {
         { clientId: settings.clientId, clientSecret: settings.clientSecret },
         device.deviceCode,
         settings.allowHosts ?? [],
+        settings.resource,
       );
       if (poll.status === "pending") {
         if (poll.slowDown) device.interval += 5;
@@ -275,11 +307,16 @@ export class OAuthSignIn {
    *
    * @param target - The connection as it was at the start
    * @param tokens - The tokens
+   * @param discovery - The settings discovered at the start, if any
    * @returns The `complete` status
    * @throws {ConnectionError} When the connection changed or was deleted meanwhile
    */
-  private async finish(target: OAuthSignInTarget, tokens: TokenSet): Promise<SignInStatus> {
-    const done = await this.deps.service.completeOAuthSignIn(target.name, target.settingsKey, tokens);
+  private async finish(
+    target: OAuthSignInTarget,
+    tokens: TokenSet,
+    discovery?: ConnectionOAuthDiscovery,
+  ): Promise<SignInStatus> {
+    const done = await this.deps.service.completeOAuthSignIn(target.name, target.settingsKey, tokens, discovery);
     return { status: "complete", name: target.name, ...done };
   }
 

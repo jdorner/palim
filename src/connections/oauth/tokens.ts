@@ -19,7 +19,7 @@
 
 import type { OAuthGrant } from "@shared/connections";
 import type { SecretVault } from "@src/secrets/vault";
-import type { ConnectionOAuthAccess, ConnectionOAuthSettings } from "../types";
+import type { ConnectionOAuthAccess, ConnectionOAuthDiscovery, ConnectionOAuthSettings } from "../types";
 import {
   accountFromIdToken,
   clientCredentialsToken,
@@ -33,7 +33,12 @@ import {
 export const OAUTH_SECRET_KEYS = {
   refreshToken: "oauth.refreshToken",
   accessToken: "oauth.accessToken",
+  /** Client secret of a client registered at sign-in (see {@link ConnectionOAuthDiscovery}). */
+  clientSecret: "oauth.clientSecret",
 } as const;
+
+/** The settings a sign-in discovered, as stored with the sign-in state (the client secret is in the vault). */
+export type StoredOAuthDiscovery = Omit<ConnectionOAuthDiscovery, "clientSecret">;
 
 /** Prefix of the vault keys reserved for tokens; field keys may not start with it. */
 export const OAUTH_KEY_PREFIX = "oauth.";
@@ -59,6 +64,8 @@ export interface OAuthState {
   signedInAt: number;
   /** Epoch ms when the stored access token expires (only when there is no refresh token), or null when it does not. */
   accessTokenExpiresAt?: number | null;
+  /** Settings the sign-in discovered (endpoints, registered client), laid over the connection's settings. */
+  discovered?: StoredOAuthDiscovery;
 }
 
 /**
@@ -90,7 +97,38 @@ export function oauthSettingsKey(grant: OAuthGrant, settings: ConnectionOAuthSet
     settings.tokenUrl,
     settings.authUrl ?? "",
     settings.deviceCodeUrl ?? "",
+    // Only when set, so the fingerprints of connections without one stay as they were.
+    ...(settings.resource ? [settings.resource] : []),
   ]);
+}
+
+/**
+ * Lays the settings a sign-in discovered over a connection's own settings.
+ * Discovered values that are absent or empty leave the own ones.
+ *
+ * @param settings - The connection's own settings
+ * @param discovered - The discovered settings, or undefined
+ * @param clientSecret - The discovered client secret from the vault, when there is one
+ * @returns The settings to use
+ */
+export function withDiscovery(
+  settings: ConnectionOAuthSettings,
+  discovered: StoredOAuthDiscovery | undefined,
+  clientSecret?: string,
+): ConnectionOAuthSettings {
+  if (!discovered) return settings;
+  const merged: ConnectionOAuthSettings = { ...settings };
+  if (discovered.authUrl) merged.authUrl = discovered.authUrl;
+  if (discovered.tokenUrl) merged.tokenUrl = discovered.tokenUrl;
+  if (discovered.clientId) {
+    // A registered client comes with its own secret (or none: a public client).
+    merged.clientId = discovered.clientId;
+    merged.clientSecret = clientSecret;
+  }
+  if (discovered.resource) merged.resource = discovered.resource;
+  if (discovered.extraScopes) merged.extraScopes = [...(settings.extraScopes ?? []), ...discovered.extraScopes];
+  if (discovered.allowHosts) merged.allowHosts = [...(settings.allowHosts ?? []), ...discovered.allowHosts];
+  return merged;
 }
 
 /**
@@ -125,8 +163,10 @@ export interface TokenRequest {
   scope: string;
   /** The sign-in method's grant. */
   grant: OAuthGrant;
-  /** The connection's OAuth2 settings, with the client secret. */
+  /** The connection's OAuth2 settings, with the client secret (and the discovered settings laid over them). */
   settings: ConnectionOAuthSettings;
+  /** Fingerprint of the connection's own settings (see {@link oauthSettingsKey}). */
+  settingsKey: string;
   /** Consumer the token is resolved for (vault ACL and audit). */
   consumer: string;
   /** ACL of the connection's secrets, for storing a rotated refresh token. */
@@ -209,10 +249,15 @@ export class OAuthTokens {
    *
    * @param request - The connection (consumer is the core)
    * @param tokens - The tokens from the provider
+   * @param discovered - Settings the sign-in discovered, kept for later use of the tokens
    * @returns The new sign-in state
    * @throws If the vault is off
    */
-  async store(request: Omit<TokenRequest, "consumer">, tokens: TokenSet): Promise<OAuthState> {
+  async store(
+    request: Omit<TokenRequest, "consumer">,
+    tokens: TokenSet,
+    discovered?: ConnectionOAuthDiscovery,
+  ): Promise<OAuthState> {
     const vault = this.deps.vault();
     if (!vault) throw new Error("Secret vault not available");
     this.forget(request.name);
@@ -227,17 +272,26 @@ export class OAuthTokens {
       const stale = tokens.refreshToken ? OAUTH_SECRET_KEYS.accessToken : OAUTH_SECRET_KEYS.refreshToken;
       if (vault.listKeys(request.scope).includes(stale)) vault.remove(request.scope, stale, "core:connections");
     }
+    const { clientSecret, ...storedDiscovery } = discovered ?? {};
+    if (clientSecret) {
+      await vault.bulkUpsert(request.scope, { [OAUTH_SECRET_KEYS.clientSecret]: clientSecret }, request.acl, {
+        skipOwnerPattern: true,
+      });
+    } else if (vault.listKeys(request.scope).includes(OAUTH_SECRET_KEYS.clientSecret)) {
+      vault.remove(request.scope, OAUTH_SECRET_KEYS.clientSecret, "core:connections");
+    }
     this.cache.set(request.name, { accessToken: tokens.accessToken, expiresAt });
     let account = accountFromIdToken(tokens.idToken);
     if (!account && request.settings.account) {
       account = await request.settings.account(tokens.accessToken).catch(() => undefined);
     }
     return {
-      settingsKey: oauthSettingsKey(request.grant, request.settings),
+      settingsKey: request.settingsKey,
       ...(account ? { account } : {}),
       grantedScopes: tokens.scopes ?? requestedScopes(request.settings),
       signedInAt: now,
       accessTokenExpiresAt: tokens.refreshToken ? null : expiresAt,
+      ...(discovered ? { discovered: storedDiscovery } : {}),
     };
   }
 
@@ -292,12 +346,19 @@ export class OAuthTokens {
       if (!settings.clientSecret)
         throw new OAuthSignInRequiredError(`Connection "${request.name}" has no client secret`);
       const tokens = await this.requestOrMark(request.name, () =>
-        clientCredentialsToken(this.deps.http, settings.tokenUrl, client, requestedScopes(settings), allowHosts),
+        clientCredentialsToken(
+          this.deps.http,
+          settings.tokenUrl,
+          client,
+          requestedScopes(settings),
+          allowHosts,
+          settings.resource,
+        ),
       );
       return this.keep(request.name, generation, tokens);
     }
 
-    if (!state || state.settingsKey !== oauthSettingsKey(request.grant, settings)) {
+    if (!state || state.settingsKey !== request.settingsKey) {
       throw new OAuthSignInRequiredError(
         `Connection "${request.name}" is not signed in; sign in on the Connections page`,
       );
@@ -320,7 +381,7 @@ export class OAuthTokens {
     }
 
     const tokens = await this.requestOrMark(request.name, () =>
-      refreshAccessToken(this.deps.http, settings.tokenUrl, client, refreshToken, allowHosts),
+      refreshAccessToken(this.deps.http, settings.tokenUrl, client, refreshToken, allowHosts, settings.resource),
     );
     if ((this.generations.get(request.name) ?? 0) !== generation) {
       // Signed in again (or changed) meanwhile: the result belongs to the old grant.

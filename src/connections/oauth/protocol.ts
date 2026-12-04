@@ -204,6 +204,8 @@ export interface AuthUrlInput {
   state: string;
   /** PKCE S256 challenge. */
   challenge: string;
+  /** Resource indicator (RFC 8707), when the tokens are for one API. */
+  resource?: string;
   /** Extra query parameters (e.g. Google's `access_type=offline`). */
   params?: Record<string, string>;
 }
@@ -227,6 +229,7 @@ export function buildAuthUrl(input: AuthUrlInput): string {
     ...input.params,
   };
   if (input.scopes.length > 0) params.scope = input.scopes.join(" ");
+  if (input.resource) params.resource = input.resource;
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
   return url.href;
 }
@@ -241,6 +244,7 @@ export function buildAuthUrl(input: AuthUrlInput): string {
  * @param redirectUri - Redirect URI of the consent request
  * @param verifier - PKCE verifier of the consent request
  * @param allowHosts - Hosts that may be private addresses
+ * @param resource - Resource indicator (RFC 8707) to send, when the tokens are for one API
  * @returns The tokens
  * @throws {OAuthError} When the exchange fails
  */
@@ -252,6 +256,7 @@ export async function exchangeCode(
   redirectUri: string,
   verifier: string,
   allowHosts: readonly string[] = [],
+  resource?: string,
 ): Promise<TokenSet> {
   return toTokenSet(
     await postForm(
@@ -264,6 +269,7 @@ export async function exchangeCode(
         code,
         redirect_uri: redirectUri,
         code_verifier: verifier,
+        resource,
       },
       allowHosts,
     ),
@@ -279,6 +285,7 @@ export async function exchangeCode(
  * @param client - The app's client
  * @param refreshToken - The stored refresh token
  * @param allowHosts - Hosts that may be private addresses
+ * @param resource - Resource indicator (RFC 8707) to send, when the tokens are for one API
  * @returns The tokens
  * @throws {OAuthError} When the exchange fails (`invalid_grant`: revoked or expired)
  */
@@ -288,6 +295,7 @@ export async function refreshAccessToken(
   client: OAuthClient,
   refreshToken: string,
   allowHosts: readonly string[] = [],
+  resource?: string,
 ): Promise<TokenSet> {
   return toTokenSet(
     await postForm(
@@ -298,6 +306,7 @@ export async function refreshAccessToken(
         client_id: client.clientId,
         client_secret: client.clientSecret,
         refresh_token: refreshToken,
+        resource,
       },
       allowHosts,
     ),
@@ -313,6 +322,7 @@ export async function refreshAccessToken(
  * @param client - The app's client (with secret)
  * @param scopes - Scopes to ask for
  * @param allowHosts - Hosts that may be private addresses
+ * @param resource - Resource indicator (RFC 8707) to send, when the tokens are for one API
  * @returns The tokens
  * @throws {OAuthError} When the request fails
  */
@@ -322,6 +332,7 @@ export async function clientCredentialsToken(
   client: OAuthClient,
   scopes: readonly string[],
   allowHosts: readonly string[] = [],
+  resource?: string,
 ): Promise<TokenSet> {
   return toTokenSet(
     await postForm(
@@ -332,6 +343,7 @@ export async function clientCredentialsToken(
         client_id: client.clientId,
         client_secret: client.clientSecret,
         scope: scopes.join(" "),
+        resource,
       },
       allowHosts,
     ),
@@ -360,6 +372,7 @@ export interface DeviceCodeGrant {
  * @param client - The app's client
  * @param scopes - Scopes to ask for
  * @param allowHosts - Hosts that may be private addresses
+ * @param resource - Resource indicator (RFC 8707) to send, when the tokens are for one API
  * @returns The codes to show and to poll with
  * @throws {OAuthError} When the request fails
  */
@@ -369,11 +382,12 @@ export async function startDeviceCode(
   client: OAuthClient,
   scopes: readonly string[],
   allowHosts: readonly string[] = [],
+  resource?: string,
 ): Promise<DeviceCodeGrant> {
   const body = await postForm(
     http,
     deviceCodeUrl,
-    { client_id: client.clientId, client_secret: client.clientSecret, scope: scopes.join(" ") },
+    { client_id: client.clientId, client_secret: client.clientSecret, scope: scopes.join(" "), resource },
     allowHosts,
   );
   const deviceCode = body.device_code;
@@ -404,6 +418,7 @@ export type DevicePollResult = { status: "complete"; tokens: TokenSet } | { stat
  * @param client - The app's client
  * @param deviceCode - Device code from {@link startDeviceCode}
  * @param allowHosts - Hosts that may be private addresses
+ * @param resource - Resource indicator (RFC 8707) to send, when the tokens are for one API
  * @returns `complete` with the tokens, or `pending` while the user has not finished
  * @throws {OAuthError} When the user declined or the code expired
  */
@@ -413,6 +428,7 @@ export async function pollDeviceCode(
   client: OAuthClient,
   deviceCode: string,
   allowHosts: readonly string[] = [],
+  resource?: string,
 ): Promise<DevicePollResult> {
   try {
     const tokens = toTokenSet(
@@ -424,6 +440,7 @@ export async function pollDeviceCode(
           client_id: client.clientId,
           client_secret: client.clientSecret,
           device_code: deviceCode,
+          resource,
         },
         allowHosts,
       ),

@@ -8,5 +8,35 @@
       "description": "Automatically connect to all enabled MCP servers and regenerate skills on startup",
       "title": "Auto-sync on boot"
     }
+  },
+  "connectionTypes": {
+    "mcp": {
+      "label": "MCP server (OAuth)",
+      "description": "A remote MCP server that signs in with OAuth 2.1. Palim finds the authorization server and registers itself as a client.",
+      "authModes": {
+        "authorizationCode": {
+          "label": "Sign in in the browser",
+          "description": "You sign in at the server's authorization server; it sends the browser back to Palim."
+        }
+      },
+      "fields": {
+        "url": {
+          "title": "Server URL",
+          "description": "Address of the MCP server (Streamable HTTP or SSE endpoint)"
+        },
+        "scopes": {
+          "title": "Scopes",
+          "description": "Separated by spaces. Empty: the scopes the server asks for."
+        },
+        "clientId": {
+          "title": "Client ID",
+          "description": "Only when the authorization server does not allow dynamic client registration: the ID of a client registered there with Palim's redirect address"
+        },
+        "clientSecret": {
+          "title": "Client secret",
+          "description": "Only for a pre-registered client that has one"
+        }
+      }
+    }
   }
 }
