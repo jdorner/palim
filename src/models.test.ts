@@ -82,6 +82,45 @@ describe("createModelProvider (llama-swap)", () => {
     expect(caps.vision).toBe(false);
   });
 
+  test("reads context_length and input_modalities from OpenRouter-style responses", async () => {
+    routes.set("/upstream/gufo/models", () =>
+      Response.json({
+        object: "list",
+        data: [
+          {
+            id: "gufo",
+            object: "model",
+            created: 1796397600,
+            owned_by: "gufo",
+            context_length: 262144,
+            architecture: { input_modalities: ["text", "image"] },
+          },
+        ],
+      }),
+    );
+
+    const provider = createModelProvider("llama-swap", `${baseUrl}/v1`);
+    const caps = await provider.fetchCapabilities("gufo");
+
+    expect(caps.contextWindow).toBe(262144);
+    expect(caps.vision).toBe(true);
+  });
+
+  test("returns vision false when input_modalities lack image", async () => {
+    routes.set("/upstream/text-only/models", () =>
+      Response.json({
+        object: "list",
+        data: [{ id: "text-only", object: "model", architecture: { input_modalities: ["text"] } }],
+      }),
+    );
+
+    const provider = createModelProvider("llama-swap", `${baseUrl}/v1`);
+    const caps = await provider.fetchCapabilities("text-only");
+
+    expect(caps.contextWindow).toBeNull();
+    expect(caps.vision).toBe(false);
+  });
+
   test("returns nulls when endpoint returns 404", async () => {
     const provider = createModelProvider("llama-swap", `${baseUrl}/v1`);
     const caps = await provider.fetchCapabilities("missing-model");
