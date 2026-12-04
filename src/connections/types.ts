@@ -44,6 +44,62 @@ export interface ConnectionOAuthMode {
    * @returns The OAuth2 settings
    */
   settings: (connection: Pick<ResolvedConnection, "config" | "secrets">) => ConnectionOAuthSettings;
+  /**
+   * Finds the rest of the settings when a sign-in starts, e.g. the endpoints by
+   * metadata discovery and a client by dynamic client registration (as MCP
+   * servers do). The result is stored with the sign-in and laid over
+   * {@link settings} whenever the tokens are used; a new sign-in discovers
+   * again. Only for the grant `authorizationCode`. A throw fails the sign-in
+   * with its message.
+   *
+   * @param settings - The connection's settings from {@link settings} (the client ID may be empty)
+   * @param context - Redirect URI, the previous discovery, abort signal
+   * @returns The discovered settings
+   */
+  discover?: (
+    settings: ConnectionOAuthSettings,
+    context: ConnectionOAuthDiscoverContext,
+  ) => Promise<ConnectionOAuthDiscovery>;
+}
+
+/** What {@link ConnectionOAuthMode.discover} gets besides the settings. */
+export interface ConnectionOAuthDiscoverContext {
+  /** The redirect URI the sign-in uses (to register a client with). */
+  redirectUri: string;
+  /**
+   * The discovery of the last sign-in, when its settings were the same: reuse
+   * its client registration when it still fits (e.g. same issuer and redirect URI).
+   */
+  previous?: ConnectionOAuthDiscovery;
+  /** Aborts the discovery (time limit). */
+  signal: AbortSignal;
+}
+
+/**
+ * Settings found by {@link ConnectionOAuthMode.discover}. They replace the
+ * same-named settings; `clientSecret` is kept in the vault, the rest with the
+ * sign-in state.
+ */
+export interface ConnectionOAuthDiscovery {
+  /** Authorization (consent) endpoint. */
+  authUrl?: string;
+  /** Token endpoint. */
+  tokenUrl?: string;
+  /** Client ID (e.g. from dynamic client registration). */
+  clientId?: string;
+  /** Client secret of a registered client, when the server issued one. */
+  clientSecret?: string;
+  /** Resource indicator to send (RFC 8707). */
+  resource?: string;
+  /** Scopes to ask for but not check (e.g. those the server advertises). */
+  extraScopes?: string[];
+  /** Endpoint hosts that may be private addresses. */
+  allowHosts?: string[];
+  /**
+   * Opaque note of what the client was registered for (e.g. issuer and
+   * redirect URI), for deciding about reuse in the next discovery.
+   */
+  registration?: string;
 }
 
 /** The OAuth2 settings of a connection. */
@@ -62,6 +118,12 @@ export interface ConnectionOAuthSettings {
   scopes: string[];
   /** Scopes always asked for but not checked (e.g. `openid`, `offline_access`). */
   extraScopes?: string[];
+  /**
+   * Resource indicator (RFC 8707): the API the tokens are for (e.g. an MCP
+   * server's URL). Sent with the consent and every token request, and part of
+   * what the tokens are bound to.
+   */
+  resource?: string;
   /** Extra query parameters of the consent URL (e.g. `access_type=offline`). */
   authParams?: Record<string, string>;
   /** Endpoint hosts that may be private addresses (endpoints the operator entered). */

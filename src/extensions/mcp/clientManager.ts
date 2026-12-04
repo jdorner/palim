@@ -2,40 +2,50 @@
  * MCP Client Manager - maintains a pool of MCP client connections.
  *
  * - stdio transports: kept alive for the runtime, reconnect on failure
- * - streamable-http / sse: connect per call (stateless)
+ * - streamable-http / sse: kept while their address and headers stay the same.
+ *   Those are worked out before every use ({@link HttpAccessResolver}), so a
+ *   server that uses a connection reconnects with the new access token after
+ *   a refresh.
  *
  * Provides `listTools()` and `callTool()` methods that auto-connect
  * to the target server if not already connected.
  */
 
-import { Client, SSEClientTransport, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import type { Client } from "@modelcontextprotocol/client";
+import { SSEClientTransport, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import type { Logger } from "logging";
-import type {
-  McpCallToolResult,
-  McpServerDefinition,
-  McpToolDefinition,
-  SseConfig,
-  StdioConfig,
-  StreamableHttpConfig,
-} from "./types";
+import { createMcpClient } from "./mcpClient";
+import type { McpCallToolResult, McpServerDefinition, McpToolDefinition, StdioConfig } from "./types";
 
 /** Connection timeout for boot-time introspection (ms). */
 const CONNECT_TIMEOUT_MS = 5_000;
 
+/** Address and headers of a Streamable HTTP or SSE server. */
+export interface HttpServerAccess {
+  /** The server's endpoint. */
+  url: URL;
+  /** Headers sent with every request (e.g. `Authorization`). */
+  headers: Record<string, string>;
+}
+
 /**
- * Timeout for the `server/discover` probe (ms). On stdio a silent probe means
- * a server from before protocol 2026-07-28, and the client falls back to the
- * `initialize` handshake, so the probe must end well inside
- * {@link CONNECT_TIMEOUT_MS}.
+ * Works out the address and headers of a Streamable HTTP or SSE server, from
+ * its own config or from the connection it uses.
+ *
+ * @param server - The server
+ * @returns Address and headers
+ * @throws If the server's connection cannot be used
  */
-const PROBE_TIMEOUT_MS = 2_000;
+export type HttpAccessResolver = (server: McpServerDefinition) => Promise<HttpServerAccess>;
 
 /** Tracks the state of a single MCP server connection. */
 interface ConnectionEntry {
   client: Client;
   transport: StdioClientTransport | StreamableHTTPClientTransport | SSEClientTransport;
   connected: boolean;
+  /** Address and headers the connection was made with (HTTP transports); a change reconnects. */
+  accessKey?: string;
 }
 
 /** Public interface for the MCP client manager. */
@@ -57,29 +67,26 @@ export interface McpClientManager {
  * Creates a new {@link McpClientManager} instance.
  *
  * @param logger - Logger for connection events
+ * @param resolveHttpAccess - Works out address and headers of HTTP and SSE servers before each use
  * @returns A client manager ready to manage MCP connections
  */
-export function createClientManager(logger: Logger): McpClientManager {
-  /**
-   * Creates an MCP client that probes for protocol 2026-07-28 and falls back
-   * to the `initialize` handshake of older servers.
-   */
-  function createClient(): Client {
-    return new Client(
-      { name: "pi-agent-mcp", version: "1.0.0" },
-      { versionNegotiation: { mode: "auto", probe: { timeoutMs: PROBE_TIMEOUT_MS } } },
-    );
-  }
-
+export function createClientManager(logger: Logger, resolveHttpAccess: HttpAccessResolver): McpClientManager {
   const connections = new Map<string, ConnectionEntry>();
 
   /**
-   * Ensures a connection exists for the given server. For stdio transports,
-   * reuses an existing connection if alive. Creates a new one otherwise.
+   * Ensures a connection exists for the given server. Reuses an existing
+   * connection while it is alive and, for HTTP transports, its address and
+   * headers are unchanged. Creates a new one otherwise.
    */
   async function ensureConnected(server: McpServerDefinition): Promise<Client> {
+    if (server.type !== "stdio" && server.type !== "streamable-http" && server.type !== "sse") {
+      throw new Error(`Transport type "${server.type}" is not supported`);
+    }
+    const access = server.type === "stdio" ? undefined : await resolveHttpAccess(server);
+    const accessKey = access && JSON.stringify([access.url.href, access.headers]);
+
     const existing = connections.get(server.name);
-    if (existing?.connected) {
+    if (existing?.connected && existing.accessKey === accessKey) {
       return existing.client;
     }
 
@@ -89,19 +96,8 @@ export function createClientManager(logger: Logger): McpClientManager {
       connections.delete(server.name);
     }
 
-    if (server.type === "stdio") {
-      return connectStdio(server);
-    }
-
-    if (server.type === "streamable-http") {
-      return connectStreamableHttp(server);
-    }
-
-    if (server.type === "sse") {
-      return connectSse(server);
-    }
-
-    throw new Error(`Transport type "${server.type}" is not supported`);
+    if (!access) return connectStdio(server);
+    return connectHttp(server, access, accessKey!);
   }
 
   /**
@@ -118,7 +114,7 @@ export function createClientManager(logger: Logger): McpClientManager {
       stderr: "pipe",
     });
 
-    const client = createClient();
+    const client = createMcpClient();
 
     // Set up connection timeout
     const timeoutPromise = new Promise<never>((_, reject) => {
@@ -157,16 +153,22 @@ export function createClientManager(logger: Logger): McpClientManager {
   }
 
   /**
-   * Connects to a Streamable HTTP MCP server.
+   * Connects to a Streamable HTTP or SSE MCP server.
    */
-  async function connectStreamableHttp(server: McpServerDefinition): Promise<Client> {
-    const config = server.config as StreamableHttpConfig;
+  async function connectHttp(
+    server: McpServerDefinition,
+    access: HttpServerAccess,
+    accessKey: string,
+  ): Promise<Client> {
+    const requestInit = Object.keys(access.headers).length > 0 ? { headers: access.headers } : undefined;
+    // SSEClientTransport is deprecated with the SSE transport itself, but servers that only
+    // speak SSE remain; the SDK asks clients to support both during the migration.
+    const transport =
+      server.type === "sse"
+        ? new SSEClientTransport(access.url, { requestInit })
+        : new StreamableHTTPClientTransport(access.url, { requestInit });
 
-    const transport = new StreamableHTTPClientTransport(new URL(config.url), {
-      requestInit: config.headers ? { headers: config.headers } : undefined,
-    });
-
-    const client = createClient();
+    const client = createMcpClient();
 
     const timeoutPromise = new Promise<never>((_, reject) => {
       setTimeout(() => reject(new Error(`Connection timeout (${CONNECT_TIMEOUT_MS}ms)`)), CONNECT_TIMEOUT_MS);
@@ -183,43 +185,9 @@ export function createClientManager(logger: Logger): McpClientManager {
       throw err;
     }
 
-    const entry: ConnectionEntry = { client, transport, connected: true };
+    const entry: ConnectionEntry = { client, transport, connected: true, accessKey };
     connections.set(server.name, entry);
-    logger.debug(`Connected to MCP server "${server.name}" (streamable-http)`);
-
-    return client;
-  }
-
-  /**
-   * Connects to an SSE MCP server.
-   */
-  async function connectSse(server: McpServerDefinition): Promise<Client> {
-    const config = server.config as SseConfig;
-
-    const transport = new SSEClientTransport(new URL(config.url), {
-      requestInit: config.headers ? { headers: config.headers } : undefined,
-    });
-
-    const client = createClient();
-
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      setTimeout(() => reject(new Error(`Connection timeout (${CONNECT_TIMEOUT_MS}ms)`)), CONNECT_TIMEOUT_MS);
-    });
-
-    try {
-      await Promise.race([client.connect(transport), timeoutPromise]);
-    } catch (err) {
-      try {
-        await transport.close();
-      } catch {
-        // Ignore close errors
-      }
-      throw err;
-    }
-
-    const entry: ConnectionEntry = { client, transport, connected: true };
-    connections.set(server.name, entry);
-    logger.debug(`Connected to MCP server "${server.name}" (sse)`);
+    logger.debug(`Connected to MCP server "${server.name}" (${server.type})`);
 
     return client;
   }

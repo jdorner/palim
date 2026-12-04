@@ -19,16 +19,30 @@ export const StdioConfigSchema = Type.Object({
   cwd: Type.Optional(Type.Union([Type.String(), Type.Null()], { description: "Working directory" })),
 });
 
-/** Schema for Streamable HTTP transport configuration. */
-export const StreamableHttpConfigSchema = Type.Object({
-  url: Type.String({ minLength: 1, description: "MCP server URL (http or https, checked by serverUrlError)" }),
-  headers: Type.Optional(Type.Record(Type.String(), Type.String(), { description: "HTTP headers" })),
+/** Schema of the `connection` field: the name of a connection on the Connections page. */
+const ConnectionNameSchema = Type.String({
+  minLength: 1,
+  maxLength: 64,
+  pattern: "^[a-z][a-z0-9-]*$",
+  description: "Connection (capability http) that gives the address and the sign-in headers",
 });
 
-/** Schema for SSE transport configuration. */
-export const SseConfigSchema = Type.Object({
-  url: Type.String({ minLength: 1, description: "SSE endpoint URL (http or https, checked by serverUrlError)" }),
+/**
+ * Schema for Streamable HTTP transport configuration. Without a connection the
+ * `url` is required; with one it is optional (empty: the connection's address,
+ * else a path relative to it). See transportConfigError.
+ */
+export const StreamableHttpConfigSchema = Type.Object({
+  url: Type.Optional(Type.String({ description: "MCP server URL, or a path relative to the connection's address" })),
   headers: Type.Optional(Type.Record(Type.String(), Type.String(), { description: "HTTP headers" })),
+  connection: Type.Optional(ConnectionNameSchema),
+});
+
+/** Schema for SSE transport configuration; `url` and `connection` as for Streamable HTTP. */
+export const SseConfigSchema = Type.Object({
+  url: Type.Optional(Type.String({ description: "SSE endpoint URL, or a path relative to the connection's address" })),
+  headers: Type.Optional(Type.Record(Type.String(), Type.String(), { description: "HTTP headers" })),
+  connection: Type.Optional(ConnectionNameSchema),
 });
 
 /** Schema for validating server name format. */

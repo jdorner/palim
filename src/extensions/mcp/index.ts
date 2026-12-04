@@ -11,15 +11,17 @@
 
 import type { Extension, ExtensionContext, ExtensionManifest, Logger } from "@ext/types";
 import { Type } from "@sinclair/typebox";
+import { createHttpAccessResolver } from "./access.ts";
 import type { McpClientManager } from "./clientManager.ts";
 import { createClientManager } from "./clientManager.ts";
 import { getAllServers } from "./config.ts";
+import { MCP_CONNECTION_TYPE, mcpConnectionType } from "./connectionType.ts";
 import { registerRoutes } from "./routes.ts";
 import { syncAllSkills } from "./skillGenerator.ts";
 
 const manifest = {
   name: "mcp",
-  version: "1.2.0",
+  version: "1.3.0",
   description: "Bridges MCP servers into the skill system",
   settingsSchema: Type.Object({
     autoSync: Type.Optional(
@@ -62,8 +64,11 @@ export function createExtension(): Extension {
       // Ensure table exists (defensive - migration may not have run yet)
       const db = ctx.db;
 
-      // Create client manager
-      clientManager = createClientManager(logger);
+      // Remote MCP servers that sign in with OAuth 2.1 are set up as connections
+      ctx.connectionTypes.register(MCP_CONNECTION_TYPE, mcpConnectionType);
+
+      // Create client manager; HTTP and SSE servers may take their access from a connection
+      clientManager = createClientManager(logger, createHttpAccessResolver(ctx));
 
       // Register HTTP routes first (so they're available even if sync fails)
       registerRoutes(ctx, clientManager);

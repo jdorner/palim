@@ -5,11 +5,13 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { Type } from "@sinclair/typebox";
 import { SecretVault } from "@src/secrets/vault";
 import { createTestDb } from "@src/test/db";
 import { callbackTarget } from "@src/web/routes/connectionOAuth";
 import { ConnectionError, ConnectionService, type ConnectionWrite } from "../service";
 import { ConnectionTypeRegistry } from "../typeRegistry";
+import type { ConnectionOAuthDiscoverContext, ConnectionOAuthDiscovery, ConnectionTypeDefinition } from "../types";
 import {
   buildAuthUrl,
   type OAuthHttp,
@@ -60,13 +62,13 @@ function idToken(claims: Record<string, unknown>): string {
   return `x.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.y`;
 }
 
-async function setup() {
+async function setup(types = new ConnectionTypeRegistry()) {
   const db = createTestDb();
   const vault = await SecretVault.create({ database: db, masterKey: Buffer.alloc(32, 7) });
   const provider = new FakeProvider();
   let clock = 1_000_000;
   const now = () => clock;
-  const service = new ConnectionService(db, () => vault, new ConnectionTypeRegistry(), {
+  const service = new ConnectionService(db, () => vault, types, {
     oauthHttp: provider.http,
     now,
   });
@@ -547,6 +549,127 @@ describe("changes and other grants", () => {
     );
     const err = await ctx.signIn.start("plain").catch((e) => e);
     expect(err.status).toBe(400);
+  });
+});
+
+describe("discovery", () => {
+  /** A type whose sign-in discovers its endpoints and registers a client, like the MCP extension's. */
+  function discoveringType(discover: (context: ConnectionOAuthDiscoverContext) => Promise<ConnectionOAuthDiscovery>) {
+    const definition: ConnectionTypeDefinition = {
+      label: "Discovering",
+      capabilities: [],
+      fields: Type.Object({ url: Type.String() }),
+      authModes: {
+        authorizationCode: {
+          label: "Browser",
+          oauth: {
+            grant: "authorizationCode",
+            settings: ({ config }) => ({
+              tokenUrl: "",
+              clientId: "",
+              scopes: [],
+              resource: String(config.url ?? ""),
+            }),
+            discover: (_settings, context) => discover(context),
+          },
+        },
+      },
+    };
+    return new ConnectionTypeRegistry(() => [{ type: "discovering", definition, extensionName: "test" }]);
+  }
+
+  const write: ConnectionWrite = {
+    type: "discovering",
+    authMode: "authorizationCode",
+    config: { url: "https://mcp.example/mcp" },
+    consumers: ["ext:mcp"],
+  };
+
+  test("the discovered endpoints and client are used, stored, and reused for the next sign-in", async () => {
+    const contexts: ConnectionOAuthDiscoverContext[] = [];
+    const ctx = await setup(
+      discoveringType(async (context) => {
+        contexts.push(context);
+        return {
+          authUrl: "https://as.example/authorize",
+          tokenUrl: "https://as.example/token",
+          clientId: context.previous?.clientId ?? "registered-1",
+          clientSecret: "reg-secret",
+          resource: "https://mcp.example/mcp",
+          extraScopes: ["tools"],
+          registration: "note",
+        };
+      }),
+    );
+    await ctx.service.create("remote", write, ACTOR);
+
+    ctx.provider.answer("authorization_code", { access_token: "at-1", refresh_token: "rt-1", expires_in: 60 });
+    const { start, result } = await signInWithCode(ctx, "remote");
+    expect(result).toMatchObject({ status: "complete", name: "remote" });
+    expect(contexts[0]).toMatchObject({ redirectUri: REDIRECT });
+    expect(contexts[0]!.previous).toBeUndefined();
+    const consent = new URL(start.authUrl);
+    expect(consent.origin + consent.pathname).toBe("https://as.example/authorize");
+    expect(Object.fromEntries(consent.searchParams)).toMatchObject({
+      client_id: "registered-1",
+      scope: "tools",
+      resource: "https://mcp.example/mcp",
+    });
+    const exchange = ctx.provider.requests.at(-1)!;
+    expect(exchange.url).toBe("https://as.example/token");
+    expect(Object.fromEntries(exchange.form)).toMatchObject({
+      client_id: "registered-1",
+      client_secret: "reg-secret",
+      resource: "https://mcp.example/mcp",
+    });
+    // The registered client's secret is a token key: in the vault, but no secret field.
+    const secret = await ctx.vault.resolve("connection:remote", OAUTH_SECRET_KEYS.clientSecret, "core:connections");
+    expect(secret.value).toBe("reg-secret");
+    expect(ctx.service.get("remote")?.secretsSet).toEqual([]);
+
+    // A refresh uses the stored discovery.
+    ctx.advance(3600 * 1000);
+    ctx.provider.answer("refresh_token", { access_token: "at-2", expires_in: 3600 });
+    const resolved = await ctx.service.resolve("remote", "ext:mcp");
+    expect(resolved.oauth?.accessToken).toBe("at-2");
+    expect(Object.fromEntries(ctx.provider.requests.at(-1)!.form)).toMatchObject({
+      grant_type: "refresh_token",
+      client_id: "registered-1",
+      client_secret: "reg-secret",
+      resource: "https://mcp.example/mcp",
+    });
+
+    // The next sign-in gets the previous discovery, with its client secret.
+    await signInWithCode(ctx, "remote");
+    expect(contexts[1]!.previous).toMatchObject({ clientId: "registered-1", clientSecret: "reg-secret" });
+  });
+
+  test("a failing discovery is a 502; a changed resource drops the sign-in and its discovery", async () => {
+    let fail = true;
+    const ctx = await setup(
+      discoveringType(async () => {
+        if (fail) throw new Error("no metadata");
+        return { authUrl: "https://as.example/authorize", tokenUrl: "https://as.example/token", clientId: "c" };
+      }),
+    );
+    await ctx.service.create("remote", write, ACTOR);
+    const err = await ctx.signIn.start("remote").catch((e) => e);
+    expect(err).toBeInstanceOf(ConnectionError);
+    expect(err.status).toBe(502);
+    expect(err.message).toContain("no metadata");
+
+    fail = false;
+    ctx.provider.answer("authorization_code", { access_token: "at-1", refresh_token: "rt-1" });
+    await signInWithCode(ctx, "remote");
+    expect(ctx.service.get("remote")?.status).toBe("ok");
+
+    // Another server URL is another resource: the tokens no longer fit.
+    const changed = await ctx.service.update("remote", { ...write, config: { url: "https://mcp.example/b" } }, ACTOR);
+    expect(changed.status).toBe("needs_reauth");
+    expect(ctx.vault.listKeys("connection:remote")).toEqual([]);
+    const refused = await ctx.service.resolve("remote", "ext:mcp").catch((e) => e);
+    expect(refused).toBeInstanceOf(ConnectionError);
+    expect(refused.signInRequired).toBe(true);
   });
 });
 

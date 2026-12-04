@@ -422,6 +422,7 @@ function parseNumberList(raw: string): number[] {
         <input
           id="{idPrefix}{key}"
           type="password"
+          autocomplete="new-password"
           class="block w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
           value={String(formValues[key] ?? "")}
           minlength={prop.minLength as number | undefined}
