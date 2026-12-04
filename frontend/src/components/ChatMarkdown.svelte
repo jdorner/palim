@@ -5,14 +5,10 @@ Chat markdown renderer built on Comark, rendering to native Svelte components
 every chat render site so plugin/component wiring lives in one place.
 -->
 <script lang="ts">
+import mermaid from "@comark/plugin-beautiful-mermaid";
+import rangi from "@comark/plugin-rangi";
 import { Markdown } from "@comark/svelte";
-import rangi from "@comark/svelte/plugins/rangi";
 import type { ComponentManifest } from "comark";
-// Import the mermaid PARSER plugin from the core package (light, no renderer).
-// Importing from `@comark/svelte/plugins/mermaid` would statically pull in the
-// heavy `beautiful-mermaid` renderer and defeat the lazy load below, since that
-// module re-exports both the plugin and the component.
-import mermaid from "comark/plugins/mermaid";
 import { githubDark, githubLight } from "rangi/themes";
 import { createMarkdownPlugins, MARKDOWN_PARSER_OPTIONS } from "../lib/markdownPlugins";
 import CodeBlock from "./CodeBlock.svelte";
@@ -49,7 +45,9 @@ const components = { ProsePre: CodeBlock, ProseA: ProseLink };
 // chat page's initial chunk and only loaded when a diagram appears.
 const componentsManifest: ComponentManifest = (name: string) => {
   if (name === "mermaid") {
-    return import("@comark/svelte/components/Mermaid.svelte");
+    // The package root is only the light parser plugin; the renderer lives in
+    // the `/svelte` entry, so this dynamic import is what pulls it in.
+    return import("@comark/plugin-beautiful-mermaid/svelte").then((m) => m.Mermaid);
   }
   return undefined;
 };

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import mermaid from "@comark/plugin-beautiful-mermaid";
+import rangi from "@comark/plugin-rangi";
 import { renderMermaidSVG } from "beautiful-mermaid";
 import { parseMarkdown } from "comark";
-import mermaid from "comark/plugins/mermaid";
-import rangi from "comark/plugins/rangi";
 import { githubDark, githubLight } from "rangi/themes";
 import { createMarkdownPlugins, MARKDOWN_PARSER_OPTIONS } from "./markdownPlugins";
 
