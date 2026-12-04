@@ -14,14 +14,14 @@ import { Type } from "@sinclair/typebox";
 import { createHttpAccessResolver } from "./access.ts";
 import type { McpClientManager } from "./clientManager.ts";
 import { createClientManager } from "./clientManager.ts";
-import { getAllServers } from "./config.ts";
+import { getAllServers, serversUsingConnection } from "./config.ts";
 import { MCP_CONNECTION_TYPE, mcpConnectionType } from "./connectionType.ts";
 import { registerRoutes } from "./routes.ts";
 import { syncAllSkills } from "./skillGenerator.ts";
 
 const manifest = {
   name: "mcp",
-  version: "1.4.0",
+  version: "1.5.0",
   description: "Bridges MCP servers into the skill system",
   settingsSchema: Type.Object({
     autoSync: Type.Optional(
@@ -66,6 +66,10 @@ export function createExtension(): Extension {
 
       // Remote MCP servers that sign in with OAuth 2.1 are set up as connections
       ctx.connectionTypes.register(MCP_CONNECTION_TYPE, mcpConnectionType);
+      // ...and listed under "Used by" on the connections page
+      ctx.connections.registerUsageProvider((connection) =>
+        serversUsingConnection(getAllServers(db), connection).map((label) => ({ label, route: "/mcp" })),
+      );
 
       // Create client manager; HTTP and SSE servers may take their access from a connection
       clientManager = createClientManager(logger, createHttpAccessResolver(ctx));

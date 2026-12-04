@@ -26,7 +26,12 @@
  * @module
  */
 
-export type { ConnectionInfo, ConnectionTestResult, ConnectionTypeInfo } from "../../shared/connections";
+export type {
+  ConnectionInfo,
+  ConnectionTestResult,
+  ConnectionTypeInfo,
+  ConnectionUsageItem,
+} from "../../shared/connections";
 // Shared (backend + frontend) types.
 export type {
   SelfReferenceOrder,

@@ -3,7 +3,8 @@
   Create or edit a connection: name and type (fixed once created), sign-in
   method, the type's fields (secret ones as password inputs; left blank they
   keep their stored value), description, and who may use it. Edit mode also
-  lists the workflow steps that use the connection. For an OAuth2 sign-in in the
+  lists what uses the connection: workflow steps and what extensions report
+  (e.g. MCP servers). For an OAuth2 sign-in in the
   browser it shows the redirect address to register with the provider. Escape
   cancels, Ctrl/Cmd+S or Ctrl/Cmd+Enter saves.
 -->
@@ -24,6 +25,7 @@ import {
   CONNECTION_NAME_PATTERN,
   type ConnectionInfo,
   type ConnectionTypeInfo,
+  type ExtensionConnectionUsage,
   sensitiveFieldKeys,
 } from "../../../shared/connections";
 import StepConfigForm from "./StepConfigForm.svelte";
@@ -57,6 +59,7 @@ let values = $state<Record<string, unknown>>(untrack(() => ({ ...(connection?.co
 let error = $state<string | null>(null);
 let saving = $state(false);
 let usages = $state<Usage[] | null>(null);
+let extensionUsages = $state<ExtensionConnectionUsage[]>([]);
 /** Redirect address of OAuth2 sign-ins in the browser, loaded when such a method is chosen. */
 let redirectUri = $state<string | null>(null);
 
@@ -110,14 +113,18 @@ async function loadRedirectUri() {
 }
 
 /**
- * Loads the workflow steps that use the connection.
+ * Loads what uses the connection: workflow steps and extension items.
  *
  * @param connectionName - The connection's name
  */
 async function loadUsages(connectionName: string) {
   try {
     const res = await authFetch(`/api/connections/${encodeURIComponent(connectionName)}/usage`);
-    if (res.ok) usages = (await res.json()).usages as Usage[];
+    if (res.ok) {
+      const data = await res.json();
+      usages = data.usages as Usage[];
+      extensionUsages = (data.extensionUsages ?? []) as ExtensionConnectionUsage[];
+    }
   } catch {
     usages = null;
   }
@@ -314,7 +321,7 @@ function handleKeydown(event: KeyboardEvent) {
         <span class="text-xs font-medium text-muted-foreground">{t("connections.usedBy")}</span>
         {#if usages === null}
           <p class="text-xs text-muted-foreground">…</p>
-        {:else if usages.length === 0}
+        {:else if usages.length === 0 && extensionUsages.length === 0}
           <p class="text-xs text-muted-foreground">{t("connections.notUsed")}</p>
         {:else}
           <ul class="text-xs space-y-0.5">
@@ -322,6 +329,16 @@ function handleKeydown(event: KeyboardEvent) {
               <li>
                 <a class="underline" href="#/workflows/{encodeURIComponent(usage.workflow)}">{usage.workflow}</a>
                 <span class="text-muted-foreground">({usage.step})</span>
+              </li>
+            {/each}
+            {#each extensionUsages as usage (`${usage.extension}/${usage.label}`)}
+              <li>
+                {#if usage.route}
+                  <a class="underline" href="#{usage.route}">{usage.label}</a>
+                {:else}
+                  {usage.label}
+                {/if}
+                <span class="text-muted-foreground">({usage.extension})</span>
               </li>
             {/each}
           </ul>

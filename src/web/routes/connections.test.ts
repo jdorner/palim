@@ -9,13 +9,19 @@ import { ConnectionTypeRegistry } from "@src/connections/typeRegistry";
 import { SecretVault } from "@src/secrets/vault";
 import { createTestDb } from "@src/test/db";
 import { Elysia } from "elysia";
-import { connectionRoutes } from "./connections";
+import { connectionRoutes, extensionUsagesOf, type NamedUsageProvider } from "./connections";
 
-async function createApp() {
+async function createApp(providers: NamedUsageProvider[] = []) {
   const db = createTestDb();
   const vault = await SecretVault.create({ database: db, masterKey: Buffer.alloc(32, 3) });
   const service = new ConnectionService(db, () => vault, new ConnectionTypeRegistry());
-  return new Elysia().use(connectionRoutes(() => service));
+  return new Elysia().use(
+    connectionRoutes(
+      () => service,
+      () => undefined,
+      () => providers,
+    ),
+  );
 }
 
 type App = Awaited<ReturnType<typeof createApp>>;
@@ -109,5 +115,52 @@ describe("connection routes", () => {
   test("answers 503 without a connection service", async () => {
     const app = new Elysia().use(connectionRoutes(() => undefined));
     expect((await call(app as never, "GET", "/api/connections")).status).toBe(503);
+  });
+});
+
+describe("connection usage of extensions", () => {
+  const mcp: NamedUsageProvider = {
+    extensionName: "mcp",
+    provider: (name) => (name === "github" ? [{ label: "gh", route: "/mcp" }] : []),
+  };
+
+  test("lists what extensions report and asks before deleting a used connection", async () => {
+    const app = await createApp([mcp]);
+    await call(app, "POST", "/api/connections", github);
+
+    const usage = await json(await call(app, "GET", "/api/connections/github/usage"));
+    expect(usage.extensionUsages).toEqual([{ extension: "mcp", label: "gh", route: "/mcp" }]);
+
+    const refused = await call(app, "DELETE", "/api/connections/github");
+    expect(refused.status).toBe(409);
+    expect(await json(refused)).toMatchObject({ requiresConfirmation: true, extensionUsages: [{ label: "gh" }] });
+    expect((await call(app, "DELETE", "/api/connections/github?confirm=true")).status).toBe(200);
+  });
+
+  test("deletes an unused connection without asking", async () => {
+    const app = await createApp([{ extensionName: "mcp", provider: () => [] }]);
+    await call(app, "POST", "/api/connections", github);
+    expect((await call(app, "DELETE", "/api/connections/github")).status).toBe(200);
+  });
+
+  test("skips failing providers, items without a label, and routes that are not app paths", async () => {
+    const usages = await extensionUsagesOf("github", [
+      {
+        extensionName: "broken",
+        provider: () => {
+          throw new Error("boom");
+        },
+      },
+      { extensionName: "async", provider: async () => [{ label: "a" }] },
+      {
+        extensionName: "odd",
+        provider: () => [{ label: "" }, { label: "b", route: "https://evil.example" }, { label: "c", route: "//x" }],
+      },
+    ]);
+    expect(usages).toEqual([
+      { extension: "async", label: "a" },
+      { extension: "odd", label: "b" },
+      { extension: "odd", label: "c" },
+    ]);
   });
 });

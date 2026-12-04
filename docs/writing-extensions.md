@@ -511,6 +511,15 @@ Secret descriptions from `secretsSchema` are translated through `secrets.<KEY>.d
 | `ctx.connections.list()`                         | All connections set up on the Connections page, without secret values                                          |
 | `ctx.connections.get(name)`                      | One connection without secret values, or `null`                                                                |
 | `ctx.connections.resolve(name, { consumer })`    | The connection's access data with decrypted secrets; throws unless the connection's consumers allow `consumer` |
+| `ctx.connections.registerUsageProvider(fn)`      | Report what of the extension uses a connection (see below)                                                     |
+
+When an extension keeps its own references to connections (like the MCP extension's servers), it registers a usage provider, so the Connections page lists them under **Used by** and deleting a used connection through the API answers `409`. The provider gets a connection name and returns `{ label, route? }[]` (or a promise of it): `label` is the item's name, `route` an app route that shows it (e.g. `/mcp`). A provider that throws is logged and skipped. Providers are removed when the extension is disabled.
+
+```typescript
+ctx.connections.registerUsageProvider((connection) =>
+  serversUsingConnection(getAllServers(ctx.db), connection).map((label) => ({ label, route: "/mcp" })),
+);
+```
 
 ### Dynamic Items (`ctx.dynamicItems`)
 

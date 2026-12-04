@@ -36,6 +36,7 @@ import createLogger from "logging";
 import type { LoadedExtension, RegisteredStepType, RegisteredTriggerType } from "../internalTypes";
 import type {
   AgentProcessorResult,
+  ConnectionUsageProvider,
   CoreQueueName,
   Extension,
   ExternalExtensionsApi,
@@ -441,6 +442,7 @@ export class ExtensionRegistry {
           stepTypes: [],
           triggerTypes: [],
           connectionTypes: [],
+          connectionUsageProviders: [],
           state: "suspended",
         });
         logger.debug(`Extension "${name}" is disabled - loaded as suspended`);
@@ -526,6 +528,7 @@ export class ExtensionRegistry {
       stepTypes: [],
       triggerTypes: [],
       connectionTypes: [],
+      connectionUsageProviders: [],
       state: "suspended",
     };
     this.loaded.push(entry);
@@ -591,6 +594,17 @@ export class ExtensionRegistry {
    */
   getRegisteredConnectionTypes(): RegisteredConnectionType[] {
     return this.loaded.filter((l) => l.state === "active").flatMap((l) => l.connectionTypes);
+  }
+
+  /**
+   * Returns the connection usage providers of active extensions.
+   *
+   * @returns One entry per provider, with the name of the extension that registered it
+   */
+  getConnectionUsageProviders(): { extensionName: string; provider: ConnectionUsageProvider }[] {
+    return this.loaded
+      .filter((l) => l.state === "active")
+      .flatMap((l) => l.connectionUsageProviders.map((provider) => ({ extensionName: l.name, provider })));
   }
 
   /**
@@ -792,6 +806,7 @@ export class ExtensionRegistry {
       stepTypes: [],
       triggerTypes: [],
       connectionTypes: [],
+      connectionUsageProviders: [],
       state: "suspended",
     });
 

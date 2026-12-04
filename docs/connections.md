@@ -40,7 +40,7 @@ The page lists every connection with its type, status, and the time of the last 
 | `needs_reauth`   | OAuth2 sign-in needed: never signed in, the provider refused the grant, or the client/endpoints changed |
 | `missing_scopes` | Signed in, but the provider did not grant every scope the connection needs                              |
 
-The edit form also shows **Used by**: the workflow steps whose `connection` field names the connection.
+The edit form also shows **Used by**: the workflow steps whose `connection` field names the connection, and what extensions report as using it (e.g. MCP servers, see [`ctx.connections.registerUsageProvider`](writing-extensions.md#connections-ctxconnectiontypes-ctxconnections)).
 
 ## Using Connections in Workflows
 
@@ -178,16 +178,16 @@ A type with a mail capability must provide `mailAccess()`: per capability the se
 
 ## API Endpoints
 
-| Method   | Path                           | Description                                                                        |
-| -------- | ------------------------------ | ---------------------------------------------------------------------------------- |
-| `GET`    | `/api/connection-types`        | Available connection types (fields as JSON Schema)                                 |
-| `GET`    | `/api/connections`             | All connections (no secret values) and `vaultAvailable`                            |
-| `GET`    | `/api/connections/:name`       | One connection                                                                     |
-| `GET`    | `/api/connections/:name/usage` | Workflow steps that use the connection                                             |
-| `POST`   | `/api/connections`             | Create (`409` if the name is taken)                                                |
-| `PUT`    | `/api/connections/:name`       | Change (secret fields absent from `secrets` keep their value; `null` clears)       |
-| `DELETE` | `/api/connections/:name`       | Delete (`409` with the using steps while workflows use it, unless `?confirm=true`) |
-| `POST`   | `/api/connections/:name/test`  | Test and store the result                                                          |
+| Method   | Path                           | Description                                                                                              |
+| -------- | ------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/connection-types`        | Available connection types (fields as JSON Schema)                                                       |
+| `GET`    | `/api/connections`             | All connections (no secret values) and `vaultAvailable`                                                  |
+| `GET`    | `/api/connections/:name`       | One connection                                                                                           |
+| `GET`    | `/api/connections/:name/usage` | `usages` (workflow steps) and `extensionUsages` (`{ extension, label, route? }`) that use the connection |
+| `POST`   | `/api/connections`             | Create (`409` if the name is taken)                                                                      |
+| `PUT`    | `/api/connections/:name`       | Change (secret fields absent from `secrets` keep their value; `null` clears)                             |
+| `DELETE` | `/api/connections/:name`       | Delete (`409` with `usages` and `extensionUsages` while something uses it, unless `?confirm=true`)       |
+| `POST`   | `/api/connections/:name/test`  | Test and store the result                                                                                |
 
 OAuth2 sign-in:
 
