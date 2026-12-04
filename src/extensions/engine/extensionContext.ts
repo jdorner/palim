@@ -43,6 +43,7 @@ import type { LoadedExtension, RegisteredRoute, RegisteredStepType, RegisteredTr
 import type {
   AgentEventContext,
   AgentProcessorResult,
+  ConnectionUsageProvider,
   CoreQueueName,
   EventCallback,
   EventParam,
@@ -312,6 +313,7 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
   const stepTypes: RegisteredStepType[] = [];
   const triggerTypes: RegisteredTriggerType[] = [];
   const connectionTypes: RegisteredConnectionType[] = [];
+  const connectionUsageProviders: ConnectionUsageProvider[] = [];
 
   // -------------------------------------------------------------------------
   // Config resolution - delegated to the focused configResolver module.
@@ -911,6 +913,9 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
         if (!connectionService) return Promise.reject(new Error("Connections not available"));
         return connectionService.resolve(name, options.consumer);
       },
+      registerUsageProvider: (provider) => {
+        connectionUsageProviders.push(provider);
+      },
     },
     dynamicItems: {
       register: registerProviderFn,
@@ -955,6 +960,15 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
 
   return {
     context,
-    loaded: { tools, routes, queues, stepTypes, triggerTypes, connectionTypes, state: "active" as const },
+    loaded: {
+      tools,
+      routes,
+      queues,
+      stepTypes,
+      triggerTypes,
+      connectionTypes,
+      connectionUsageProviders,
+      state: "active" as const,
+    },
   };
 }

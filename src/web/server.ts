@@ -314,6 +314,7 @@ export function apiRoutes(d: ApiRouteDeps) {
             .getRegistry()
             ?.getRegisteredStepTypes()
             .find((st) => st.type === type)?.handler.schema,
+        () => d.getRegistry()?.getConnectionUsageProviders() ?? [],
       ),
     )
     .use(connectionOAuthRoutes(() => d.connectionSignIn, publicBaseUrl, configuredPublicUrl))

@@ -152,6 +152,7 @@ export async function activateExtension(
   entry.stepTypes = loaded.stepTypes;
   entry.triggerTypes = loaded.triggerTypes;
   entry.connectionTypes = loaded.connectionTypes;
+  entry.connectionUsageProviders = loaded.connectionUsageProviders;
   entry.state = "active";
   entry.error = null;
 
@@ -225,6 +226,7 @@ export async function deactivateExtension(
   entry.stepTypes = [];
   entry.triggerTypes = [];
   entry.connectionTypes = [];
+  entry.connectionUsageProviders = [];
   entry.state = "suspended";
   entry.warnings = [];
 

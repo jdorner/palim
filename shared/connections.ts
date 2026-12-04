@@ -187,6 +187,23 @@ export interface ConnectionTestResult {
 }
 
 /**
+ * Something outside the workflows that uses a connection, as an extension
+ * reports it (e.g. an MCP server).
+ */
+export interface ConnectionUsageItem {
+  /** Name of what uses the connection, shown next to the extension name (e.g. the MCP server name). */
+  label: string;
+  /** App route of the page that shows it, starting with `/` (e.g. `/mcp`). */
+  route?: string;
+}
+
+/** A {@link ConnectionUsageItem} together with the extension that reported it. */
+export interface ExtensionConnectionUsage extends ConnectionUsageItem {
+  /** Name of the reporting extension. */
+  extension: string;
+}
+
+/**
  * Keys of the properties a JSON Schema object marks as secret (`sensitive: true`).
  *
  * @param schema - A JSON Schema object, or undefined

@@ -146,6 +146,13 @@ describe("ctx.connectionTypes.register", () => {
     expect(() => other.context.connectionTypes.register("bot", bot)).toThrow("already-registered");
   });
 
+  test("records connection usage providers", () => {
+    const { context, loaded } = createExtensionContext(createTestDeps());
+    const provider = () => [{ label: "github" }];
+    context.connections.registerUsageProvider(provider);
+    expect(loaded.connectionUsageProviders).toEqual([provider]);
+  });
+
   test("connections are empty and resolve rejects without a connection service", async () => {
     const { context } = createExtensionContext(createTestDeps());
     expect(context.connections.list()).toEqual([]);

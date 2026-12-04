@@ -221,3 +221,16 @@ export function restoreRedacted(incoming: TransportConfig, stored: TransportConf
   }
   return config as TransportConfig;
 }
+
+/**
+ * Names of the servers that take their access from a connection.
+ *
+ * @param servers - The configured servers
+ * @param connection - Connection name
+ * @returns The names of the HTTP and SSE servers whose `connection` is the given one
+ */
+export function serversUsingConnection(servers: readonly McpServerDefinition[], connection: string): string[] {
+  return servers
+    .filter((server) => server.type !== "stdio" && (server.config as { connection?: string }).connection === connection)
+    .map((server) => server.name);
+}

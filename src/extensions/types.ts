@@ -20,6 +20,7 @@ import type {
   ConnectionResolveOptions,
   ConnectionTypeDefinition,
   ConnectionTypeInfo,
+  ConnectionUsageItem,
   HitlApi,
   IdentityApi,
   JobInfo,
@@ -278,6 +279,19 @@ export interface RouteOptions {
    */
   public?: boolean;
 }
+
+// ---------------------------------------------------------------------------
+// Connection usage
+// ---------------------------------------------------------------------------
+
+/**
+ * Reports what of an extension uses a connection (see
+ * `ctx.connections.registerUsageProvider`).
+ *
+ * @param connection - Connection name
+ * @returns The items that use it (empty when none)
+ */
+export type ConnectionUsageProvider = (connection: string) => ConnectionUsageItem[] | Promise<ConnectionUsageItem[]>;
 
 // ---------------------------------------------------------------------------
 // Config
@@ -1299,6 +1313,16 @@ export interface ExtensionContext {
      * @throws If there is no such connection, its type is not available, the consumer is not allowed, or the vault is off
      */
     resolve(name: string, options: ConnectionResolveOptions): Promise<ResolvedConnection>;
+
+    /**
+     * Report what of this extension uses connections, so the connections page
+     * shows it under "Used by" and deleting a used connection asks first.
+     * One provider per extension; a second call replaces the first. It is
+     * removed when the extension is disabled.
+     *
+     * @param provider - Returns the items that use the named connection (empty when none)
+     */
+    registerUsageProvider(provider: ConnectionUsageProvider): void;
   };
 
   // -------------------------------------------------------------------------
@@ -1548,6 +1572,7 @@ export type {
   ConnectionResolveOptions,
   ConnectionTypeDefinition,
   ConnectionTypeInfo,
+  ConnectionUsageItem,
   JobProcessor,
   ManagedQueueOptions,
   ManagedQueuePort,

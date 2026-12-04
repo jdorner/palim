@@ -9,6 +9,7 @@ import type { Locale, Messages } from "@shared/i18n";
 import type { RegisteredConnectionType } from "@src/connections/typeRegistry";
 import type { ManagedQueuePort } from "@src/queue";
 import type {
+  ConnectionUsageProvider,
   Extension,
   HttpMethod,
   RouteHandler,
@@ -62,6 +63,8 @@ export interface LoadedExtension {
   triggerTypes: RegisteredTriggerType[];
   /** Connection types registered by this extension. */
   connectionTypes: RegisteredConnectionType[];
+  /** Providers that report what of this extension uses a connection. */
+  connectionUsageProviders: ConnectionUsageProvider[];
   /** Absolute path to the extension's index.ts module (used for reload). */
   modulePath?: string;
   /** Current lifecycle state. Active extensions have live registrations; suspended ones do not. */

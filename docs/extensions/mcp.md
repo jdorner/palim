@@ -62,6 +62,8 @@ Instead of a URL and headers, an HTTP or SSE server can name a [connection](../c
 - **Consumer:** the extension uses the connection as the consumer `ext:mcp`, so the connection's consumers must allow it (`ext:mcp`, `ext:*`, or `*`). Saving a server checks that the connection exists, has the capability `http`, and allows `ext:mcp`.
 - **Tokens:** the connection is resolved before every use, so an OAuth2 access token is always current; when it changes, the extension reconnects with the new one. When the connection needs a new sign-in, syncing and tool calls fail with "sign in again" until it is signed in on the Connections page.
 
+The Connections page lists the servers that use a connection under **Used by**, and deleting such a connection through the API asks for confirmation (`409`).
+
 The header configuration without a connection keeps working.
 
 ### Remote Servers with OAuth
