@@ -74,6 +74,8 @@ let dropping = false;
 
 const base = $derived(`/tables/${encodeURIComponent(name)}`);
 const allSelected = $derived(rows.length > 0 && rows.every((r) => selected.has(r._id)));
+/** Some but not all rows on the page are selected: the select-all box shows a dash. */
+const someSelected = $derived(!allSelected && rows.some((r) => selected.has(r._id)));
 
 async function loadTable() {
   table = (await request<{ table: TableDef & { rowCount: number } }>(palim, base)).table;
@@ -478,7 +480,12 @@ function goToPage(n: number) {
             {#if canWrite}
               <TableHead class="w-10">
                 <div class="flex items-center">
-                  <Checkbox aria-label={$i18n.t("view.selectAll")} checked={allSelected} onCheckedChange={toggleAll} />
+                  <Checkbox
+                    aria-label={$i18n.t("view.selectAll")}
+                    checked={allSelected}
+                    indeterminate={someSelected}
+                    onCheckedChange={toggleAll}
+                  />
                 </div>
               </TableHead>
             {/if}
