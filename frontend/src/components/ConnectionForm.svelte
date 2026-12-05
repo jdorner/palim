@@ -12,7 +12,7 @@
 import { untrack } from "svelte";
 import { authFetch } from "$lib/auth";
 import { Button } from "$lib/components/ui/button";
-import { Card, CardContent, CardHeader } from "$lib/components/ui/card";
+import { Dialog } from "$lib/components/ui/dialog";
 import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import {
@@ -187,31 +187,20 @@ async function save() {
     saving = false;
   }
 }
-/**
- * Keyboard handling as in the other forms: Escape cancels, Ctrl/Cmd+S or
- * Ctrl/Cmd+Enter saves.
- *
- * @param event - The keyboard event
- */
-function handleKeydown(event: KeyboardEvent) {
-  if (event.key === "Escape") {
-    onCancel();
-  } else if ((event.key === "s" || event.key === "Enter") && (event.ctrlKey || event.metaKey)) {
-    event.preventDefault();
-    if (!saving && type) save();
-  }
+/** Ctrl/Cmd+S in the dialog: save unless a save is running or no type is chosen. */
+function saveShortcut() {
+  if (!saving && type) save();
 }
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
-
-<Card class="bg-accent">
-  <CardHeader class="pb-2">
-    <span class="text-sm font-medium">
-      {connection ? t("connections.editTitle", { name: connection.name }) : t("connections.addTitle")}
-    </span>
-  </CardHeader>
-  <CardContent class="space-y-3">
+<Dialog
+  open
+  title={connection ? t("connections.editTitle", { name: connection.name }) : t("connections.addTitle")}
+  class="max-w-xl"
+  onClose={onCancel}
+  onSave={saveShortcut}
+>
+  <div class="space-y-3">
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div class="space-y-1">
         <label for="connection-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
@@ -335,14 +324,13 @@ function handleKeydown(event: KeyboardEvent) {
     {/if}
 
     {#if error}
-      <p class="text-sm font-bold text-destructive">{error}</p>
+      <p class="text-sm text-destructive" role="alert">{error}</p>
     {/if}
-    <hr>
-    <div class="flex gap-2">
-      <Button size="sm" disabled={saving || !type} onclick={save}>
-        {saving ? t("common.saving") : connection ? t("common.save") : t("common.add")}
-      </Button>
-      <Button size="sm" variant="outline" onclick={onCancel}>{t("common.cancel")}</Button>
-    </div>
-  </CardContent>
-</Card>
+  </div>
+  {#snippet footer()}
+    <Button size="sm" variant="outline" onclick={onCancel}>{t("common.cancel")}</Button>
+    <Button size="sm" disabled={saving || !type} onclick={save}>
+      {saving ? t("common.saving") : connection ? t("common.save") : t("common.add")}
+    </Button>
+  {/snippet}
+</Dialog>

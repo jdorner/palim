@@ -16,8 +16,6 @@ interface Props {
   secretKey: string;
   /** Whether a value is stored for the key. */
   isSet: boolean;
-  /** Highlight the row (e.g. while it is being edited elsewhere). */
-  highlighted?: boolean;
   /** Edit action; the button is hidden when omitted. */
   onEdit?: () => void;
   /** Delete action; the button is hidden when omitted. */
@@ -28,10 +26,10 @@ interface Props {
   children?: Snippet;
 }
 
-let { secretKey, isSet, highlighted = false, onEdit, onDelete, badges, children }: Props = $props();
+let { secretKey, isSet, onEdit, onDelete, badges, children }: Props = $props();
 </script>
 
-<div class="rounded-md border border-border px-3 py-2 space-y-1.5 {highlighted ? "bg-accent" : ""}">
+<div class="rounded-md border border-border px-3 py-2 space-y-1.5">
   <!-- Key and badges wrap on narrow screens; the actions stay top right. -->
   <div class="flex items-start gap-2">
     <span class="flex h-7 shrink-0 items-center">

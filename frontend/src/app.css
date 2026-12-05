@@ -8,6 +8,7 @@
 @layer theme, base, xyflow, components, utilities;
 @import "tailwindcss";
 @import "./theme.css";
+@import "./errorCard.css";
 
 /*
  * Navigation icon colors of extensions (manifest `ui.navigation[].iconColor`).
@@ -91,16 +92,6 @@
 }
 
 @layer components {
-  .error-card {
-    @apply rounded-md border border-red-300 bg-red-50 px-4 py-3 dark:border-red-800 dark:bg-red-950/40;
-  }
-  .error-card-message {
-    @apply text-sm text-red-700 dark:text-red-300;
-  }
-  .error-card-detail {
-    @apply text-xs text-red-500/70 font-mono mt-1 dark:text-red-400/60;
-  }
-
   /* Responsive table/card switching: cards on mobile, table on desktop */
   .responsive-cards {
     display: flex;

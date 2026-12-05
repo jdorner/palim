@@ -486,7 +486,7 @@ function goToPage(n: number) {
   {#if loading}
     <LoadingIndicator message={$i18n.t("view.loadingRows")} />
   {:else if loadError}
-    <p class="shrink-0 rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive">{loadError}</p>
+    <div class="shrink-0 error-card"><p class="error-card-message">{loadError}</p></div>
   {:else if table}
     <!-- Own scroll box (both axes) so the scrollbars stay inside the border and the header can stick. -->
     <div class="min-h-0 overflow-auto rounded-md border border-border">

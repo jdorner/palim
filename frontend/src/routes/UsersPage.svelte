@@ -82,7 +82,7 @@ async function refresh() {
     permissions = data.permissions;
     loadError = null;
   } catch (err) {
-    const message = err instanceof Error ? err.message : t("common.loadFailed");
+    const message = err instanceof Error ? err.message : t("common.unknownError");
     if (loading) loadError = message;
     else toast.error(message);
   } finally {
@@ -147,8 +147,11 @@ function permissionSummary(role: RoleRow): { resource: string; actions: string }
 {#if loading}
   <LoadingIndicator message={t("users.loading")} />
 {:else if loadError}
-  <div class="flex items-center gap-3">
-    <p class="text-sm text-destructive">{loadError}</p>
+  <div class="error-card flex flex-wrap items-start justify-between gap-3">
+    <div class="min-w-0">
+      <p class="error-card-message">{t("common.loadFailed")}</p>
+      <p class="error-card-detail">{loadError}</p>
+    </div>
     <Button size="sm" variant="outline" onclick={retryLoad}>
       <ArrowClockwiseIcon size={14} class="mr-1.5" aria-hidden="true" />
       {t("common.retry")}

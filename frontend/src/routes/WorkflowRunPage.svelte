@@ -160,7 +160,7 @@ async function fetchRun(silent = false) {
       definitionEdges = def.edges ?? [];
     }
   } catch (err) {
-    if (request === runRequest && !silent) error = err instanceof Error ? err.message : t("runs.loadFailed");
+    if (request === runRequest && !silent) error = err instanceof Error ? err.message : t("common.unknownError");
   } finally {
     if (request === runRequest) loading = false;
   }
@@ -242,7 +242,10 @@ onDestroy(() => {
 {#if loading}
   <LoadingIndicator />
 {:else if error}
-  <p class="text-sm text-destructive">{error}</p>
+  <div class="error-card">
+    <p class="error-card-message">{t("runs.loadFailed")}</p>
+    <p class="error-card-detail">{error}</p>
+  </div>
 {:else if run}
   <div class="flex flex-col h-[calc(100vh-8rem)] overflow-hidden">
     <div class="flex items-center justify-between mb-4 shrink-0">

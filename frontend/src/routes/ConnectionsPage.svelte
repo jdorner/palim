@@ -275,11 +275,9 @@ $effect(() => {
 <div class="space-y-4">
   {#if canWrite}
     <div class="flex items-center gap-2">
-      <Button size="sm" onclick={() => (editing = editing === "new" ? null : "new")}>
-        {#if editing !== "new"}
-          <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
-        {/if}
-        {editing === "new" ? t("common.cancel") : t("connections.add")}
+      <Button size="sm" onclick={() => (editing = "new")}>
+        <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
+        {t("connections.add")}
       </Button>
     </div>
   {/if}
@@ -289,12 +287,6 @@ $effect(() => {
   {#if !vaultAvailable}
     <div class="error-card">
       <p class="error-card-message">{t("connections.vaultUnavailable")}</p>
-    </div>
-  {/if}
-
-  {#if error}
-    <div class="error-card">
-      <p class="error-card-message">{error}</p>
     </div>
   {/if}
 
@@ -319,13 +311,17 @@ $effect(() => {
 
   {#if loading}
     <LoadingIndicator />
-  {:else if connections.length === 0 && editing === null}
+  {:else if error}
+    <div class="error-card">
+      <p class="error-card-message">{error}</p>
+    </div>
+  {:else if connections.length === 0}
     <p class="text-sm text-muted-foreground">{t("connections.empty")}</p>
   {:else if connections.length > 0}
     <!-- Mobile & Tablet: Card layout -->
     <div class="responsive-cards">
       {#each connections as connection (connection.name)}
-        <div class="rounded-md border border-border p-4 space-y-3 {editing === connection.name ? "bg-accent" : ""}">
+        <div class="rounded-md border border-border p-4 space-y-3">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0 flex-1">
               <span class="font-medium block">{connection.name}</span>
@@ -364,7 +360,7 @@ $effect(() => {
         </TableHeader>
         <TableBody>
           {#each connections as connection (connection.name)}
-            <TableRow class={editing === connection.name ? "bg-accent" : ""}>
+            <TableRow>
               <TableCell>
                 <span class="font-medium">{connection.name}</span>
                 {@render details(connection)}

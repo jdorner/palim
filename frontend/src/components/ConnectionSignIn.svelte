@@ -13,7 +13,7 @@ import { onDestroy, untrack } from "svelte";
 import { authFetch } from "$lib/auth";
 import { Button } from "$lib/components/ui/button";
 import { buttonVariants } from "$lib/components/ui/button/button.svelte";
-import { Card, CardContent, CardHeader } from "$lib/components/ui/card";
+import { Dialog } from "$lib/components/ui/dialog";
 import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
 import type { ConnectionInfo } from "../../../shared/connections";
@@ -167,15 +167,15 @@ $effect(() => {
 onDestroy(stopPolling);
 </script>
 
-<Card class="bg-accent">
-  <CardHeader class="pb-2">
-    <span class="text-sm font-medium">
-      {extend
-        ? t("connections.signIn.extendTitle", { name: connection.name })
-        : t("connections.signIn.title", { name: connection.name })}
-    </span>
-  </CardHeader>
-  <CardContent class="space-y-3 text-sm">
+<Dialog
+  open
+  title={extend
+    ? t("connections.signIn.extendTitle", { name: connection.name })
+    : t("connections.signIn.title", { name: connection.name })}
+  class="max-w-lg"
+  onClose={onCancel}
+>
+  <div class="space-y-3 text-sm">
     {#if busy && !start}
       <p class="text-muted-foreground">{t("connections.signIn.starting")}</p>
     {:else if start?.kind === "redirect"}
@@ -227,14 +227,13 @@ onDestroy(stopPolling);
     {/if}
 
     {#if error}
-      <p class="font-bold text-destructive">{error}</p>
+      <p class="text-destructive" role="alert">{error}</p>
     {/if}
-    <hr>
-    <div class="flex gap-2">
-      {#if error}
-        <Button size="sm" disabled={busy} onclick={begin}>{t("connections.signIn.retry")}</Button>
-      {/if}
-      <Button size="sm" variant="outline" onclick={onCancel}>{t("common.cancel")}</Button>
-    </div>
-  </CardContent>
-</Card>
+  </div>
+  {#snippet footer()}
+    <Button size="sm" variant="outline" onclick={onCancel}>{t("common.cancel")}</Button>
+    {#if error}
+      <Button size="sm" disabled={busy} onclick={begin}>{t("connections.signIn.retry")}</Button>
+    {/if}
+  {/snippet}
+</Dialog>

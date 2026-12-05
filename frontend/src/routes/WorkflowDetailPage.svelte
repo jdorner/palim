@@ -774,7 +774,7 @@ async function fetchWorkflow() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     workflow = normalizeWorkflow(await res.json());
   } catch (err) {
-    error = err instanceof Error ? err.message : t("workflows.loadWorkflowFailed");
+    error = err instanceof Error ? err.message : t("common.unknownError");
   } finally {
     loading = false;
   }
@@ -998,7 +998,10 @@ onDestroy(() => {
 {#if loading}
   <LoadingIndicator />
 {:else if error}
-  <p class="text-sm text-destructive">{error}</p>
+  <div class="error-card">
+    <p class="error-card-message">{t("workflows.loadWorkflowFailed")}</p>
+    <p class="error-card-detail">{error}</p>
+  </div>
 {:else if workflow}
   <div class="flex flex-col h-[calc(100vh-8rem)] overflow-hidden">
     <WorkflowDetailToolbar

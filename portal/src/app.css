@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "../../frontend/src/theme.css";
+@import "../../frontend/src/errorCard.css";
 
 /* Classes used by the reused @palim/ui kit components. */
 @source "../../frontend/src/lib/components";

@@ -134,8 +134,8 @@ function again() {
   {/if}
 
   {#if launchers.error && !launchers.loaded}
-    <div class="space-y-2 rounded-lg border p-4 text-sm">
-      <p class="text-destructive">{t("launch.loadFailed", { message: launchers.error })}</p>
+    <div class="error-card space-y-2" role="alert">
+      <p class="error-card-message">{t("launch.loadFailed", { message: launchers.error })}</p>
       <Button size="sm" variant="outline" onclick={() => launchers.load()}>{t("launch.retry")}</Button>
     </div>
   {:else if !launchers.loaded}

@@ -102,7 +102,7 @@ async function fetchExtensions() {
       checkVaultAvailability(extWithSecrets.name);
     }
   } catch (err) {
-    error = err instanceof Error ? err.message : t("settings.loadExtensionsFailed");
+    error = err instanceof Error ? err.message : t("common.unknownError");
   } finally {
     loading = false;
   }
@@ -253,7 +253,10 @@ $effect(() => {
     {#if loading}
       <LoadingIndicator />
     {:else if error}
-      <p class="text-sm text-destructive">{error}</p>
+      <div class="error-card">
+        <p class="error-card-message">{t("settings.loadExtensionsFailed")}</p>
+        <p class="error-card-detail">{error}</p>
+      </div>
     {:else if extensions.length === 0}
       <p class="text-sm text-muted-foreground">{t("settings.noExtensions")}</p>
     {:else}

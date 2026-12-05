@@ -114,7 +114,7 @@ async function save() {
       {/if}
     </div>
     {#if error}
-      <p class="rounded-md border border-destructive/40 px-3 py-2 text-xs text-destructive">{error}</p>
+      <div class="error-card" role="alert"><p class="error-card-message">{error}</p></div>
     {/if}
   </div>
 

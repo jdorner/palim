@@ -124,7 +124,7 @@ function saved() {
 {#if loading}
   <LoadingIndicator message={$i18n.t("sources.loading")} />
 {:else if loadError}
-  <p class="rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive">{loadError}</p>
+  <div class="error-card"><p class="error-card-message">{loadError}</p></div>
 {:else if sources.length === 0}
   <div class="space-y-1 text-sm text-muted-foreground">
     <p>{$i18n.t("sources.empty")}</p>

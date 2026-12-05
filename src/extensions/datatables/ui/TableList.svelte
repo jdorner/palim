@@ -50,7 +50,7 @@ const open = (name: string) => palim.navigate(`${PAGE_ROUTE}/t/${encodeURICompon
 {#if loading}
   <LoadingIndicator message={$i18n.t("list.loading")} />
 {:else if loadError}
-  <p class="rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive">{loadError}</p>
+  <div class="error-card"><p class="error-card-message">{loadError}</p></div>
 {:else if tables.length === 0}
   <div class="py-12 text-center text-sm text-muted-foreground">
     <p>{$i18n.t("list.empty")}</p>

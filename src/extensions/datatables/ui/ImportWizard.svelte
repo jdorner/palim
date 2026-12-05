@@ -348,7 +348,7 @@ const back = () => palim.navigate(initialTable ? `${PAGE_ROUTE}/t/${encodeURICom
     </Card>
 
     {#if error}
-      <p class="rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive">{error}</p>
+      <div class="error-card" role="alert"><p class="error-card-message">{error}</p></div>
     {/if}
     <div class="flex gap-2">
       <Button size="sm" disabled={importing || (!target && !tableName)} onclick={runImport}>
@@ -357,6 +357,6 @@ const back = () => palim.navigate(initialTable ? `${PAGE_ROUTE}/t/${encodeURICom
       <Button size="sm" variant="outline" onclick={back}>{$i18n.t("common.cancel")}</Button>
     </div>
   {:else if error}
-    <p class="rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive">{error}</p>
+    <div class="error-card" role="alert"><p class="error-card-message">{error}</p></div>
   {/if}
 {/if}

@@ -11,7 +11,7 @@ import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
-import { Card, CardContent, CardHeader } from "$lib/components/ui/card";
+import { Dialog } from "$lib/components/ui/dialog";
 import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
@@ -200,12 +200,9 @@ function resetForm() {
   formError = null;
 }
 
-function handleKeydown(event: KeyboardEvent) {
-  if (event.key === "Escape" && formMode) resetForm();
-  if ((event.key === "s" || event.key === "Enter") && (event.ctrlKey || event.metaKey) && formMode) {
-    event.preventDefault();
-    submitForm();
-  }
+/** Ctrl/Cmd+S in the dialog: submit unless a save is already running. */
+function saveShortcut() {
+  if (!submitting) submitForm();
 }
 
 function copyEndpoint(slug: string) {
@@ -271,129 +268,13 @@ $effect(() => {
   />
 {/snippet}
 
-{#snippet webhookForm()}
-  <Card class="bg-accent">
-    <CardHeader class="pb-2">
-      <span class="text-sm font-medium">
-        {formMode === "create" ? t("webhooks.createTitle") : t("globalSecrets.editTitle", { key: editingSlug })}
-      </span>
-    </CardHeader>
-    <CardContent class="space-y-3">
-      {#if formMode === "create"}
-        <div class="space-y-1">
-          <label for="wh-slug" class="text-xs font-medium text-muted-foreground">{t("webhooks.slug")}</label>
-          <Input
-            autocomplete="off"
-            id="wh-slug"
-            type="text"
-            bind:value={formSlug}
-            placeholder="my-webhook"
-            pattern="^[a-z0-9][a-z0-9\-]*$"
-          />
-        </div>
-      {/if}
-
-      <div class="grid grid-cols-2 gap-3">
-        <div class="space-y-1">
-          <label for="wh-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
-          <Input
-            autocomplete="off"
-            id="wh-name"
-            type="text"
-            bind:value={formName}
-            placeholder={t("webhooks.namePlaceholder")}
-          />
-        </div>
-        <div class="space-y-1">
-          <label for="wh-enabled" class="text-xs font-medium text-muted-foreground">{t("webhooks.enabled")}</label>
-          <NativeSelect id="wh-enabled" bind:value={formEnabled}>
-            <option value={true}>{t("common.yes")}</option>
-            <option value={false}>{t("common.no")}</option>
-          </NativeSelect>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-2 gap-3">
-        <div class="space-y-1">
-          <label for="wh-auth" class="text-xs font-medium text-muted-foreground">{t("webhooks.authType")}</label>
-          <NativeSelect id="wh-auth" bind:value={formAuthType}>
-            <option value="none">{t("webhooks.authNone")}</option>
-            <option value="bearer">{t("webhooks.authBearer")}</option>
-            <option value="hmac-sha256">HMAC-SHA256</option>
-          </NativeSelect>
-        </div>
-        {#if formAuthType === "hmac-sha256"}
-          <div class="space-y-1">
-            <label for="wh-header" class="text-xs font-medium text-muted-foreground">{t("webhooks.headerName")}</label>
-            <Input
-              autocomplete="off"
-              id="wh-header"
-              type="text"
-              bind:value={formHeaderName}
-              placeholder="X-Hub-Signature-256"
-            />
-            <p class="text-xs text-muted-foreground">{t("webhooks.headerDefault")}</p>
-          </div>
-        {:else}
-          <div class="space-y-1"></div>
-        {/if}
-      </div>
-
-      {#if formAuthType !== "none"}
-        <div class="grid grid-cols-2 gap-3">
-          <div class="space-y-1">
-            <label for="wh-secret" class="text-xs font-medium text-muted-foreground">
-              {t("webhooks.secret")}
-              {formMode === "edit" ? t("webhooks.keepCurrent") : ""}
-            </label>
-            <Input
-              autocomplete="new-password"
-              id="wh-secret"
-              type="password"
-              bind:value={formSecret}
-              placeholder={formMode === "edit" ? t("webhooks.unchanged") : t("webhooks.minChars")}
-            />
-          </div>
-          <div class="space-y-1"></div>
-        </div>
-      {/if}
-
-      {#if formAuthType === "none"}
-        <div class="warning-banner">
-          <WarningIcon size={14} class="shrink-0" aria-hidden="true" />
-          <span class="text-xs font-medium">{NO_AUTH_WARNING}</span>
-        </div>
-      {/if}
-
-      {#if formError}
-        <p class="text-sm font-bold text-destructive">{formError}</p>
-      {/if}
-      <hr>
-      <div class="flex gap-2">
-        <Button size="sm" disabled={submitting} onclick={submitForm}>
-          {submitting ? t("common.saving") : formMode === "create" ? t("common.create") : t("common.save")}
-        </Button>
-        <Button size="sm" variant="outline" onclick={resetForm}>{t("common.cancel")}</Button>
-      </div>
-    </CardContent>
-  </Card>
-{/snippet}
-
-<svelte:window onkeydown={handleKeydown} />
-
 <div class="space-y-4">
   <div class="flex items-center justify-between">
-    <Button size="sm" onclick={() => (formMode ? resetForm() : openCreateForm())}>
-      {#if !formMode}
-        <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
-      {/if}
-      {formMode ? t("common.cancel") : t("webhooks.new")}
+    <Button size="sm" onclick={openCreateForm}>
+      <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
+      {t("webhooks.new")}
     </Button>
   </div>
-
-  {#if formMode === "create"}
-    {@render webhookForm()}
-  {/if}
 
   {#if loading}
     <LoadingIndicator />
@@ -404,17 +285,13 @@ $effect(() => {
         <p class="error-card-detail">{errorDetail}</p>
       {/if}
     </div>
-  {:else if webhooks.length === 0 && !formMode}
+  {:else if webhooks.length === 0}
     <p class="text-sm text-muted-foreground">{t("webhooks.empty")}</p>
   {:else}
-    {#if editingSlug}
-      {@render webhookForm()}
-    {/if}
-
     <!-- Mobile & Tablet: Card layout -->
     <div class="responsive-cards">
       {#each sortedWebhooks as webhook (webhook.slug)}
-        <div class="rounded-md border border-border p-4 space-y-3 {editingSlug === webhook.slug ? "bg-accent" : ""}">
+        <div class="rounded-md border border-border p-4 space-y-3">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0 flex-1">
               <span class="font-medium block">{webhook.name}</span>
@@ -482,7 +359,7 @@ $effect(() => {
         </TableHeader>
         <TableBody>
           {#each sortedWebhooks as webhook (webhook.slug)}
-            <TableRow class={editingSlug === webhook.slug ? "bg-accent" : ""}>
+            <TableRow>
               <TableCell>
                 <span class="font-medium">{webhook.name}</span>
                 <p class="text-xs text-muted-foreground mt-0.5 font-mono">
@@ -547,3 +424,109 @@ $effect(() => {
     </div>
   {/if}
 </div>
+
+<Dialog
+  open={formMode !== null}
+  title={formMode === "create" ? t("webhooks.createTitle") : t("globalSecrets.editTitle", { key: editingSlug })}
+  class="max-w-lg"
+  onClose={resetForm}
+  onSave={saveShortcut}
+>
+  <div class="space-y-3">
+    {#if formMode === "create"}
+      <div class="space-y-1">
+        <label for="wh-slug" class="text-xs font-medium text-muted-foreground">{t("webhooks.slug")}</label>
+        <Input
+          autocomplete="off"
+          id="wh-slug"
+          type="text"
+          bind:value={formSlug}
+          placeholder="my-webhook"
+          pattern="^[a-z0-9][a-z0-9\-]*$"
+        />
+      </div>
+    {/if}
+
+    <div class="grid grid-cols-2 gap-3">
+      <div class="space-y-1">
+        <label for="wh-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
+        <Input
+          autocomplete="off"
+          id="wh-name"
+          type="text"
+          bind:value={formName}
+          placeholder={t("webhooks.namePlaceholder")}
+        />
+      </div>
+      <div class="space-y-1">
+        <label for="wh-enabled" class="text-xs font-medium text-muted-foreground">{t("webhooks.enabled")}</label>
+        <NativeSelect id="wh-enabled" bind:value={formEnabled}>
+          <option value={true}>{t("common.yes")}</option>
+          <option value={false}>{t("common.no")}</option>
+        </NativeSelect>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3">
+      <div class="space-y-1">
+        <label for="wh-auth" class="text-xs font-medium text-muted-foreground">{t("webhooks.authType")}</label>
+        <NativeSelect id="wh-auth" bind:value={formAuthType}>
+          <option value="none">{t("webhooks.authNone")}</option>
+          <option value="bearer">{t("webhooks.authBearer")}</option>
+          <option value="hmac-sha256">HMAC-SHA256</option>
+        </NativeSelect>
+      </div>
+      {#if formAuthType === "hmac-sha256"}
+        <div class="space-y-1">
+          <label for="wh-header" class="text-xs font-medium text-muted-foreground">{t("webhooks.headerName")}</label>
+          <Input
+            autocomplete="off"
+            id="wh-header"
+            type="text"
+            bind:value={formHeaderName}
+            placeholder="X-Hub-Signature-256"
+          />
+          <p class="text-xs text-muted-foreground">{t("webhooks.headerDefault")}</p>
+        </div>
+      {:else}
+        <div class="space-y-1"></div>
+      {/if}
+    </div>
+
+    {#if formAuthType !== "none"}
+      <div class="grid grid-cols-2 gap-3">
+        <div class="space-y-1">
+          <label for="wh-secret" class="text-xs font-medium text-muted-foreground">
+            {t("webhooks.secret")}
+            {formMode === "edit" ? t("webhooks.keepCurrent") : ""}
+          </label>
+          <Input
+            autocomplete="new-password"
+            id="wh-secret"
+            type="password"
+            bind:value={formSecret}
+            placeholder={formMode === "edit" ? t("webhooks.unchanged") : t("webhooks.minChars")}
+          />
+        </div>
+        <div class="space-y-1"></div>
+      </div>
+    {/if}
+
+    {#if formAuthType === "none"}
+      <div class="warning-banner">
+        <WarningIcon size={14} class="shrink-0" aria-hidden="true" />
+        <span class="text-xs font-medium">{NO_AUTH_WARNING}</span>
+      </div>
+    {/if}
+
+    {#if formError}
+      <p class="text-sm text-destructive" role="alert">{formError}</p>
+    {/if}
+  </div>
+  {#snippet footer()}
+    <Button size="sm" variant="outline" onclick={resetForm}>{t("common.cancel")}</Button>
+    <Button size="sm" disabled={submitting} onclick={submitForm}>
+      {submitting ? t("common.saving") : formMode === "create" ? t("common.create") : t("common.save")}
+    </Button>
+  {/snippet}
+</Dialog>
