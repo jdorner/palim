@@ -7,10 +7,9 @@ import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { Card, CardContent, CardHeader } from "$lib/components/ui/card";
 import { Input } from "$lib/components/ui/input";
-import { Flash } from "$lib/flash.svelte";
 import { ensureOk } from "$lib/http";
 import { i18n, t } from "$lib/i18n.svelte";
-import FlashMessage from "./FlashMessage.svelte";
+import { toast } from "$lib/toast.svelte";
 import SecretDeleteDialog from "./SecretDeleteDialog.svelte";
 import SecretRow from "./SecretRow.svelte";
 
@@ -39,9 +38,6 @@ let secrets = $state<GlobalSecretEntry[]>([]);
 
 /** Whether form is currently submitting. */
 let submitting = $state(false);
-
-/** Success toast message. */
-const flash = new Flash();
 
 /** Key pending delete confirmation. */
 let deleteTargetKey = $state<string | null>(null);
@@ -171,7 +167,7 @@ async function submitForm() {
 
     resetForm();
     await fetchSecrets();
-    flash.show(t(formMode === "create" ? "globalSecrets.added" : "globalSecrets.updated", { key: trimmedKey }));
+    toast.success(t(formMode === "create" ? "globalSecrets.added" : "globalSecrets.updated", { key: trimmedKey }));
   } catch (err) {
     formError = err instanceof Error ? err.message : t("common.saveFailedShort");
     // The key may collide with a secret added elsewhere; refresh the list.
@@ -231,7 +227,7 @@ async function executeDelete() {
 
     if (editingKey === key) resetForm();
     await fetchSecrets();
-    flash.show(t("secrets.deleted", { key }));
+    toast.success(t("secrets.deleted", { key }));
   } catch (err) {
     formError = err instanceof Error ? err.message : t("common.deleteFailedShort");
   } finally {
@@ -422,8 +418,6 @@ function handleKeydown(event: KeyboardEvent) {
         {/each}
       </div>
     {/if}
-
-    <FlashMessage message={flash.message} />
   </div>
 {/if}
 

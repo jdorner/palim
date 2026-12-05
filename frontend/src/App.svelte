@@ -45,6 +45,7 @@ import UserMenu from "./components/UserMenu.svelte";
 import ConnectionError from "./lib/components/ConnectionError.svelte";
 import ConnectionStatus from "./lib/components/ConnectionStatus.svelte";
 import ThemeToggle from "./lib/components/ThemeToggle.svelte";
+import Toaster from "./lib/components/Toaster.svelte";
 import { navigate, pathname } from "./router";
 
 // Wire up the disconnect callback so auth.ts can close the WebSocket on logout
@@ -340,4 +341,5 @@ let currentExtPageTitle = $derived.by(() => {
       </div>
     </div>
   {/if}
+  <Toaster />
 </Tooltip.Provider>

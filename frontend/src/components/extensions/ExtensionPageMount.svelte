@@ -1,21 +1,21 @@
 <script lang="ts">
 import { untrack } from "svelte";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
-import NotificationBanner from "$lib/components/NotificationBanner.svelte";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { createPalimHost } from "$lib/extensionHost";
 import { t, tx } from "$lib/i18n.svelte";
+import { toast } from "$lib/toast.svelte";
 /**
  * Mounts one compiled extension page: imports its ES module, loads its
  * stylesheet, and calls the module's default export with a host object. The
  * page is unmounted (and the host disposed) when this component is destroyed;
  * callers re-create it (e.g. via `{#key}`) when the module URL changes.
  *
- * Also provides the shell services the host exposes: notifications and the
- * confirm dialog.
+ * Also provides the shell services the host exposes: notifications (the
+ * app-wide toasts) and the confirm dialog.
  */
 import type { ExtensionUiPage } from "$shared/extensions";
-import type { MountExtensionPage, PalimConfirmOptions, PalimNotifyKind } from "$shared/extensionUi";
+import type { MountExtensionPage, PalimConfirmOptions } from "$shared/extensionUi";
 
 interface Props {
   /** Owning extension. */
@@ -31,9 +31,6 @@ let { extension, page, pageRoute }: Props = $props();
 let target: HTMLDivElement | undefined = $state();
 let loading = $state(true);
 let mountError: string | null = $state(null);
-
-let notice: string | null = $state(null);
-let noticeKind: PalimNotifyKind = $state("info");
 
 let confirmRequest: { options: PalimConfirmOptions; resolve: (ok: boolean) => void } | null = $state(null);
 
@@ -54,15 +51,6 @@ function loadStylesheet(extensionName: string, href: string | undefined): () => 
   link.dataset.extUi = extensionName;
   document.head.append(link);
   return () => link.remove();
-}
-
-function showNotice(message: string, kind: PalimNotifyKind): void {
-  noticeKind = kind;
-  // Reset first so repeating the same message restarts the banner timeout.
-  notice = null;
-  queueMicrotask(() => {
-    notice = message;
-  });
 }
 
 function requestConfirm(options: PalimConfirmOptions): Promise<boolean> {
@@ -95,7 +83,7 @@ $effect(() => {
       extension: { name: ext.name, version: ext.version },
       pageId: current.id,
       pageRoute: baseRoute,
-      notify: showNotice,
+      notify: (message, kind) => toast.show(message, kind),
       confirm: requestConfirm,
     }),
   );
@@ -151,12 +139,6 @@ $effect(() => {
   {/if}
   <div bind:this={target} class="contents"></div>
 </div>
-
-{#if notice}
-  <div class="fixed bottom-4 right-4 z-50 max-w-sm rounded-md bg-background shadow-lg" role="status">
-    <NotificationBanner bind:message={notice} variant={noticeKind} />
-  </div>
-{/if}
 
 <AlertDialog
   open={confirmRequest !== null}

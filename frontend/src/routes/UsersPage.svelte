@@ -1,15 +1,12 @@
 <script lang="ts">
 import { Tabs } from "bits-ui";
 import ArrowClockwiseIcon from "phosphor-svelte/lib/ArrowClockwiseIcon";
-import CheckCircleIcon from "phosphor-svelte/lib/CheckCircleIcon";
 import CheckIcon from "phosphor-svelte/lib/CheckIcon";
 import KeyIcon from "phosphor-svelte/lib/KeyIcon";
 import LockSimpleIcon from "phosphor-svelte/lib/LockSimpleIcon";
 import MagnifyingGlassIcon from "phosphor-svelte/lib/MagnifyingGlassIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import ProhibitIcon from "phosphor-svelte/lib/ProhibitIcon";
-import WarningIcon from "phosphor-svelte/lib/WarningIcon";
-import XIcon from "phosphor-svelte/lib/XIcon";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Badge } from "$lib/components/ui/badge";
@@ -18,6 +15,7 @@ import { Input } from "$lib/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { t } from "$lib/i18n.svelte";
 import { identity } from "$lib/identity.svelte";
+import { toast } from "$lib/toast.svelte";
 import { ROLE_ADMIN, ROLE_SYSTEM } from "$shared/auth";
 import { isLocale, LOCALE_NAMES } from "$shared/i18n";
 import IconAction from "../components/IconAction.svelte";
@@ -70,8 +68,6 @@ let roles = $state<RoleRow[]>([]);
 let permissions = $state<string[]>([]);
 
 // --- Feedback ---
-let notice = $state<{ kind: "success" | "error"; text: string } | null>(null);
-let noticeTimer: ReturnType<typeof setTimeout> | null = null;
 
 // --- Dialogs and inline confirmations ---
 let userDialog = $state<{ user: UserRow | null } | null>(null);
@@ -109,7 +105,7 @@ async function refresh() {
   } catch (err) {
     const message = err instanceof Error ? err.message : t("common.loadFailed");
     if (loading) loadError = message;
-    else showNotice("error", message);
+    else toast.error(message);
   } finally {
     loading = false;
   }
@@ -125,19 +121,12 @@ function retryLoad() {
   refresh();
 }
 
-function showNotice(kind: "success" | "error", text: string) {
-  notice = { kind, text };
-  if (noticeTimer) clearTimeout(noticeTimer);
-  // Errors stay until dismissed; confirmations fade out.
-  noticeTimer = kind === "success" ? setTimeout(() => (notice = null), 3000) : null;
-}
-
 /** Closes all dialogs, shows the confirmation, and reloads the lists. */
 async function handleSaved(message: string) {
   userDialog = null;
   passwordUser = null;
   roleDialog = null;
-  showNotice("success", message);
+  toast.success(message);
   await refresh();
 }
 
@@ -148,7 +137,7 @@ async function setDisabled(user: UserRow, disabled: boolean) {
     await updateUser(user.id, { disabled });
     await handleSaved(t(disabled ? "users.disabledUser" : "users.enabledUser", { username: user.username }));
   } catch (err) {
-    showNotice("error", err instanceof Error ? err.message : t("common.updateFailed"));
+    toast.error(err instanceof Error ? err.message : t("common.updateFailed"));
   } finally {
     busyUserId = null;
   }
@@ -175,31 +164,6 @@ function permissionSummary(role: RoleRow): { resource: string; actions: string }
   }));
 }
 </script>
-
-{#if notice}
-  <div
-    class="fixed bottom-4 right-4 z-40 flex max-w-sm items-start gap-2 rounded-md border px-3 py-2 text-sm shadow-md bg-background
-      {notice.kind === "success"
-      ? "border-green-600/40 text-green-700 dark:text-green-400"
-      : "border-destructive/50 text-destructive"}"
-    role={notice.kind === "error" ? "alert" : "status"}
-  >
-    {#if notice.kind === "success"}
-      <CheckCircleIcon size={16} class="mt-0.5 shrink-0" aria-hidden="true" />
-    {:else}
-      <WarningIcon size={16} class="mt-0.5 shrink-0" aria-hidden="true" />
-    {/if}
-    <span class="flex-1">{notice.text}</span>
-    <button
-      type="button"
-      aria-label={t("common.dismiss")}
-      class="opacity-60 hover:opacity-100"
-      onclick={() => (notice = null)}
-    >
-      <XIcon size={14} aria-hidden="true" />
-    </button>
-  </div>
-{/if}
 
 {#if loading}
   <LoadingIndicator message={t("users.loading")} />

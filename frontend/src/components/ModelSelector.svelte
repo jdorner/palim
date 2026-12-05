@@ -6,30 +6,25 @@ import { Badge } from "$lib/components/ui/badge";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { t } from "$lib/i18n.svelte";
 import { modelStore } from "$lib/modelStore.svelte";
+import { toast } from "$lib/toast.svelte";
 import type { AvailableModel } from "../../../shared/models";
 
 interface Props {
-  /** Bindable status message emitted by the selector (success or error text). */
-  statusMessage?: string | null;
-  /** Bindable variant for the status message. */
-  statusVariant?: "success" | "error" | "info" | "accent";
   /** Bindable list of available models (exposed so parent can reuse without duplicate fetch). */
   availableModels?: AvailableModel[];
 }
 
-let {
-  statusMessage = $bindable(null),
-  statusVariant = $bindable("info"),
-  availableModels = $bindable([]),
-}: Props = $props();
+let { availableModels = $bindable([]) }: Props = $props();
 
 let models = $state<AvailableModel[]>([]);
 let selectedModelId = $state<string | null>(null);
 let reasoning = $state(false);
 let loading = $state(true);
 let saving = $state(false);
+/** Why the models could not be loaded; shown in place of the details. */
+let loadError = $state<string | null>(null);
+/** Whether the last save failed; the change is reverted then. */
 let error = $state<string | null>(null);
-let successTimer: ReturnType<typeof setTimeout> | null = null;
 
 let selectedModel = $derived(models.find((m) => m.id === selectedModelId));
 
@@ -43,7 +38,7 @@ function formatTokens(n: number): string {
 /** Fetches the list of available models and current selection from the backend. */
 async function fetchModels() {
   loading = true;
-  error = null;
+  loadError = null;
   try {
     const [modelsRes, selectedRes] = await Promise.all([authFetch("/api/models"), authFetch("/api/models/selected")]);
 
@@ -56,9 +51,7 @@ async function fetchModels() {
     selectedModelId = selected.modelId;
     reasoning = selected.reasoning ?? false;
   } catch (err) {
-    error = err instanceof Error ? err.message : t("models.loadFailed");
-    statusMessage = error;
-    statusVariant = "error";
+    loadError = err instanceof Error ? err.message : t("models.loadFailed");
   } finally {
     loading = false;
   }
@@ -70,7 +63,6 @@ async function saveSelection(modelId: string, reasoningValue: boolean) {
 
   saving = true;
   error = null;
-  statusMessage = null;
 
   try {
     const res = await authFetch("/api/models/selected", {
@@ -80,15 +72,11 @@ async function saveSelection(modelId: string, reasoningValue: boolean) {
     });
 
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    statusMessage = t("models.saved");
-    statusVariant = "success";
+    toast.success(t("models.saved"));
     modelStore.selectedModelId = modelId;
-    if (successTimer) clearTimeout(successTimer);
-    successTimer = setTimeout(() => (statusMessage = null), 3000);
   } catch (err) {
     error = err instanceof Error ? err.message : t("models.saveFailed");
-    statusMessage = error;
-    statusVariant = "error";
+    toast.error(error);
   } finally {
     saving = false;
   }
@@ -154,6 +142,12 @@ $effect(() => {
       <ArrowsClockwiseIcon class="w-4 h-4 {loading ? "animate-spin" : ""}" aria-hidden="true" />
     </button>
   </div>
+
+  {#if loadError}
+    <div class="error-card" role="alert">
+      <p class="error-card-message">{loadError}</p>
+    </div>
+  {/if}
 
   {#if selectedModel}
     <div class="flex flex-wrap items-center gap-1.5">

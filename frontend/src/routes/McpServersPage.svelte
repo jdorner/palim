@@ -5,7 +5,6 @@ import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
-import NotificationBanner from "$lib/components/NotificationBanner.svelte";
 import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
@@ -15,6 +14,7 @@ import { NativeSelect } from "$lib/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { Textarea } from "$lib/components/ui/textarea";
 import { t } from "$lib/i18n.svelte";
+import { toast } from "$lib/toast.svelte";
 import { formatTimestamp } from "$lib/utils";
 import ConnectionSelect from "../components/ConnectionSelect.svelte";
 import DeleteButton from "../components/DeleteButton.svelte";
@@ -43,7 +43,6 @@ let sortedServers = $derived([...servers].sort((a, b) => a.name.localeCompare(b.
 let loading = $state(true);
 let error = $state<string | null>(null);
 let syncing = $state<string | null>(null);
-let notificationMessage = $state<string | null>(null);
 
 type TransportType = "stdio" | "streamable-http" | "sse";
 
@@ -103,15 +102,14 @@ async function loadConnections() {
 
 async function syncServer(name: string) {
   syncing = name;
-  notificationMessage = null;
   try {
     const resp = await authFetch(`/ext/mcp/servers/${name}/sync`, { method: "POST" });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
-    notificationMessage = data.changed ? t("mcp.skillRegenerated", { name }) : t("mcp.noChanges", { name });
+    toast.success(data.changed ? t("mcp.skillRegenerated", { name }) : t("mcp.noChanges", { name }));
     await loadServers();
   } catch (err) {
-    notificationMessage = t("mcp.syncFailed", { error: err instanceof Error ? err.message : String(err) });
+    toast.error(t("mcp.syncFailed", { error: err instanceof Error ? err.message : String(err) }));
   } finally {
     syncing = null;
   }
@@ -241,7 +239,6 @@ function resetForm() {
 
 async function importServers() {
   importError = null;
-  notificationMessage = null;
 
   let parsed: unknown;
   try {
@@ -275,7 +272,8 @@ async function importServers() {
       const reasons = errors.map((r) => `${r.name}: ${r.reason ?? "unknown error"}`);
       parts.push(`${errors.length} failed: ${reasons.join("; ")}`);
     }
-    notificationMessage = parts.join(", ");
+    if (errors.length) toast.error(parts.join(", "));
+    else toast.success(parts.join(", "));
 
     if (created.length > 0) {
       showImportForm = false;
@@ -461,8 +459,6 @@ $effect(() => {
     </Button>
   </div>
 
-  <NotificationBanner message={notificationMessage} />
-
   {#if error}
     <div class="error-card">
       <p class="error-card-message">{error}</p>
@@ -497,7 +493,6 @@ $effect(() => {
             onclick={() => {
               showImportForm = false;
               importError = null;
-              notificationMessage = null;
             }}
             >{t("common.cancel")}</Button
           >

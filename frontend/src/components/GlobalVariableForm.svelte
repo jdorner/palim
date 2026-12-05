@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader } from "$lib/components/ui/card";
 import { Input } from "$lib/components/ui/input";
 import { ensureOk } from "$lib/http";
 import { i18n, t } from "$lib/i18n.svelte";
+import { toast } from "$lib/toast.svelte";
 import type { GlobalVariableEntry } from "../../../shared/variables";
 
 /** Maximum length of a variable value in characters (mirrors the API limit). */
@@ -35,10 +36,6 @@ let variables = $state<GlobalVariableEntry[]>([]);
 
 /** Whether form is currently submitting. */
 let submitting = $state(false);
-
-/** Success toast message. */
-let successMsg = $state<string | null>(null);
-let successTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** Delete confirmation dialog state. */
 let deleteDialogOpen = $state(false);
@@ -176,7 +173,7 @@ async function submitForm() {
     const message = t(formMode === "create" ? "variables.added" : "variables.updated", { key });
     resetForm();
     await fetchVariables();
-    showSuccess(message);
+    toast.success(message);
   } catch (err) {
     // Preserve entered values (do not reset form) and surface the API error.
     formError = err instanceof Error ? err.message : t("common.saveFailedShort");
@@ -264,7 +261,7 @@ async function executeDelete() {
 
     if (editingKey === key) resetForm();
     await fetchVariables();
-    showSuccess(t("variables.deleted", { key }));
+    toast.success(t("variables.deleted", { key }));
     closeDeleteDialog();
   } catch (err) {
     formError = err instanceof Error ? err.message : t("common.deleteFailedShort");
@@ -284,17 +281,6 @@ function closeDeleteDialog() {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/**
- * Shows a transient success toast for 3 seconds.
- *
- * @param msg - The message to display.
- */
-function showSuccess(msg: string) {
-  successMsg = msg;
-  if (successTimer) clearTimeout(successTimer);
-  successTimer = setTimeout(() => (successMsg = null), 3000);
-}
 
 /**
  * Formats an epoch timestamp (ms) as a localized date/time string.
@@ -484,14 +470,6 @@ function handleKeydown(event: KeyboardEvent) {
             </div>
           </div>
         {/each}
-      </div>
-    {/if}
-
-    <!-- Success toast -->
-    {#if successMsg}
-      <div class="flex items-center gap-2 text-sm text-green-600 dark:text-green-400">
-        <CheckCircleIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span>{successMsg}</span>
       </div>
     {/if}
   </div>

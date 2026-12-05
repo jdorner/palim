@@ -15,7 +15,6 @@ import SignInIcon from "phosphor-svelte/lib/SignInIcon";
 import { untrack } from "svelte";
 import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
-import NotificationBanner from "$lib/components/NotificationBanner.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
@@ -23,6 +22,7 @@ import { connectionTypeLabel } from "$lib/connectionText";
 import { t } from "$lib/i18n.svelte";
 import { resolveIcon } from "$lib/iconRegistry";
 import { identity } from "$lib/identity.svelte";
+import { toast } from "$lib/toast.svelte";
 import { formatTimestamp } from "$lib/utils";
 import type { ConnectionInfo, ConnectionStatus, ConnectionTypeInfo } from "../../../shared/connections";
 import ConnectionForm from "../components/ConnectionForm.svelte";
@@ -35,13 +35,11 @@ let types = $state<ConnectionTypeInfo[]>([]);
 let vaultAvailable = $state(true);
 let loading = $state(true);
 let error = $state<string | null>(null);
-let notification = $state<string | null>(null);
 /** `"new"` while creating, a connection name while editing, null otherwise. */
 let editing = $state<string | null>(null);
 let testing = $state<string | null>(null);
 /** The connection being signed in, and whether the sign-in extends its permission. */
 let signingIn = $state<{ name: string; extend: boolean } | null>(null);
-let notificationVariant = $state<"accent" | "success" | "error">("accent");
 
 /** Whether the user may change connections (their access data lives in the secret vault). */
 let canWrite = $derived(identity.can("manage", "Secret"));
@@ -67,17 +65,6 @@ let signingInConnection = $derived(signingIn ? (connections.find((c) => c.name =
  */
 function canSignIn(connection: ConnectionInfo): boolean {
   return connection.oauth !== undefined && connection.oauth.grant !== "clientCredentials" && connection.typeAvailable;
-}
-
-/**
- * Shows a message above the list.
- *
- * @param message - The message
- * @param variant - Its look
- */
-function notify(message: string, variant: "accent" | "success" | "error" = "accent") {
-  notificationVariant = variant;
-  notification = message;
 }
 
 /** Loads the connections and the available types. */
@@ -118,18 +105,17 @@ function typeOf(connection: ConnectionInfo): ConnectionTypeInfo | undefined {
  */
 async function test(connection: ConnectionInfo) {
   testing = connection.name;
-  notification = null;
   try {
     const res = await authFetch(`/api/connections/${encodeURIComponent(connection.name)}/test`, { method: "POST" });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
-    if (data.result.ok) notify(t("connections.testOk", { name: connection.name, message: data.result.message ?? "" }));
-    else notify(t("connections.testFailed", { name: connection.name, message: data.result.message ?? "" }), "error");
+    if (data.result.ok)
+      toast.success(t("connections.testOk", { name: connection.name, message: data.result.message ?? "" }));
+    else toast.error(t("connections.testFailed", { name: connection.name, message: data.result.message ?? "" }));
     await load();
   } catch (err) {
-    notify(
+    toast.error(
       t("connections.testFailed", { name: connection.name, message: err instanceof Error ? err.message : String(err) }),
-      "error",
     );
   } finally {
     testing = null;
@@ -142,7 +128,7 @@ async function test(connection: ConnectionInfo) {
  * @param saved - The saved connection
  */
 async function handleSaved(saved: ConnectionInfo) {
-  notify(t("connections.saved", { name: saved.name }));
+  toast.success(t("connections.saved", { name: saved.name }));
   editing = null;
   await load();
   // A new or changed OAuth2 connection without tokens goes straight to the sign-in.
@@ -169,14 +155,13 @@ async function handleSignedIn(result: SignInResult) {
  */
 function showSignInResult(name: string, outcome: string, detail?: string) {
   if (outcome === "ok") {
-    notify(
+    toast.success(
       detail ? t("connections.signIn.doneAs", { name, account: detail }) : t("connections.signIn.done", { name }),
-      "success",
     );
   } else if (outcome === "missing_scopes") {
-    notify(t("connections.signIn.doneMissing", { name }), "error");
+    toast.error(t("connections.signIn.doneMissing", { name }));
   } else {
-    notify(t("connections.signIn.failedWith", { message: detail ?? "" }), "error");
+    toast.error(t("connections.signIn.failedWith", { message: detail ?? "" }));
   }
 }
 
@@ -306,8 +291,6 @@ $effect(() => {
       <p class="error-card-message">{t("connections.vaultUnavailable")}</p>
     </div>
   {/if}
-
-  <NotificationBanner bind:message={notification} variant={notificationVariant} />
 
   {#if error}
     <div class="error-card">

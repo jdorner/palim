@@ -1213,6 +1213,9 @@
     "encoding": "JSON & encoding",
     "date": "Date & time"
   },
+  "toast": {
+    "region": "Notifications"
+  },
   "theme": {
     "toggle": "Toggle theme"
   },

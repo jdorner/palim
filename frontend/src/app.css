@@ -150,6 +150,11 @@
     @apply rounded-md border border-amber-500/50 bg-amber-500/10 text-amber-800 dark:text-amber-400;
   }
 
+  /* Info banner: a one-line neutral hint box with a leading icon, for standing notes on a page */
+  .info-banner {
+    @apply flex items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground;
+  }
+
   /* Inline warning text and icons outside a box: dark amber for contrast in light mode */
   .warning-text {
     @apply text-amber-700 dark:text-amber-400;

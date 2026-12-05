@@ -6,11 +6,10 @@ import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { Input } from "$lib/components/ui/input";
-import { Flash } from "$lib/flash.svelte";
 import { ensureOk, responseError } from "$lib/http";
 import { t, tx } from "$lib/i18n.svelte";
+import { toast } from "$lib/toast.svelte";
 import type { SecretSchemaEntry } from "../../../shared/extensions";
-import FlashMessage from "./FlashMessage.svelte";
 import SecretDeleteDialog from "./SecretDeleteDialog.svelte";
 import SecretRow from "./SecretRow.svelte";
 
@@ -51,9 +50,6 @@ let rowErrors = $state<Record<string, string>>({});
 
 /** Whether form is currently submitting. */
 let submitting = $state(false);
-
-/** Success toast message. */
-const flash = new Flash();
 
 /** Key pending delete confirmation. */
 let deleteTargetKey = $state<string | null>(null);
@@ -191,7 +187,6 @@ async function handleSubmit() {
 
   submitting = true;
   rowErrors = {};
-  flash.clear();
 
   try {
     const res = await authFetch(`/api/extensions/${extensionName}/secrets`, {
@@ -222,7 +217,7 @@ async function handleSubmit() {
     editing = new Set();
     editedValues = {};
 
-    flash.show(t("secrets.saved"));
+    toast.success(t("secrets.saved"));
   } catch (err) {
     const firstKey = Object.keys(editedValues)[0];
     if (firstKey) {
@@ -252,7 +247,7 @@ async function executeDelete() {
     statusMap = { ...statusMap, [key]: "unset" };
     // Remove from edit state if present
     cancelEdit(key);
-    flash.show(t("secrets.deleted", { key }));
+    toast.success(t("secrets.deleted", { key }));
   } catch (err) {
     rowErrors = { [key]: err instanceof Error ? err.message : t("common.deleteFailedShort") };
   } finally {
@@ -359,8 +354,6 @@ async function executeDelete() {
         {/each}
       </div>
     {/each}
-
-    <FlashMessage message={flash.message} />
 
     <!-- Submit button -->
     {#if hasChanges}

@@ -2,7 +2,6 @@
 import { Tooltip } from "bits-ui";
 import ArrowCounterClockwiseIcon from "phosphor-svelte/lib/ArrowCounterClockwiseIcon";
 import ArrowUUpLeftIcon from "phosphor-svelte/lib/ArrowUUpLeftIcon";
-import CheckCircleIcon from "phosphor-svelte/lib/CheckCircleIcon";
 import FloppyDiskIcon from "phosphor-svelte/lib/FloppyDiskIcon";
 import InfoIcon from "phosphor-svelte/lib/InfoIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
@@ -15,6 +14,7 @@ import { NativeSelect } from "$lib/components/ui/native-select";
 import { Textarea } from "$lib/components/ui/textarea";
 import { t, tx } from "$lib/i18n.svelte";
 import { getAvailableItems, getEmptyValue, getEnumOptions, getInputType, getLabel } from "$lib/schemaForm";
+import { toast } from "$lib/toast.svelte";
 import { connectionFieldOf } from "../../../shared/connections";
 import ConnectionSelect from "./ConnectionSelect.svelte";
 import MultiSelect from "./MultiSelect.svelte";
@@ -40,13 +40,9 @@ let fieldErrors = $state<Record<string, string>>({});
 let formError = $state<string | null>(null);
 
 /** Success message after save. */
-let success = $state<string | null>(null);
 
 /** Whether the form is currently submitting. */
 let submitting = $state(false);
-
-/** Timer for clearing success message. */
-let successTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** The last-saved baseline for dirty detection. Updated on save. */
 let savedValues = $state<Record<string, unknown>>({});
@@ -127,7 +123,6 @@ function validate(): boolean {
  */
 async function handleSubmit() {
   formError = null;
-  success = null;
 
   if (!validate()) return;
 
@@ -145,10 +140,8 @@ async function handleSubmit() {
       return;
     }
 
-    success = t("settings.saved");
+    toast.success(t("settings.saved"));
     savedValues = { ...formValues };
-    if (successTimer) clearTimeout(successTimer);
-    successTimer = setTimeout(() => (success = null), 3000);
   } catch (err) {
     formError = err instanceof Error ? err.message : t("settings.saveFailed");
   } finally {
@@ -184,7 +177,6 @@ function resetToDefaults() {
   formValues = vals;
   fieldErrors = {};
   formError = null;
-  success = null;
 }
 
 /**
@@ -194,7 +186,6 @@ function undoChanges() {
   formValues = { ...savedValues };
   fieldErrors = {};
   formError = null;
-  success = null;
 }
 
 /** Reference to the form element for scoping keyboard shortcuts. */
@@ -431,13 +422,6 @@ function handleKeydown(event: KeyboardEvent) {
     <div class="flex items-center gap-2 text-sm text-destructive">
       <WarningIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
       <span>{formError}</span>
-    </div>
-  {/if}
-
-  {#if success}
-    <div class="flex items-center gap-2 text-sm text-green-600 dark:text-green-400">
-      <CheckCircleIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
-      <span>{success}</span>
     </div>
   {/if}
 

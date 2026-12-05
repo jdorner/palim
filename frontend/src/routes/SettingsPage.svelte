@@ -1,6 +1,5 @@
 <script lang="ts">
 import { Tabs } from "bits-ui";
-import CheckCircleIcon from "phosphor-svelte/lib/CheckCircleIcon";
 import GearIcon from "phosphor-svelte/lib/GearIcon";
 import InfoIcon from "phosphor-svelte/lib/InfoIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
@@ -8,7 +7,6 @@ import { untrack } from "svelte";
 import { fly, slide } from "svelte/transition";
 import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
-import NotificationBanner from "$lib/components/NotificationBanner.svelte";
 import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
@@ -17,6 +15,7 @@ import { extensions as liveExtensions } from "$lib/extensionStore";
 import { t, tx } from "$lib/i18n.svelte";
 import { modelStore } from "$lib/modelStore.svelte";
 import { settings } from "$lib/settingsStore.svelte";
+import { toast } from "$lib/toast.svelte";
 import type { ExtensionInfo } from "../../../shared/extensions";
 import type { AvailableModel, ModelIntent } from "../../../shared/models";
 import GlobalSecretForm from "../components/GlobalSecretForm.svelte";
@@ -29,29 +28,9 @@ import SettingsForm from "../components/SettingsForm.svelte";
 let extensions = $state<ExtensionInfo[]>([]);
 let loading = $state(true);
 let error = $state<string | null>(null);
-let toggleError = $state<string | null>(null);
-let toggleSuccess = $state<string | null>(null);
-let toggleTimer: ReturnType<typeof setTimeout> | null = null;
-let thinkingSuccess = $state<string | null>(null);
-let thinkingTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** Available models for the intent selectors. */
 let availableModels = $state<AvailableModel[]>([]);
-/** Success/error message for intent model changes. */
-let intentMessage = $state<string | null>(null);
-let intentMessageTimer: ReturnType<typeof setTimeout> | null = null;
-
-/** Status message emitted by ModelSelector via bindable prop. */
-let modelStatusMessage = $state<string | null>(null);
-/** Variant for the ModelSelector status message. */
-let modelStatusVariant = $state<"success" | "error" | "info" | "accent">("info");
-
-/** Merged banner message for the Models tab (priority: modelSelector > thinking > intent > default info). */
-let bannerMessage = $derived(modelStatusMessage ?? thinkingSuccess ?? intentMessage ?? t("settings.changesNextJob"));
-/** Merged banner variant for the Models tab. */
-let bannerVariant = $derived<"success" | "error" | "info" | "accent">(
-  modelStatusMessage ? modelStatusVariant : thinkingSuccess ? "success" : intentMessage ? "success" : "info",
-);
 
 /** Currently open settings panel (extension name) or null. */
 let settingsOpen = $state<string | null>(null);
@@ -81,13 +60,10 @@ $effect(() => {
 
 function toggleThinking() {
   settings.toggleThinkingExpanded();
-  thinkingSuccess = settings.thinkingExpanded ? t("settings.thinkingExpanded") : t("settings.thinkingCollapsed");
-  if (thinkingTimer) clearTimeout(thinkingTimer);
-  thinkingTimer = setTimeout(() => (thinkingSuccess = null), 3000);
+  toast.success(settings.thinkingExpanded ? t("settings.thinkingExpanded") : t("settings.thinkingCollapsed"));
 }
 
 async function handleIntentChange(intent: ModelIntent, modelId: string | null) {
-  intentMessage = null;
   let success: boolean;
   if (modelId) {
     success = await modelStore.setIntentModel(intent, modelId);
@@ -95,14 +71,12 @@ async function handleIntentChange(intent: ModelIntent, modelId: string | null) {
     success = await modelStore.clearIntentModel(intent);
   }
   if (success) {
-    intentMessage = modelId
-      ? t("settings.intentSet", { intent, model: modelId })
-      : t("settings.intentReset", { intent });
+    toast.success(
+      modelId ? t("settings.intentSet", { intent, model: modelId }) : t("settings.intentReset", { intent }),
+    );
   } else {
-    intentMessage = t("settings.intentUpdateFailed", { intent });
+    toast.error(t("settings.intentUpdateFailed", { intent }));
   }
-  if (intentMessageTimer) clearTimeout(intentMessageTimer);
-  intentMessageTimer = setTimeout(() => (intentMessage = null), 3000);
 }
 
 /**
@@ -146,8 +120,6 @@ async function checkVaultAvailability(extName: string) {
 async function toggleExtension(ext: ExtensionInfo) {
   const previous = ext.enabled;
   extensions = extensions.map((e) => (e.name === ext.name ? { ...e, enabled: !previous } : e));
-  toggleSuccess = null;
-  toggleError = null;
 
   try {
     const res = await authFetch(`/api/extensions/${ext.name}`, {
@@ -159,14 +131,10 @@ async function toggleExtension(ext: ExtensionInfo) {
       const body = await res.json().catch(() => null);
       throw new Error(body?.error ?? `HTTP ${res.status}`);
     }
-    toggleSuccess = t(!previous ? "settings.extensionEnabled" : "settings.extensionDisabled", { name: ext.name });
-    if (toggleTimer) clearTimeout(toggleTimer);
-    toggleTimer = setTimeout(() => (toggleSuccess = null), 3000);
+    toast.success(t(!previous ? "settings.extensionEnabled" : "settings.extensionDisabled", { name: ext.name }));
   } catch (err) {
     extensions = extensions.map((e) => (e.name === ext.name ? { ...e, enabled: previous } : e));
-    toggleError = err instanceof Error ? err.message : t("settings.toggleFailed");
-    if (toggleTimer) clearTimeout(toggleTimer);
-    toggleTimer = setTimeout(() => (toggleError = null), 5000);
+    toast.error(err instanceof Error ? err.message : t("settings.toggleFailed"));
   }
 }
 
@@ -245,13 +213,12 @@ $effect(() => {
   </Tabs.List>
 
   <Tabs.Content value="model" class="space-y-4">
-    <NotificationBanner message={bannerMessage} variant={bannerVariant} timeout={0} />
+    <div class="info-banner">
+      <InfoIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
+      <span>{t("settings.changesNextJob")}</span>
+    </div>
     <h3 class="text-sm font-semibold text-foreground">{t("settings.defaultModel")}</h3>
-    <ModelSelector
-      bind:statusMessage={modelStatusMessage}
-      bind:statusVariant={modelStatusVariant}
-      bind:availableModels
-    />
+    <ModelSelector bind:availableModels />
     <div class="flex items-center justify-between rounded-md border border-border px-3 py-2">
       <div>
         <p class="text-sm font-medium">{t("settings.expandThinking")}</p>
@@ -290,28 +257,10 @@ $effect(() => {
   </Tabs.Content>
 
   <Tabs.Content value="extensions" class="space-y-3">
-    {#if toggleSuccess}
-      <div
-        class="flex items-center gap-2 text-sm border border-background px-3 py-2 text-green-600 dark:text-green-400"
-      >
-        <CheckCircleIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span>{toggleSuccess}</span>
-      </div>
-    {:else if toggleError}
-      <div
-        class="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm bg-muted/50 text-destructive dark:text-red-400"
-      >
-        <WarningIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span>{toggleError}</span>
-      </div>
-    {:else}
-      <div
-        class="flex items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
-      >
-        <InfoIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span>{t("settings.disableWarning")}</span>
-      </div>
-    {/if}
+    <div class="info-banner">
+      <InfoIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
+      <span>{t("settings.disableWarning")}</span>
+    </div>
 
     {#if loading}
       <LoadingIndicator />

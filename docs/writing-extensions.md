@@ -1724,7 +1724,7 @@ Pages run with their own Svelte runtime, so they cannot share stores or context 
 | `i18n`                   | `{ locale, t, format }` for the active language; also a Svelte store. See [Translations](#translations)                                                                             |
 | `user`                   | `{ username, displayName, can(action, subject) }` for UI gating (the server enforces)                                                                                               |
 | `navigate(path)`         | Navigate the app, e.g. to `/workflows` or a sub-path of this page                                                                                                                   |
-| `notify(message, kind?)` | Transient notification (`"info"`, `"success"`, `"error"`)                                                                                                                           |
+| `notify(message, kind?)` | Toast in the bottom-right corner (`"info"`, `"success"`, `"error"`). Info and success fade out, errors stay until dismissed                                                         |
 | `confirm(options)`       | Host confirm dialog: `{ title, message, confirmLabel?, destructive? }` → `Promise<boolean>`                                                                                         |
 
 Host state is exposed as stores rather than runes because runes do not cross Svelte runtimes:
