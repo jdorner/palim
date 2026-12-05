@@ -32,18 +32,22 @@ let { secretKey, isSet, highlighted = false, onEdit, onDelete, badges, children 
 </script>
 
 <div class="rounded-md border border-border px-3 py-2 space-y-1.5 {highlighted ? "bg-accent" : ""}">
-  <div class="flex items-center gap-2">
-    {#if isSet}
-      <CheckCircleIcon class="w-4 h-4 text-green-600 dark:text-green-400 shrink-0" aria-label={t("secrets.isSet")} />
-    {:else}
-      <CircleIcon class="w-4 h-4 text-muted-foreground shrink-0" aria-label={t("secrets.notSet")} />
-    {/if}
+  <!-- Key and badges wrap on narrow screens; the actions stay top right. -->
+  <div class="flex items-start gap-2">
+    <span class="flex h-7 shrink-0 items-center">
+      {#if isSet}
+        <CheckCircleIcon class="w-4 h-4 text-green-600 dark:text-green-400" aria-label={t("secrets.isSet")} />
+      {:else}
+        <CircleIcon class="w-4 h-4 text-muted-foreground" aria-label={t("secrets.notSet")} />
+      {/if}
+    </span>
 
-    <span class="text-sm font-medium font-mono">{secretKey}</span>
+    <div class="flex min-w-0 flex-1 flex-wrap content-start items-center gap-x-2 gap-y-1">
+      <span class="min-w-0 break-all text-sm leading-7 font-medium font-mono">{secretKey}</span>
+      {@render badges?.()}
+    </div>
 
-    {@render badges?.()}
-
-    <div class="ml-auto flex items-center gap-1">
+    <div class="flex shrink-0 items-center gap-1">
       {#if onEdit}
         <Button
           type="button"
@@ -73,5 +77,8 @@ let { secretKey, isSet, highlighted = false, onEdit, onDelete, badges, children 
     </div>
   </div>
 
-  {@render children?.()}
+  <!-- Indented by icon width + gap, so it starts where the key starts -->
+  {#if children}
+    <div class="pl-6">{@render children()}</div>
+  {/if}
 </div>

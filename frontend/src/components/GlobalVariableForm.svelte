@@ -438,15 +438,14 @@ function handleKeydown(event: KeyboardEvent) {
             class="rounded-md border border-border px-3 py-2 space-y-1.5 {editingKey === entry.key ? "bg-accent" : ""}"
           >
             <!-- Header row -->
-            <div class="flex items-center gap-2">
-              <CheckCircleIcon
-                class="w-4 h-4 text-green-600 dark:text-green-400 shrink-0"
-                aria-label={t("variables.isSet")}
-              />
-              <span class="text-sm font-medium font-mono">{entry.key}</span>
+            <div class="flex items-start gap-2">
+              <span class="flex h-7 shrink-0 items-center">
+                <CheckCircleIcon class="w-4 h-4 text-green-600 dark:text-green-400" aria-label={t("variables.isSet")} />
+              </span>
+              <span class="min-w-0 break-all text-sm leading-7 font-medium font-mono">{entry.key}</span>
 
               <!-- Action buttons -->
-              <div class="ml-auto flex items-center gap-1">
+              <div class="ml-auto flex shrink-0 items-center gap-1">
                 <Button
                   type="button"
                   variant="ghost"
@@ -473,14 +472,14 @@ function handleKeydown(event: KeyboardEvent) {
             </div>
 
             <!-- Plaintext value (variables are non-sensitive, shown unmasked) -->
-            <p class="text-sm font-mono break-all">{entry.value}</p>
+            <p class="pl-6 text-sm font-mono break-all">{entry.value}</p>
 
             <!-- Description and last updated -->
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 pl-6">
               {#if entry.description}
-                <p class="text-xs text-muted-foreground">{entry.description}</p>
+                <p class="min-w-0 text-xs text-muted-foreground">{entry.description}</p>
               {/if}
-              <span class="text-xs text-muted-foreground/60 ml-auto shrink-0">
+              <span class="text-xs text-muted-foreground/60 ml-auto whitespace-nowrap">
                 {t("common.updatedAt", { date: formatDate(entry.updatedAt) })}
               </span>
             </div>

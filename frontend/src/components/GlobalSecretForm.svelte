@@ -401,19 +401,21 @@ function handleKeydown(event: KeyboardEvent) {
             onDelete={() => (deleteTargetKey = entry.key)}
           >
             {#snippet badges()}
-              <div class="inline-flex items-center gap-1">
+              <div class="flex min-w-0 max-w-full flex-wrap items-center gap-1">
                 {#each entry.consumers as consumer}
-                  <Badge variant="secondary" class="text-xs font-normal">{consumer}</Badge>
+                  <Badge variant="secondary" class="max-w-full font-mono font-normal" title={consumer}
+                    ><span class="min-w-0 truncate">{consumer}</span></Badge
+                  >
                 {/each}
               </div>
             {/snippet}
 
             <!-- Description and last updated -->
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5">
               {#if entry.description}
-                <p class="text-xs text-muted-foreground">{entry.description}</p>
+                <p class="min-w-0 text-xs text-muted-foreground">{entry.description}</p>
               {/if}
-              <span class="text-xs text-muted-foreground/60 ml-auto shrink-0">
+              <span class="text-xs text-muted-foreground/60 ml-auto whitespace-nowrap">
                 {t("common.updatedAt", { date: formatDate(entry.updatedAt) })}
               </span>
             </div>

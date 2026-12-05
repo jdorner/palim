@@ -217,7 +217,7 @@ $effect(() => {
 </script>
 
 <Tabs.Root value={activeTab} onValueChange={onTabChange} class="space-y-4">
-  <Tabs.List class="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border">
+  <Tabs.List class="flex gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] border-b border-border">
     <Tabs.Trigger
       value="model"
       class="px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:text-foreground data-[state=active]:border-b-2 data-[state=active]:border-primary -mb-px"
@@ -326,8 +326,8 @@ $effect(() => {
             <TableRow>
               <TableHead class="w-4 text-center"></TableHead>
               <TableHead>{t("common.name")}</TableHead>
-              <TableHead class="w-20">{t("settings.colVersion")}</TableHead>
-              <TableHead class="w-20">{t("settings.colSource")}</TableHead>
+              <TableHead class="hidden w-20 sm:table-cell">{t("settings.colVersion")}</TableHead>
+              <TableHead class="hidden w-20 sm:table-cell">{t("settings.colSource")}</TableHead>
               <TableHead class="hidden xl:table-cell lg:table-cell">{t("common.description")}</TableHead>
               <TableHead class="hidden xl:table-cell">{t("settings.colStats")}</TableHead>
               <TableHead class="w-16 text-right">{t("settings.colEnabled")}</TableHead>
@@ -378,11 +378,15 @@ $effect(() => {
                       </span>
                     {/if}
                   </span>
+                  <!-- Narrow screens: version and source move under the name instead of their own columns -->
+                  <span class="block text-xs font-normal text-muted-foreground sm:hidden">
+                    v{ext.version} · {t(`settings.source.${ext.source}`)}
+                  </span>
                 </TableCell>
-                <TableCell>
+                <TableCell class="hidden sm:table-cell">
                   <Badge variant="outline" class="text-xs font-normal">v{ext.version}</Badge>
                 </TableCell>
-                <TableCell>
+                <TableCell class="hidden sm:table-cell">
                   <Badge variant={ext.source === "external" ? "default" : "secondary"} class="text-xs font-normal"
                     >{t(`settings.source.${ext.source}`)}</Badge
                   >
