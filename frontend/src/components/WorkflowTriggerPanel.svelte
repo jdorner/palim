@@ -174,7 +174,7 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
     <label for="portal-title" class="text-xs font-medium text-muted-foreground">{t("triggerPanel.portalTitle")}</label>
     <Input
       id="portal-title"
-      maxlength="200"
+      maxlength={200}
       placeholder={t("triggerPanel.portalTitlePlaceholder")}
       value={portalConfig.title ?? ""}
       oninput={(e) => updatePortal({ title: (e.target as HTMLInputElement).value })}
@@ -191,7 +191,7 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
     <Textarea
       id="portal-description"
       rows={2}
-      maxlength="2000"
+      maxlength={2000}
       placeholder={t("triggerPanel.portalDescriptionPlaceholder")}
       value={portalConfig.description ?? ""}
       oninput={(e) => updatePortal({ description: (e.target as HTMLTextAreaElement).value })}

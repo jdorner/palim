@@ -382,7 +382,7 @@ function parseNumberList(raw: string): number[] {
         {@render fieldLabel(key, label, description)}
         <Input
           id="{idPrefix}{key}"
-          bind:ref={fieldRefs[key]}
+          bind:ref={() => fieldRefs[key] as HTMLInputElement | null, (el) => (fieldRefs[key] = el ?? null)}
           type="text"
           autocomplete="off"
           value={Array.isArray(formValues[key]) ? (formValues[key] as string[]).join(", ") : ""}
@@ -452,7 +452,7 @@ function parseNumberList(raw: string): number[] {
         </div>
         <Textarea
           id="{idPrefix}{key}"
-          bind:ref={fieldRefs[key]}
+          bind:ref={() => fieldRefs[key] as HTMLTextAreaElement | null, (el) => (fieldRefs[key] = el ?? null)}
           class="font-mono leading-relaxed min-h-20"
           minlength={prop.minLength as number | undefined}
           maxlength={prop.maxLength as number | undefined}
@@ -489,7 +489,7 @@ function parseNumberList(raw: string): number[] {
         {@render fieldLabel(key, label, description)}
         <Input
           id="{idPrefix}{key}"
-          bind:ref={fieldRefs[key]}
+          bind:ref={() => fieldRefs[key] as HTMLInputElement | null, (el) => (fieldRefs[key] = el ?? null)}
           type="text"
           list="{idPrefix}{key}-options"
           autocomplete="off"
@@ -521,7 +521,7 @@ function parseNumberList(raw: string): number[] {
         {@render fieldLabel(key, label, description)}
         <Input
           id="{idPrefix}{key}"
-          bind:ref={fieldRefs[key]}
+          bind:ref={() => fieldRefs[key] as HTMLInputElement | null, (el) => (fieldRefs[key] = el ?? null)}
           type="text"
           autocomplete="off"
           value={String(formValues[key] ?? "")}
@@ -561,7 +561,10 @@ function parseNumberList(raw: string): number[] {
           {#each listValue(key) as item, i (i)}
             <div class="flex items-start gap-1.5">
               <Textarea
-                bind:ref={fieldRefs[`${key}[${i}]`]}
+                bind:ref={
+                  () => fieldRefs[`${key}[${i}]`] as HTMLTextAreaElement | null,
+                  (el) => (fieldRefs[`${key}[${i}]`] = el ?? null)
+                }
                 aria-label="{label} {i + 1}"
                 class="flex-1 font-mono leading-relaxed"
                 rows={2}
