@@ -4,7 +4,10 @@ import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import { untrack } from "svelte";
 import { Button } from "$lib/components/ui/button";
+import { Checkbox } from "$lib/components/ui/checkbox";
 import { Dialog } from "$lib/components/ui/dialog";
+import { Input } from "$lib/components/ui/input";
+import { NativeSelect } from "$lib/components/ui/native-select";
 import { t } from "$lib/i18n.svelte";
 import { identity } from "$lib/identity.svelte";
 import { ROLE_PORTAL_USER, type UserKind } from "$shared/auth";
@@ -165,8 +168,6 @@ async function save(e: SubmitEvent) {
 function saveShortcut() {
   if (!saving && dirty && !confirmingDelete) formEl?.requestSubmit();
 }
-
-const inputClass = "w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm";
 </script>
 
 <Dialog
@@ -181,27 +182,27 @@ const inputClass = "w-full rounded-md border border-input bg-background px-3 py-
       <div class="space-y-1">
         <label for="user-username" class="text-xs font-medium text-muted-foreground">{t("users.username")}</label>
         {#if isCreate}
-          <input id="user-username" type="text" autocomplete="off" bind:value={username} class={inputClass}>
+          <Input id="user-username" type="text" autocomplete="off" bind:value={username} />
         {:else}
-          <input id="user-username" type="text" value={user?.username} disabled class="{inputClass} opacity-60">
+          <Input id="user-username" type="text" value={user?.username} disabled />
         {/if}
       </div>
       <div class="space-y-1">
         <label for="user-display" class="text-xs font-medium text-muted-foreground">
           {t("users.displayName")} <span class="font-normal">{t("common.optional")}</span>
         </label>
-        <input id="user-display" type="text" bind:value={displayName} class={inputClass}>
+        <Input id="user-display" type="text" bind:value={displayName} />
       </div>
     </div>
 
     <div class="space-y-1">
       <label for="user-locale" class="text-xs font-medium text-muted-foreground">{t("users.language")}</label>
-      <select id="user-locale" bind:value={locale} class="{inputClass} sm:w-1/2" aria-describedby="user-locale-hint">
+      <NativeSelect id="user-locale" bind:value={locale} class="sm:w-1/2" aria-describedby="user-locale-hint">
         <option value="">{t("language.browserDefault")}</option>
         {#each SUPPORTED_LOCALES as option (option)}
           <option value={option}>{LOCALE_NAMES[option]}</option>
         {/each}
-      </select>
+      </NativeSelect>
       <p id="user-locale-hint" class="text-xs text-muted-foreground">{t("users.languageHint")}</p>
     </div>
 
@@ -209,16 +210,16 @@ const inputClass = "w-full rounded-md border border-input bg-background px-3 py-
     {#if identity.hitlEnabled || initialKind === "portal"}
       <div class="space-y-1">
         <label for="user-kind" class="text-xs font-medium text-muted-foreground">{t("users.accountType")}</label>
-        <select
+        <NativeSelect
           id="user-kind"
           value={kind}
           onchange={(e) => changeKind(e.currentTarget.value as UserKind)}
-          class="{inputClass} sm:w-1/2"
+          class="sm:w-1/2"
           aria-describedby="user-kind-hint"
         >
           <option value="operator">{t("users.kindOperator")}</option>
           <option value="portal">{t("users.kindPortal")}</option>
-        </select>
+        </NativeSelect>
         <p id="user-kind-hint" class="text-xs text-muted-foreground">
           {kind === "portal" ? t("users.kindPortalHint") : t("users.kindOperatorHint")}
         </p>
@@ -234,21 +235,24 @@ const inputClass = "w-full rounded-md border border-input bg-background px-3 py-
       <div class="rounded-md border border-border divide-y divide-border">
         {#each roles as role (role.id)}
           {@const lock = lockReason(role)}
-          <label class="flex items-start gap-3 px-3 py-2 {lock ? "opacity-70" : "cursor-pointer hover:bg-muted/50"}">
-            <input
-              type="checkbox"
+          <label
+            for="user-role-{role.id}"
+            class="flex items-start gap-3 px-3 py-2 {lock ? "opacity-70" : "cursor-pointer hover:bg-muted/50"}"
+          >
+            <Checkbox
+              id="user-role-{role.id}"
               class="mt-0.5"
               checked={roleIds.includes(role.id)}
               disabled={lock !== null}
-              onchange={() => toggleRole(role.id)}
-            >
+              onCheckedChange={() => toggleRole(role.id)}
+            />
             <span class="min-w-0 flex-1">
               <span class="block text-sm font-mono">{role.name}</span>
               {#if role.description}
                 <span class="block text-xs text-muted-foreground">{role.description}</span>
               {/if}
               {#if lock}
-                <span class="mt-0.5 inline-flex items-center gap-1 text-xs text-yellow-600 dark:text-yellow-400">
+                <span class="mt-0.5 inline-flex items-center gap-1 text-xs warning-text">
                   <LockSimpleIcon size={12} aria-hidden="true" />
                   {lock}
                 </span>
@@ -258,7 +262,7 @@ const inputClass = "w-full rounded-md border border-input bg-background px-3 py-
         {/each}
       </div>
       {#if roleIds.length === 0}
-        <p class="flex items-center gap-1 text-xs text-yellow-600 dark:text-yellow-400">
+        <p class="flex items-center gap-1 text-xs warning-text">
           <WarningIcon size={12} class="shrink-0" aria-hidden="true" />
           {t("users.noRoleWarning")}
         </p>
@@ -276,12 +280,11 @@ const inputClass = "w-full rounded-md border border-input bg-background px-3 py-
         {#if confirmingDelete}
           <span class="text-xs text-muted-foreground">{t("users.confirmDeleteUser")}</span>
           <Button size="sm" variant="destructive" disabled={saving} onclick={remove}>{t("common.delete")}</Button>
-          <Button size="sm" variant="ghost" onclick={() => (confirmingDelete = false)}>{t("common.keep")}</Button>
+          <Button size="sm" variant="outline" onclick={() => (confirmingDelete = false)}>{t("common.keep")}</Button>
         {:else}
           <Button
             size="sm"
-            variant="ghost"
-            class="text-destructive hover:text-destructive"
+            variant="destructive-outline"
             disabled={deleteLock !== null}
             title={deleteLock ?? undefined}
             onclick={() => (confirmingDelete = true)}

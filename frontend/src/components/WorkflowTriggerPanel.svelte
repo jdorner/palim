@@ -1,7 +1,10 @@
 <script lang="ts">
 import { authFetch } from "$lib/auth";
 import { Badge } from "$lib/components/ui/badge";
+import { Input } from "$lib/components/ui/input";
+import { NativeSelect } from "$lib/components/ui/native-select";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "$lib/components/ui/select";
+import { Textarea } from "$lib/components/ui/textarea";
 /**
  * Detail panel for the workflow trigger node: shows the trigger type/ref in
  * view mode, and type/ref pickers when editing.
@@ -83,9 +86,6 @@ const ACCEPT_PRESETS = [
   { value: "", labelKey: "triggerPanel.portalAcceptAny" },
 ] as const;
 const CUSTOM_ACCEPT = "__custom__";
-
-const inputClass =
-  "px-2 py-1.5 text-xs border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring";
 
 /** Role names offered as suggestions (only readable with user management; free entry otherwise). */
 let roleNames = $state<string[]>([]);
@@ -172,14 +172,14 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
   <p class="text-xs text-muted-foreground">{t("triggerPanel.portalHint")}</p>
   <div class="flex flex-col gap-1">
     <label for="portal-title" class="text-xs font-medium text-muted-foreground">{t("triggerPanel.portalTitle")}</label>
-    <input
+    <Input
       id="portal-title"
-      class={inputClass}
-      maxlength="200"
+      maxlength={200}
       placeholder={t("triggerPanel.portalTitlePlaceholder")}
       value={portalConfig.title ?? ""}
       oninput={(e) => updatePortal({ title: (e.target as HTMLInputElement).value })}
-    >
+      size="sm"
+    />
   </div>
   <div class="flex flex-col gap-1">
     <div class="flex items-center justify-between">
@@ -188,15 +188,15 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
       >
       <ExpandButton label={t("triggerPanel.portalDescription")} onclick={() => (descriptionExpanded = true)} />
     </div>
-    <textarea
+    <Textarea
       id="portal-description"
-      rows="2"
-      class={inputClass}
-      maxlength="2000"
+      rows={2}
+      maxlength={2000}
       placeholder={t("triggerPanel.portalDescriptionPlaceholder")}
       value={portalConfig.description ?? ""}
       oninput={(e) => updatePortal({ description: (e.target as HTMLTextAreaElement).value })}
-    ></textarea>
+      size="sm"
+    />
     {#if descriptionExpanded}
       <ExpandedTextEditor
         title={t("triggerPanel.portalDescription")}
@@ -212,29 +212,30 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
     <label for="portal-accept" class="text-xs font-medium text-muted-foreground"
       >{t("triggerPanel.portalAccept")}</label
     >
-    <select
+    <NativeSelect
       id="portal-accept"
-      class={inputClass}
       value={acceptChoice}
       onchange={(e) => {
         const value = (e.target as HTMLSelectElement).value;
         customAccept = value === CUSTOM_ACCEPT;
         if (!customAccept) updatePortal({ accept: value });
       }}
+      size="sm"
     >
       {#each ACCEPT_PRESETS as preset (preset.value)}
         <option value={preset.value}>{t(preset.labelKey)}</option>
       {/each}
       <option value={CUSTOM_ACCEPT}>{t("triggerPanel.portalAcceptCustom")}</option>
-    </select>
+    </NativeSelect>
     {#if acceptChoice === CUSTOM_ACCEPT}
-      <input
+      <Input
         aria-label={t("triggerPanel.portalAccept")}
-        class="{inputClass} font-mono"
+        class="font-mono"
         placeholder="image/*,application/pdf,.csv"
         value={portalConfig.accept ?? ""}
         oninput={(e) => updatePortal({ accept: (e.target as HTMLInputElement).value })}
-      >
+        size="sm"
+      />
     {/if}
   </div>
   <div class="flex items-end gap-3">
@@ -253,19 +254,19 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
       <label for="portal-max-size" class="text-xs font-medium text-muted-foreground"
         >{t("triggerPanel.portalMaxSize")}</label
       >
-      <input
+      <Input
         id="portal-max-size"
         type="number"
         min="1"
         max={PORTAL_UPLOAD_MAX_MB}
-        class={inputClass}
         placeholder={String(PORTAL_UPLOAD_DEFAULT_MB)}
         value={portalConfig.maxSizeMb ?? ""}
         oninput={(e) => {
           const n = Number((e.target as HTMLInputElement).value);
           updatePortal({ maxSizeMb: n > 0 ? Math.min(n, PORTAL_UPLOAD_MAX_MB) : undefined });
         }}
-      >
+        size="sm"
+      />
     </div>
   </div>
   <div class="flex flex-col gap-1">
@@ -373,9 +374,8 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
           <label for="sidebar-trigger-ref" class="text-xs font-medium text-muted-foreground"
             >{t("triggerPanel.ref")}</label
           >
-          <select
+          <NativeSelect
             id="sidebar-trigger-ref"
-            class="px-2 py-1.5 text-xs border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring"
             value={draftTrigger.ref}
             disabled={metaLoading}
             onchange={(e) => {
@@ -388,6 +388,7 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
               }
               onValidationErrorsChange(newErrors);
             }}
+            size="sm"
           >
             <option value="">{t("triggerPanel.selectRef")}</option>
             {#each refOptions as ref}
@@ -396,7 +397,7 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
             {#if draftTrigger.ref && !refOptions.includes(draftTrigger.ref)}
               <option value={draftTrigger.ref}>{t("triggerPanel.notFound", { ref: draftTrigger.ref })}</option>
             {/if}
-          </select>
+          </NativeSelect>
           {#if metaLoading}
             <span class="text-xs text-muted-foreground">{t("triggerPanel.loadingRefs")}</span>
           {:else if refOptions.length === 0}

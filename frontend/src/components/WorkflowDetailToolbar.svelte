@@ -208,7 +208,7 @@ function keepDialogFocus(e: Event) {
         {#if onDelete}
           <Button
             size="sm"
-            variant="destructive"
+            variant="destructive-outline"
             disabled={deleting}
             onclick={() => {
               confirmingDelete = true;

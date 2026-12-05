@@ -44,7 +44,7 @@ let color = $derived(colors.find((s) => pct < s.below)?.class ?? colors[colors.l
 </script>
 
 <span
-  class="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] text-muted-foreground/70 tabular-nums"
+  class="inline-flex items-center gap-1 px-1.5 py-0.5 text-xs text-muted-foreground/70 tabular-nums"
   title={t("chat.contextUsage", { used: i18n.format.number(usedTokens), max: i18n.format.number(maxTokens) })}
 >
   <svg width="16" height="16" viewBox="0 0 18 18" class="shrink-0" aria-hidden="true">

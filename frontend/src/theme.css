@@ -2,7 +2,7 @@
  * Tailwind theme tokens shared by the host app (app.css) and the extension UI
  * builder (src/extensions/engine/uiBuilder.ts), so utility classes in extension
  * pages resolve to the same colors as core pages. The token values themselves
- * (--background, --primary, ...) are defined in app.css.
+ * (--background, --primary, ...) are defined in tokens.css.
  */
 
 @theme inline {

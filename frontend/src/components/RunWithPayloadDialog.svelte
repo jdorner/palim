@@ -3,6 +3,7 @@ import PlayIcon from "phosphor-svelte/lib/PlayIcon";
 import { untrack } from "svelte";
 import { Button } from "$lib/components/ui/button";
 import { Dialog } from "$lib/components/ui/dialog";
+import { Textarea } from "$lib/components/ui/textarea";
 /**
  * Dialog that starts a workflow run with a JSON payload. Prefilled with a
  * skeleton of the trigger's `outputSchema`; invalid JSON is rejected here.
@@ -51,9 +52,9 @@ function submit() {
 <Dialog {open} title={t("workflows.runWithPayload")} class="max-w-lg" {onClose} onSave={submit}>
   <div class="space-y-1">
     <label class="text-xs font-medium text-muted-foreground" for="run-payload">{t("workflows.payloadLabel")}</label>
-    <textarea
+    <Textarea
       id="run-payload"
-      class="block w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-ring resize-y min-h-40"
+      class="font-mono leading-relaxed min-h-40"
       rows={10}
       spellcheck="false"
       aria-invalid={invalid}
@@ -61,7 +62,8 @@ function submit() {
       oninput={() => {
         invalid = false;
       }}
-    ></textarea>
+      size="sm"
+    />
     {#if invalid}
       <p class="text-xs text-destructive">{t("workflows.payloadInvalid")}</p>
     {:else}

@@ -1,6 +1,7 @@
 <script lang="ts">
 import { setToken } from "$lib/auth";
 import { Button } from "$lib/components/ui/button";
+import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
 import { identity } from "$lib/identity.svelte";
 import { navigate } from "../router";
@@ -59,31 +60,31 @@ function handleKeydown(e: KeyboardEvent) {
 
     <div class="space-y-4">
       <div class="space-y-2">
-        <label for="username" class="text-sm font-medium">{t("login.username")}</label>
-        <input
+        <label for="username" class="text-xs font-medium text-muted-foreground">{t("login.username")}</label>
+        <Input
           id="username"
           type="text"
           autocomplete="username"
           bind:value={username}
           onkeydown={handleKeydown}
           placeholder={t("login.usernamePlaceholder")}
-          class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           disabled={submitting}
-        >
+          size="lg"
+        />
       </div>
 
       <div class="space-y-2">
-        <label for="password" class="text-sm font-medium">{t("login.password")}</label>
-        <input
+        <label for="password" class="text-xs font-medium text-muted-foreground">{t("login.password")}</label>
+        <Input
           id="password"
           type="password"
           autocomplete="current-password"
           bind:value={password}
           onkeydown={handleKeydown}
           placeholder={t("login.passwordPlaceholder")}
-          class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           disabled={submitting}
-        >
+          size="lg"
+        />
       </div>
 
       {#if error}

@@ -6,7 +6,7 @@
  * Sub-paths: "" (catalog), "sources".
  */
 import type { PalimHost } from "@ext/ui";
-import { Badge, Button, cn } from "@palim/ui";
+import { Button, cn, TABS_LIST_CLASS, tabsTriggerVariants } from "@palim/ui";
 import ArrowsClockwiseIcon from "phosphor-svelte/lib/ArrowsClockwiseIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import { onMount } from "svelte";
@@ -75,34 +75,27 @@ function sourceAdded() {
   revision++;
   loadUpdateCount();
 }
-
-/** Same look as the tabs of the Users page. */
-const tabClass = (active: boolean) =>
-  cn(
-    "-mb-px px-3 py-1.5 text-sm font-medium",
-    active ? "border-b-2 border-primary text-foreground" : "text-muted-foreground hover:text-foreground",
-  );
 </script>
 
 <div class="h-full space-y-4 overflow-auto p-1">
   <div class="flex items-end gap-3 border-b border-border">
-    <nav class="flex gap-1" aria-label={$i18n.t("tabs.label")}>
+    <nav class={cn(TABS_LIST_CLASS, "-mb-px")} aria-label={$i18n.t("tabs.label")}>
       <button
         type="button"
-        class={tabClass(tab === "catalog")}
+        class={tabsTriggerVariants()}
         aria-current={tab === "catalog" ? "page" : undefined}
         onclick={() => palim.navigate(PAGE_ROUTE)}
       >
         {$i18n.t("tabs.catalog")}
         {#if updateCount > 0}
-          <Badge class="ml-1 px-1.5 py-0 text-[10px]" title={$i18n.t("check.updates", { count: updateCount })}>
+          <span class="ml-1 text-xs text-muted-foreground" title={$i18n.t("check.updates", { count: updateCount })}>
             {updateCount}
-          </Badge>
+          </span>
         {/if}
       </button>
       <button
         type="button"
-        class={tabClass(tab === "sources")}
+        class={tabsTriggerVariants()}
         aria-current={tab === "sources" ? "page" : undefined}
         onclick={() => palim.navigate(`${PAGE_ROUTE}/sources`)}
       >

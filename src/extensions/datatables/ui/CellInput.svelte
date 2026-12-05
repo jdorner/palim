@@ -7,6 +7,7 @@
  * arrow keys themselves).
  */
 import { useI18n } from "@ext/ui";
+import { Input, NativeSelect } from "@palim/ui";
 import { onMount } from "svelte";
 import type { ColumnDef } from "../types";
 import type { NavigateDirection } from "./api";
@@ -31,10 +32,6 @@ let {
 } = $props();
 
 const i18n = useI18n();
-
-/** Fits inside the grid's fixed row height (h-9), so editing never grows the row. */
-const CLASS =
-  "block h-7 w-full min-w-24 rounded-md border border-input bg-background px-2 py-0 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
 /** ISO date-time → `datetime-local` value (local time). */
 function toLocalInput(iso: unknown): string {
@@ -104,10 +101,11 @@ const onblur = () => {
 };
 </script>
 
+<!-- h-7 fits inside the grid's fixed row height (h-9), so editing never grows the row -->
 {#if column.type === "boolean"}
-  <select
-    bind:this={el}
-    class={CLASS}
+  <NativeSelect
+    bind:ref={el}
+    class="h-7 min-w-24 px-2 py-0"
     aria-label={column.label}
     bind:value={draft}
     onchange={() => (commitOnBlur ? commit() : oninput())}
@@ -117,11 +115,13 @@ const onblur = () => {
     <option value=""></option>
     <option value="true">{$i18n.t("cell.true")}</option>
     <option value="false">{$i18n.t("cell.false")}</option>
-  </select>
+  </NativeSelect>
 {:else}
-  <input
-    bind:this={el}
-    class="{CLASS} {column.type === "number" || column.type === "integer" ? "text-right tabular-nums" : ""}"
+  <Input
+    bind:ref={el}
+    class="h-7 min-w-24 px-2 py-0 {column.type === "number" || column.type === "integer"
+      ? "text-right tabular-nums"
+      : ""}"
     aria-label={column.label}
     type={column.type === "date" ? "date" : column.type === "datetime" ? "datetime-local" : "text"}
     inputmode={column.type === "integer" ? "numeric" : column.type === "number" ? "decimal" : undefined}
@@ -129,5 +129,5 @@ const onblur = () => {
     {oninput}
     {onkeydown}
     {onblur}
-  >
+  />
 {/if}

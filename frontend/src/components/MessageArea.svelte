@@ -16,6 +16,7 @@ import { authFetch } from "$lib/auth";
 import type { Message } from "$lib/chatStore";
 import { updateMessageContent } from "$lib/chatStore";
 import type { StreamSegment } from "$lib/chatStreamStore.svelte";
+import { Button } from "$lib/components/ui/button";
 import { t } from "$lib/i18n.svelte";
 import { settings } from "$lib/settingsStore.svelte";
 import ChatMarkdown from "./ChatMarkdown.svelte";
@@ -387,13 +388,13 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
         {#each msg.segments as seg, si (si)}
           {#if seg.type === "text"}
             <div class="flex justify-start">
-              <div class="rounded-lg px-4 py-2 text-sm bg-muted text-foreground">
+              <div class="min-w-0 max-w-full overflow-x-auto rounded-lg px-4 py-2 text-sm bg-muted text-foreground">
                 <ChatMarkdown content={seg.content} />
               </div>
             </div>
           {:else if seg.type === "thinking"}
             <div class="flex justify-start">
-              <div class="max-w-[80%]">
+              <div class="min-w-0 max-w-[80%]">
                 <button
                   type="button"
                   class="inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors"
@@ -411,7 +412,7 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
                 </button>
                 {#if isThinkingExpanded(`${msg.id}-${si}`)}
                   <div
-                    class="mt-1 rounded-lg px-4 py-2 text-sm border border-border/50 bg-muted/30 text-muted-foreground italic"
+                    class="mt-1 overflow-x-auto rounded-lg px-4 py-2 text-sm border border-border/50 bg-muted/30 text-muted-foreground italic"
                   >
                     <ChatMarkdown content={seg.content} />
                   </div>
@@ -420,7 +421,7 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
             </div>
           {:else if seg.type === "tools"}
             <div class="flex justify-start">
-              <div class="max-w-[80%] bg-none">
+              <div class="min-w-0 max-w-[80%] bg-none">
                 <div class="flex flex-row flex-wrap gap-1">
                   {#each seg.tools as tc, j (j)}
                     <span
@@ -522,14 +523,14 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
     {#each streamSegments as seg, i (i)}
       {#if seg.type === "text"}
         <div class="flex justify-start">
-          <div class="rounded-lg px-4 py-2 text-sm bg-muted text-foreground">
+          <div class="min-w-0 max-w-full overflow-x-auto rounded-lg px-4 py-2 text-sm bg-muted text-foreground">
             <ChatMarkdown content={seg.content} streaming={i === streamSegments.length - 1} />
           </div>
         </div>
       {:else if seg.type === "thinking"}
         {@const isActiveThinking = i === streamSegments.length - 1}
         <div class="flex justify-start">
-          <div class="max-w-[80%]">
+          <div class="min-w-0 max-w-[80%]">
             <button
               type="button"
               class="inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors"
@@ -547,7 +548,7 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
             </button>
             {#if isThinkingExpanded(`stream-${i}`)}
               <div
-                class="mt-1 rounded-lg px-4 py-2 text-sm border border-border/50 bg-muted/30 text-muted-foreground italic"
+                class="mt-1 overflow-x-auto rounded-lg px-4 py-2 text-sm border border-border/50 bg-muted/30 text-muted-foreground italic"
               >
                 <ChatMarkdown content={seg.content} streaming={isActiveThinking} />
               </div>
@@ -556,7 +557,7 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
         </div>
       {:else if seg.type === "tools"}
         <div class="flex justify-start">
-          <div class="max-w-[80%] bg-none">
+          <div class="min-w-0 max-w-[80%] bg-none">
             <div class="flex flex-row flex-wrap items-start gap-1">
               {#each seg.tools as tc, j (j)}
                 <div
@@ -614,20 +615,13 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
 
   {#if error}
     <div class="flex justify-start">
-      <div
-        class="max-w-[80%] rounded-lg px-3 py-2 text-sm bg-red-100 dark:bg-red-500/25 text-red-700 dark:text-red-200 border border-red-300 dark:border-red-400/40"
-      >
-        <p>{error}</p>
+      <div class="error-card max-w-[80%] px-3 py-2" role="alert">
+        <p class="error-card-message">{error}</p>
         {#if onRetry}
-          <button
-            type="button"
-            class="mt-2 inline-flex items-center gap-1.5 rounded-md bg-red-200 dark:bg-red-500/30 px-3 py-1 text-xs font-medium text-red-700 dark:text-red-200 hover:bg-red-300 dark:hover:bg-red-500/40 transition-colors disabled:opacity-50 disabled:pointer-events-none"
-            onclick={onRetry}
-            {disabled}
-          >
-            <ArrowCounterClockwiseIcon class="w-3 h-3" aria-hidden="true" />
+          <Button size="xs" variant="outline" class="mt-2" onclick={onRetry} {disabled}>
+            <ArrowCounterClockwiseIcon size={14} class="mr-1.5" aria-hidden="true" />
             {t("common.retry")}
-          </button>
+          </Button>
         {/if}
       </div>
     </div>

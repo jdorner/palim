@@ -50,11 +50,11 @@ let customConfig = $derived.by(() => {
         <span class="text-xs font-medium text-muted-foreground">{t("stepSidebar.branchLabels")}</span>
         <div class="flex items-center gap-2">
           <span class="text-[11px] text-muted-foreground w-10">then:</span>
-          <Badge variant="outline" class="text-xs">{labels.then || "then"}</Badge>
+          <Badge variant="secondary" class="font-normal">{labels.then || "then"}</Badge>
         </div>
         <div class="flex items-center gap-2">
           <span class="text-[11px] text-muted-foreground w-10">else:</span>
-          <Badge variant="outline" class="text-xs">{labels.else || "else"}</Badge>
+          <Badge variant="secondary" class="font-normal">{labels.else || "else"}</Badge>
         </div>
       </div>
     {/if}

@@ -5,13 +5,16 @@ import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
-import NotificationBanner from "$lib/components/NotificationBanner.svelte";
 import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
-import { Card, CardContent, CardHeader } from "$lib/components/ui/card";
+import { Dialog } from "$lib/components/ui/dialog";
+import { Input } from "$lib/components/ui/input";
+import { NativeSelect } from "$lib/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
+import { Textarea } from "$lib/components/ui/textarea";
 import { t } from "$lib/i18n.svelte";
+import { toast } from "$lib/toast.svelte";
 import { formatTimestamp } from "$lib/utils";
 import ConnectionSelect from "../components/ConnectionSelect.svelte";
 import DeleteButton from "../components/DeleteButton.svelte";
@@ -26,12 +29,20 @@ interface McpServer {
   lastError: string | null;
 }
 
+/**
+ * Display label for an MCP transport type, falling back to the raw value.
+ * @param type - Transport type (`stdio`, `streamable-http`, `sse`)
+ * @returns The label
+ */
+function mcpTypeLabel(type: string): string {
+  return t(`mcp.types.${type}` as "mcp.types.stdio", { default: type });
+}
+
 let servers = $state<McpServer[]>([]);
 let sortedServers = $derived([...servers].sort((a, b) => a.name.localeCompare(b.name)));
 let loading = $state(true);
 let error = $state<string | null>(null);
 let syncing = $state<string | null>(null);
-let notificationMessage = $state<string | null>(null);
 
 type TransportType = "stdio" | "streamable-http" | "sse";
 
@@ -71,7 +82,7 @@ async function loadServers() {
     servers = data.servers;
     error = null;
   } catch (err) {
-    error = err instanceof Error ? err.message : t("mcp.loadFailed");
+    error = err instanceof Error ? err.message : t("common.unknownError");
   } finally {
     loading = false;
   }
@@ -91,15 +102,14 @@ async function loadConnections() {
 
 async function syncServer(name: string) {
   syncing = name;
-  notificationMessage = null;
   try {
     const resp = await authFetch(`/ext/mcp/servers/${name}/sync`, { method: "POST" });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
-    notificationMessage = data.changed ? t("mcp.skillRegenerated", { name }) : t("mcp.noChanges", { name });
+    toast.success(data.changed ? t("mcp.skillRegenerated", { name }) : t("mcp.noChanges", { name }));
     await loadServers();
   } catch (err) {
-    notificationMessage = t("mcp.syncFailed", { error: err instanceof Error ? err.message : String(err) });
+    toast.error(t("mcp.syncFailed", { error: err instanceof Error ? err.message : String(err) }));
   } finally {
     syncing = null;
   }
@@ -121,7 +131,7 @@ async function toggleEnabled(server: McpServer) {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     await loadServers();
   } catch (err) {
-    error = t("mcp.toggleFailed", { error: err instanceof Error ? err.message : String(err) });
+    toast.error(t("mcp.toggleFailed", { error: err instanceof Error ? err.message : String(err) }));
   }
 }
 
@@ -155,7 +165,7 @@ async function openEditForm(server: McpServer) {
             .join("\n")
         : "";
   } catch (err) {
-    error = t("mcp.loadConfigFailed", { error: err instanceof Error ? err.message : String(err) });
+    toast.error(t("mcp.loadConfigFailed", { error: err instanceof Error ? err.message : String(err) }));
   }
 }
 
@@ -229,7 +239,6 @@ function resetForm() {
 
 async function importServers() {
   importError = null;
-  notificationMessage = null;
 
   let parsed: unknown;
   try {
@@ -263,7 +272,8 @@ async function importServers() {
       const reasons = errors.map((r) => `${r.name}: ${r.reason ?? "unknown error"}`);
       parts.push(`${errors.length} failed: ${reasons.join("; ")}`);
     }
-    notificationMessage = parts.join(", ");
+    if (errors.length) toast.error(parts.join(", "));
+    else toast.success(parts.join(", "));
 
     if (created.length > 0) {
       showImportForm = false;
@@ -275,24 +285,21 @@ async function importServers() {
   }
 }
 
-function handleKeydown(event: KeyboardEvent) {
-  if (event.key === "Escape") {
-    if (formMode) {
-      resetForm();
-    } else if (showImportForm) {
-      showImportForm = false;
-      importError = null;
-    }
-  }
-  if ((event.key === "s" || event.key === "Enter") && (event.ctrlKey || event.metaKey)) {
-    if (formMode) {
-      event.preventDefault();
-      submitForm();
-    } else if (showImportForm) {
-      event.preventDefault();
-      importServers();
-    }
-  }
+/** Ctrl/Cmd+S in the server dialog: submit unless a save is already running. */
+function saveShortcut() {
+  if (!submitting) submitForm();
+}
+
+function openImportForm() {
+  resetForm();
+  importJson = "";
+  importError = null;
+  showImportForm = true;
+}
+
+function closeImportForm() {
+  showImportForm = false;
+  importError = null;
 }
 
 $effect(() => {
@@ -320,204 +327,34 @@ $effect(() => {
   />
 {/snippet}
 
-{#snippet serverForm()}
-  <Card class="bg-accent">
-    <CardHeader class="pb-2">
-      <span class="text-sm font-medium">
-        {formMode === "create" ? t("mcp.addTitle") : t("globalSecrets.editTitle", { key: editingName })}
-      </span>
-    </CardHeader>
-    <CardContent class="space-y-3">
-      <div class="grid grid-cols-2 gap-3">
-        <div class="space-y-1">
-          <label for="mcp-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
-          <input
-            id="mcp-name"
-            type="text"
-            bind:value={formName}
-            placeholder="my-server"
-            disabled={formMode === "edit"}
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm disabled:opacity-60"
-          >
-        </div>
-        <div class="space-y-1">
-          <label for="mcp-type" class="text-xs font-medium text-muted-foreground">{t("mcp.type")}</label>
-          <select
-            id="mcp-type"
-            bind:value={formType}
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          >
-            <option value="stdio">stdio</option>
-            <option value="streamable-http">streamable-http</option>
-            <option value="sse">sse</option>
-          </select>
-        </div>
-      </div>
-
-      {#if formType === "stdio"}
-        <div class="space-y-1">
-          <label for="mcp-command" class="text-xs font-medium text-muted-foreground">{t("mcp.command")}</label>
-          <input
-            id="mcp-command"
-            type="text"
-            bind:value={formCommand}
-            placeholder="/usr/local/bin/mcp-server-postgres"
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          >
-        </div>
-        <div class="space-y-1">
-          <label for="mcp-args" class="text-xs font-medium text-muted-foreground">{t("mcp.arguments")}</label>
-          <input
-            id="mcp-args"
-            type="text"
-            bind:value={formArgs}
-            placeholder="--connection-string=postgres://..."
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          >
-        </div>
-      {:else}
-        <div class="space-y-1">
-          <label for="mcp-connection" class="text-xs font-medium text-muted-foreground">{t("mcp.connection")}</label>
-          <ConnectionSelect
-            id="mcp-connection"
-            value={formConnection}
-            items={httpConnections}
-            capabilities={[HTTP_CAPABILITY]}
-            class="px-3 py-1.5 text-sm"
-            onchange={(value) => (formConnection = value)}
-          />
-          <p class="text-xs text-muted-foreground">{t("mcp.connectionHint")}</p>
-        </div>
-        <div class="space-y-1">
-          <label for="mcp-url" class="text-xs font-medium text-muted-foreground">
-            {formConnection ? t("mcp.path") : t("mcp.url")}
-          </label>
-          <input
-            id="mcp-url"
-            type="text"
-            bind:value={formUrl}
-            placeholder={formConnection ? "" : "https://api.example.com/mcp"}
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          >
-          {#if formConnection}
-            <p class="text-xs text-muted-foreground">{t("mcp.pathHint")}</p>
-          {/if}
-        </div>
-        <div class="space-y-1">
-          <label for="mcp-headers" class="text-xs font-medium text-muted-foreground">{t("mcp.headers")}</label>
-          <textarea
-            id="mcp-headers"
-            bind:value={formHeaders}
-            placeholder="Authorization: Bearer token"
-            rows="2"
-            class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-          ></textarea>
-          {#if formMode === "edit"}
-            <p class="text-xs text-muted-foreground">{t("mcp.headersRedactedHint")}</p>
-          {/if}
-        </div>
-      {/if}
-
-      {#if formError}
-        <p class="text-sm font-bold text-destructive">{formError}</p>
-      {/if}
-      <hr>
-      <div class="flex gap-2">
-        <Button size="sm" disabled={submitting} onclick={submitForm}>
-          {submitting ? t("common.saving") : formMode === "create" ? t("common.add") : t("common.save")}
-        </Button>
-        <Button size="sm" variant="outline" onclick={resetForm}>{t("common.cancel")}</Button>
-      </div>
-    </CardContent>
-  </Card>
-{/snippet}
-
-<svelte:window onkeydown={handleKeydown} />
-
 <div class="space-y-4">
   <div class="flex items-center gap-2">
-    <Button size="sm" onclick={() => (formMode ? resetForm() : openCreateForm())}>
-      {#if !formMode}
-        <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
-      {/if}
-      {formMode ? t("common.cancel") : t("mcp.addServer")}
+    <Button size="sm" onclick={openCreateForm}>
+      <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
+      {t("mcp.addServer")}
     </Button>
-    <Button
-      size="sm"
-      onclick={() => {
-        showImportForm = !showImportForm;
-        resetForm();
-      }}
-    >
+    <Button size="sm" variant="outline" onclick={openImportForm}>
       <ClipboardTextIcon size={14} class="mr-1.5" aria-hidden="true" />
       {t("mcp.import")}
     </Button>
   </div>
 
-  <NotificationBanner message={notificationMessage} />
-
-  {#if error}
-    <div class="error-card">
-      <p class="error-card-message">{error}</p>
-    </div>
-  {/if}
-
-  {#if showImportForm}
-    <Card class="bg-accent">
-      <CardHeader class="pb-2">
-        <span class="text-sm font-medium">{t("mcp.importTitle")}</span>
-      </CardHeader>
-      <CardContent class="space-y-3">
-        <p class="text-xs text-muted-foreground">
-          {t("mcp.importHint")}
-        </p>
-        <textarea
-          bind:value={importJson}
-          placeholder={'{\n  "mcpServers": {\n    "server-name": {\n      "command": "npx",\n      "args": ["-y", "@some/mcp-server"]\n    }\n  }\n}'}
-          rows="8"
-          class="block w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-mono"
-        ></textarea>
-
-        {#if importError}
-          <p class="text-sm font-bold text-destructive">{importError}</p>
-        {/if}
-
-        <div class="flex gap-2">
-          <Button size="sm" onclick={importServers}>{t("mcp.import")}</Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onclick={() => {
-              showImportForm = false;
-              importError = null;
-              notificationMessage = null;
-            }}
-            >{t("common.cancel")}</Button
-          >
-        </div>
-      </CardContent>
-    </Card>
-  {/if}
-
-  {#if formMode === "create"}
-    {@render serverForm()}
-  {/if}
-
   {#if loading}
     <LoadingIndicator />
-  {:else if servers.length === 0 && !formMode && !showImportForm}
+  {:else if error}
+    <div class="error-card">
+      <p class="error-card-message">{t("mcp.loadFailed")}</p>
+      <p class="error-card-detail">{error}</p>
+    </div>
+  {:else if servers.length === 0}
     <p class="text-sm text-muted-foreground">
       {t("mcp.empty")}
     </p>
   {:else}
-    {#if editingName}
-      {@render serverForm()}
-    {/if}
-
     <!-- Mobile & Tablet: Card layout -->
     <div class="responsive-cards">
       {#each sortedServers as server (server.name)}
-        <div class="rounded-md border border-border p-4 space-y-3 {editingName === server.name ? "bg-accent" : ""}">
+        <div class="rounded-md border border-border p-4 space-y-3">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0 flex-1">
               <span class="font-medium block">{server.name}</span>
@@ -526,7 +363,7 @@ $effect(() => {
               {/if}
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              <Badge variant="outline">{server.type}</Badge>
+              <Badge variant="outline">{mcpTypeLabel(server.type)}</Badge>
               <ToggleSwitch
                 checked={server.enabled}
                 onChange={() => toggleEnabled(server)}
@@ -562,7 +399,7 @@ $effect(() => {
         </TableHeader>
         <TableBody>
           {#each sortedServers as server (server.name)}
-            <TableRow class={editingName === server.name ? "bg-accent" : ""}>
+            <TableRow>
               <TableCell>
                 <span class="font-medium">{server.name}</span>
                 {#if server.lastError}
@@ -570,7 +407,7 @@ $effect(() => {
                 {/if}
               </TableCell>
               <TableCell>
-                <Badge variant="outline">{server.type}</Badge>
+                <Badge variant="outline">{mcpTypeLabel(server.type)}</Badge>
               </TableCell>
               <TableCell class="text-sm text-muted-foreground">
                 {formatTimestamp(server.lastSyncedAt)}
@@ -594,3 +431,136 @@ $effect(() => {
     </div>
   {/if}
 </div>
+
+<Dialog
+  open={formMode !== null}
+  title={formMode === "create" ? t("mcp.addTitle") : t("globalSecrets.editTitle", { key: editingName })}
+  class="max-w-lg"
+  onClose={resetForm}
+  onSave={saveShortcut}
+>
+  <div class="space-y-3">
+    <div class="grid grid-cols-2 gap-3">
+      <div class="space-y-1">
+        <label for="mcp-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
+        <Input
+          autocomplete="off"
+          id="mcp-name"
+          type="text"
+          bind:value={formName}
+          placeholder="my-server"
+          disabled={formMode === "edit"}
+        />
+      </div>
+      <div class="space-y-1">
+        <label for="mcp-type" class="text-xs font-medium text-muted-foreground">{t("mcp.type")}</label>
+        <NativeSelect id="mcp-type" bind:value={formType}>
+          <option value="stdio">{mcpTypeLabel("stdio")}</option>
+          <option value="streamable-http">{mcpTypeLabel("streamable-http")}</option>
+          <option value="sse">{mcpTypeLabel("sse")}</option>
+        </NativeSelect>
+      </div>
+    </div>
+
+    {#if formType === "stdio"}
+      <div class="space-y-1">
+        <label for="mcp-command" class="text-xs font-medium text-muted-foreground">{t("mcp.command")}</label>
+        <Input
+          autocomplete="off"
+          id="mcp-command"
+          type="text"
+          bind:value={formCommand}
+          placeholder="/usr/local/bin/mcp-server-postgres"
+        />
+      </div>
+      <div class="space-y-1">
+        <label for="mcp-args" class="text-xs font-medium text-muted-foreground">{t("mcp.arguments")}</label>
+        <Input
+          autocomplete="off"
+          id="mcp-args"
+          type="text"
+          bind:value={formArgs}
+          placeholder="--connection-string=postgres://..."
+        />
+      </div>
+    {:else}
+      <div class="space-y-1">
+        <label for="mcp-connection" class="text-xs font-medium text-muted-foreground">{t("mcp.connection")}</label>
+        <ConnectionSelect
+          id="mcp-connection"
+          value={formConnection}
+          items={httpConnections}
+          capabilities={[HTTP_CAPABILITY]}
+          onchange={(value) => (formConnection = value)}
+        />
+        <p class="text-xs text-muted-foreground">{t("mcp.connectionHint")}</p>
+      </div>
+      <div class="space-y-1">
+        <label for="mcp-url" class="text-xs font-medium text-muted-foreground">
+          {formConnection ? t("mcp.path") : t("mcp.url")}
+        </label>
+        <Input
+          autocomplete="off"
+          id="mcp-url"
+          type="text"
+          bind:value={formUrl}
+          placeholder={formConnection ? "" : "https://api.example.com/mcp"}
+        />
+        {#if formConnection}
+          <p class="text-xs text-muted-foreground">{t("mcp.pathHint")}</p>
+        {/if}
+      </div>
+      <div class="space-y-1">
+        <label for="mcp-headers" class="text-xs font-medium text-muted-foreground">{t("mcp.headers")}</label>
+        <Textarea
+          id="mcp-headers"
+          bind:value={formHeaders}
+          placeholder={t("mcp.headersPlaceholder")}
+          rows={2}
+          class="py-2"
+        />
+        {#if formMode === "edit"}
+          <p class="text-xs text-muted-foreground">{t("mcp.headersRedactedHint")}</p>
+        {/if}
+      </div>
+    {/if}
+
+    {#if formError}
+      <p class="text-sm text-destructive" role="alert">{formError}</p>
+    {/if}
+  </div>
+  {#snippet footer()}
+    <Button size="sm" variant="outline" onclick={resetForm}>{t("common.cancel")}</Button>
+    <Button size="sm" disabled={submitting} onclick={submitForm}>
+      {submitting ? t("common.saving") : formMode === "create" ? t("common.add") : t("common.save")}
+    </Button>
+  {/snippet}
+</Dialog>
+
+<Dialog
+  open={showImportForm}
+  title={t("mcp.importTitle")}
+  class="max-w-lg"
+  onClose={closeImportForm}
+  onSave={importServers}
+>
+  <div class="space-y-3">
+    <p class="text-xs text-muted-foreground">
+      {t("mcp.importHint")}
+    </p>
+    <Textarea
+      bind:value={importJson}
+      placeholder={'{\n  "mcpServers": {\n    "server-name": {\n      "command": "npx",\n      "args": ["-y", "@some/mcp-server"]\n    }\n  }\n}'}
+      rows={8}
+      class="py-2 font-mono"
+    />
+
+    {#if importError}
+      <p class="text-sm text-destructive" role="alert">{importError}</p>
+    {/if}
+  </div>
+  {#snippet footer()}
+    <Button size="sm" variant="outline" onclick={closeImportForm}>{t("common.cancel")}</Button>
+    <Button size="sm" onclick={importServers}>{t("mcp.import")}</Button>
+  {/snippet}
+</Dialog>

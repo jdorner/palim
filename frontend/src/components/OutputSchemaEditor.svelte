@@ -92,7 +92,7 @@ async function infer() {
         <InfoTip text={t("outputSchema.hint")} />
       {/if}
       {#if !value && builtinShorthand}
-        <Badge variant="secondary" class="text-[10px]">{t("outputSchema.builtinBadge")}</Badge>
+        <Badge variant="outline" class="px-1.5 py-0">{t("outputSchema.builtinBadge")}</Badge>
       {/if}
     </span>
     {#if fieldCount > 0}

@@ -17,6 +17,8 @@ import ArrowUpIcon from "phosphor-svelte/lib/ArrowUpIcon";
 import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
+import { Input } from "$lib/components/ui/input";
+import { NativeSelect } from "$lib/components/ui/native-select";
 import { FORM_FIELD_TYPES, isPlainKey } from "$lib/fieldBuilder";
 import { t } from "$lib/i18n.svelte";
 
@@ -31,8 +33,6 @@ interface Props {
 
 let { rows = $bindable(), idPrefix, onchange }: Props = $props();
 
-const inputClass =
-  "min-w-0 px-2 py-1 text-xs border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring";
 const iconButton =
   "shrink-0 rounded p-1 text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-40";
 
@@ -83,25 +83,27 @@ function remove(index: number) {
       >
         <CaretRightIcon size={12} aria-hidden="true" class="transition-transform {row.open ? "rotate-90" : ""}" />
       </button>
-      <input
-        class="{inputClass} flex-1 font-mono"
+      <Input
+        class="py-1 flex-1 font-mono"
         aria-label={t("fieldBuilder.key")}
         placeholder={t("fieldBuilder.key")}
         autocomplete="off"
         spellcheck="false"
         value={row.key}
         oninput={(e) => update(row, { key: e.currentTarget.value })}
-      >
-      <select
-        class="{inputClass} w-28"
+        size="sm"
+      />
+      <NativeSelect
+        class="py-1 w-28"
         aria-label={t("fieldBuilder.type")}
         value={row.type}
         onchange={(e) => setType(row, e.currentTarget.value as FormFieldRow["type"])}
+        size="sm"
       >
         {#each FORM_FIELD_TYPES as type (type)}
           <option value={type}>{t(`fieldBuilder.types.${type}`)}</option>
         {/each}
-      </select>
+      </NativeSelect>
       <button
         type="button"
         class="shrink-0 w-6 h-6 rounded-md border text-sm font-semibold leading-none {row.required
@@ -132,55 +134,60 @@ function remove(index: number) {
       <div id="{id}-details" class="flex flex-col gap-1.5 pl-6">
         <div class="grid grid-cols-[5.5rem_1fr] items-center gap-x-2 gap-y-1.5">
           <label for="{id}-label" class="text-[11px] text-muted-foreground">{t("fieldBuilder.label")}</label>
-          <input
+          <Input
             id="{id}-label"
-            class={inputClass}
+            class="py-1"
             placeholder={row.key}
             value={row.label}
             oninput={(e) => update(row, { label: e.currentTarget.value })}
-          >
+            size="sm"
+          />
           <label for="{id}-description" class="text-[11px] text-muted-foreground"
             >{t("fieldBuilder.description")}</label
           >
-          <input
+          <Input
             id="{id}-description"
-            class={inputClass}
+            class="py-1"
             value={row.description}
             oninput={(e) => update(row, { description: e.currentTarget.value })}
-          >
+            size="sm"
+          />
           <label for="{id}-default" class="text-[11px] text-muted-foreground">{t("fieldBuilder.default")}</label>
           {#if row.type === "boolean"}
-            <select
+            <NativeSelect
               id="{id}-default"
-              class={inputClass}
+              class="py-1"
               value={row.default}
               onchange={(e) => update(row, { default: e.currentTarget.value })}
+              size="sm"
             >
               <option value="">{t("fieldBuilder.defaultNone")}</option>
               <option value="true">true</option>
               <option value="false">false</option>
-            </select>
+            </NativeSelect>
           {:else if row.type === "select"}
-            <select
+            <NativeSelect
               id="{id}-default"
-              class={inputClass}
+              class="py-1"
               value={row.default}
               onchange={(e) => update(row, { default: e.currentTarget.value })}
+              size="sm"
             >
               <option value="">{t("fieldBuilder.defaultNone")}</option>
               {#each row.options.filter((o) => o.value !== "") as option (option.value)}
                 <option value={option.value}>{option.label || option.value}</option>
               {/each}
-            </select>
+            </NativeSelect>
           {:else}
-            <input
+            <Input
               id="{id}-default"
-              class={inputClass}
+              class="py-1"
               type={row.type === "date" ? "date" : row.type === "number" || row.type === "integer" ? "number" : "text"}
               step={row.type === "integer" ? "1" : "any"}
               value={row.default}
               oninput={(e) => update(row, { default: e.currentTarget.value })}
-            >
+              size="sm"
+            />
           {/if}
         </div>
 
@@ -189,8 +196,8 @@ function remove(index: number) {
             <span class="text-[11px] text-muted-foreground">{t("fieldBuilder.options")}</span>
             {#each row.options as option, oi (oi)}
               <div class="flex items-center gap-1">
-                <input
-                  class="{inputClass} flex-1 font-mono"
+                <Input
+                  class="py-1 flex-1 font-mono"
                   aria-label={t("fieldBuilder.optionValue")}
                   placeholder={t("fieldBuilder.optionValue")}
                   value={option.value}
@@ -198,9 +205,10 @@ function remove(index: number) {
                     option.value = e.currentTarget.value;
                     onchange();
                   }}
-                >
-                <input
-                  class="{inputClass} flex-1"
+                  size="sm"
+                />
+                <Input
+                  class="py-1 flex-1"
                   aria-label={t("fieldBuilder.optionLabel")}
                   placeholder={t("fieldBuilder.optionLabel")}
                   value={option.label}
@@ -208,7 +216,8 @@ function remove(index: number) {
                     option.label = e.currentTarget.value;
                     onchange();
                   }}
-                >
+                  size="sm"
+                />
                 <button
                   type="button"
                   class="{iconButton} hover:text-destructive"

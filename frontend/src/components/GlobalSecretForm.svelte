@@ -5,11 +5,11 @@ import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
-import { Card, CardContent, CardHeader } from "$lib/components/ui/card";
-import { Flash } from "$lib/flash.svelte";
+import { Dialog } from "$lib/components/ui/dialog";
+import { Input } from "$lib/components/ui/input";
 import { ensureOk } from "$lib/http";
 import { i18n, t } from "$lib/i18n.svelte";
-import FlashMessage from "./FlashMessage.svelte";
+import { toast } from "$lib/toast.svelte";
 import SecretDeleteDialog from "./SecretDeleteDialog.svelte";
 import SecretRow from "./SecretRow.svelte";
 
@@ -39,9 +39,6 @@ let secrets = $state<GlobalSecretEntry[]>([]);
 /** Whether form is currently submitting. */
 let submitting = $state(false);
 
-/** Success toast message. */
-const flash = new Flash();
-
 /** Key pending delete confirmation. */
 let deleteTargetKey = $state<string | null>(null);
 let deleting = $state(false);
@@ -68,7 +65,7 @@ async function fetchSecrets() {
     const data: { secrets: GlobalSecretEntry[] } = await res.json();
     secrets = data.secrets;
   } catch (err) {
-    fetchError = err instanceof Error ? err.message : t("secrets.loadFailed");
+    fetchError = err instanceof Error ? err.message : t("common.unknownError");
   } finally {
     loading = false;
   }
@@ -170,7 +167,7 @@ async function submitForm() {
 
     resetForm();
     await fetchSecrets();
-    flash.show(t(formMode === "create" ? "globalSecrets.added" : "globalSecrets.updated", { key: trimmedKey }));
+    toast.success(t(formMode === "create" ? "globalSecrets.added" : "globalSecrets.updated", { key: trimmedKey }));
   } catch (err) {
     formError = err instanceof Error ? err.message : t("common.saveFailedShort");
     // The key may collide with a secret added elsewhere; refresh the list.
@@ -230,7 +227,7 @@ async function executeDelete() {
 
     if (editingKey === key) resetForm();
     await fetchSecrets();
-    flash.show(t("secrets.deleted", { key }));
+    toast.success(t("secrets.deleted", { key }));
   } catch (err) {
     formError = err instanceof Error ? err.message : t("common.deleteFailedShort");
   } finally {
@@ -253,136 +250,32 @@ function formatDate(epoch: number): string {
   });
 }
 
-function handleKeydown(event: KeyboardEvent) {
-  if (event.key === "Escape" && formMode) resetForm();
-  if ((event.key === "s" || event.key === "Enter") && (event.ctrlKey || event.metaKey) && formMode) {
-    event.preventDefault();
-    submitForm();
-  }
+/** Ctrl/Cmd+S in the dialog: submit unless a save is already running. */
+function saveShortcut() {
+  if (!submitting) submitForm();
 }
 </script>
-
-{#snippet secretForm()}
-  <Card class="bg-accent">
-    <CardHeader class="pb-2">
-      <span class="text-sm font-medium">
-        {formMode === "create" ? t("globalSecrets.addTitle") : t("globalSecrets.editTitle", { key: editingKey })}
-      </span>
-    </CardHeader>
-    <CardContent class="space-y-3">
-      <div class="space-y-1">
-        <label for="secret-key" class="text-xs font-medium text-muted-foreground">{t("globalSecrets.keyLabel")}</label>
-        <input
-          id="secret-key"
-          type="text"
-          class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm font-mono"
-          placeholder={t("globalSecrets.keyPlaceholder")}
-          bind:value={formKey}
-        >
-      </div>
-
-      <div class="space-y-1">
-        <label for="secret-value" class="text-xs font-medium text-muted-foreground">
-          {t("globalSecrets.value")}
-          {#if formMode === "edit"}
-            <span class="font-normal">{t("globalSecrets.keepUnchanged")}</span>
-          {/if}
-        </label>
-        <input
-          id="secret-value"
-          type="password"
-          maxlength={4096}
-          class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          placeholder={formMode === "edit"
-            ? t("globalSecrets.newValuePlaceholder")
-            : t("globalSecrets.valuePlaceholder")}
-          bind:value={formValue}
-        >
-      </div>
-
-      <div class="space-y-1">
-        <label for="secret-desc" class="text-xs font-medium text-muted-foreground"
-          >{t("globalSecrets.descriptionLabel")}</label
-        >
-        <input
-          id="secret-desc"
-          type="text"
-          maxlength={200}
-          class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          placeholder={t("globalSecrets.descriptionPlaceholder")}
-          bind:value={formDescription}
-        >
-      </div>
-
-      <div class="space-y-1">
-        <label for="secret-consumers" class="text-xs font-medium text-muted-foreground">
-          {t("globalSecrets.consumersLabel")}
-        </label>
-        <input
-          id="secret-consumers"
-          type="text"
-          class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm font-mono"
-          placeholder="workflow:*"
-          bind:value={formConsumers}
-        >
-        <p class="text-xs text-muted-foreground">
-          {t("globalSecrets.examples")} <code class="bg-muted px-1 rounded">workflow:*</code>
-          {t("globalSecrets.allWorkflows")}
-          <code class="bg-muted px-1 rounded">workflow:my-wf</code>
-          {t("globalSecrets.specificWorkflow")}
-          <code class="bg-muted px-1 rounded">ext:telegram</code>
-          {t("globalSecrets.specificExtension")}
-        </p>
-      </div>
-
-      {#if formError}
-        <p class="text-sm font-bold text-destructive">{formError}</p>
-      {/if}
-
-      <hr>
-
-      <div class="flex gap-2">
-        <Button size="sm" disabled={submitting} onclick={submitForm}>
-          <FloppyDiskIcon class="w-4 h-4 mr-1.5" aria-hidden="true" />
-          {submitting ? t("common.saving") : formMode === "create" ? t("common.create") : t("common.save")}
-        </Button>
-        <Button size="sm" variant="outline" onclick={resetForm}>{t("common.cancel")}</Button>
-      </div>
-    </CardContent>
-  </Card>
-{/snippet}
-
-<svelte:window onkeydown={handleKeydown} />
 
 {#if loading}
   <LoadingIndicator message={t("globalSecrets.loading")} />
 {:else if fetchError}
-  <p class="text-sm text-destructive">{fetchError}</p>
+  <div class="error-card">
+    <p class="error-card-message">{t("secrets.loadFailed")}</p>
+    <p class="error-card-detail">{fetchError}</p>
+  </div>
 {:else}
   <div class="space-y-4">
     <!-- Top action bar -->
     <div class="flex items-center justify-between">
-      <Button size="sm" onclick={() => (formMode ? resetForm() : openCreateForm())}>
-        {#if !formMode}
-          <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
-        {/if}
-        {formMode ? t("common.cancel") : t("globalSecrets.add")}
+      <Button size="sm" onclick={openCreateForm}>
+        <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
+        {t("globalSecrets.add")}
       </Button>
     </div>
 
-    <!-- Create form -->
-    {#if formMode === "create"}
-      {@render secretForm()}
-    {/if}
-
     <!-- Empty state -->
-    {#if secrets.length === 0 && !formMode}
+    {#if secrets.length === 0}
       <p class="text-sm text-muted-foreground">{t("globalSecrets.empty")}</p>
-    {/if}
-
-    <!-- Edit form (shown above the list when editing) -->
-    {#if formMode === "edit"}
-      {@render secretForm()}
     {/if}
 
     <!-- Secrets list -->
@@ -392,24 +285,25 @@ function handleKeydown(event: KeyboardEvent) {
           <SecretRow
             secretKey={entry.key}
             isSet
-            highlighted={editingKey === entry.key}
             onEdit={() => openEditForm(entry)}
             onDelete={() => (deleteTargetKey = entry.key)}
           >
             {#snippet badges()}
-              <div class="inline-flex items-center gap-1">
+              <div class="flex min-w-0 max-w-full flex-wrap items-center gap-1">
                 {#each entry.consumers as consumer}
-                  <Badge variant="secondary" class="text-xs font-normal">{consumer}</Badge>
+                  <Badge variant="secondary" class="max-w-full font-mono font-normal" title={consumer}
+                    ><span class="min-w-0 truncate">{consumer}</span></Badge
+                  >
                 {/each}
               </div>
             {/snippet}
 
             <!-- Description and last updated -->
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5">
               {#if entry.description}
-                <p class="text-xs text-muted-foreground">{entry.description}</p>
+                <p class="min-w-0 text-xs text-muted-foreground">{entry.description}</p>
               {/if}
-              <span class="text-xs text-muted-foreground/60 ml-auto shrink-0">
+              <span class="text-xs text-muted-foreground/60 ml-auto whitespace-nowrap">
                 {t("common.updatedAt", { date: formatDate(entry.updatedAt) })}
               </span>
             </div>
@@ -417,8 +311,6 @@ function handleKeydown(event: KeyboardEvent) {
         {/each}
       </div>
     {/if}
-
-    <FlashMessage message={flash.message} />
   </div>
 {/if}
 
@@ -428,3 +320,89 @@ function handleKeydown(event: KeyboardEvent) {
   onConfirm={executeDelete}
   onCancel={() => (deleteTargetKey = null)}
 />
+
+<Dialog
+  open={formMode !== null}
+  title={formMode === "create" ? t("globalSecrets.addTitle") : t("globalSecrets.editTitle", { key: editingKey })}
+  class="max-w-lg"
+  onClose={resetForm}
+  onSave={saveShortcut}
+>
+  <div class="space-y-3">
+    <div class="space-y-1">
+      <label for="secret-key" class="text-xs font-medium text-muted-foreground">{t("globalSecrets.keyLabel")}</label>
+      <Input
+        autocomplete="off"
+        id="secret-key"
+        type="text"
+        class="font-mono"
+        placeholder={t("globalSecrets.keyPlaceholder")}
+        bind:value={formKey}
+      />
+    </div>
+
+    <div class="space-y-1">
+      <label for="secret-value" class="text-xs font-medium text-muted-foreground">
+        {t("globalSecrets.value")}
+        {#if formMode === "edit"}
+          <span class="font-normal">{t("globalSecrets.keepUnchanged")}</span>
+        {/if}
+      </label>
+      <Input
+        autocomplete="new-password"
+        id="secret-value"
+        type="password"
+        maxlength={4096}
+        placeholder={formMode === "edit" ? t("globalSecrets.newValuePlaceholder") : t("globalSecrets.valuePlaceholder")}
+        bind:value={formValue}
+      />
+    </div>
+
+    <div class="space-y-1">
+      <label for="secret-desc" class="text-xs font-medium text-muted-foreground"
+        >{t("globalSecrets.descriptionLabel")}</label
+      >
+      <Input
+        autocomplete="off"
+        id="secret-desc"
+        type="text"
+        maxlength={200}
+        placeholder={t("globalSecrets.descriptionPlaceholder")}
+        bind:value={formDescription}
+      />
+    </div>
+
+    <div class="space-y-1">
+      <label for="secret-consumers" class="text-xs font-medium text-muted-foreground">
+        {t("globalSecrets.consumersLabel")}
+      </label>
+      <Input
+        autocomplete="off"
+        id="secret-consumers"
+        type="text"
+        class="font-mono"
+        placeholder="workflow:*"
+        bind:value={formConsumers}
+      />
+      <p class="text-xs text-muted-foreground">
+        {t("globalSecrets.examples")} <code class="font-mono">workflow:*</code>
+        {t("globalSecrets.allWorkflows")}
+        <code class="font-mono">workflow:my-wf</code>
+        {t("globalSecrets.specificWorkflow")}
+        <code class="font-mono">ext:telegram</code>
+        {t("globalSecrets.specificExtension")}
+      </p>
+    </div>
+
+    {#if formError}
+      <p class="text-sm text-destructive" role="alert">{formError}</p>
+    {/if}
+  </div>
+  {#snippet footer()}
+    <Button size="sm" variant="outline" onclick={resetForm}>{t("common.cancel")}</Button>
+    <Button size="sm" disabled={submitting} onclick={submitForm}>
+      <FloppyDiskIcon class="w-4 h-4 mr-1.5" aria-hidden="true" />
+      {submitting ? t("common.saving") : formMode === "create" ? t("common.create") : t("common.save")}
+    </Button>
+  {/snippet}
+</Dialog>

@@ -1,6 +1,7 @@
 <script lang="ts">
+import { NativeSelect } from "$lib/components/ui/native-select";
 import { t } from "$lib/i18n.svelte";
-import { statusLabel } from "$lib/i18nCore";
+import { queueLabel, statusLabel } from "$lib/i18nCore";
 import type { JobEntry } from "../../../shared/jobs";
 
 let {
@@ -19,11 +20,6 @@ const statuses = ["waiting", "active", "completed", "failed", "delayed", "unknow
 selectedStatuses = new Set(statuses);
 
 let allQueues = $derived([...new Set(jobs.map((j) => j.queue))].sort());
-
-/** Extracts the extension name from a queue identifier (e.g. "scheduler:jobs" -> "scheduler"). */
-function queueLabel(queue: string): string {
-  return queue.split(":")[0];
-}
 
 /** Track whether the user has explicitly picked a specific queue */
 let userHasFiltered = $state(false);
@@ -72,12 +68,12 @@ function onQueueSelect(e: Event) {
 }
 </script>
 
-<div class="filters-section">
-  <div class="filter-row">
-    <label class="filter-label" for="queue-filter">{t("jobs.queueFilter")}</label>
-    <select
+<div class="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+  <div class="flex min-w-0 max-w-full items-center gap-2">
+    <label class="shrink-0 text-xs font-medium text-muted-foreground" for="queue-filter">{t("jobs.queueFilter")}</label>
+    <NativeSelect
       id="queue-filter"
-      class="filter-select"
+      class="w-auto max-w-full"
       value={queueValue}
       disabled={allQueues.length === 0}
       onchange={onQueueSelect}
@@ -86,62 +82,18 @@ function onQueueSelect(e: Event) {
       {#each allQueues as queue}
         <option value={queue}>{queueLabel(queue)}</option>
       {/each}
-    </select>
+    </NativeSelect>
   </div>
 
-  <div class="filter-row">
-    <label class="filter-label" for="status-filter">{t("jobs.statusFilter")}</label>
-    <select id="status-filter" class="filter-select" value={statusValue} onchange={onStatusSelect}>
+  <div class="flex min-w-0 max-w-full items-center gap-2">
+    <label class="shrink-0 text-xs font-medium text-muted-foreground" for="status-filter"
+      >{t("jobs.statusFilter")}</label
+    >
+    <NativeSelect id="status-filter" class="w-auto max-w-full" value={statusValue} onchange={onStatusSelect}>
       <option value="__all__">{t("jobs.allStatuses")}</option>
       {#each statuses as status}
         <option value={status}>{statusLabel(status)}</option>
       {/each}
-    </select>
+    </NativeSelect>
   </div>
 </div>
-
-<style>
-.filters-section {
-  display: flex;
-  flex-direction: row;
-  gap: 0.5rem;
-  padding: 1rem;
-  border-radius: 0.5rem;
-  margin-bottom: 1rem;
-  background-color: hsl(var(--muted));
-}
-
-.filter-row {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding-left: 1rem;
-}
-
-.filter-label {
-  font-weight: 500;
-  font-size: 0.9rem;
-  min-width: 3.5rem;
-}
-
-.filter-select {
-  padding: 0.375rem 0.75rem;
-  border-radius: 0.375rem;
-  border: 1px solid hsl(var(--border));
-  background-color: hsl(var(--background));
-  color: hsl(var(--foreground));
-  font-size: 0.875rem;
-  cursor: pointer;
-  outline: none;
-}
-
-.filter-select:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.filter-select:focus {
-  border-color: hsl(var(--ring));
-  box-shadow: 0 0 0 2px hsl(var(--ring) / 0.2);
-}
-</style>

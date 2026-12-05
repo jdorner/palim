@@ -35,27 +35,6 @@ export function formatTimestamp(ts: number | null | undefined, fallback?: string
   return activeFormat().date(ts);
 }
 
-/**
- * Maps a job/step/workflow status string to a Badge variant.
- * @param status - Status string (e.g. "active", "completed", "failed")
- * @returns Badge variant name
- */
-export function statusVariant(
-  status: string,
-): "default" | "secondary" | "destructive" | "success" | "warning" | "outline" {
-  const map: Record<string, "default" | "secondary" | "destructive" | "success" | "warning"> = {
-    pending: "secondary",
-    waiting: "secondary",
-    queued: "secondary",
-    active: "default",
-    running: "default",
-    completed: "success",
-    failed: "destructive",
-    delayed: "warning",
-  };
-  return map[status] ?? "secondary";
-}
-
 export interface AutomationStyle {
   /** Tailwind text color class for the automation type label. */
   color: string;
@@ -260,4 +239,19 @@ export function aggregateStepStatus(steps: Array<{ status: string }>): string {
   const liveSteps = statuses.filter((s) => s !== "skipped");
   if (liveSteps.length > 0 && liveSteps.every((s) => s === "completed")) return "completed";
   return "unknown";
+}
+
+/**
+ * The status a run shows next to its `StatusDot`: the run's own status in the
+ * dot vocabulary, except that a running run that waits for a signal shows
+ * "waiting-signal" (amber) instead of "active".
+ *
+ * @param status - The run's status (`running`, `completed`, `failed`, `cancelled`, ...)
+ * @param steps - The run's step statuses
+ * @returns The status for the dot and its label
+ */
+export function runDisplayStatus(status: string, steps: Array<{ status: string }>): string {
+  const canonical = canonicalStepStatus(status);
+  if (canonical !== "active") return canonical;
+  return aggregateStepStatus(steps) === "waiting-signal" ? "waiting-signal" : "active";
 }

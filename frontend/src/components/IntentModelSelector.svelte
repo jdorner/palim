@@ -1,4 +1,5 @@
 <script lang="ts">
+import { NativeSelect } from "$lib/components/ui/native-select";
 import { t } from "$lib/i18n.svelte";
 import type { AvailableModel, ModelIntent } from "../../../shared/models";
 
@@ -48,9 +49,9 @@ function handleChange(event: Event) {
     <p class="text-sm font-medium">{label}</p>
     <p class="text-xs text-muted-foreground">{description}</p>
   </div>
-  <select
+  <NativeSelect
     name="intent-{intent}"
-    class="ml-3 h-8 max-w-50 rounded-md border border-border bg-background px-2 text-sm text-foreground shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+    class="ml-3 h-8 w-auto max-w-50 px-2 py-0"
     value={selectedModelId ?? ""}
     onchange={handleChange}
     {disabled}
@@ -62,5 +63,5 @@ function handleChange(event: Event) {
     {#each models as model (model.id)}
       <option value={model.id}>{model.id}</option>
     {/each}
-  </select>
+  </NativeSelect>
 </div>

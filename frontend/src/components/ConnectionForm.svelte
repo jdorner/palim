@@ -12,7 +12,9 @@
 import { untrack } from "svelte";
 import { authFetch } from "$lib/auth";
 import { Button } from "$lib/components/ui/button";
-import { Card, CardContent, CardHeader } from "$lib/components/ui/card";
+import { Dialog } from "$lib/components/ui/dialog";
+import { Input } from "$lib/components/ui/input";
+import { NativeSelect } from "$lib/components/ui/native-select";
 import {
   authModeDescription,
   authModeLabel,
@@ -28,6 +30,7 @@ import {
   type ExtensionConnectionUsage,
   sensitiveFieldKeys,
 } from "../../../shared/connections";
+import CopyAction from "./CopyAction.svelte";
 import StepConfigForm from "./StepConfigForm.svelte";
 
 interface Props {
@@ -185,58 +188,42 @@ async function save() {
     saving = false;
   }
 }
-/**
- * Keyboard handling as in the other forms: Escape cancels, Ctrl/Cmd+S or
- * Ctrl/Cmd+Enter saves.
- *
- * @param event - The keyboard event
- */
-function handleKeydown(event: KeyboardEvent) {
-  if (event.key === "Escape") {
-    onCancel();
-  } else if ((event.key === "s" || event.key === "Enter") && (event.ctrlKey || event.metaKey)) {
-    event.preventDefault();
-    if (!saving && type) save();
-  }
+/** Ctrl/Cmd+S in the dialog: save unless a save is running or no type is chosen. */
+function saveShortcut() {
+  if (!saving && type) save();
 }
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
-
-<Card class="bg-accent">
-  <CardHeader class="pb-2">
-    <span class="text-sm font-medium">
-      {connection ? t("connections.editTitle", { name: connection.name }) : t("connections.addTitle")}
-    </span>
-  </CardHeader>
-  <CardContent class="space-y-3">
+<Dialog
+  open
+  title={connection ? t("connections.editTitle", { name: connection.name }) : t("connections.addTitle")}
+  class="max-w-xl"
+  onClose={onCancel}
+  onSave={saveShortcut}
+>
+  <div class="space-y-3">
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div class="space-y-1">
         <label for="connection-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
-        <input
+        <Input
+          autocomplete="off"
           id="connection-name"
           type="text"
           bind:value={name}
           placeholder="github-api"
           disabled={connection !== null}
-          class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm disabled:opacity-60"
-        >
+        />
       </div>
       <div class="space-y-1">
         <label for="connection-type" class="text-xs font-medium text-muted-foreground">{t("connections.type")}</label>
-        <select
-          id="connection-type"
-          bind:value={typeId}
-          disabled={connection !== null}
-          class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm disabled:opacity-60"
-        >
+        <NativeSelect id="connection-type" bind:value={typeId} disabled={connection !== null}>
           {#each types as candidate (candidate.type)}
             <option value={candidate.type}>{connectionTypeLabel(candidate)}</option>
           {/each}
           {#if connection && !type}
             <option value={connection.type}>{connection.type}</option>
           {/if}
-        </select>
+        </NativeSelect>
       </div>
     </div>
 
@@ -249,15 +236,11 @@ function handleKeydown(event: KeyboardEvent) {
         <label for="connection-auth" class="text-xs font-medium text-muted-foreground"
           >{t("connections.authMode")}</label
         >
-        <select
-          id="connection-auth"
-          bind:value={authMode}
-          class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-        >
+        <NativeSelect id="connection-auth" bind:value={authMode}>
           {#each type.authModes as candidate (candidate.id)}
             <option value={candidate.id}>{authModeLabel(type, candidate)}</option>
           {/each}
-        </select>
+        </NativeSelect>
         {#if mode && authModeDescription(type, mode)}
           <p class="text-xs text-muted-foreground">{authModeDescription(type, mode)}</p>
         {/if}
@@ -275,10 +258,15 @@ function handleKeydown(event: KeyboardEvent) {
         {/key}
       {/if}
       {#if mode?.oauth?.grant === "authorizationCode" && redirectUri}
-        <p class="text-xs text-muted-foreground">
-          {t("connections.redirectUriHint")}
-          <code class="select-all break-all rounded bg-background px-1">{redirectUri}</code>
-        </p>
+        <div class="space-y-1">
+          <p class="text-xs text-muted-foreground">{t("connections.redirectUriHint")}</p>
+          <div class="flex min-w-0 items-center gap-1.5">
+            <code class="min-w-0 truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs" title={redirectUri}
+              >{redirectUri}</code
+            >
+            <CopyAction value={redirectUri} label={t("connections.copyRedirectUri")} />
+          </div>
+        </div>
       {/if}
       {#if mode?.oauth && mode.oauth.grant !== "clientCredentials" && !connection?.oauth?.signedIn}
         <p class="text-xs text-muted-foreground">{t("connections.signInAfterSave")}</p>
@@ -294,25 +282,20 @@ function handleKeydown(event: KeyboardEvent) {
       <label for="connection-description" class="text-xs font-medium text-muted-foreground">
         {t("connections.description")}
       </label>
-      <input
-        id="connection-description"
-        type="text"
-        bind:value={description}
-        class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-      >
+      <Input autocomplete="off" id="connection-description" type="text" bind:value={description} />
     </div>
 
     <div class="space-y-1">
       <label for="connection-consumers" class="text-xs font-medium text-muted-foreground">
         {t("connections.consumers")}
       </label>
-      <input
+      <Input
+        autocomplete="off"
         id="connection-consumers"
         type="text"
         bind:value={consumers}
         placeholder="workflow:daily-report, workflow:*"
-        class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-      >
+      />
       <p class="text-xs text-muted-foreground">{t("connections.consumersHint")}</p>
     </div>
 
@@ -347,14 +330,13 @@ function handleKeydown(event: KeyboardEvent) {
     {/if}
 
     {#if error}
-      <p class="text-sm font-bold text-destructive">{error}</p>
+      <p class="text-sm text-destructive" role="alert">{error}</p>
     {/if}
-    <hr>
-    <div class="flex gap-2">
-      <Button size="sm" disabled={saving || !type} onclick={save}>
-        {saving ? t("common.saving") : connection ? t("common.save") : t("common.add")}
-      </Button>
-      <Button size="sm" variant="outline" onclick={onCancel}>{t("common.cancel")}</Button>
-    </div>
-  </CardContent>
-</Card>
+  </div>
+  {#snippet footer()}
+    <Button size="sm" variant="outline" onclick={onCancel}>{t("common.cancel")}</Button>
+    <Button size="sm" disabled={saving || !type} onclick={save}>
+      {saving ? t("common.saving") : connection ? t("common.save") : t("common.add")}
+    </Button>
+  {/snippet}
+</Dialog>

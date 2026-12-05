@@ -16,6 +16,7 @@ import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
+import { Input } from "$lib/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { extensions } from "$lib/extensionStore";
 import { t } from "$lib/i18n.svelte";
@@ -395,8 +396,10 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
       class="shrink-0 text-muted-foreground transition-transform {isCollapsed(group) ? "" : "rotate-90"}"
       aria-hidden="true"
     />
-    <span class="truncate {group === null ? "text-muted-foreground" : ""}">{group ?? t("workflows.ungrouped")}</span>
-    <span class="text-xs font-normal text-muted-foreground">{count}</span>
+    <span class="flex min-w-0 items-baseline gap-2">
+      <span class="truncate {group === null ? "text-muted-foreground" : ""}">{group ?? t("workflows.ungrouped")}</span>
+      <span class="shrink-0 font-normal text-muted-foreground">{count}</span>
+    </span>
     {#if hasWarnings}
       <span class="inline-flex shrink-0 warning-text" title={t("workflows.groupHasWarnings")}>
         <WarningIcon size={14} aria-hidden="true" />
@@ -427,14 +430,15 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
   number. The dot always has its status color; a zero count is grey. The tooltip and screen-reader text name the status.
 -->
 {#snippet cardRunCounts(counts: WorkflowRunCounts, textClass: string)}
-  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums {textClass}">
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums {textClass}">
     {#each runCountItems(counts) as item (item.status)}
       <span
         class="inline-flex items-center gap-1.5 {item.count > 0 ? item.color : "text-muted-foreground"}"
         title={item.label}
       >
         <StatusDot status={item.status} still={item.count === 0} />
-        <span aria-hidden="true">{item.count}</span>
+        <!-- Fixed width keeps the dots in columns; the cap trim centers the digits on the dot. -->
+        <span aria-hidden="true" class="min-w-[3ch] [text-box:trim-both_cap_alphabetic]">{item.count}</span>
         <span class="sr-only">{item.label}</span>
       </span>
     {/each}
@@ -468,16 +472,11 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
 {/snippet}
 
 {#snippet draftBadge()}
-  <Badge
-    variant="outline"
-    class="shrink-0 font-normal border-amber-500/50 text-amber-600 dark:text-amber-400"
-    title={t("workflows.draftHint")}
-    >{t("workflows.draft")}</Badge
-  >
+  <Badge variant="warning-outline" class="shrink-0" title={t("workflows.draftHint")}>{t("workflows.draft")}</Badge>
 {/snippet}
 
 {#snippet cardSubtotals(totals: WorkflowRunCounts)}
-  {@render cardRunCounts(totals, "pl-5 text-xs")}
+  {@render cardRunCounts(totals, "shrink-0 text-xs")}
 {/snippet}
 
 <div class="space-y-4">
@@ -522,8 +521,7 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
       <form class="flex flex-wrap items-end gap-2 rounded-md border border-border p-3" onsubmit={submitNewGroup}>
         <label class="flex min-w-48 flex-1 flex-col gap-1 text-sm">
           <span class="font-medium">{t("workflows.newGroupFor", { name: newGroupFor })}</span>
-          <input
-            class="rounded-md border border-input bg-background px-3 py-1.5 text-sm"
+          <Input
             bind:value={newGroupName}
             maxlength={GROUP_NAME_MAX_LENGTH}
             placeholder={t("workflows.newGroupPlaceholder")}
@@ -531,7 +529,7 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
             onkeydown={(e) => {
               if (e.key === "Escape") newGroupFor = null;
             }}
-          >
+          />
         </label>
         <div class="flex gap-2">
           <Button size="sm" type="submit" disabled={!normalizeGroupName(newGroupName)}>{t("workflows.move")}</Button>
@@ -544,12 +542,14 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
       {#each sections as section (sectionKey(section.group))}
         <div class="wf-drop-zone flex flex-col gap-3 rounded-md" {@attach dropZone(groupContainer(section.group))}>
           {#if showGroupHeaders}
-            <div class="space-y-1 pt-2">
-              {@render groupHeader(
-                section.group,
-                section.items.length,
-                section.items.some((wf) => wf.warnings.length > 0),
-              )}
+            <div class="flex items-center gap-3 pt-2">
+              <div class="min-w-0 flex-1">
+                {@render groupHeader(
+                  section.group,
+                  section.items.length,
+                  section.items.some((wf) => wf.warnings.length > 0),
+                )}
+              </div>
               {@render cardSubtotals(sumRunCounts(section.items))}
             </div>
           {/if}

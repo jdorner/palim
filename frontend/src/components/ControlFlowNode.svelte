@@ -51,7 +51,7 @@ let ringClass = $derived(data.selected ? "ring-2 ring-primary" : `ring-2 ${statu
     <div class="flex h-7 w-7 items-center justify-center rounded-md text-white {visual.tileClass}">
       <visual.icon size={15} weight="bold" aria-hidden="true" />
     </div>
-    <div class="max-w-16 truncate text-[10px] font-semibold text-foreground">{data.slug}</div>
+    <div class="max-w-16 truncate text-[11px] font-semibold text-foreground">{data.slug}</div>
   </div>
 
   <!-- Status badge, pinned to the top point of the diamond -->
@@ -106,7 +106,7 @@ let ringClass = $derived(data.selected ? "ring-2 ring-primary" : `ring-2 ${statu
         class="h-2.5! w-2.5! border-2! border-background! bg-sky-500!"
       />
       <span
-        class="pointer-events-none absolute z-20 whitespace-nowrap rounded bg-muted px-1 py-px text-[8px] font-medium text-muted-foreground"
+        class="pointer-events-none absolute z-20 whitespace-nowrap rounded bg-muted px-1 py-px text-[11px] leading-none font-medium text-muted-foreground"
         style="left: calc(100% + 6px); top: calc(50% + {yOffset}px); transform: translateY(-50%);"
       >
         {branch}

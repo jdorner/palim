@@ -5,6 +5,7 @@ import EyeIcon from "phosphor-svelte/lib/EyeIcon";
 import EyeSlashIcon from "phosphor-svelte/lib/EyeSlashIcon";
 import SparkleIcon from "phosphor-svelte/lib/SparkleIcon";
 import { Button } from "$lib/components/ui/button";
+import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
 import { generatePassword, MIN_PASSWORD_LENGTH } from "./userAdmin";
 
@@ -41,8 +42,6 @@ async function copy() {
     // Clipboard unavailable (e.g. insecure context) — the password is visible for manual copy.
   }
 }
-
-const inputClass = "rounded-md border border-input bg-background px-3 py-1.5 text-sm font-mono";
 </script>
 
 <div class="space-y-3">
@@ -51,24 +50,20 @@ const inputClass = "rounded-md border border-input bg-background px-3 py-1.5 tex
       <label for="{idPrefix}-password" class="text-xs font-medium text-muted-foreground">
         {t("users.password")} <span class="font-normal">{t("users.passwordMin", { min: MIN_PASSWORD_LENGTH })}</span>
       </label>
-      <button
-        type="button"
-        class="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-        onclick={generate}
-      >
-        <SparkleIcon size={12} aria-hidden="true" />
+      <Button size="xs" variant="ghost" onclick={generate}>
+        <SparkleIcon size={14} class="mr-1.5" aria-hidden="true" />
         {t("users.generate")}
-      </button>
+      </Button>
     </div>
     <div class="flex gap-2">
-      <input
+      <Input
         id="{idPrefix}-password"
         type={visible ? "text" : "password"}
         autocomplete="new-password"
         bind:value={password}
         oninput={() => (generated = false)}
-        class="{inputClass} min-w-0 flex-1"
-      >
+        class="font-mono flex-1"
+      />
       <Button
         size="icon"
         variant="outline"
@@ -107,13 +102,13 @@ const inputClass = "rounded-md border border-input bg-background px-3 py-1.5 tex
       <label for="{idPrefix}-confirm" class="text-xs font-medium text-muted-foreground"
         >{t("users.confirmPassword")}</label
       >
-      <input
+      <Input
         id="{idPrefix}-confirm"
         type={visible ? "text" : "password"}
         autocomplete="new-password"
         bind:value={confirm}
-        class="{inputClass} w-full"
-      >
+        class="font-mono"
+      />
     </div>
   {/if}
 </div>

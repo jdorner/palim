@@ -17,10 +17,10 @@ let { step }: Props = $props();
     <span class="text-xs font-medium text-muted-foreground">{t("stepSidebar.toolsLabel")}</span>
     {#if step.tools?.length}
       {#each step.tools as tool}
-        <Badge variant="outline" class="text-xs">{tool}</Badge>
+        <Badge variant="secondary" class="font-mono font-normal">{tool}</Badge>
       {/each}
     {:else}
-      <Badge variant="outline" class="text-xs">none</Badge>
+      <span class="text-xs text-muted-foreground">{t("stepSidebar.none")}</span>
     {/if}
   </div>
 
@@ -28,10 +28,10 @@ let { step }: Props = $props();
     <span class="text-xs font-medium text-muted-foreground">{t("stepSidebar.skillsLabel")}</span>
     {#if step.skills?.length}
       {#each step.skills as skill}
-        <Badge variant="outline" class="text-xs">{skill}</Badge>
+        <Badge variant="secondary" class="font-mono font-normal">{skill}</Badge>
       {/each}
     {:else}
-      <Badge variant="outline" class="text-xs">none</Badge>
+      <span class="text-xs text-muted-foreground">{t("stepSidebar.none")}</span>
     {/if}
   </div>
 

@@ -9,6 +9,8 @@
 import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
 import MagnifyingGlassIcon from "phosphor-svelte/lib/MagnifyingGlassIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
+import { Input } from "$lib/components/ui/input";
+import { TABS_LIST_CLASS, tabsTriggerVariants } from "$lib/components/ui/tabs";
 import { t } from "$lib/i18n.svelte";
 import { visualForStepType } from "$lib/nodeVisuals";
 import { categoryForType, iconIdForType } from "$lib/stepTypes";
@@ -157,9 +159,9 @@ function portal(node: HTMLElement) {
         </button>
       {/if}
       {#if node.kind === "function" && node.signature}
-        <span class="truncate text-[10px] text-muted-foreground font-mono">{node.signature}</span>
+        <span class="truncate text-[11px] text-muted-foreground font-mono">{node.signature}</span>
       {:else if node.schemaType}
-        <span class="shrink-0 text-[10px] text-muted-foreground"
+        <span class="shrink-0 text-[11px] text-muted-foreground"
           >{node.schemaType === "array" ? "[ ]" : node.schemaType}</span
         >
       {/if}
@@ -210,23 +212,23 @@ function portal(node: HTMLElement) {
           class="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground"
           aria-hidden="true"
         />
-        <input
+        <Input
           type="search"
-          class="w-full rounded-md border border-border bg-background py-1 pl-7 pr-2 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
+          class="py-1 pl-7 pr-2"
           placeholder={t("variablePicker.search")}
           aria-label={t("variablePicker.search")}
           bind:value={query}
-        >
+          size="sm"
+        />
       </label>
-      <div class="flex gap-1 border-b border-border" role="tablist">
+      <!-- Plain buttons rather than TabsTrigger: mousedown must not move focus out of the field being edited -->
+      <div class={TABS_LIST_CLASS} role="tablist">
         {#each TABS as id (id)}
           <button
             type="button"
             role="tab"
             aria-selected={tab === id}
-            class="-mb-px border-b-2 px-2 py-1 text-xs {tab === id
-              ? "border-primary text-foreground"
-              : "border-transparent text-muted-foreground hover:text-foreground"}"
+            class={tabsTriggerVariants({ size: "sm" })}
             onmousedown={(e) => e.preventDefault()}
             onclick={() => (tab = id)}
           >

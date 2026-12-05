@@ -18,7 +18,12 @@ const due = $derived(dueText(task));
   <div class="min-w-0 flex-1 space-y-1">
     <div class="flex items-center gap-2">
       {#if task.priority === "high"}
-        <span class="size-2 shrink-0 rounded-full bg-red-500" title={t("tasks.priorityHigh")}></span>
+        <span
+          class="size-2 shrink-0 rounded-full bg-destructive"
+          role="img"
+          aria-label={t("tasks.priorityHigh")}
+          title={t("tasks.priorityHigh")}
+        ></span>
       {/if}
       <span class="truncate font-medium">{task.title}</span>
     </div>
@@ -32,11 +37,11 @@ const due = $derived(dueText(task));
           })}
         </span>
       {:else if task.status !== "open"}
-        <Badge variant="outline" class="text-[10px] px-1.5 py-0">{t(`tasks.status.${task.status}`)}</Badge>
+        <Badge variant="outline" class="px-1.5 py-0">{t(`tasks.status.${task.status}`)}</Badge>
       {:else}
         <span>{i18n.current.format.relative(task.createdAt)}</span>
         {#if due}
-          <span class={isUrgent(task) ? "font-medium text-red-600 dark:text-red-400" : ""}>· {due}</span>
+          <span class={isUrgent(task) ? "font-medium text-destructive" : ""}>· {due}</span>
         {/if}
       {/if}
     </div>

@@ -10,9 +10,12 @@
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
+import { Button } from "$lib/components/ui/button";
+import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
 import type { SchemaProperty } from "$lib/schemaForm";
 import type { OutputSchemas, SlugEdge } from "$lib/templateScope";
+import IconAction from "./IconAction.svelte";
 import TemplateAutocomplete from "./TemplateAutocomplete.svelte";
 
 interface Props {
@@ -116,40 +119,43 @@ function setValue(index: number, val: unknown) {
 <div class="space-y-1.5">
   {#each rows as row, i (i)}
     <div class="flex items-center gap-1.5">
-      <input
+      <Input
         type="text"
         autocomplete="off"
         placeholder={t("kv.key")}
         aria-label={t("kv.key")}
-        class="block w-2/5 min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
+        class="w-2/5"
         value={row.key}
         oninput={(e) => setKey(i, e.currentTarget.value)}
-      >
+        size="sm"
+      />
       {#if isBoolean}
         <div class="flex-1">
           <ToggleSwitch checked={!!row.value} onChange={(v) => setValue(i, v)} aria-label={t("kv.value")} />
         </div>
       {:else if isNumber}
-        <input
+        <Input
           type="number"
           placeholder={t("kv.value")}
           aria-label={t("kv.value")}
-          class="block flex-1 min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
+          class="flex-1"
           value={row.value as number}
           step="any"
           oninput={(e) => setValue(i, Number(e.currentTarget.value))}
-        >
+          size="sm"
+        />
       {:else}
-        <input
+        <Input
           type="text"
           autocomplete="off"
           placeholder={t("kv.value")}
           aria-label={t("kv.value")}
-          bind:this={valueRefs[i]}
-          class="block flex-1 min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
+          bind:ref={valueRefs[i]}
+          class="flex-1"
           value={String(row.value ?? "")}
           oninput={(e) => setValue(i, e.currentTarget.value)}
-        >
+          size="sm"
+        />
         {#if autocompleteEnabled}
           <TemplateAutocomplete
             targetElement={valueRefs[i] ?? null}
@@ -163,23 +169,17 @@ function setValue(index: number, val: unknown) {
           />
         {/if}
       {/if}
-      <button
-        type="button"
-        class="shrink-0 rounded p-1 text-muted-foreground hover:text-destructive hover:bg-muted"
-        aria-label={t("kv.removeEntry")}
+      <IconAction
+        size="xs"
+        tone="destructive"
+        icon={TrashIcon}
+        label={t("kv.removeEntry")}
         onclick={() => removeRow(i)}
-      >
-        <TrashIcon class="w-3.5 h-3.5" aria-hidden="true" />
-      </button>
+      />
     </div>
   {/each}
-  <button
-    {id}
-    type="button"
-    class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-    onclick={addRow}
-  >
-    <PlusIcon class="w-3.5 h-3.5" aria-hidden="true" />
+  <Button {id} type="button" size="xs" variant="outline" onclick={addRow}>
+    <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
     {t("kv.addEntry")}
-  </button>
+  </Button>
 </div>

@@ -15,6 +15,7 @@
 import { untrack } from "svelte";
 import { Button } from "$lib/components/ui/button";
 import { Dialog } from "$lib/components/ui/dialog";
+import { Textarea } from "$lib/components/ui/textarea";
 import { t } from "$lib/i18n.svelte";
 import type { OutputSchemas, SlugEdge } from "$lib/templateScope";
 import { variablePicker } from "$lib/variablePicker.svelte";
@@ -93,17 +94,17 @@ function portal(node: HTMLElement) {
     <!-- Single child of the dialog body: its space-y spacing would otherwise
          add a margin under the textarea while the autocomplete popup is open. -->
     <div>
-      <textarea
-        bind:this={textareaEl}
+      <Textarea
+        bind:ref={textareaEl}
         aria-label={title}
-        class="block w-full h-[60vh] px-3 py-2 text-sm font-mono border border-border rounded-md bg-background resize-none focus:outline-none focus:ring-2 focus:ring-ring"
+        class="py-2 h-[60vh] font-mono resize-none"
         {maxlength}
         {placeholder}
         {readonly}
         spellcheck="false"
         value={text}
         oninput={(e) => edit(e.currentTarget.value)}
-      ></textarea>
+      />
       {#if template && !readonly}
         <TemplateAutocomplete targetElement={textareaEl} {...template} onChange={edit} />
       {/if}

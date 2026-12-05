@@ -170,7 +170,7 @@ const extensionCount = $derived(view?.sources.reduce((n, s) => n + s.extensions.
     <p class="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{entry.description}</p>
   {/if}
   {#if reason}
-    <p class="mt-0.5 flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
+    <p class="mt-0.5 flex items-center gap-1 text-xs warning-text">
       <WarningIcon size={12} class="shrink-0" aria-hidden="true" />{reason}
     </p>
   {/if}
@@ -337,7 +337,7 @@ const extensionCount = $derived(view?.sources.reduce((n, s) => n + s.extensions.
 {#if loading}
   <LoadingIndicator message={$i18n.t("catalog.loading")} />
 {:else if loadError}
-  <p class="rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive">{loadError}</p>
+  <div class="error-card"><p class="error-card-message">{loadError}</p></div>
 {:else if view}
   {#if view.sources.length === 0}
     <div class="space-y-3 py-8 text-center text-sm text-muted-foreground">

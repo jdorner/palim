@@ -15,7 +15,6 @@ import SignInIcon from "phosphor-svelte/lib/SignInIcon";
 import { untrack } from "svelte";
 import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
-import NotificationBanner from "$lib/components/NotificationBanner.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
@@ -23,6 +22,7 @@ import { connectionTypeLabel } from "$lib/connectionText";
 import { t } from "$lib/i18n.svelte";
 import { resolveIcon } from "$lib/iconRegistry";
 import { identity } from "$lib/identity.svelte";
+import { toast } from "$lib/toast.svelte";
 import { formatTimestamp } from "$lib/utils";
 import type { ConnectionInfo, ConnectionStatus, ConnectionTypeInfo } from "../../../shared/connections";
 import ConnectionForm from "../components/ConnectionForm.svelte";
@@ -35,13 +35,11 @@ let types = $state<ConnectionTypeInfo[]>([]);
 let vaultAvailable = $state(true);
 let loading = $state(true);
 let error = $state<string | null>(null);
-let notification = $state<string | null>(null);
 /** `"new"` while creating, a connection name while editing, null otherwise. */
 let editing = $state<string | null>(null);
 let testing = $state<string | null>(null);
 /** The connection being signed in, and whether the sign-in extends its permission. */
 let signingIn = $state<{ name: string; extend: boolean } | null>(null);
-let notificationVariant = $state<"accent" | "success" | "error">("accent");
 
 /** Whether the user may change connections (their access data lives in the secret vault). */
 let canWrite = $derived(identity.can("manage", "Secret"));
@@ -67,17 +65,6 @@ let signingInConnection = $derived(signingIn ? (connections.find((c) => c.name =
  */
 function canSignIn(connection: ConnectionInfo): boolean {
   return connection.oauth !== undefined && connection.oauth.grant !== "clientCredentials" && connection.typeAvailable;
-}
-
-/**
- * Shows a message above the list.
- *
- * @param message - The message
- * @param variant - Its look
- */
-function notify(message: string, variant: "accent" | "success" | "error" = "accent") {
-  notificationVariant = variant;
-  notification = message;
 }
 
 /** Loads the connections and the available types. */
@@ -118,18 +105,17 @@ function typeOf(connection: ConnectionInfo): ConnectionTypeInfo | undefined {
  */
 async function test(connection: ConnectionInfo) {
   testing = connection.name;
-  notification = null;
   try {
     const res = await authFetch(`/api/connections/${encodeURIComponent(connection.name)}/test`, { method: "POST" });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
-    if (data.result.ok) notify(t("connections.testOk", { name: connection.name, message: data.result.message ?? "" }));
-    else notify(t("connections.testFailed", { name: connection.name, message: data.result.message ?? "" }), "error");
+    if (data.result.ok)
+      toast.success(t("connections.testOk", { name: connection.name, message: data.result.message ?? "" }));
+    else toast.error(t("connections.testFailed", { name: connection.name, message: data.result.message ?? "" }));
     await load();
   } catch (err) {
-    notify(
+    toast.error(
       t("connections.testFailed", { name: connection.name, message: err instanceof Error ? err.message : String(err) }),
-      "error",
     );
   } finally {
     testing = null;
@@ -142,7 +128,7 @@ async function test(connection: ConnectionInfo) {
  * @param saved - The saved connection
  */
 async function handleSaved(saved: ConnectionInfo) {
-  notify(t("connections.saved", { name: saved.name }));
+  toast.success(t("connections.saved", { name: saved.name }));
   editing = null;
   await load();
   // A new or changed OAuth2 connection without tokens goes straight to the sign-in.
@@ -169,14 +155,13 @@ async function handleSignedIn(result: SignInResult) {
  */
 function showSignInResult(name: string, outcome: string, detail?: string) {
   if (outcome === "ok") {
-    notify(
+    toast.success(
       detail ? t("connections.signIn.doneAs", { name, account: detail }) : t("connections.signIn.done", { name }),
-      "success",
     );
   } else if (outcome === "missing_scopes") {
-    notify(t("connections.signIn.doneMissing", { name }), "error");
+    toast.error(t("connections.signIn.doneMissing", { name }));
   } else {
-    notify(t("connections.signIn.failedWith", { message: detail ?? "" }), "error");
+    toast.error(t("connections.signIn.failedWith", { message: detail ?? "" }));
   }
 }
 
@@ -245,7 +230,7 @@ $effect(() => {
     </p>
   {/if}
   {#if (connection.oauth?.missingScopes.length ?? 0) > 0}
-    <p class="text-xs text-yellow-600 dark:text-yellow-400 mt-0.5">
+    <p class="text-xs warning-text mt-0.5">
       {t("connections.missingScopes", { scopes: connection.oauth?.missingScopes.join(" ") ?? "" })}
     </p>
   {/if}
@@ -290,11 +275,9 @@ $effect(() => {
 <div class="space-y-4">
   {#if canWrite}
     <div class="flex items-center gap-2">
-      <Button size="sm" onclick={() => (editing = editing === "new" ? null : "new")}>
-        {#if editing !== "new"}
-          <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
-        {/if}
-        {editing === "new" ? t("common.cancel") : t("connections.add")}
+      <Button size="sm" onclick={() => (editing = "new")}>
+        <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
+        {t("connections.add")}
       </Button>
     </div>
   {/if}
@@ -304,14 +287,6 @@ $effect(() => {
   {#if !vaultAvailable}
     <div class="error-card">
       <p class="error-card-message">{t("connections.vaultUnavailable")}</p>
-    </div>
-  {/if}
-
-  <NotificationBanner bind:message={notification} variant={notificationVariant} />
-
-  {#if error}
-    <div class="error-card">
-      <p class="error-card-message">{error}</p>
     </div>
   {/if}
 
@@ -336,19 +311,25 @@ $effect(() => {
 
   {#if loading}
     <LoadingIndicator />
-  {:else if connections.length === 0 && editing === null}
+  {:else if error}
+    <div class="error-card">
+      <p class="error-card-message">{error}</p>
+    </div>
+  {:else if connections.length === 0}
     <p class="text-sm text-muted-foreground">{t("connections.empty")}</p>
   {:else if connections.length > 0}
     <!-- Mobile & Tablet: Card layout -->
     <div class="responsive-cards">
       {#each connections as connection (connection.name)}
-        <div class="rounded-md border border-border p-4 space-y-3 {editing === connection.name ? "bg-accent" : ""}">
+        <div class="rounded-md border border-border p-4 space-y-3">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0 flex-1">
               <span class="font-medium block">{connection.name}</span>
               {@render details(connection)}
               {#if connection.lastError}
-                <p class="text-xs text-destructive mt-0.5 line-clamp-2">{connection.lastError}</p>
+                <p class="text-xs text-destructive mt-0.5 truncate" title={connection.lastError}>
+                  {connection.lastError}
+                </p>
               {/if}
             </div>
             {@render statusBadge(connection)}
@@ -381,12 +362,14 @@ $effect(() => {
         </TableHeader>
         <TableBody>
           {#each connections as connection (connection.name)}
-            <TableRow class={editing === connection.name ? "bg-accent" : ""}>
+            <TableRow>
               <TableCell>
                 <span class="font-medium">{connection.name}</span>
                 {@render details(connection)}
                 {#if connection.lastError}
-                  <p class="text-xs text-destructive mt-0.5">{connection.lastError}</p>
+                  <p class="max-w-sm text-xs text-destructive mt-0.5 truncate" title={connection.lastError}>
+                    {connection.lastError}
+                  </p>
                 {/if}
               </TableCell>
               <TableCell class="text-sm">{@render typeCell(connection)}</TableCell>

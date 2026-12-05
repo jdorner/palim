@@ -4,6 +4,7 @@ import { Button } from "@palim/ui";
 import { ApiError } from "$app/api";
 import { session } from "$app/auth.svelte";
 import { t } from "$app/i18n.svelte";
+import { Input } from "$lib/components/ui/input";
 
 let username = $state("");
 let password = $state("");
@@ -25,9 +26,6 @@ async function submit(e: SubmitEvent) {
     password = "";
   }
 }
-
-const inputClass =
-  "w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 </script>
 
 <div class="flex min-h-dvh items-center justify-center p-4">
@@ -38,26 +36,26 @@ const inputClass =
       <p class="text-sm text-muted-foreground">{t("login.subtitle")}</p>
     </div>
     <div class="space-y-1">
-      <label class="text-sm font-medium" for="login-username">{t("login.username")}</label>
-      <input
+      <label class="text-xs font-medium text-muted-foreground" for="login-username">{t("login.username")}</label>
+      <Input
         id="login-username"
-        class={inputClass}
         autocomplete="username"
         autocapitalize="none"
         required
         bind:value={username}
-      >
+        size="lg"
+      />
     </div>
     <div class="space-y-1">
-      <label class="text-sm font-medium" for="login-password">{t("login.password")}</label>
-      <input
+      <label class="text-xs font-medium text-muted-foreground" for="login-password">{t("login.password")}</label>
+      <Input
         id="login-password"
         type="password"
-        class={inputClass}
         autocomplete="current-password"
         required
         bind:value={password}
-      >
+        size="lg"
+      />
     </div>
     {#if error}
       <p class="text-sm text-destructive" role="alert">{error}</p>

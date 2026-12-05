@@ -81,7 +81,7 @@ function toggle(index: number): void {
           <span class="w-2.5 shrink-0" aria-hidden="true"></span>
           <span class="min-w-0 flex-1 truncate font-mono">{row.key}</span>
         {/if}
-        <span class="shrink-0 rounded px-1.5 py-px text-[10px] font-medium {TYPE_CLASSES[row.type]}"
+        <span class="shrink-0 rounded px-1.5 py-px text-[11px] font-medium {TYPE_CLASSES[row.type]}"
           >{row.array ? t(`fieldBuilder.shapeListTypes.${row.type}`) : t(`fieldBuilder.shapeTypes.${row.type}`)}</span
         >
       </div>

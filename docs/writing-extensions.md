@@ -1724,7 +1724,7 @@ Pages run with their own Svelte runtime, so they cannot share stores or context 
 | `i18n`                   | `{ locale, t, format }` for the active language; also a Svelte store. See [Translations](#translations)                                                                             |
 | `user`                   | `{ username, displayName, can(action, subject) }` for UI gating (the server enforces)                                                                                               |
 | `navigate(path)`         | Navigate the app, e.g. to `/workflows` or a sub-path of this page                                                                                                                   |
-| `notify(message, kind?)` | Transient notification (`"info"`, `"success"`, `"error"`)                                                                                                                           |
+| `notify(message, kind?)` | Toast in the bottom-right corner (`"info"`, `"success"`, `"error"`). Info and success fade out, errors stay until dismissed                                                         |
 | `confirm(options)`       | Host confirm dialog: `{ title, message, confirmLabel?, destructive? }` → `Promise<boolean>`                                                                                         |
 
 Host state is exposed as stores rather than runes because runes do not cross Svelte runtimes:
@@ -1747,6 +1747,8 @@ Host state is exposed as stores rather than runes because runes do not cross Sve
 `@palim/ui` (`frontend/src/lib/extensionKit.ts`) exports the core components, compiled into the extension's bundle so pages look exactly like core pages:
 
 - Primitives: `Button`, `Badge`, `Card` (+ `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`), `Checkbox`, `Label`, `Select` (+ parts), `Table` (+ parts), `Dialog`, `AlertDialog`
+- Form fields: `Input`, `Textarea` and `NativeSelect` (a styled native `<select>`; use `Select` only when options need rich content). They share one border, focus ring and disabled state, take `bind:value` and `bind:ref`, `invalid` for a red border with `aria-invalid`, and `size`: `default` for forms, `sm` for dense panels, `lg` for touch-first pages. `fieldVariants({ size })` gives the same classes for a field the kit does not cover.
+- Tabs: `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` (bits-ui tabs in the app's underlined style; `size="sm"` on the trigger for dense panels). `tabsTriggerVariants({ size })` and `TABS_LIST_CLASS` give the same look to tabs the components do not fit, such as sub-page navigation buttons with `aria-current="page"`.
 - Components: `LoadingIndicator`, `ToggleSwitch`, `StatusDot`, `MultiSelect`, `InfoTip` (an (i) icon next to a field label that shows its explanation as a tooltip, used instead of a hint line under the field), `IconAction` (an icon-only ghost button for list row actions such as edit or delete, with its label as tooltip; `tone="destructive"` tints it muted red, `size="xs"` for compact lists. Rightmost goes the delete action; ask for confirmation with `palim.confirm` before deleting)
 - Helpers: `cn` (class merging)
 

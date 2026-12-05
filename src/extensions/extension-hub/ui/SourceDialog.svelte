@@ -1,8 +1,8 @@
 <script lang="ts">
 /** Adds or edits a source repository. */
 import type { PalimHost } from "@ext/ui";
-import { Button, Checkbox, Dialog, InfoTip, Label } from "@palim/ui";
-import { errorText, INPUT_CLASS, request, type SourceInfo } from "./api";
+import { Button, Checkbox, Dialog, InfoTip, Input, Label } from "@palim/ui";
+import { errorText, request, type SourceInfo } from "./api";
 
 let {
   palim,
@@ -63,34 +63,34 @@ async function save() {
   <div class="space-y-4 p-4 text-sm">
     <div class="space-y-1.5">
       <Label for="hub-source-name">{$i18n.t("sources.name")}</Label>
-      <input id="hub-source-name" class={INPUT_CLASS} bind:value={name} autocomplete="off">
+      <Input id="hub-source-name" bind:value={name} autocomplete="off" />
     </div>
     <div class="space-y-1.5">
       <div class="flex items-center gap-1.5">
         <Label for="hub-source-url">{$i18n.t("sources.url")}</Label>
         <InfoTip text={$i18n.t("sources.urlHint")} />
       </div>
-      <input
+      <Input
         id="hub-source-url"
-        class="{INPUT_CLASS} font-mono"
+        class="font-mono"
         placeholder="ssh://git@git.example.com/team/palim-extensions.git"
         bind:value={url}
         autocomplete="off"
         spellcheck="false"
-      >
+      />
     </div>
     <div class="space-y-1.5">
       <Label for="hub-source-branch">
         {$i18n.t("sources.branch")} <span class="text-muted-foreground">{$i18n.t("common.optional")}</span>
       </Label>
-      <input
+      <Input
         id="hub-source-branch"
-        class="{INPUT_CLASS} font-mono"
+        class="font-mono"
         placeholder={$i18n.t("sources.branchPlaceholder")}
         bind:value={branch}
         autocomplete="off"
         spellcheck="false"
-      >
+      />
     </div>
     <div class="space-y-1.5">
       <div class="flex items-center gap-1.5">
@@ -99,14 +99,13 @@ async function save() {
         </Label>
         <InfoTip text={$i18n.t("sources.tokenHint")} />
       </div>
-      <input
+      <Input
         id="hub-source-token"
         type="password"
-        class={INPUT_CLASS}
         placeholder={initial?.hasToken ? $i18n.t("sources.tokenStored") : ""}
         bind:value={token}
         autocomplete="new-password"
-      >
+      />
       {#if initial?.hasToken}
         <div class="flex items-center gap-2">
           <Checkbox id="hub-source-clear-token" bind:checked={clearToken} disabled={token.trim() !== ""} />
@@ -115,7 +114,7 @@ async function save() {
       {/if}
     </div>
     {#if error}
-      <p class="rounded-md border border-destructive/40 px-3 py-2 text-xs text-destructive">{error}</p>
+      <div class="error-card" role="alert"><p class="error-card-message">{error}</p></div>
     {/if}
   </div>
 

@@ -5,11 +5,11 @@ import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
-import { Flash } from "$lib/flash.svelte";
+import { Input } from "$lib/components/ui/input";
 import { ensureOk, responseError } from "$lib/http";
 import { t, tx } from "$lib/i18n.svelte";
+import { toast } from "$lib/toast.svelte";
 import type { SecretSchemaEntry } from "../../../shared/extensions";
-import FlashMessage from "./FlashMessage.svelte";
 import SecretDeleteDialog from "./SecretDeleteDialog.svelte";
 import SecretRow from "./SecretRow.svelte";
 
@@ -50,9 +50,6 @@ let rowErrors = $state<Record<string, string>>({});
 
 /** Whether form is currently submitting. */
 let submitting = $state(false);
-
-/** Success toast message. */
-const flash = new Flash();
 
 /** Key pending delete confirmation. */
 let deleteTargetKey = $state<string | null>(null);
@@ -190,7 +187,6 @@ async function handleSubmit() {
 
   submitting = true;
   rowErrors = {};
-  flash.clear();
 
   try {
     const res = await authFetch(`/api/extensions/${extensionName}/secrets`, {
@@ -221,7 +217,7 @@ async function handleSubmit() {
     editing = new Set();
     editedValues = {};
 
-    flash.show(t("secrets.saved"));
+    toast.success(t("secrets.saved"));
   } catch (err) {
     const firstKey = Object.keys(editedValues)[0];
     if (firstKey) {
@@ -251,7 +247,7 @@ async function executeDelete() {
     statusMap = { ...statusMap, [key]: "unset" };
     // Remove from edit state if present
     cancelEdit(key);
-    flash.show(t("secrets.deleted", { key }));
+    toast.success(t("secrets.deleted", { key }));
   } catch (err) {
     rowErrors = { [key]: err instanceof Error ? err.message : t("common.deleteFailedShort") };
   } finally {
@@ -280,7 +276,7 @@ async function executeDelete() {
             {tx(extensionName, `secretGroups.${group.label}`, group.label)}
           </h4>
           {#if isGroupIncomplete(group.entries)}
-            <Badge variant="warning" class="text-xs gap-1">
+            <Badge variant="warning-outline" class="gap-1">
               <WarningIcon class="w-3 h-3" aria-hidden="true" />
               {t("secrets.incomplete")}
             </Badge>
@@ -302,9 +298,9 @@ async function executeDelete() {
           >
             {#snippet badges()}
               {#if entry.required}
-                <Badge variant="outline" class="text-xs font-normal">{t("secrets.required")}</Badge>
+                <Badge variant="outline">{t("secrets.required")}</Badge>
               {:else}
-                <Badge variant="secondary" class="text-xs font-normal">{t("secrets.optional")}</Badge>
+                <Badge variant="outline" class="text-muted-foreground">{t("secrets.optional")}</Badge>
               {/if}
               {#if isMissingRequired}
                 <WarningIcon class="w-4 h-4 warning-text shrink-0" aria-label={t("secrets.missingRequired")} />
@@ -321,32 +317,33 @@ async function executeDelete() {
             <!-- Value display / edit -->
             {#if isEditing}
               <div class="flex items-center gap-2">
-                <input
+                <Input
+                  autocomplete="new-password"
                   type="password"
                   maxlength={4096}
-                  class="block w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
                   placeholder={t("secrets.enterValue")}
                   value={editedValues[entry.key] ?? ""}
                   oninput={(e) => updateValue(entry.key, e.currentTarget.value)}
-                >
+                />
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
-                  class="shrink-0 text-xs"
+                  class="shrink-0"
                   onclick={() => cancelEdit(entry.key)}
                 >
                   {t("common.cancel")}
                 </Button>
               </div>
             {:else if isSet}
-              <input
+              <Input
+                autocomplete="new-password"
                 type="password"
-                class="block w-full rounded-md border border-border bg-muted/30 px-3 py-1.5 text-sm text-muted-foreground"
+                class="bg-muted/30 text-muted-foreground"
                 value="********"
                 readonly
                 tabindex={-1}
-              >
+              />
             {/if}
 
             <!-- Row error -->
@@ -357,8 +354,6 @@ async function executeDelete() {
         {/each}
       </div>
     {/each}
-
-    <FlashMessage message={flash.message} />
 
     <!-- Submit button -->
     {#if hasChanges}

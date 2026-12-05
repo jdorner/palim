@@ -1,6 +1,4 @@
 <script lang="ts">
-import { Tabs } from "bits-ui";
-import CheckCircleIcon from "phosphor-svelte/lib/CheckCircleIcon";
 import GearIcon from "phosphor-svelte/lib/GearIcon";
 import InfoIcon from "phosphor-svelte/lib/InfoIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
@@ -8,19 +6,21 @@ import { untrack } from "svelte";
 import { fly, slide } from "svelte/transition";
 import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
-import NotificationBanner from "$lib/components/NotificationBanner.svelte";
 import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Badge } from "$lib/components/ui/badge";
-import { Button } from "$lib/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tabs";
 import { extensions as liveExtensions } from "$lib/extensionStore";
 import { t, tx } from "$lib/i18n.svelte";
 import { modelStore } from "$lib/modelStore.svelte";
+import { PersistedTab } from "$lib/persistedTab.svelte";
 import { settings } from "$lib/settingsStore.svelte";
+import { toast } from "$lib/toast.svelte";
 import type { ExtensionInfo } from "../../../shared/extensions";
 import type { AvailableModel, ModelIntent } from "../../../shared/models";
 import GlobalSecretForm from "../components/GlobalSecretForm.svelte";
 import GlobalVariableForm from "../components/GlobalVariableForm.svelte";
+import IconAction from "../components/IconAction.svelte";
 import IntentModelSelector from "../components/IntentModelSelector.svelte";
 import ModelSelector from "../components/ModelSelector.svelte";
 import SecretForm from "../components/SecretForm.svelte";
@@ -29,29 +29,9 @@ import SettingsForm from "../components/SettingsForm.svelte";
 let extensions = $state<ExtensionInfo[]>([]);
 let loading = $state(true);
 let error = $state<string | null>(null);
-let toggleError = $state<string | null>(null);
-let toggleSuccess = $state<string | null>(null);
-let toggleTimer: ReturnType<typeof setTimeout> | null = null;
-let thinkingSuccess = $state<string | null>(null);
-let thinkingTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** Available models for the intent selectors. */
 let availableModels = $state<AvailableModel[]>([]);
-/** Success/error message for intent model changes. */
-let intentMessage = $state<string | null>(null);
-let intentMessageTimer: ReturnType<typeof setTimeout> | null = null;
-
-/** Status message emitted by ModelSelector via bindable prop. */
-let modelStatusMessage = $state<string | null>(null);
-/** Variant for the ModelSelector status message. */
-let modelStatusVariant = $state<"success" | "error" | "info" | "accent">("info");
-
-/** Merged banner message for the Models tab (priority: modelSelector > thinking > intent > default info). */
-let bannerMessage = $derived(modelStatusMessage ?? thinkingSuccess ?? intentMessage ?? t("settings.changesNextJob"));
-/** Merged banner variant for the Models tab. */
-let bannerVariant = $derived<"success" | "error" | "info" | "accent">(
-  modelStatusMessage ? modelStatusVariant : thinkingSuccess ? "success" : intentMessage ? "success" : "info",
-);
 
 /** Currently open settings panel (extension name) or null. */
 let settingsOpen = $state<string | null>(null);
@@ -81,13 +61,10 @@ $effect(() => {
 
 function toggleThinking() {
   settings.toggleThinkingExpanded();
-  thinkingSuccess = settings.thinkingExpanded ? t("settings.thinkingExpanded") : t("settings.thinkingCollapsed");
-  if (thinkingTimer) clearTimeout(thinkingTimer);
-  thinkingTimer = setTimeout(() => (thinkingSuccess = null), 3000);
+  toast.success(settings.thinkingExpanded ? t("settings.thinkingExpanded") : t("settings.thinkingCollapsed"));
 }
 
 async function handleIntentChange(intent: ModelIntent, modelId: string | null) {
-  intentMessage = null;
   let success: boolean;
   if (modelId) {
     success = await modelStore.setIntentModel(intent, modelId);
@@ -95,14 +72,12 @@ async function handleIntentChange(intent: ModelIntent, modelId: string | null) {
     success = await modelStore.clearIntentModel(intent);
   }
   if (success) {
-    intentMessage = modelId
-      ? t("settings.intentSet", { intent, model: modelId })
-      : t("settings.intentReset", { intent });
+    toast.success(
+      modelId ? t("settings.intentSet", { intent, model: modelId }) : t("settings.intentReset", { intent }),
+    );
   } else {
-    intentMessage = t("settings.intentUpdateFailed", { intent });
+    toast.error(t("settings.intentUpdateFailed", { intent }));
   }
-  if (intentMessageTimer) clearTimeout(intentMessageTimer);
-  intentMessageTimer = setTimeout(() => (intentMessage = null), 3000);
 }
 
 /**
@@ -127,7 +102,7 @@ async function fetchExtensions() {
       checkVaultAvailability(extWithSecrets.name);
     }
   } catch (err) {
-    error = err instanceof Error ? err.message : t("settings.loadExtensionsFailed");
+    error = err instanceof Error ? err.message : t("common.unknownError");
   } finally {
     loading = false;
   }
@@ -146,8 +121,6 @@ async function checkVaultAvailability(extName: string) {
 async function toggleExtension(ext: ExtensionInfo) {
   const previous = ext.enabled;
   extensions = extensions.map((e) => (e.name === ext.name ? { ...e, enabled: !previous } : e));
-  toggleSuccess = null;
-  toggleError = null;
 
   try {
     const res = await authFetch(`/api/extensions/${ext.name}`, {
@@ -159,14 +132,10 @@ async function toggleExtension(ext: ExtensionInfo) {
       const body = await res.json().catch(() => null);
       throw new Error(body?.error ?? `HTTP ${res.status}`);
     }
-    toggleSuccess = t(!previous ? "settings.extensionEnabled" : "settings.extensionDisabled", { name: ext.name });
-    if (toggleTimer) clearTimeout(toggleTimer);
-    toggleTimer = setTimeout(() => (toggleSuccess = null), 3000);
+    toast.success(t(!previous ? "settings.extensionEnabled" : "settings.extensionDisabled", { name: ext.name }));
   } catch (err) {
     extensions = extensions.map((e) => (e.name === ext.name ? { ...e, enabled: previous } : e));
-    toggleError = err instanceof Error ? err.message : t("settings.toggleFailed");
-    if (toggleTimer) clearTimeout(toggleTimer);
-    toggleTimer = setTimeout(() => (toggleError = null), 5000);
+    toast.error(err instanceof Error ? err.message : t("settings.toggleFailed"));
   }
 }
 
@@ -201,13 +170,8 @@ async function openSettings(ext: ExtensionInfo) {
   }
 }
 
-const SETTINGS_TAB_KEY = "settings-active-tab";
-let activeTab = $state(sessionStorage.getItem(SETTINGS_TAB_KEY) ?? "model");
-
-function onTabChange(tab: string) {
-  activeTab = tab;
-  sessionStorage.setItem(SETTINGS_TAB_KEY, tab);
-}
+const SETTINGS_TABS = ["model", "extensions", "variables", "secrets"] as const;
+const activeTab = new PersistedTab<(typeof SETTINGS_TABS)[number]>("settings-active-tab", "model", SETTINGS_TABS);
 
 $effect(() => {
   untrack(() => {
@@ -216,42 +180,33 @@ $effect(() => {
 });
 </script>
 
-<Tabs.Root value={activeTab} onValueChange={onTabChange} class="space-y-4">
-  <Tabs.List class="flex gap-1 border-b border-border">
-    <Tabs.Trigger
-      value="model"
-      class="px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:text-foreground data-[state=active]:border-b-2 data-[state=active]:border-primary -mb-px"
-    >
+<Tabs
+  value={activeTab.value}
+  onValueChange={(tab) => activeTab.set(tab as (typeof SETTINGS_TABS)[number])}
+  class="space-y-4"
+>
+  <TabsList>
+    <TabsTrigger value="model">
       {t("settings.tabModels")}
-    </Tabs.Trigger>
-    <Tabs.Trigger
-      value="extensions"
-      class="px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:text-foreground data-[state=active]:border-b-2 data-[state=active]:border-primary -mb-px"
-    >
+    </TabsTrigger>
+    <TabsTrigger value="extensions">
       {t("settings.tabExtensions")}
-    </Tabs.Trigger>
-    <Tabs.Trigger
-      value="variables"
-      class="px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:text-foreground data-[state=active]:border-b-2 data-[state=active]:border-primary -mb-px"
-    >
+    </TabsTrigger>
+    <TabsTrigger value="variables">
       {t("settings.tabVariables")}
-    </Tabs.Trigger>
-    <Tabs.Trigger
-      value="secrets"
-      class="px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:text-foreground data-[state=active]:border-b-2 data-[state=active]:border-primary -mb-px"
-    >
+    </TabsTrigger>
+    <TabsTrigger value="secrets">
       {t("settings.tabSecrets")}
-    </Tabs.Trigger>
-  </Tabs.List>
+    </TabsTrigger>
+  </TabsList>
 
-  <Tabs.Content value="model" class="space-y-4">
-    <NotificationBanner message={bannerMessage} variant={bannerVariant} timeout={0} />
+  <TabsContent value="model" class="space-y-4">
+    <div class="info-banner">
+      <InfoIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
+      <span>{t("settings.changesNextJob")}</span>
+    </div>
     <h3 class="text-sm font-semibold text-foreground">{t("settings.defaultModel")}</h3>
-    <ModelSelector
-      bind:statusMessage={modelStatusMessage}
-      bind:statusVariant={modelStatusVariant}
-      bind:availableModels
-    />
+    <ModelSelector bind:availableModels />
     <div class="flex items-center justify-between rounded-md border border-border px-3 py-2">
       <div>
         <p class="text-sm font-medium">{t("settings.expandThinking")}</p>
@@ -287,36 +242,21 @@ $effect(() => {
         onchange={handleIntentChange}
       />
     </div>
-  </Tabs.Content>
+  </TabsContent>
 
-  <Tabs.Content value="extensions" class="space-y-3">
-    {#if toggleSuccess}
-      <div
-        class="flex items-center gap-2 text-sm border border-background px-3 py-2 text-green-600 dark:text-green-400"
-      >
-        <CheckCircleIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span>{toggleSuccess}</span>
-      </div>
-    {:else if toggleError}
-      <div
-        class="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm bg-muted/50 text-destructive dark:text-red-400"
-      >
-        <WarningIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span>{toggleError}</span>
-      </div>
-    {:else}
-      <div
-        class="flex items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
-      >
-        <InfoIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span>{t("settings.disableWarning")}</span>
-      </div>
-    {/if}
+  <TabsContent value="extensions" class="space-y-3">
+    <div class="info-banner">
+      <InfoIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
+      <span>{t("settings.disableWarning")}</span>
+    </div>
 
     {#if loading}
       <LoadingIndicator />
     {:else if error}
-      <p class="text-sm text-destructive">{error}</p>
+      <div class="error-card">
+        <p class="error-card-message">{t("settings.loadExtensionsFailed")}</p>
+        <p class="error-card-detail">{error}</p>
+      </div>
     {:else if extensions.length === 0}
       <p class="text-sm text-muted-foreground">{t("settings.noExtensions")}</p>
     {:else}
@@ -326,8 +266,8 @@ $effect(() => {
             <TableRow>
               <TableHead class="w-4 text-center"></TableHead>
               <TableHead>{t("common.name")}</TableHead>
-              <TableHead class="w-20">{t("settings.colVersion")}</TableHead>
-              <TableHead class="w-20">{t("settings.colSource")}</TableHead>
+              <TableHead class="hidden w-20 sm:table-cell">{t("settings.colVersion")}</TableHead>
+              <TableHead class="hidden w-20 sm:table-cell">{t("settings.colSource")}</TableHead>
               <TableHead class="hidden xl:table-cell lg:table-cell">{t("common.description")}</TableHead>
               <TableHead class="hidden xl:table-cell">{t("settings.colStats")}</TableHead>
               <TableHead class="w-16 text-right">{t("settings.colEnabled")}</TableHead>
@@ -338,15 +278,12 @@ $effect(() => {
               <TableRow>
                 <TableCell>
                   {#if ext.settingsSchema || ext.secretsSchema}
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      class="h-7 w-7 p-0"
-                      aria-label={t("settings.settingsFor", { name: ext.name })}
+                    <IconAction
+                      size="xs"
+                      icon={GearIcon}
+                      label={t("settings.settingsFor", { name: ext.name })}
                       onclick={() => openSettings(ext)}
-                    >
-                      <GearIcon class="w-4 h-4" aria-hidden="true" />
-                    </Button>
+                    />
                   {/if}
                 </TableCell>
                 <TableCell class="font-medium">
@@ -366,7 +303,7 @@ $effect(() => {
                       {ext.name}
                     {/if}
                     {#if ext.error}
-                      <span title={ext.error} class="text-destructive dark:text-red-400 cursor-help">
+                      <span title={ext.error} class="text-destructive cursor-help">
                         <WarningIcon class="w-4 h-4" aria-label={t("settings.initError", { error: ext.error })} />
                       </span>
                     {:else if warningsOf(ext).length > 0}
@@ -378,14 +315,16 @@ $effect(() => {
                       </span>
                     {/if}
                   </span>
+                  <!-- Narrow screens: version and source move under the name instead of their own columns -->
+                  <span class="block text-xs font-normal text-muted-foreground sm:hidden">
+                    v{ext.version} · {t(`settings.source.${ext.source}`)}
+                  </span>
                 </TableCell>
-                <TableCell>
-                  <Badge variant="outline" class="text-xs font-normal">v{ext.version}</Badge>
+                <TableCell class="hidden sm:table-cell">
+                  <Badge variant="secondary" class="font-mono font-normal">v{ext.version}</Badge>
                 </TableCell>
-                <TableCell>
-                  <Badge variant={ext.source === "external" ? "default" : "secondary"} class="text-xs font-normal"
-                    >{t(`settings.source.${ext.source}`)}</Badge
-                  >
+                <TableCell class="hidden sm:table-cell">
+                  <Badge variant="outline">{t(`settings.source.${ext.source}`)}</Badge>
                 </TableCell>
                 <TableCell class="hidden lg:table-cell text-xs text-muted-foreground">
                   {ext.description ? tx(ext.name, "description", ext.description) : "-"}
@@ -449,13 +388,13 @@ $effect(() => {
         </Table>
       </div>
     {/if}
-  </Tabs.Content>
+  </TabsContent>
 
-  <Tabs.Content value="variables" class="space-y-3">
+  <TabsContent value="variables" class="space-y-3">
     <GlobalVariableForm />
-  </Tabs.Content>
+  </TabsContent>
 
-  <Tabs.Content value="secrets" class="space-y-3">
+  <TabsContent value="secrets" class="space-y-3">
     <GlobalSecretForm />
-  </Tabs.Content>
-</Tabs.Root>
+  </TabsContent>
+</Tabs>

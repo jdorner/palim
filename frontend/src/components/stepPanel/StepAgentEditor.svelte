@@ -1,9 +1,10 @@
 <script lang="ts">
+import ArrowsOutSimpleIcon from "phosphor-svelte/lib/ArrowsOutSimpleIcon";
 /**
  * Edit form of an agent step: tools, skills, and the prompt (with template
  * autocomplete and a large editor dialog).
  */
-import ArrowsOutSimpleIcon from "phosphor-svelte/lib/ArrowsOutSimpleIcon";
+import { Textarea } from "$lib/components/ui/textarea";
 import { t } from "$lib/i18n.svelte";
 import { type StepTemplateContext, withoutError } from "$lib/stepConfig";
 import type { StepDraft } from "$lib/workflowValidation";
@@ -109,15 +110,16 @@ function setPrompt(value: string) {
         </button>
       </div>
     </div>
-    <textarea
+    <Textarea
       id="step-prompt"
-      bind:this={promptEl}
-      class="w-full flex-1 min-h-20 px-2 py-1.5 text-xs font-mono border border-border rounded-md bg-background resize-none focus:outline-none focus:ring-2 focus:ring-ring"
+      bind:ref={promptEl}
+      class="flex-1 min-h-20 font-mono resize-none"
       maxlength={10000}
       value={step.prompt ?? ""}
       oninput={(e) => setPrompt((e.target as HTMLTextAreaElement).value)}
       placeholder={t("stepSidebar.promptPlaceholder")}
-    ></textarea>
+      size="sm"
+    />
     {#if validationErrors.get(`steps[${index}].prompt`)}
       <span class="text-xs text-destructive shrink-0">{validationErrors.get(`steps[${index}].prompt`)}</span>
     {/if}

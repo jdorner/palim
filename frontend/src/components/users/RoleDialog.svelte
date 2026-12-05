@@ -3,6 +3,7 @@ import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import { untrack } from "svelte";
 import { Button } from "$lib/components/ui/button";
 import { Dialog } from "$lib/components/ui/dialog";
+import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
 import { ROLE_ADMIN } from "$shared/auth";
 import { createRole, deleteRole, updateRole } from "./api";
@@ -89,7 +90,6 @@ const title = $derived(
       ? t("users.roleTitle", { name: role?.name })
       : t("users.editRole", { name: role?.name }),
 );
-const inputClass = "w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm";
 </script>
 
 <Dialog
@@ -106,23 +106,23 @@ const inputClass = "w-full rounded-md border border-input bg-background px-3 py-
         <div class="space-y-1">
           <label for="role-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
           {#if isCreate}
-            <input
+            <Input
               id="role-name"
               type="text"
               autocomplete="off"
               bind:value={name}
               placeholder={t("users.roleNamePlaceholder")}
-              class="{inputClass} font-mono"
-            >
+              class="font-mono"
+            />
           {:else}
-            <input id="role-name" type="text" value={role?.name} disabled class="{inputClass} font-mono opacity-60">
+            <Input id="role-name" type="text" value={role?.name} disabled class="font-mono" />
           {/if}
         </div>
         <div class="space-y-1">
           <label for="role-desc" class="text-xs font-medium text-muted-foreground">
             {t("common.description")} <span class="font-normal">{t("common.optional")}</span>
           </label>
-          <input id="role-desc" type="text" bind:value={description} class={inputClass}>
+          <Input id="role-desc" type="text" bind:value={description} />
         </div>
       </div>
     {:else if role?.description}
@@ -160,12 +160,11 @@ const inputClass = "w-full rounded-md border border-input bg-background px-3 py-
           {#if confirmingDelete}
             <span class="text-xs text-muted-foreground">{t("common.deleteNamed", { name: role.name })}</span>
             <Button size="sm" variant="destructive" disabled={saving} onclick={remove}>{t("common.delete")}</Button>
-            <Button size="sm" variant="ghost" onclick={() => (confirmingDelete = false)}>{t("common.keep")}</Button>
+            <Button size="sm" variant="outline" onclick={() => (confirmingDelete = false)}>{t("common.keep")}</Button>
           {:else}
             <Button
               size="sm"
-              variant="ghost"
-              class="text-destructive"
+              variant="destructive-outline"
               disabled={deleteLock !== null}
               onclick={() => (confirmingDelete = true)}
             >

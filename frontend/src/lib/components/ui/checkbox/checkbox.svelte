@@ -1,6 +1,7 @@
 <script lang="ts">
 import { Checkbox as CheckboxPrimitive } from "bits-ui";
 import CheckIcon from "phosphor-svelte/lib/CheckIcon";
+import MinusIcon from "phosphor-svelte/lib/MinusIcon";
 import { cn } from "$lib/utils";
 
 let {
@@ -15,18 +16,25 @@ let {
 } = $props();
 </script>
 
+<!-- The box centres its mark with flex; the 12px mark fits inside the 16px box
+     and its 1px border, so it sits in the middle at every zoom level. -->
 <CheckboxPrimitive.Root
   bind:checked
   {onCheckedChange}
   class={cn(
-    "peer h-4 w-4 shrink-0 rounded-sm border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground",
+    "peer inline-flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-muted-foreground/50 bg-background text-primary-foreground shadow-xs transition-colors",
+    "hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+    "disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-muted-foreground/50",
+    "data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary",
     className,
   )}
   {...restProps}
 >
-  {#snippet children({ checked: _isChecked })}
-    {#if _isChecked}
-      <div class="flex items-center justify-center text-current"><CheckIcon class="h-4 w-4" /></div>
+  {#snippet children({ checked: isChecked, indeterminate })}
+    {#if indeterminate}
+      <MinusIcon size={12} weight="bold" aria-hidden="true" />
+    {:else if isChecked}
+      <CheckIcon size={12} weight="bold" aria-hidden="true" />
     {/if}
   {/snippet}
 </CheckboxPrimitive.Root>

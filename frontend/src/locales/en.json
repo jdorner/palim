@@ -159,6 +159,8 @@
     "newChatShort": "New Chat",
     "noConversations": "No conversations yet",
     "noMessages": "No messages yet. Start a conversation below.",
+    "showConversations": "Show conversations",
+    "hideConversations": "Hide conversations",
     "push": "Push",
     "regenerate": "Regenerate",
     "regenerateResponse": "Regenerate response",
@@ -178,7 +180,8 @@
     "toggleThinking": "Toggle thinking",
     "unknownError": "An unknown error occurred",
     "sessionResynced": "This conversation was changed elsewhere (another tab or device). It now shows the server's version; your last action was not applied.",
-    "renameFailed": "Could not rename the conversation on the server."
+    "renameFailed": "Could not rename the conversation on the server.",
+    "thisConversation": "this conversation"
   },
   "common": {
     "actions": "Actions",
@@ -194,6 +197,7 @@
     "copied": "Copied",
     "copy": "Copy",
     "copyCode": "Copy code",
+    "copyFailed": "Could not copy to the clipboard",
     "countOf": "{count} of {total}",
     "create": "Create",
     "delete": "Delete",
@@ -222,7 +226,6 @@
     "previousPage": "Previous page",
     "remove": "Remove",
     "removeItem": "Remove {item}",
-    "rename": "Rename",
     "requestFailed": "Request failed ({status})",
     "retry": "Retry",
     "retryFailed": "Retry failed",
@@ -524,6 +527,7 @@
     "colStatus": "Status",
     "consumers": "Who may use it (consumer patterns, comma-separated)",
     "consumersHint": "e.g. workflow:daily-report or workflow:* for all workflows. Empty: only for testing here.",
+    "copyRedirectUri": "Copy redirect address",
     "deleteConfirm": "Delete the connection \"{name}\" and its stored access data? Workflows and extensions (e.g. MCP servers) that use it will fail.",
     "deleteTitle": "Delete connection",
     "description": "Description (optional)",
@@ -541,7 +545,6 @@
     "signIn": {
       "action": "Sign in",
       "again": "Sign in again",
-      "copied": "Copied",
       "copy": "Copy code",
       "deviceIntro": "Open the provider's page, on any device, and enter this code:",
       "done": "Connection \"{name}\" is signed in",
@@ -676,7 +679,7 @@
     "eventTypes": "Event Types",
     "loadFailed": "Failed to load file watchers. Please try again later.",
     "namePlaceholder": "OCR Inbox Watcher",
-    "new": "New File Watcher",
+    "new": "Add File Watcher",
     "path": "Path (relative to work dir)",
     "patterns": "File Patterns (comma-separated globs)",
     "processExisting": "Process Existing",
@@ -684,7 +687,10 @@
     "recursiveBadge": "recursive",
     "requiredCreate": "Slug, Name, Path, and at least one Pattern are required.",
     "requiredEdit": "Name, Path, and at least one Pattern are required.",
-    "selectEvents": "Select events..."
+    "selectEvents": "Select events...",
+    "pathLabel": "Path:",
+    "patternsLabel": "Patterns:",
+    "eventsLabel": "Events:"
   },
   "globalSecrets": {
     "add": "Add Secret",
@@ -749,14 +755,12 @@
     "colDescription": "Description",
     "colQueue": "Queue",
     "colStatus": "Status",
-    "copyWorkflowId": "Copy workflow ID: {id}",
     "copyWorkflowIdLabel": "Copy workflow ID {id}",
     "deleteConfirm": "Job {id} will be deleted permanently, including its logs.",
     "deleteTitle": "Delete job?",
     "loadingLogs": "Loading logs...",
     "logs": "Logs",
     "logsFor": "Logs for Job {id}",
-    "logsLabel": "Job logs",
     "noLogs": "No logs available for this job.",
     "openRun": "Open run",
     "queueFilter": "Queue:",
@@ -789,7 +793,7 @@
     "usernamePlaceholder": "Enter username"
   },
   "mcp": {
-    "addServer": "Add Server",
+    "addServer": "Add MCP Server",
     "addTitle": "Add MCP Server",
     "arguments": "Arguments (comma-separated)",
     "colLastSynced": "Last Synced",
@@ -819,7 +823,13 @@
     "syncFailed": "Sync failed: {error}",
     "toggleFailed": "Toggle failed: {error}",
     "type": "Type",
-    "url": "URL"
+    "url": "URL",
+    "headersPlaceholder": "Authorization: Bearer <token>",
+    "types": {
+      "sse": "SSE",
+      "stdio": "stdio",
+      "streamable-http": "Streamable HTTP"
+    }
   },
   "models": {
     "ctx": "ctx {tokens}",
@@ -995,11 +1005,10 @@
     "notConfigurable": "This setting type is not configurable via the UI.",
     "queues_one": "{count} queue",
     "queues_other": "{count} queues",
-    "resetDefaults": "Reset to Default",
+    "resetDefaults": "Reset to defaults",
     "routes_one": "{count} route",
     "routes_other": "{count} routes",
     "saveFailed": "Failed to save settings",
-    "saveSettings": "Save Settings",
     "saved": "Settings saved",
     "secrets": "Secrets",
     "settingsFor": "Settings for {name}",
@@ -1020,7 +1029,8 @@
     "toggleThinking": "Toggle thinking expanded by default",
     "tools_one": "{count} tool",
     "tools_other": "{count} tools",
-    "undo": "Undo"
+    "undo": "Undo",
+    "reset": "Reset"
   },
   "signal": {
     "delivered": "Signal Delivered",
@@ -1050,7 +1060,8 @@
     "skipped": "skipped",
     "success": "success",
     "waiting": "waiting",
-    "waiting-signal": "waiting for signal"
+    "waiting-signal": "waiting for signal",
+    "unknown": "unknown"
   },
   "stepPanel": {
     "closePanel": "Close panel",
@@ -1070,6 +1081,7 @@
     "expandField": "Open {label} in a larger editor",
     "expandPrompt": "Expand prompt editor",
     "noDetails": "No details available for this step type.",
+    "none": "none",
     "prompt": "Prompt",
     "promptLabel": "Prompt:",
     "promptPlaceholder": "Enter step prompt...",
@@ -1200,6 +1212,9 @@
     "encoding": "JSON & encoding",
     "date": "Date & time"
   },
+  "toast": {
+    "region": "Notifications"
+  },
   "theme": {
     "toggle": "Toggle theme"
   },
@@ -1248,8 +1263,8 @@
   },
   "users": {
     "accountType": "Account type",
-    "addRole": "Add role",
-    "addUser": "Add user",
+    "addRole": "Add Role",
+    "addUser": "Add User",
     "adminAllPermissions": "Admins implicitly hold every permission.",
     "allPermissions": "All permissions",
     "builtIn": "built-in",
@@ -1430,7 +1445,7 @@
     "minChars": "min 8 characters",
     "namePlaceholder": "My Webhook",
     "nameRequired": "Name is required.",
-    "new": "New Webhook",
+    "new": "Add Webhook",
     "noAuthWarning": "No authentication - webhook is only available in development mode!",
     "secret": "Secret",
     "secretMin": "Secret must be at least 8 characters.",
@@ -1516,5 +1531,12 @@
     "undo": "Undo",
     "undoTitle": "Undo (Ctrl+Z)",
     "ungrouped": "Ungrouped"
+  },
+  "queueNames": {
+    "agents": "agents",
+    "chat": "chat",
+    "scheduler": "scheduler",
+    "workflow": "workflow",
+    "workflows": "workflows"
   }
 }

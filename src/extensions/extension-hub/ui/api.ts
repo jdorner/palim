@@ -114,7 +114,3 @@ export function refLabel(installed: Pick<InstalledView, "ref" | "refKind">): str
 export function isInstallable(entry: CatalogEntry): boolean {
   return entry.releases.some((r) => r.installable) || entry.head?.installable === true;
 }
-
-/** Shared input classes. */
-export const INPUT_CLASS =
-  "w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-60";

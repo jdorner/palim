@@ -9,7 +9,10 @@ import {
   Badge,
   Button,
   Checkbox,
+  IconAction,
+  Input,
   LoadingIndicator,
+  NativeSelect,
   TableBody,
   TableCell,
   TableHead,
@@ -41,7 +44,7 @@ import {
   type TableDef,
   VALUELESS_OPS,
 } from "../types";
-import { displayValue, errorText, INPUT_CLASS, type NavigateDirection, PAGE_ROUTE, queryParams, request } from "./api";
+import { displayValue, errorText, type NavigateDirection, PAGE_ROUTE, queryParams, request } from "./api";
 import CellInput from "./CellInput.svelte";
 
 let { palim, name, canWrite }: { palim: PalimHost; name: string; canWrite: boolean } = $props();
@@ -71,6 +74,8 @@ let dropping = false;
 
 const base = $derived(`/tables/${encodeURIComponent(name)}`);
 const allSelected = $derived(rows.length > 0 && rows.every((r) => selected.has(r._id)));
+/** Some but not all rows on the page are selected: the select-all box shows a dash. */
+const someSelected = $derived(!allSelected && rows.some((r) => selected.has(r._id)));
 
 async function loadTable() {
   table = (await request<{ table: TableDef & { rowCount: number } }>(palim, base)).table;
@@ -357,7 +362,7 @@ function goToPage(n: number) {
   {/if}
 
   <div class="flex shrink-0 flex-wrap items-center gap-2">
-    <Button size="sm" variant={filters.length > 0 ? "secondary" : "outline"} onclick={() => (showFilter = !showFilter)}>
+    <Button size="sm" variant="outline" onclick={() => (showFilter = !showFilter)}>
       <FunnelIcon size={14} class="mr-1.5" aria-hidden="true" />
       {filters.length > 0 ? $i18n.t("view.filterCount", { count: filters.length }) : $i18n.t("view.filter")}
     </Button>
@@ -401,27 +406,15 @@ function goToPage(n: number) {
       </Button>
       <div class="ml-auto flex flex-wrap gap-1">
         {#if selected.size > 0}
-          <Button size="sm" variant="destructive" onclick={deleteSelected}>
+          <Button size="sm" variant="destructive-outline" onclick={deleteSelected}>
             <TrashIcon size={14} class="mr-1.5" aria-hidden="true" />
             {$i18n.t("view.deleteSelected", { count: selected.size })}
           </Button>
         {/if}
-        <Button
-          size="sm"
-          variant="ghost"
-          class="text-destructive hover:text-destructive"
-          disabled={!table?.rowCount}
-          onclick={truncate}
-        >
+        <Button size="sm" variant="destructive-outline" disabled={!table?.rowCount} onclick={truncate}>
           <EraserIcon size={14} class="mr-1.5" aria-hidden="true" />{$i18n.t("view.deleteAllRows")}
         </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          class="text-destructive hover:text-destructive"
-          disabled={!table}
-          onclick={dropTable}
-        >
+        <Button size="sm" variant="destructive-outline" disabled={!table} onclick={dropTable}>
           <TrashIcon size={14} class="mr-1.5" aria-hidden="true" />{$i18n.t("view.deleteTable")}
         </Button>
       </div>
@@ -430,7 +423,7 @@ function goToPage(n: number) {
 
   {#if showFilter && table}
     <div class="flex shrink-0 flex-wrap items-center gap-2 rounded-md border border-border bg-muted/30 p-2">
-      <select class="{INPUT_CLASS} w-auto" aria-label={$i18n.t("view.filterColumn")} bind:value={filterDraft.column}>
+      <NativeSelect class="w-auto" aria-label={$i18n.t("view.filterColumn")} bind:value={filterDraft.column}>
         <option value="" disabled>{$i18n.t("view.columnPlaceholder")}</option>
         {#each table.columns as col (col.key)}
           <option value={col.key}>{col.label}</option>
@@ -438,20 +431,20 @@ function goToPage(n: number) {
         <option value="_id">{$i18n.t("sysColumns.id")}</option>
         <option value="_createdAt">{$i18n.t("sysColumns.created")}</option>
         <option value="_updatedAt">{$i18n.t("sysColumns.updated")}</option>
-      </select>
-      <select class="{INPUT_CLASS} w-auto" aria-label={$i18n.t("view.filterOperator")} bind:value={filterDraft.op}>
+      </NativeSelect>
+      <NativeSelect class="w-auto" aria-label={$i18n.t("view.filterOperator")} bind:value={filterDraft.op}>
         {#each FILTER_OPS as op (op)}
           <option value={op}>{$i18n.t(`filterOps.${op}`, { default: FILTER_OP_LABELS[op] })}</option>
         {/each}
-      </select>
+      </NativeSelect>
       {#if !VALUELESS_OPS.includes(filterDraft.op)}
-        <input
-          class="{INPUT_CLASS} w-56"
+        <Input
+          class="w-56"
           aria-label={$i18n.t("view.filterValue")}
           placeholder={filterDraft.op === "in" ? "a, b, c" : $i18n.t("view.value")}
           bind:value={filterDraft.value}
           onkeydown={(e) => e.key === "Enter" && addFilter()}
-        >
+        />
       {/if}
       <Button size="sm" disabled={!filterDraft.column} onclick={addFilter}>{$i18n.t("view.addFilter")}</Button>
     </div>
@@ -468,14 +461,7 @@ function goToPage(n: number) {
           {#if f.value !== undefined}
             <span>{String(f.value)}</span>
           {/if}
-          <button
-            type="button"
-            class="text-muted-foreground hover:text-foreground"
-            aria-label={$i18n.t("view.removeFilter")}
-            onclick={() => removeFilter(i)}
-          >
-            <XIcon size={12} />
-          </button>
+          <IconAction size="xs" icon={XIcon} label={$i18n.t("view.removeFilter")} onclick={() => removeFilter(i)} />
         </span>
       {/each}
     </div>
@@ -484,7 +470,7 @@ function goToPage(n: number) {
   {#if loading}
     <LoadingIndicator message={$i18n.t("view.loadingRows")} />
   {:else if loadError}
-    <p class="shrink-0 rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive">{loadError}</p>
+    <div class="shrink-0 error-card"><p class="error-card-message">{loadError}</p></div>
   {:else if table}
     <!-- Own scroll box (both axes) so the scrollbars stay inside the border and the header can stick. -->
     <div class="min-h-0 overflow-auto rounded-md border border-border">
@@ -494,7 +480,12 @@ function goToPage(n: number) {
             {#if canWrite}
               <TableHead class="w-10">
                 <div class="flex items-center">
-                  <Checkbox aria-label={$i18n.t("view.selectAll")} checked={allSelected} onCheckedChange={toggleAll} />
+                  <Checkbox
+                    aria-label={$i18n.t("view.selectAll")}
+                    checked={allSelected}
+                    indeterminate={someSelected}
+                    onCheckedChange={toggleAll}
+                  />
                 </div>
               </TableHead>
             {/if}
@@ -541,7 +532,9 @@ function goToPage(n: number) {
               <TableCell class={CELL_CLASS} colspan={canWrite ? 2 : 1}>
                 <div class="flex gap-1">
                   <Button size="xs" onclick={saveNewRow}>{$i18n.t("common.save")}</Button>
-                  <Button size="xs" variant="ghost" onclick={() => (newRow = null)}>{$i18n.t("common.cancel")}</Button>
+                  <Button size="xs" variant="outline" onclick={() => (newRow = null)}
+                    >{$i18n.t("common.cancel")}</Button
+                  >
                 </div>
               </TableCell>
               {#each table.columns as col, i (col.key)}

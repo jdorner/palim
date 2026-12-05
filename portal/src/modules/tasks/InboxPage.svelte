@@ -42,8 +42,8 @@ const list = $derived(tasks.lists[tab]);
   </div>
 
   {#if list.error && list.tasks.length === 0}
-    <div class="space-y-2 rounded-lg border p-4 text-sm">
-      <p class="text-destructive">{t("tasks.loadFailed", { message: list.error })}</p>
+    <div class="error-card space-y-2" role="alert">
+      <p class="error-card-message">{t("tasks.loadFailed", { message: list.error })}</p>
       <Button size="sm" variant="outline" onclick={() => tasks.load(tab)}>{t("tasks.retry")}</Button>
     </div>
   {:else if !list.loaded}

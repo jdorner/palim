@@ -1,7 +1,6 @@
 <script lang="ts">
 import CaretLeftIcon from "phosphor-svelte/lib/CaretLeftIcon";
 import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
-import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { t } from "$lib/i18n.svelte";
@@ -11,7 +10,7 @@ import { t } from "$lib/i18n.svelte";
  * listed), Run again and Delete once it failed, Delete once it completed.
  */
 import { statusLabel } from "$lib/i18nCore";
-import { aggregateStepStatus, formatTimestamp, isFinished, isRunCancellable, statusVariant } from "$lib/utils";
+import { formatTimestamp, isFinished, isRunCancellable, runDisplayStatus } from "$lib/utils";
 import type { WorkflowRunSummary } from "$lib/workflowDetail";
 import CancelButton from "./CancelButton.svelte";
 import DeleteButton from "./DeleteButton.svelte";
@@ -42,6 +41,14 @@ $effect(() => {
   }
 });
 </script>
+
+<!-- Execution status: dot plus translated label -->
+{#snippet runStatus(status: string)}
+  <span class="inline-flex items-center gap-1.5 whitespace-nowrap text-sm">
+    <StatusDot {status} />
+    {statusLabel(status)}
+  </span>
+{/snippet}
 
 {#snippet runLink(runId: string)}
   <a href="#/workflows/{workflowName}/runs/{runId}" class="text-left">
@@ -78,14 +85,11 @@ $effect(() => {
   <!-- Mobile & Tablet: Card layout -->
   <div class="responsive-cards">
     {#each paginatedRuns as run (run.runId)}
-      {@const aggregated = aggregateStepStatus(run.steps)}
       <div class="rounded-md border border-border p-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
           {@render runLink(run.runId)}
-          <Badge variant={statusVariant(run.status)}>{statusLabel(run.status)}</Badge>
+          {@render runStatus(runDisplayStatus(run.status, run.steps))}
         </div>
-
-        <StatusDot status={aggregated} title={statusLabel(aggregated)} />
 
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span>{t("runs.started", { time: formatTimestamp(run.startedAt) })}</span>
@@ -109,14 +113,12 @@ $effect(() => {
           <TableHead class="w-md">{t("runs.colRunId")}</TableHead>
           <TableHead>{t("runs.colStarted")}</TableHead>
           <TableHead>{t("jobs.colCompleted")}</TableHead>
-          <TableHead class="min-w-[2em] text-center">{t("jobs.colStatus")}</TableHead>
-          <TableHead class="min-w-[10em]"></TableHead>
+          <TableHead class="min-w-[10em]">{t("jobs.colStatus")}</TableHead>
           <TableHead class="text-right">{t("common.actions")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {#each paginatedRuns as run (run.runId)}
-          {@const aggregated = aggregateStepStatus(run.steps)}
           <TableRow>
             <TableCell> {@render runLink(run.runId)} </TableCell>
             <TableCell class="text-sm text-muted-foreground">
@@ -125,12 +127,7 @@ $effect(() => {
             <TableCell class="text-sm text-muted-foreground">
               {formatTimestamp(run.completedAt, "—")}
             </TableCell>
-            <TableCell class="text-center">
-              <StatusDot status={aggregated} title={statusLabel(aggregated)} />
-            </TableCell>
-            <TableCell>
-              <Badge variant={statusVariant(run.status)}>{statusLabel(run.status)}</Badge>
-            </TableCell>
+            <TableCell> {@render runStatus(runDisplayStatus(run.status, run.steps))} </TableCell>
             <TableCell class="text-right">
               <div class="inline-flex items-center justify-end gap-2 flex-wrap xl:flex-nowrap">
                 {@render runActions(run.runId, run.status, "sm")}

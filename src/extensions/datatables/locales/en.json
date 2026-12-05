@@ -117,7 +117,7 @@
     "emptyHint": "Create one by hand, or import a CSV or Excel file to derive its columns.",
     "importFile": "Import File",
     "loading": "Loading tables...",
-    "newTable": "New Table",
+    "newTable": "Add Table",
     "updatedAt": "Updated {date}"
   },
   "nav": {

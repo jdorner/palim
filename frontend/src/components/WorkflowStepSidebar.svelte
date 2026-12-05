@@ -2,6 +2,7 @@
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import { builtinConfigSchema } from "$lib/builtinStepSchemas";
+import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
 import { CF_TYPES, type PanelStep, type PanelStepType, type StepTemplateContext } from "$lib/stepConfig";
 import type { OutputSchemas } from "$lib/templateScope";
@@ -168,15 +169,16 @@ let hasSuccessors = $derived(
         <label for="step-slug" class="text-xs font-medium text-muted-foreground"
           >{t("stepSidebar.slug")} <span class="text-destructive">*</span></label
         >
-        <input
+        <Input
           id="step-slug"
           type="text"
-          class="w-full px-2 py-1.5 text-xs font-mono border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+          class="font-mono"
           value={editDraftStep?.slug ?? selectedStep.slug}
           maxlength={SLUG_MAX_LENGTH}
           oninput={(e) => onSlugInput(selectedStepIndex, (e.target as HTMLInputElement).value)}
           placeholder="step-slug"
-        >
+          size="sm"
+        />
         {#if validationErrors.get(`steps[${selectedStepIndex}].slug`)}
           <span class="text-xs text-destructive">{validationErrors.get(`steps[${selectedStepIndex}].slug`)}</span>
         {/if}

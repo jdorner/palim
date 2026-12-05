@@ -159,6 +159,8 @@
     "newChatShort": "Neuer Chat",
     "noConversations": "Noch keine Unterhaltungen",
     "noMessages": "Noch keine Nachrichten. Starte unten eine Unterhaltung.",
+    "showConversations": "Unterhaltungen anzeigen",
+    "hideConversations": "Unterhaltungen ausblenden",
     "push": "Push",
     "regenerate": "Neu generieren",
     "regenerateResponse": "Antwort neu generieren",
@@ -178,7 +180,8 @@
     "toggleThinking": "Denkprozess ein-/ausblenden",
     "unknownError": "Ein unbekannter Fehler ist aufgetreten",
     "sessionResynced": "Diese Unterhaltung wurde woanders geändert (anderer Tab oder anderes Gerät). Sie zeigt jetzt den Stand des Servers; deine letzte Aktion wurde nicht ausgeführt.",
-    "renameFailed": "Die Unterhaltung konnte auf dem Server nicht umbenannt werden."
+    "renameFailed": "Die Unterhaltung konnte auf dem Server nicht umbenannt werden.",
+    "thisConversation": "diese Unterhaltung"
   },
   "common": {
     "actions": "Aktionen",
@@ -194,6 +197,7 @@
     "copied": "Kopiert",
     "copy": "Kopieren",
     "copyCode": "Code kopieren",
+    "copyFailed": "Kopieren in die Zwischenablage fehlgeschlagen",
     "countOf": "{count} von {total}",
     "create": "Anlegen",
     "delete": "Löschen",
@@ -222,7 +226,6 @@
     "previousPage": "Vorherige Seite",
     "remove": "Entfernen",
     "removeItem": "{item} entfernen",
-    "rename": "Umbenennen",
     "requestFailed": "Anfrage fehlgeschlagen ({status})",
     "retry": "Erneut versuchen",
     "retryFailed": "Erneuter Versuch fehlgeschlagen",
@@ -524,6 +527,7 @@
     "colStatus": "Status",
     "consumers": "Wer sie benutzen darf (Consumer-Muster, durch Kommas getrennt)",
     "consumersHint": "z. B. workflow:daily-report oder workflow:* für alle Workflows. Leer: nur zum Testen hier.",
+    "copyRedirectUri": "Weiterleitungsadresse kopieren",
     "deleteConfirm": "Verbindung \"{name}\" und ihre gespeicherten Zugangsdaten löschen? Workflows und Extensions (z. B. MCP-Server), die sie benutzen, schlagen dann fehl.",
     "deleteTitle": "Verbindung löschen",
     "description": "Beschreibung (optional)",
@@ -541,7 +545,6 @@
     "signIn": {
       "action": "Anmelden",
       "again": "Erneut anmelden",
-      "copied": "Kopiert",
       "copy": "Code kopieren",
       "deviceIntro": "Öffne die Seite des Anbieters, auf einem beliebigen Gerät, und gib diesen Code ein:",
       "done": "Verbindung „{name}“ ist angemeldet",
@@ -676,7 +679,7 @@
     "eventTypes": "Ereignistypen",
     "loadFailed": "Dateiwächter konnten nicht geladen werden. Bitte versuche es später erneut.",
     "namePlaceholder": "OCR-Eingangswächter",
-    "new": "Neuer Dateiwächter",
+    "new": "Dateiwächter hinzufügen",
     "path": "Pfad (relativ zum Arbeitsverzeichnis)",
     "patterns": "Dateimuster (kommagetrennte Globs)",
     "processExisting": "Vorhandene verarbeiten",
@@ -684,7 +687,10 @@
     "recursiveBadge": "rekursiv",
     "requiredCreate": "Slug, Name, Pfad und mindestens ein Muster sind erforderlich.",
     "requiredEdit": "Name, Pfad und mindestens ein Muster sind erforderlich.",
-    "selectEvents": "Ereignisse auswählen..."
+    "selectEvents": "Ereignisse auswählen...",
+    "pathLabel": "Pfad:",
+    "patternsLabel": "Muster:",
+    "eventsLabel": "Ereignisse:"
   },
   "globalSecrets": {
     "add": "Secret hinzufügen",
@@ -749,14 +755,12 @@
     "colDescription": "Beschreibung",
     "colQueue": "Warteschlange",
     "colStatus": "Status",
-    "copyWorkflowId": "Workflow-ID kopieren: {id}",
     "copyWorkflowIdLabel": "Workflow-ID {id} kopieren",
     "deleteConfirm": "Job {id} wird inklusive seiner Logs endgültig gelöscht.",
     "deleteTitle": "Job löschen?",
     "loadingLogs": "Logs werden geladen...",
     "logs": "Logs",
     "logsFor": "Logs für Job {id}",
-    "logsLabel": "Job-Logs",
     "noLogs": "Für diesen Job sind keine Logs verfügbar.",
     "openRun": "Lauf öffnen",
     "queueFilter": "Warteschlange:",
@@ -789,7 +793,7 @@
     "usernamePlaceholder": "Benutzername eingeben"
   },
   "mcp": {
-    "addServer": "Server hinzufügen",
+    "addServer": "MCP-Server hinzufügen",
     "addTitle": "MCP-Server hinzufügen",
     "arguments": "Argumente (kommagetrennt)",
     "colLastSynced": "Zuletzt synchronisiert",
@@ -819,7 +823,13 @@
     "syncFailed": "Synchronisierung fehlgeschlagen: {error}",
     "toggleFailed": "Umschalten fehlgeschlagen: {error}",
     "type": "Typ",
-    "url": "URL"
+    "url": "URL",
+    "headersPlaceholder": "Authorization: Bearer <Token>",
+    "types": {
+      "sse": "SSE",
+      "stdio": "stdio",
+      "streamable-http": "Streamable HTTP"
+    }
   },
   "models": {
     "ctx": "Kontext {tokens}",
@@ -995,11 +1005,10 @@
     "notConfigurable": "Dieser Einstellungstyp kann nicht über die Oberfläche konfiguriert werden.",
     "queues_one": "{count} Warteschlange",
     "queues_other": "{count} Warteschlangen",
-    "resetDefaults": "Auf Standard zurücksetzen",
+    "resetDefaults": "Auf Standardwerte zurücksetzen",
     "routes_one": "{count} Route",
     "routes_other": "{count} Routen",
     "saveFailed": "Einstellungen konnten nicht gespeichert werden",
-    "saveSettings": "Einstellungen speichern",
     "saved": "Einstellungen gespeichert",
     "secrets": "Secrets",
     "settingsFor": "Einstellungen für {name}",
@@ -1020,7 +1029,8 @@
     "toggleThinking": "Standardmäßiges Ausklappen des Denkprozesses umschalten",
     "tools_one": "{count} Tool",
     "tools_other": "{count} Tools",
-    "undo": "Rückgängig"
+    "undo": "Rückgängig",
+    "reset": "Zurücksetzen"
   },
   "signal": {
     "delivered": "Signal zugestellt",
@@ -1050,7 +1060,8 @@
     "skipped": "übersprungen",
     "success": "erfolgreich",
     "waiting": "wartend",
-    "waiting-signal": "wartet auf Signal"
+    "waiting-signal": "wartet auf Signal",
+    "unknown": "unbekannt"
   },
   "stepPanel": {
     "closePanel": "Bereich schließen",
@@ -1070,6 +1081,7 @@
     "expandField": "{label} in größerem Editor öffnen",
     "expandPrompt": "Prompt-Editor vergrößern",
     "noDetails": "Für diesen Schritttyp sind keine Details verfügbar.",
+    "none": "keine",
     "prompt": "Prompt",
     "promptLabel": "Prompt:",
     "promptPlaceholder": "Prompt für den Schritt eingeben...",
@@ -1199,6 +1211,9 @@
     "logic": "Logik",
     "encoding": "JSON & Kodierung",
     "date": "Datum & Zeit"
+  },
+  "toast": {
+    "region": "Benachrichtigungen"
   },
   "theme": {
     "toggle": "Design umschalten"
@@ -1430,7 +1445,7 @@
     "minChars": "mind. 8 Zeichen",
     "namePlaceholder": "Mein Webhook",
     "nameRequired": "Name ist erforderlich.",
-    "new": "Neuer Webhook",
+    "new": "Webhook hinzufügen",
     "noAuthWarning": "Keine Authentifizierung – der Webhook ist nur im Entwicklungsmodus verfügbar!",
     "secret": "Secret",
     "secretMin": "Das Secret muss mindestens 8 Zeichen lang sein.",
@@ -1516,5 +1531,12 @@
     "undo": "Rückgängig",
     "undoTitle": "Rückgängig (Strg+Z)",
     "ungrouped": "Ohne Gruppe"
+  },
+  "queueNames": {
+    "agents": "Agenten",
+    "chat": "Chat",
+    "scheduler": "Zeitplaner",
+    "workflow": "Workflow",
+    "workflows": "Workflows"
   }
 }
