@@ -304,21 +304,26 @@ let currentExtPageTitle = $derived.by(() => {
       <div class={isLoginPage ? "" : `flex-1 min-w-0 p-6 ${isFullHeight ? "flex flex-col overflow-hidden" : ""}`}>
         {#if !isLoginPage}
           <header class="flex items-center justify-between gap-3 mb-6">
-            <h1 class="text-2xl font-bold flex items-center gap-2 pl-0.5 min-w-0 break-words">
+            <h1 class="text-2xl font-bold flex items-center gap-2 pl-0.5 min-w-0">
               {#if pageHeader}
                 <pageHeader.icon class="w-6 h-6 shrink-0 {pageHeader.color}" aria-hidden="true" />
-                {pageHeader.label}
+                <span class="truncate" title={pageHeader.label}>{pageHeader.label}</span>
               {:else if isExtensionPage && currentExtNavItem}
                 {@const IconComponent = resolveIcon(currentExtNavItem.icon)}
                 {#if IconComponent}
                   <IconComponent class="w-6 h-6 shrink-0 {currentExtNavItem.iconColor ?? ""}" aria-hidden="true" />
                 {/if}
-                {tx(currentExtNavItem.extensionName, `nav.${currentExtNavItem.route}`, currentExtNavItem.label)}
+                {@const label = tx(
+                  currentExtNavItem.extensionName,
+                  `nav.${currentExtNavItem.route}`,
+                  currentExtNavItem.label,
+                )}
+                <span class="truncate" title={label}>{label}</span>
               {:else if isExtensionPage && currentExtPageTitle}
-                {currentExtPageTitle}
+                <span class="truncate" title={currentExtPageTitle}>{currentExtPageTitle}</span>
               {:else}
                 <TrayIcon class="w-6 h-6 shrink-0" aria-hidden="true" />
-                {t("nav.jobQueues")}
+                <span class="truncate" title={t("nav.jobQueues")}>{t("nav.jobQueues")}</span>
               {/if}
             </h1>
             <div class="flex items-center gap-3 shrink-0">
