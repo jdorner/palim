@@ -19,7 +19,7 @@ Each rule says what to do, which component to use, and why. Components marked **
 - Use theme tokens only: `background`, `foreground`, `card`, `primary`, `secondary`, `muted`, `muted-foreground`, `accent`, `destructive`, `border`, `input`, `ring`. They are defined in `frontend/src/app.css` and mapped in `frontend/src/theme.css`, which extension pages share.
 - Semantic colors outside the tokens go through the utility classes in `app.css`:
   - Warning: `.warning-box`, `.warning-banner`, `.warning-text` (amber, contrast-checked for light mode)
-  - Error: `.error-card`, `.error-card-message`, `.error-card-detail`
+  - Error: `.error-card`, `.error-card-message`, `.error-card-detail` (defined in `frontend/src/errorCard.css`, which the portal imports too)
   - Success: `text-green-600 dark:text-green-400`, until a `.success-text` class exists **(planned)**
 - Raw palette colors (`text-red-500`, `bg-amber-400`, ...) are allowed only in:
   - status visuals with a fixed meaning (`StatusDot`, `Badge` variants, workflow graph nodes in `lib/nodeVisuals.ts`)
@@ -29,13 +29,13 @@ Each rule says what to do, which component to use, and why. Components marked **
 
 ### Typography
 
-| Use | Class |
-|---|---|
-| Page title (rendered by `App.svelte` only) | `text-2xl font-bold` |
-| Section heading | `text-lg font-semibold` or `CardTitle` |
-| Body, table cells, inputs | `text-sm` |
-| Field labels, secondary lines, hints | `text-xs` (labels `font-medium text-muted-foreground`) |
-| IDs, slugs, paths, JSON, code | `font-mono`, see [Identifiers, paths and code](#identifiers-paths-and-code) |
+| Use                                        | Class                                                                       |
+| ------------------------------------------ | --------------------------------------------------------------------------- |
+| Page title (rendered by `App.svelte` only) | `text-2xl font-bold`                                                        |
+| Section heading                            | `text-lg font-semibold` or `CardTitle`                                      |
+| Body, table cells, inputs                  | `text-sm`                                                                   |
+| Field labels, secondary lines, hints       | `text-xs` (labels `font-medium text-muted-foreground`)                      |
+| IDs, slugs, paths, JSON, code              | `font-mono`, see [Identifiers, paths and code](#identifiers-paths-and-code) |
 
 - `text-xs` (12px) is the minimum for normal UI. `text-[11px]` is allowed only in dense visuals: workflow graph nodes, the step panel, sidebar counters. Badges always use their built-in `text-xs`. Never use anything smaller than 11px.
 - Placeholders are italic (global rule). Don't override this.
@@ -51,15 +51,15 @@ Each rule says what to do, which component to use, and why. Components marked **
 
 Everything a machine reads is monospace: slugs, ids, keys, variable and secret names, cron expressions, glob patterns, file paths, URLs and endpoints, commands, expressions, JSON.
 
-| Case | Style | Example |
-|---|---|---|
-| The identifier *is* the object's name (no separate display name) | Normal name style `font-medium`, **not** mono | workflow name, connection name, MCP server name, username |
-| Slug or id as secondary line under a display name | `text-xs font-mono text-muted-foreground` (+ `truncate`) | webhook slug, file watcher slug, table key |
-| Identifier, path or URL in its own table column or detail line | `font-mono text-xs`, plain foreground or `text-muted-foreground`, no background | schedule id, file watcher path, MCP command |
-| Value the user copies and uses elsewhere | Chip `font-mono text-xs bg-muted px-1.5 py-0.5 rounded` with `truncate` + `title`, followed by a copy action (`IconAction`, size `xs`) that confirms with "Copied" | webhook endpoint URL, device sign-in code |
-| Identifier inside running text | `<code>` in the size of the surrounding text, `font-mono`, no background | "Add JSON5 files to `<AGENT_WORK_DIR>/workflows/`" |
-| Several values of one kind (patterns, roles, skills) | Value chips, see [Badges](#42-badges) | file watcher patterns |
-| Multi-line code, JSON, logs | `CodeBlock`, or `font-mono text-xs bg-muted p-2 rounded whitespace-pre-wrap` | run logs |
+| Case                                                             | Style                                                                                                                                                              | Example                                                   |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| The identifier _is_ the object's name (no separate display name) | Normal name style `font-medium`, **not** mono                                                                                                                      | workflow name, connection name, MCP server name, username |
+| Slug or id as secondary line under a display name                | `text-xs font-mono text-muted-foreground` (+ `truncate`)                                                                                                           | webhook slug, file watcher slug, table key                |
+| Identifier, path or URL in its own table column or detail line   | `font-mono text-xs`, plain foreground or `text-muted-foreground`, no background                                                                                    | schedule id, file watcher path, MCP command               |
+| Value the user copies and uses elsewhere                         | Chip `font-mono text-xs bg-muted px-1.5 py-0.5 rounded` with `truncate` + `title`, followed by a copy action (`IconAction`, size `xs`) that confirms with "Copied" | webhook endpoint URL, device sign-in code                 |
+| Identifier inside running text                                   | `<code>` in the size of the surrounding text, `font-mono`, no background                                                                                           | "Add JSON5 files to `<AGENT_WORK_DIR>/workflows/`"        |
+| Several values of one kind (patterns, roles, skills)             | Value chips, see [Badges](#42-badges)                                                                                                                              | file watcher patterns                                     |
+| Multi-line code, JSON, logs                                      | `CodeBlock`, or `font-mono text-xs bg-muted p-2 rounded whitespace-pre-wrap`                                                                                       | run logs                                                  |
 
 - A background marks something to copy, not "this is technical". Don't use it otherwise.
 - Long paths and URLs use `truncate` with the full value in `title`, or `break-all` in detail views. They never overflow.
@@ -83,29 +83,30 @@ Everything a machine reads is monospace: slugs, ids, keys, variable and secret n
 
 Use the kit components in `frontend/src/lib/components/ui` and the shared components in `frontend/src/components`. `@palim/ui` (`lib/extensionKit.ts`) exports the stateless subset for extensions and the portal.
 
-| Need | Use | Not |
-|---|---|---|
-| Button | `Button`; choose variant and size by [Buttons](#41-buttons) | raw `<button>` with hand-written classes |
-| Icon-only row action | `IconAction` (tooltip and accessible name built in) | `Button size="icon"` without a label |
-| Delete a row | `DeleteButton` (confirm + DELETE + error) | your own confirm flow |
-| Confirm | `AlertDialog` (`confirmVariant="destructive"` for destructive actions) | `confirm()`, inline "are you sure" text |
-| Form or content in an overlay | `Dialog` (title band, Escape, backdrop, Ctrl/Cmd+S, autofocus) | your own `fixed inset-0` modal |
-| Text input | `Input` **(planned)**. Today: `w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm` plus a focus ring | local `inputClass` copies |
-| Multi-line input | `Textarea` **(planned)** | — |
-| Select in a form | `NativeSelect` **(planned)**, a styled native `<select>`. Use the bits-ui `Select` only when options need rich content. | — |
-| Multi-select / tags | `MultiSelect` | — |
-| Checkbox / on-off | `Checkbox` for a choice in a form. `ToggleSwitch` for "enabled" states that take effect immediately. | `<input type="checkbox">` with your own styling |
-| Field label | `Label`, or `<label class="text-xs font-medium text-muted-foreground">` | `text-sm` labels |
-| Field explanation | `InfoTip` next to the label. A visible hint line under the field (`text-xs text-muted-foreground`) only for what the user must see while typing: format, default value, a consequence. | explanatory paragraphs under every field |
-| Tabs | `Tabs` **(planned)**, the underlined style. Today: the bits-ui `Tabs` with the trigger classes from `SettingsPage` | a new tab style |
-| Table | `Table*` with `TableHeader class="bg-muted/30"` | raw `<table>` |
-| Card / grouped block | `Card*` | — |
-| Status | `StatusDot` + label for executions, `Badge` for configured objects; see [Status](#43-status) | colored text |
-| Loading | `LoadingIndicator` (shows after 350ms) | your own spinner and text |
-| Transient feedback | `Toast` **(planned)**: the bottom-right notice that extensions already get through `palim.notify`, made available to core pages | `FlashMessage`, `NotificationBanner`, your own `fixed bottom-4` boxes |
-| Persistent error | `.error-card` (+ `role="alert"` for errors caused by an action) | bare `text-destructive` paragraphs for page-level errors |
-| Warning | `.warning-box` / `.warning-banner` | raw amber classes |
-| Combined class names | `cn()` | string concatenation with conflicts |
+| Need                            | Use                                                                                                                                                                                                        | Not                                                            |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Button                          | `Button`; choose variant and size by [Buttons](#41-buttons)                                                                                                                                                | raw `<button>` with hand-written classes                       |
+| Icon-only row action            | `IconAction` (tooltip and accessible name built in)                                                                                                                                                        | `Button size="icon"` without a label                           |
+| Delete a row                    | `DeleteButton` (confirm + DELETE + error)                                                                                                                                                                  | your own confirm flow                                          |
+| Confirm                         | `AlertDialog` (`confirmVariant="destructive"` for destructive actions)                                                                                                                                     | `confirm()`, inline "are you sure" text                        |
+| Form or content in an overlay   | `Dialog` (title band, Escape, backdrop, Ctrl/Cmd+S, autofocus)                                                                                                                                             | your own `fixed inset-0` modal                                 |
+| Text input                      | `Input`. `size="sm"` in dense panels (step panel, editor rows), `size="lg"` on touch-first pages (portal, login). `invalid` for a field with an error.                                                     | `<input>` with hand-written classes, local `inputClass` copies |
+| Multi-line input                | `Textarea` (same sizes and states as `Input`)                                                                                                                                                              | `<textarea>` with hand-written classes                         |
+| Select in a form                | `NativeSelect`, a styled native `<select>` (same sizes and states as `Input`). Use the bits-ui `Select` only when options need rich content.                                                               | `<select>` with hand-written classes                           |
+| Multi-select / tags             | `MultiSelect`                                                                                                                                                                                              | —                                                              |
+| Checkbox / on-off               | `Checkbox` for a choice in a form. `ToggleSwitch` for "enabled" states that take effect immediately.                                                                                                       | `<input type="checkbox">` with your own styling                |
+| Field label                     | `Label`, or `<label class="text-xs font-medium text-muted-foreground">`                                                                                                                                    | `text-sm` labels                                               |
+| Field explanation               | `InfoTip` next to the label. A visible hint line under the field (`text-xs text-muted-foreground`) only for what the user must see while typing: format, default value, a consequence.                     | explanatory paragraphs under every field                       |
+| Tabs                            | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` (underlined style; `size="sm"` in dense panels). `tabsTriggerVariants` for tabs that cannot use them, e.g. sub-page navigation with `aria-current="page"` | bits-ui `Tabs` with your own classes, a new tab style          |
+| Table                           | `Table*` with `TableHeader class="bg-muted/30"`                                                                                                                                                            | raw `<table>`                                                  |
+| Card / grouped block            | `Card*`                                                                                                                                                                                                    | —                                                              |
+| Status                          | `StatusDot` + label for executions, `Badge` for configured objects; see [Status](#43-status)                                                                                                               | colored text                                                   |
+| Loading                         | `LoadingIndicator` (shows after 350ms)                                                                                                                                                                     | your own spinner and text                                      |
+| Transient feedback              | `toast.success()` / `toast.error()` / `toast.info()` from `$lib/toast.svelte` (rendered by `Toaster` in the bottom-right corner); extensions call `palim.notify`                                           | inline success lines, your own `fixed bottom-4` boxes          |
+| Persistent error                | `.error-card` (+ `role="alert"` for errors caused by an action)                                                                                                                                            | bare `text-destructive` paragraphs for page-level errors       |
+| Warning                         | `.warning-box` / `.warning-banner`                                                                                                                                                                         | raw amber classes                                              |
+| Standing neutral hint on a page | `.info-banner` with an `InfoIcon`                                                                                                                                                                          | a toast, which disappears                                      |
+| Combined class names            | `cn()`                                                                                                                                                                                                     | string concatenation with conflicts                            |
 
 New shared components must be stateless if they go into `@palim/ui`, and they must be documented with JSDoc on their props.
 
@@ -113,17 +114,18 @@ New shared components must be stateless if they go into `@palim/ui`, and they mu
 
 The variant says how important an action is, not where it sits.
 
-| Variant | Meaning | Use for | Examples |
-|---|---|---|---|
-| `default` (primary, filled) | **The** main action of an area | Create/save/submit in a form or dialog, the "Add <Object>" button of a list page, run in the workflow toolbar | Create, Save, Run workflow, Sign in |
-| `outline` | Secondary action next to a primary one, or an action of equal weight among several | Cancel, Back, Undo, Edit, Retry/Rerun, secondary page actions, pagination, Log out | Cancel, Undo changes, Delete completed |
-| `ghost` | Low-emphasis action in dense places | Icon actions in rows and toolbars (via `IconAction`), copy buttons, close buttons, menu items | Copy URL, Edit (icon) |
-| `destructive-outline` | Starts a destructive action that is then confirmed | Delete, Cancel run, Disable user, Delete all rows, as a text button | Delete failed, Delete table |
-| `destructive` (filled) | Carries out a destructive action | **Only** the confirm button in `AlertDialog` or an inline confirmation step | Delete (in the dialog) |
-| `secondary` | Not used in the core UI. Avoid. | — | — |
-| `link` | Inline action inside running text | "or start a new chat" | — |
+| Variant                     | Meaning                                                                            | Use for                                                                                                       | Examples                               |
+| --------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `default` (primary, filled) | **The** main action of an area                                                     | Create/save/submit in a form or dialog, the "Add <Object>" button of a list page, run in the workflow toolbar | Create, Save, Run workflow, Sign in    |
+| `outline`                   | Secondary action next to a primary one, or an action of equal weight among several | Cancel, Back, Undo, Edit, Retry/Rerun, secondary page actions, pagination, Log out                            | Cancel, Undo changes, Delete completed |
+| `ghost`                     | Low-emphasis action in dense places                                                | Icon actions in rows and toolbars (via `IconAction`), copy buttons, close buttons, menu items                 | Copy URL, Edit (icon)                  |
+| `destructive-outline`       | Starts a destructive action that is then confirmed                                 | Delete, Cancel run, Disable user, Delete all rows, as a text button                                           | Delete failed, Delete table            |
+| `destructive` (filled)      | Carries out a destructive action                                                   | **Only** the confirm button in `AlertDialog` or an inline confirmation step                                   | Delete (in the dialog)                 |
+| `secondary`                 | Not used in the core UI. Avoid.                                                    | —                                                                                                             | —                                      |
+| `link`                      | Inline action inside running text                                                  | "or start a new chat"                                                                                         | —                                      |
 
 Rules:
+
 - **One primary per area.** A dialog footer, a form or a page header has at most one `default` button. The workflow toolbar shows this: in edit mode Save is primary (with Cancel), in view mode Run is primary (with Edit).
 - **Order:** in footers, right-aligned, the secondary action first, the primary last (Cancel · Save). In page headers, the primary comes first on the left, then secondary actions.
 - **Destructive actions:** the trigger is `destructive-outline`, or `IconAction tone="destructive"` in rows. The filled `destructive` only confirms. Never use `ghost` with red text for a destructive action.
@@ -135,12 +137,13 @@ Rules:
 
 A badge is a short, non-interactive label: one to three words or one value. There are two kinds.
 
-| Kind | Purpose | Style | Variants |
-|---|---|---|---|
-| **Label badge** | State of a configured object, type/category, flag | Sans, built-in `text-xs font-semibold`, no class overrides | state: `success` / `destructive` / `warning-outline` / `outline` (neutral, e.g. untested); type and flag: `outline`; warning flag: `warning-outline` |
-| **Value chip** | A value from the data that the user would recognize or type: role, glob pattern, cron expression, skill, consumer, file event | `variant="secondary" class="font-mono font-normal"` (sans for values that are words, like file events) | always `secondary`; `default` only to mark one special value (role `admin`) |
+| Kind            | Purpose                                                                                                                       | Style                                                                                                  | Variants                                                                                                                                             |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Label badge** | State of a configured object, type/category, flag                                                                             | Sans, built-in `text-xs font-semibold`, no class overrides                                             | state: `success` / `destructive` / `warning-outline` / `outline` (neutral, e.g. untested); type and flag: `outline`; warning flag: `warning-outline` |
+| **Value chip**  | A value from the data that the user would recognize or type: role, glob pattern, cron expression, skill, consumer, file event | `variant="secondary" class="font-mono font-normal"` (sans for values that are words, like file events) | always `secondary`; `default` only to mark one special value (role `admin`)                                                                          |
 
 Rules:
+
 - Never change a badge's font size (`text-[10px]`, `text-xs` overrides) or weight, except `font-mono font-normal` for value chips. Compact padding `px-1.5 py-0` is allowed for flags next to a name ("you", "Portal", "Built-in").
 - Labels in badges are translated. Raw enum values (`workflow`, `bearer`, `stdio`) go through a translation or a label map.
 - A badge with a warning (e.g. no auth) carries the explanation in `title` and `aria-label`.
@@ -174,7 +177,7 @@ Order from top to bottom:
 ### 5.2 Create and edit
 
 - Create and edit run in a **`Dialog`**, never as an inline card above the list. The list stays stable, and the user returns to it unchanged.
-- Exceptions: editors that *are* the page (workflow editor, step panel, settings forms) and single-field inline renames.
+- Exceptions: editors that _are_ the page (workflow editor, step panel, settings forms) and single-field inline renames.
 - Dialog footer, right-aligned: cancel (`outline`), then the primary action. Destructive actions in an edit dialog sit on the left (`destructive-outline`) and need a confirmation.
 - Save is disabled while nothing has changed (`dirty`) and while saving. The button label changes to its progress form ("Saving…").
 - Shortcuts: Escape closes, Ctrl/Cmd+S and Ctrl/Cmd+Enter save. `Dialog` provides both through `onClose`/`onSave`.
@@ -190,27 +193,28 @@ Order from top to bottom:
 
 ### 5.4 Feedback
 
-| Situation | Pattern |
-|---|---|
-| Action succeeded (saved, deleted, copied, test ok) | `Toast` success, disappears after a few seconds **(planned; today `FlashMessage`)** |
-| Action failed (save, test, import) | `Toast` error with the server message. Field errors also go inline at the field. |
-| Page or data could not be loaded | `.error-card` in place of the content, stays until a retry or reload |
-| Condition the user should know about (draft, missing auth, deprecated) | `.warning-banner` / `.warning-box` |
-| Long-running action | Button disabled with a progress label. Use `LoadingIndicator` for content areas. |
+| Situation                                                              | Pattern                                                                                                       |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Action succeeded (saved, deleted, test ok)                             | `toast.success()`, disappears after a few seconds. A copy button confirms in place (icon turns into a check). |
+| Action failed (save, test, import)                                     | `toast.error()` with the server message; it stays until dismissed. Field errors also go inline at the field.  |
+| Page or data could not be loaded                                       | `.error-card` in place of the content, stays until a retry or reload                                          |
+| Condition the user should know about (draft, missing auth, deprecated) | `.warning-banner` / `.warning-box`                                                                            |
+| Long-running action                                                    | Button disabled with a progress label. Use `LoadingIndicator` for content areas.                              |
 
 ### 5.5 Forms
 
 - Labels sit above fields (`space-y-1`), never only as a placeholder.
 - Fields are full width inside dialogs and cards. Short fields (numbers, ports) may be narrower (`sm:w-1/2`).
-- Mark required fields and validate before submitting. Show errors under the field in `text-xs text-destructive`.
+- Mark required fields and validate before submitting. Show errors under the field in `text-xs text-destructive` and set `invalid` on the field.
 - Server errors stay visible until the next change or submit.
 - Secrets are never shown in clear text after saving. Show a redacted state and offer to replace the value.
 - Fields that are not the user's own login set `autocomplete="off"`, and secret fields set `autocomplete="new-password"`, so the browser does not fill in the operator's credentials.
 
 ### 5.6 Tabs within a page
 
-- Use the underlined tab style: muted text, with `border-b-2 border-primary` on the active tab.
-- The selected tab is kept in `sessionStorage`, so returning to the page restores it.
+- Use `Tabs` (underlined style: muted text, primary underline on the active tab).
+- The selected tab is kept in `sessionStorage` through `PersistedTab` (`$lib/persistedTab.svelte`), so returning to the page (Back, browser back, reload) restores it. A page that shows one of several objects keeps one key per object (e.g. per workflow).
+- Actions for the active tab (e.g. "Add user") sit right of the tab row, never inside `TabsList`: wrap both in a bar with `border-b` and give the list `-mb-px`.
 
 ### 5.7 Detail and editor pages
 
@@ -235,25 +239,25 @@ Order from top to bottom:
 
 ## 6. Core user workflows
 
-| Workflow | Path | Pattern |
-|---|---|---|
-| Chat with the agent | Sidebar → Chat → conversation list → message input (Enter sends, Shift+Enter adds a line) | full-height page |
-| Build a workflow | Ask Palim in chat, or add a JSON5 file under `workflows/`, then Workflows → open → graph editor → add steps → configure in the step panel → save → run (there is no create button on purpose) | editor page, draft banner |
-| Run a workflow and inspect it | Workflows → run (row action or toolbar) → run page with step status and logs | detail page, live status |
-| Automate with triggers | Schedules / Webhooks / File watchers → New → dialog → enable | list page + dialog |
-| Connect a service | Connections → New → type → credentials/OAuth → test | list page + dialog, test feedback via toast |
-| Add tools | MCP servers → New / import → test | list page + dialog |
-| Manage access | Users → users/roles tabs → dialog | list page + dialog |
-| Configure | Settings → tabs (model, ...) → form with save/undo | settings form |
-| Extend | Extension hub → catalog / sources → install, update | extension page with the same patterns |
-| End user (portal) | Inbox → task → form → submit; launcher → start workflow | portal, same tokens and kit |
+| Workflow                      | Path                                                                                                                                                                                          | Pattern                                     |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Chat with the agent           | Sidebar → Chat → conversation list → message input (Enter sends, Shift+Enter adds a line)                                                                                                     | full-height page                            |
+| Build a workflow              | Ask Palim in chat, or add a JSON5 file under `workflows/`, then Workflows → open → graph editor → add steps → configure in the step panel → save → run (there is no create button on purpose) | editor page, draft banner                   |
+| Run a workflow and inspect it | Workflows → run (row action or toolbar) → run page with step status and logs                                                                                                                  | detail page, live status                    |
+| Automate with triggers        | Schedules / Webhooks / File watchers → New → dialog → enable                                                                                                                                  | list page + dialog                          |
+| Connect a service             | Connections → New → type → credentials/OAuth → test                                                                                                                                           | list page + dialog, test feedback via toast |
+| Add tools                     | MCP servers → New / import → test                                                                                                                                                             | list page + dialog                          |
+| Manage access                 | Users → users/roles tabs → dialog                                                                                                                                                             | list page + dialog                          |
+| Configure                     | Settings → tabs (model, ...) → form with save/undo                                                                                                                                            | settings form                               |
+| Extend                        | Extension hub → catalog / sources → install, update                                                                                                                                           | extension page with the same patterns       |
+| End user (portal)             | Inbox → task → form → submit; launcher → start workflow                                                                                                                                       | portal, same tokens and kit                 |
 
 ## 7. Accessibility
 
 - Every interactive element is reachable by keyboard and shows a visible focus ring (`focus-visible:ring-2 focus-visible:ring-ring`).
 - Icon-only controls have an accessible name (`IconAction` or `aria-label`).
 - Dialogs use `role="dialog"`, `aria-modal` and a labelled title, close on Escape and set focus on open. This is built into `Dialog`/`AlertDialog`.
-- Errors that come from an action use `role="alert"`. Toasts use `role="status"`.
+- Errors that come from an action use `role="alert"`. `Toaster` gives success and info toasts `role="status"` and error toasts `role="alert"`.
 - Never rely on color alone. Pair status colors with text, an icon or a tooltip.
 - Text contrast follows the tokens. Check light mode for amber/green text (see `.warning-text`).
 - Use a native `title` only as a supplement (truncated text, collapsed sidebar). Information that matters needs a visible place or `InfoTip`.
