@@ -26,6 +26,15 @@ interface McpServer {
   lastError: string | null;
 }
 
+/**
+ * Display label for an MCP transport type, falling back to the raw value.
+ * @param type - Transport type (`stdio`, `streamable-http`, `sse`)
+ * @returns The label
+ */
+function mcpTypeLabel(type: string): string {
+  return t(`mcp.types.${type}` as "mcp.types.stdio", { default: type });
+}
+
 let servers = $state<McpServer[]>([]);
 let sortedServers = $derived([...servers].sort((a, b) => a.name.localeCompare(b.name)));
 let loading = $state(true);
@@ -332,6 +341,7 @@ $effect(() => {
         <div class="space-y-1">
           <label for="mcp-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
           <input
+            autocomplete="off"
             id="mcp-name"
             type="text"
             bind:value={formName}
@@ -347,9 +357,9 @@ $effect(() => {
             bind:value={formType}
             class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
           >
-            <option value="stdio">stdio</option>
-            <option value="streamable-http">streamable-http</option>
-            <option value="sse">sse</option>
+            <option value="stdio">{mcpTypeLabel("stdio")}</option>
+            <option value="streamable-http">{mcpTypeLabel("streamable-http")}</option>
+            <option value="sse">{mcpTypeLabel("sse")}</option>
           </select>
         </div>
       </div>
@@ -358,6 +368,7 @@ $effect(() => {
         <div class="space-y-1">
           <label for="mcp-command" class="text-xs font-medium text-muted-foreground">{t("mcp.command")}</label>
           <input
+            autocomplete="off"
             id="mcp-command"
             type="text"
             bind:value={formCommand}
@@ -368,6 +379,7 @@ $effect(() => {
         <div class="space-y-1">
           <label for="mcp-args" class="text-xs font-medium text-muted-foreground">{t("mcp.arguments")}</label>
           <input
+            autocomplete="off"
             id="mcp-args"
             type="text"
             bind:value={formArgs}
@@ -393,6 +405,7 @@ $effect(() => {
             {formConnection ? t("mcp.path") : t("mcp.url")}
           </label>
           <input
+            autocomplete="off"
             id="mcp-url"
             type="text"
             bind:value={formUrl}
@@ -408,7 +421,7 @@ $effect(() => {
           <textarea
             id="mcp-headers"
             bind:value={formHeaders}
-            placeholder="Authorization: Bearer token"
+            placeholder={t("mcp.headersPlaceholder")}
             rows="2"
             class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
           ></textarea>
@@ -526,7 +539,7 @@ $effect(() => {
               {/if}
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              <Badge variant="outline">{server.type}</Badge>
+              <Badge variant="outline">{mcpTypeLabel(server.type)}</Badge>
               <ToggleSwitch
                 checked={server.enabled}
                 onChange={() => toggleEnabled(server)}
@@ -570,7 +583,7 @@ $effect(() => {
                 {/if}
               </TableCell>
               <TableCell>
-                <Badge variant="outline">{server.type}</Badge>
+                <Badge variant="outline">{mcpTypeLabel(server.type)}</Badge>
               </TableCell>
               <TableCell class="text-sm text-muted-foreground">
                 {formatTimestamp(server.lastSyncedAt)}

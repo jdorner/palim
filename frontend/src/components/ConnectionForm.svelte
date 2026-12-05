@@ -214,6 +214,7 @@ function handleKeydown(event: KeyboardEvent) {
       <div class="space-y-1">
         <label for="connection-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
         <input
+          autocomplete="off"
           id="connection-name"
           type="text"
           bind:value={name}
@@ -295,6 +296,7 @@ function handleKeydown(event: KeyboardEvent) {
         {t("connections.description")}
       </label>
       <input
+        autocomplete="off"
         id="connection-description"
         type="text"
         bind:value={description}
@@ -307,6 +309,7 @@ function handleKeydown(event: KeyboardEvent) {
         {t("connections.consumers")}
       </label>
       <input
+        autocomplete="off"
         id="connection-consumers"
         type="text"
         bind:value={consumers}

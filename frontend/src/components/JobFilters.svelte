@@ -1,6 +1,6 @@
 <script lang="ts">
 import { t } from "$lib/i18n.svelte";
-import { statusLabel } from "$lib/i18nCore";
+import { queueLabel, statusLabel } from "$lib/i18nCore";
 import type { JobEntry } from "../../../shared/jobs";
 
 let {
@@ -19,11 +19,6 @@ const statuses = ["waiting", "active", "completed", "failed", "delayed", "unknow
 selectedStatuses = new Set(statuses);
 
 let allQueues = $derived([...new Set(jobs.map((j) => j.queue))].sort());
-
-/** Extracts the extension name from a queue identifier (e.g. "scheduler:jobs" -> "scheduler"). */
-function queueLabel(queue: string): string {
-  return queue.split(":")[0];
-}
 
 /** Track whether the user has explicitly picked a specific queue */
 let userHasFiltered = $state(false);
@@ -104,6 +99,7 @@ function onQueueSelect(e: Event) {
 .filters-section {
   display: flex;
   flex-direction: row;
+  flex-wrap: wrap;
   gap: 0.5rem;
   padding: 1rem;
   border-radius: 0.5rem;
@@ -113,6 +109,8 @@ function onQueueSelect(e: Event) {
 
 .filter-row {
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: 0.25rem;
   padding-left: 1rem;
@@ -125,6 +123,8 @@ function onQueueSelect(e: Event) {
 }
 
 .filter-select {
+  min-width: 0;
+  max-width: 100%;
   padding: 0.375rem 0.75rem;
   border-radius: 0.375rem;
   border: 1px solid hsl(var(--border));

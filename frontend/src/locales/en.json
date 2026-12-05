@@ -178,7 +178,8 @@
     "toggleThinking": "Toggle thinking",
     "unknownError": "An unknown error occurred",
     "sessionResynced": "This conversation was changed elsewhere (another tab or device). It now shows the server's version; your last action was not applied.",
-    "renameFailed": "Could not rename the conversation on the server."
+    "renameFailed": "Could not rename the conversation on the server.",
+    "thisConversation": "this conversation"
   },
   "common": {
     "actions": "Actions",
@@ -684,7 +685,10 @@
     "recursiveBadge": "recursive",
     "requiredCreate": "Slug, Name, Path, and at least one Pattern are required.",
     "requiredEdit": "Name, Path, and at least one Pattern are required.",
-    "selectEvents": "Select events..."
+    "selectEvents": "Select events...",
+    "pathLabel": "Path:",
+    "patternsLabel": "Patterns:",
+    "eventsLabel": "Events:"
   },
   "globalSecrets": {
     "add": "Add Secret",
@@ -819,7 +823,13 @@
     "syncFailed": "Sync failed: {error}",
     "toggleFailed": "Toggle failed: {error}",
     "type": "Type",
-    "url": "URL"
+    "url": "URL",
+    "headersPlaceholder": "Authorization: Bearer <token>",
+    "types": {
+      "sse": "SSE",
+      "stdio": "stdio",
+      "streamable-http": "Streamable HTTP"
+    }
   },
   "models": {
     "ctx": "ctx {tokens}",
@@ -1050,7 +1060,8 @@
     "skipped": "skipped",
     "success": "success",
     "waiting": "waiting",
-    "waiting-signal": "waiting for signal"
+    "waiting-signal": "waiting for signal",
+    "unknown": "unknown"
   },
   "stepPanel": {
     "closePanel": "Close panel",
@@ -1516,5 +1527,12 @@
     "undo": "Undo",
     "undoTitle": "Undo (Ctrl+Z)",
     "ungrouped": "Ungrouped"
+  },
+  "queueNames": {
+    "agents": "agents",
+    "chat": "chat",
+    "scheduler": "scheduler",
+    "workflow": "workflow",
+    "workflows": "workflows"
   }
 }

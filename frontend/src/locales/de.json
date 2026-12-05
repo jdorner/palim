@@ -178,7 +178,8 @@
     "toggleThinking": "Denkprozess ein-/ausblenden",
     "unknownError": "Ein unbekannter Fehler ist aufgetreten",
     "sessionResynced": "Diese Unterhaltung wurde woanders geändert (anderer Tab oder anderes Gerät). Sie zeigt jetzt den Stand des Servers; deine letzte Aktion wurde nicht ausgeführt.",
-    "renameFailed": "Die Unterhaltung konnte auf dem Server nicht umbenannt werden."
+    "renameFailed": "Die Unterhaltung konnte auf dem Server nicht umbenannt werden.",
+    "thisConversation": "diese Unterhaltung"
   },
   "common": {
     "actions": "Aktionen",
@@ -684,7 +685,10 @@
     "recursiveBadge": "rekursiv",
     "requiredCreate": "Slug, Name, Pfad und mindestens ein Muster sind erforderlich.",
     "requiredEdit": "Name, Pfad und mindestens ein Muster sind erforderlich.",
-    "selectEvents": "Ereignisse auswählen..."
+    "selectEvents": "Ereignisse auswählen...",
+    "pathLabel": "Pfad:",
+    "patternsLabel": "Muster:",
+    "eventsLabel": "Ereignisse:"
   },
   "globalSecrets": {
     "add": "Secret hinzufügen",
@@ -819,7 +823,13 @@
     "syncFailed": "Synchronisierung fehlgeschlagen: {error}",
     "toggleFailed": "Umschalten fehlgeschlagen: {error}",
     "type": "Typ",
-    "url": "URL"
+    "url": "URL",
+    "headersPlaceholder": "Authorization: Bearer <Token>",
+    "types": {
+      "sse": "SSE",
+      "stdio": "stdio",
+      "streamable-http": "Streamable HTTP"
+    }
   },
   "models": {
     "ctx": "Kontext {tokens}",
@@ -1050,7 +1060,8 @@
     "skipped": "übersprungen",
     "success": "erfolgreich",
     "waiting": "wartend",
-    "waiting-signal": "wartet auf Signal"
+    "waiting-signal": "wartet auf Signal",
+    "unknown": "unbekannt"
   },
   "stepPanel": {
     "closePanel": "Bereich schließen",
@@ -1516,5 +1527,12 @@
     "undo": "Rückgängig",
     "undoTitle": "Rückgängig (Strg+Z)",
     "ungrouped": "Ohne Gruppe"
+  },
+  "queueNames": {
+    "agents": "Agenten",
+    "chat": "Chat",
+    "scheduler": "Zeitplaner",
+    "workflow": "Workflow",
+    "workflows": "Workflows"
   }
 }

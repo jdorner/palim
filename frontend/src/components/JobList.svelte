@@ -14,7 +14,7 @@ import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { t } from "$lib/i18n.svelte";
-import { statusLabel } from "$lib/i18nCore";
+import { queueLabel, statusLabel } from "$lib/i18nCore";
 import {
   aggregateStepStatus,
   automationStyle,
@@ -187,11 +187,6 @@ async function copyWorkflowId(jobId: string, workflowId: string) {
   }, 1500);
 }
 
-/** Extracts the extension name from a queue identifier (e.g. "scheduler:jobs" -> "scheduler"). */
-function queueLabel(queue: string): string {
-  return queue.split(":")[0];
-}
-
 let retryingJobId = $state<string | null>(null);
 /** Refused retry, shown next to that job's button. */
 let retryFailure = $state<{ jobId: string; message: string } | null>(null);
@@ -238,8 +233,8 @@ function trackColumnWidths(container: HTMLElement) {
   }}
 />
 
-{#snippet queueBadge(label: string)}
-  <Badge variant="outline" class={automationStyle(label).border}>{label}</Badge>
+{#snippet queueBadge(queue: string)}
+  <Badge variant="outline" class={automationStyle(queue.split(":")[0] ?? queue).border}>{queueLabel(queue)}</Badge>
 {/snippet}
 
 {#snippet expandCaret(isExpanded: boolean, className: string)}
@@ -379,7 +374,7 @@ function trackColumnWidths(container: HTMLElement) {
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
-              {@render queueBadge(queueLabel(job.queue))}
+              {@render queueBadge(job.queue)}
               <StatusDot status={job.status} title={statusLabel(job.status)} size="md" />
             </div>
             <p class="text-sm mt-1.5 truncate" title={job.description}>{job.description}</p>
@@ -412,7 +407,7 @@ function trackColumnWidths(container: HTMLElement) {
           <div class="flex items-center gap-2">
             {@render queueBadge("workflow")}
             <div class="flex items-center gap-1.5">
-              <StatusDot status={item.aggregateStatus} title={item.aggregateStatus} />
+              <StatusDot status={item.aggregateStatus} title={statusLabel(item.aggregateStatus)} />
             </div>
           </div>
           <div class="flex items-center gap-2">
@@ -485,7 +480,7 @@ function trackColumnWidths(container: HTMLElement) {
           {@const job = item.job}
           <TableRow class={job.error ? "bg-destructive/5" : ""}>
             <TableCell></TableCell>
-            <TableCell> {@render queueBadge(queueLabel(job.queue))} </TableCell>
+            <TableCell> {@render queueBadge(job.queue)} </TableCell>
             <TableCell>
               <StatusDot status={job.status} title={statusLabel(job.status)} />
             </TableCell>
@@ -521,7 +516,7 @@ function trackColumnWidths(container: HTMLElement) {
             <TableCell> {@render queueBadge("workflow")} </TableCell>
             <TableCell>
               <div class="flex items-center gap-1">
-                <StatusDot status={item.aggregateStatus} title={item.aggregateStatus} />
+                <StatusDot status={item.aggregateStatus} title={statusLabel(item.aggregateStatus)} />
               </div>
             </TableCell>
             <TableCell class="max-w-48">

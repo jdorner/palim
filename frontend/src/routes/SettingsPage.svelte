@@ -217,7 +217,7 @@ $effect(() => {
 </script>
 
 <Tabs.Root value={activeTab} onValueChange={onTabChange} class="space-y-4">
-  <Tabs.List class="flex gap-1 border-b border-border">
+  <Tabs.List class="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border">
     <Tabs.Trigger
       value="model"
       class="px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:text-foreground data-[state=active]:border-b-2 data-[state=active]:border-primary -mb-px"

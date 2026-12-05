@@ -303,25 +303,25 @@ let currentExtPageTitle = $derived.by(() => {
 
       <div class={isLoginPage ? "" : `flex-1 min-w-0 p-6 ${isFullHeight ? "flex flex-col overflow-hidden" : ""}`}>
         {#if !isLoginPage}
-          <header class="flex items-center justify-between mb-6">
-            <h1 class="text-2xl font-bold flex items-center gap-2 pl-0.5">
+          <header class="flex items-center justify-between gap-3 mb-6">
+            <h1 class="text-2xl font-bold flex items-center gap-2 pl-0.5 min-w-0 break-words">
               {#if pageHeader}
-                <pageHeader.icon class="w-6 h-6 {pageHeader.color}" aria-hidden="true" />
+                <pageHeader.icon class="w-6 h-6 shrink-0 {pageHeader.color}" aria-hidden="true" />
                 {pageHeader.label}
               {:else if isExtensionPage && currentExtNavItem}
                 {@const IconComponent = resolveIcon(currentExtNavItem.icon)}
                 {#if IconComponent}
-                  <IconComponent class="w-6 h-6 {currentExtNavItem.iconColor ?? ""}" aria-hidden="true" />
+                  <IconComponent class="w-6 h-6 shrink-0 {currentExtNavItem.iconColor ?? ""}" aria-hidden="true" />
                 {/if}
                 {tx(currentExtNavItem.extensionName, `nav.${currentExtNavItem.route}`, currentExtNavItem.label)}
               {:else if isExtensionPage && currentExtPageTitle}
                 {currentExtPageTitle}
               {:else}
-                <TrayIcon class="w-6 h-6" aria-hidden="true" />
+                <TrayIcon class="w-6 h-6 shrink-0" aria-hidden="true" />
                 {t("nav.jobQueues")}
               {/if}
             </h1>
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-3 shrink-0">
               <ConnectionStatus connected={$connected} />
               <ThemeToggle />
               {#if identity.isAuthenticated}

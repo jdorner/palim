@@ -4,9 +4,11 @@ import { t } from "$lib/i18n.svelte";
 let { connected }: { connected: boolean } = $props();
 </script>
 
-<div class="connection-status">
-  <div class="status-indicator {connected ? "connected" : "disconnected"}"></div>
-  <span class="status-text"> {connected ? t("connection.connected") : t("connection.disconnected")} </span>
+<div class="connection-status" title={connected ? t("connection.connected") : t("connection.disconnected")}>
+  <div class="status-indicator shrink-0 {connected ? "connected" : "disconnected"}"></div>
+  <span class="status-text max-sm:sr-only">
+    {connected ? t("connection.connected") : t("connection.disconnected")}
+  </span>
 </div>
 
 <style>

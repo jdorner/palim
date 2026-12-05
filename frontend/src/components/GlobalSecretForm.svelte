@@ -273,6 +273,7 @@ function handleKeydown(event: KeyboardEvent) {
       <div class="space-y-1">
         <label for="secret-key" class="text-xs font-medium text-muted-foreground">{t("globalSecrets.keyLabel")}</label>
         <input
+          autocomplete="off"
           id="secret-key"
           type="text"
           class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm font-mono"
@@ -289,6 +290,7 @@ function handleKeydown(event: KeyboardEvent) {
           {/if}
         </label>
         <input
+          autocomplete="new-password"
           id="secret-value"
           type="password"
           maxlength={4096}
@@ -305,6 +307,7 @@ function handleKeydown(event: KeyboardEvent) {
           >{t("globalSecrets.descriptionLabel")}</label
         >
         <input
+          autocomplete="off"
           id="secret-desc"
           type="text"
           maxlength={200}
@@ -319,6 +322,7 @@ function handleKeydown(event: KeyboardEvent) {
           {t("globalSecrets.consumersLabel")}
         </label>
         <input
+          autocomplete="off"
           id="secret-consumers"
           type="text"
           class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm font-mono"

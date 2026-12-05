@@ -339,6 +339,7 @@ function handleKeydown(event: KeyboardEvent) {
           >{t("globalSecrets.keyLabel")}</label
         >
         <input
+          autocomplete="off"
           id="variable-key"
           type="text"
           class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm font-mono disabled:opacity-60"
@@ -354,6 +355,7 @@ function handleKeydown(event: KeyboardEvent) {
       <div class="space-y-1">
         <label for="variable-value" class="text-xs font-medium text-muted-foreground">{t("globalSecrets.value")}</label>
         <input
+          autocomplete="off"
           id="variable-value"
           type="text"
           maxlength={MAX_VALUE_LEN}
@@ -368,6 +370,7 @@ function handleKeydown(event: KeyboardEvent) {
           >{t("globalSecrets.descriptionLabel")}</label
         >
         <input
+          autocomplete="off"
           id="variable-desc"
           type="text"
           maxlength={MAX_DESCRIPTION_LEN}

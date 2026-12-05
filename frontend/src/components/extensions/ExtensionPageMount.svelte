@@ -162,7 +162,7 @@ $effect(() => {
   open={confirmRequest !== null}
   title={confirmRequest?.options.title}
   description={confirmRequest?.options.message}
-  confirmLabel={confirmRequest?.options.confirmLabel ?? "Confirm"}
+  confirmLabel={confirmRequest?.options.confirmLabel ?? t("common.confirm")}
   confirmVariant={confirmRequest?.options.destructive ? "destructive" : "default"}
   onConfirm={() => settleConfirm(true)}
   onCancel={() => settleConfirm(false)}

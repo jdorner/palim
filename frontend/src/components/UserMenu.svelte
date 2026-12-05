@@ -77,7 +77,7 @@ function onWindowKeydown(event: KeyboardEvent) {
     class="text-sm text-foreground transition-colors gap-1.5"
   >
     <UserIcon size={16} aria-hidden="true" />
-    <span class="max-w-48 truncate">{label}</span>
+    <span class="max-w-48 truncate max-sm:sr-only">{label}</span>
     <CaretDownIcon size={12} aria-hidden="true" class="opacity-70 {open ? "rotate-180" : ""} transition-transform" />
   </Button>
 

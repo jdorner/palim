@@ -242,6 +242,7 @@ $effect(() => {
         <div class="space-y-1">
           <label for="fw-slug" class="text-xs font-medium text-muted-foreground">{t("webhooks.slug")}</label>
           <input
+            autocomplete="off"
             id="fw-slug"
             type="text"
             bind:value={formSlug}
@@ -256,6 +257,7 @@ $effect(() => {
         <div class="space-y-1">
           <label for="fw-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
           <input
+            autocomplete="off"
             id="fw-name"
             type="text"
             bind:value={formName}
@@ -266,6 +268,7 @@ $effect(() => {
         <div class="space-y-1">
           <label for="fw-path" class="text-xs font-medium text-muted-foreground">{t("fileWatchers.path")}</label>
           <input
+            autocomplete="off"
             id="fw-path"
             type="text"
             bind:value={formPath}
@@ -280,6 +283,7 @@ $effect(() => {
           {t("fileWatchers.patterns")}
         </label>
         <input
+          autocomplete="off"
           id="fw-patterns"
           type="text"
           bind:value={formPatterns}
@@ -405,17 +409,17 @@ $effect(() => {
 
           <div class="text-sm space-y-1">
             <div class="flex items-center gap-2">
-              Path:<span class="font-mono text-xs text-muted-foreground">{watcher.path}</span>
+              {t("fileWatchers.pathLabel")}<span class="font-mono text-xs text-muted-foreground">{watcher.path}</span>
               {#if watcher.recursive}
                 <Badge variant="outline">{t("fileWatchers.recursiveBadge")}</Badge>
               {/if}
             </div>
-            <span class=""> Patterns: </span>
+            <span>{t("fileWatchers.patternsLabel")}</span>
             {#each watcher.patterns as pattern}
               <Badge variant="secondary" class="font-mono font-normal ml-2">{pattern}</Badge>
             {/each}
             <div class="flex items-center gap-1 mt-1">
-              <span>Events:</span>
+              <span>{t("fileWatchers.eventsLabel")}</span>
               {#each watcher.events ?? ["new"] as event}
                 <Badge variant="outline" class="ml-1"
                   >{t(`fileWatchers.event.${event}` as "fileWatchers.event.new", { default: event })}</Badge

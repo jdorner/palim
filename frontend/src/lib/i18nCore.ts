@@ -120,3 +120,16 @@ export function installTranslators(core: CoreTranslate, extension: ExtensionTran
 export function statusLabel(status: string): string {
   return translateCore(`status.${status}` as CoreKey, { default: status });
 }
+
+/**
+ * Localized label for a job queue (`queueNames.<name>`). The queue's owner
+ * prefix is used (`scheduler:jobs` -> `scheduler`); unknown queues, such as
+ * an extension's, fall back to that prefix.
+ *
+ * @param queue - Queue identifier (e.g. `chat`, `workflows:steps`) or the `workflow` run group
+ * @returns The label
+ */
+export function queueLabel(queue: string): string {
+  const name = queue.split(":")[0] ?? queue;
+  return translateCore(`queueNames.${name}` as CoreKey, { default: name });
+}

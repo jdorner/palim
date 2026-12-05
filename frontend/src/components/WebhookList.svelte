@@ -26,6 +26,15 @@ interface Webhook {
   createdAt: number;
 }
 
+/**
+ * Display label for a webhook auth type (not used for `none`, which has its own badge).
+ * @param authType - Auth type (`bearer`, `hmac-sha256`)
+ * @returns The label
+ */
+function authTypeLabel(authType: string): string {
+  return authType === "bearer" ? t("webhooks.authBearer") : authType.toUpperCase();
+}
+
 let webhooks = $state<Webhook[]>([]);
 let sortedWebhooks = $derived([...webhooks].sort((a, b) => a.slug.localeCompare(b.slug)));
 let loading = $state(true);
@@ -272,6 +281,7 @@ $effect(() => {
         <div class="space-y-1">
           <label for="wh-slug" class="text-xs font-medium text-muted-foreground">{t("webhooks.slug")}</label>
           <input
+            autocomplete="off"
             id="wh-slug"
             type="text"
             bind:value={formSlug}
@@ -286,6 +296,7 @@ $effect(() => {
         <div class="space-y-1">
           <label for="wh-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
           <input
+            autocomplete="off"
             id="wh-name"
             type="text"
             bind:value={formName}
@@ -323,6 +334,7 @@ $effect(() => {
           <div class="space-y-1">
             <label for="wh-header" class="text-xs font-medium text-muted-foreground">{t("webhooks.headerName")}</label>
             <input
+              autocomplete="off"
               id="wh-header"
               type="text"
               bind:value={formHeaderName}
@@ -344,6 +356,7 @@ $effect(() => {
               {formMode === "edit" ? t("webhooks.keepCurrent") : ""}
             </label>
             <input
+              autocomplete="new-password"
               id="wh-secret"
               type="password"
               bind:value={formSecret}
@@ -423,7 +436,7 @@ $effect(() => {
                   >{t("webhooks.authNoneBadge")}</Badge
                 >
               {:else}
-                <Badge variant="outline">{webhook.authType}</Badge>
+                <Badge variant="outline">{authTypeLabel(webhook.authType)}</Badge>
               {/if}
               <ToggleSwitch
                 checked={webhook.enabled}
@@ -522,7 +535,7 @@ $effect(() => {
                     </span>
                   </div>
                 {:else}
-                  <Badge variant="outline">{webhook.authType}</Badge>
+                  <Badge variant="outline">{authTypeLabel(webhook.authType)}</Badge>
                 {/if}
               </TableCell>
               <TableCell class="text-center">

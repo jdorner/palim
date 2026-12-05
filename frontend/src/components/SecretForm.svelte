@@ -322,6 +322,7 @@ async function executeDelete() {
             {#if isEditing}
               <div class="flex items-center gap-2">
                 <input
+                  autocomplete="new-password"
                   type="password"
                   maxlength={4096}
                   class="block w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
@@ -341,6 +342,7 @@ async function executeDelete() {
               </div>
             {:else if isSet}
               <input
+                autocomplete="new-password"
                 type="password"
                 class="block w-full rounded-md border border-border bg-muted/30 px-3 py-1.5 text-sm text-muted-foreground"
                 value="********"

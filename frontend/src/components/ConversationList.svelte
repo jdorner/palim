@@ -63,7 +63,7 @@ function handleRenameKeydown(e: KeyboardEvent, conv: Conversation) {
 
 /** The title of the conversation pending deletion (for the dialog). */
 let deleteTitle = $derived(
-  confirmDeleteId ? (conversations.find((c) => c.id === confirmDeleteId)?.title ?? "this conversation") : "",
+  confirmDeleteId ? (conversations.find((c) => c.id === confirmDeleteId)?.title ?? t("chat.thisConversation")) : "",
 );
 </script>
 

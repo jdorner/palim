@@ -6,6 +6,7 @@ import GearIcon from "phosphor-svelte/lib/GearIcon";
 import PlugsConnectedIcon from "phosphor-svelte/lib/PlugsConnectedIcon";
 import TrayIcon from "phosphor-svelte/lib/TrayIcon";
 import UsersIcon from "phosphor-svelte/lib/UsersIcon";
+import { MediaQuery } from "svelte/reactivity";
 import { derived } from "svelte/store";
 import { resolveBadge } from "$lib/badgeRegistry";
 import { extensionNavItems } from "$lib/extensionStore";
@@ -23,7 +24,28 @@ let {
   scheduleCount: _scheduleCount = 0,
 }: { jobCount?: number; hasUnreadChats?: boolean; scheduleCount?: number } = $props();
 
-let collapsed = $derived(settings.sidebarCollapsed);
+/**
+ * Below `lg` the sidebar always shows icons only, so the content keeps its
+ * width; the toggle opens it as an overlay instead of changing the saved
+ * preference, which applies from `lg` up.
+ */
+const narrowScreen = new MediaQuery("max-width: 1023.98px");
+let overlayOpen = $state(false);
+let overlay = $derived(narrowScreen.current && overlayOpen);
+let collapsed = $derived(narrowScreen.current ? !overlayOpen : settings.sidebarCollapsed);
+
+/** Collapses or expands the sidebar: as an overlay on narrow screens, else as the saved preference. */
+function toggleCollapsed(): void {
+  if (narrowScreen.current) overlayOpen = !overlayOpen;
+  else settings.toggleSidebarCollapsed();
+}
+
+// Close the overlay after navigating and when the window becomes wide.
+$effect(() => {
+  void $pathname;
+  void narrowScreen.current;
+  overlayOpen = false;
+});
 
 let isChatActive = $derived($pathname === "/" || $pathname === "/chat" || $pathname.startsWith("/chat/"));
 let isJobsActive = $derived($pathname === "/jobs");
@@ -87,6 +109,7 @@ const badgeCounts = derived(
       : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"}"
     onclick={() => navigate(item.route as any)}
     title={collapsed ? label : undefined}
+    aria-label={collapsed ? label : undefined}
   >
     {#if badgeCount > 0 && collapsed}
       <span
@@ -108,8 +131,27 @@ const badgeCounts = derived(
   </button>
 {/snippet}
 
+<svelte:window
+  onkeydown={(e) => {
+    if (overlay && e.key === "Escape") overlayOpen = false;
+  }}
+/>
+
+{#if overlay}
+  <!-- Keeps the collapsed width in the layout while the overlay covers the content -->
+  <div class="w-14 shrink-0" aria-hidden="true"></div>
+  <button
+    type="button"
+    class="fixed inset-0 z-40 bg-black/40 cursor-default"
+    tabindex="-1"
+    aria-label={t("nav.collapseSidebar")}
+    onclick={() => (overlayOpen = false)}
+  ></button>
+{/if}
+
 <nav
-  class="shrink-0 sticky top-0 h-screen overflow-y-auto overflow-x-hidden bg-muted/50 border-r border-border flex flex-col gap-1 transition-all duration-200
+  class="shrink-0 top-0 h-screen overflow-y-auto overflow-x-hidden border-r border-border flex flex-col gap-1 transition-all duration-200
+    {overlay ? "fixed left-0 z-50 bg-muted shadow-lg" : "sticky bg-muted/50"}
     {collapsed ? "w-14 py-4 px-2" : "w-56 p-4"}"
 >
   <!-- Header: favicon only when collapsed, full branding when expanded -->
@@ -136,6 +178,7 @@ const badgeCounts = derived(
       : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"}"
     onclick={() => navigate("/chat")}
     title={collapsed ? t("nav.chat") : undefined}
+    aria-label={collapsed ? t("nav.chat") : undefined}
   >
     {#if hasUnreadChats && collapsed}
       <span
@@ -176,6 +219,7 @@ const badgeCounts = derived(
       : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"}"
     onclick={() => navigate("/jobs")}
     title={collapsed ? t("nav.jobQueues") : undefined}
+    aria-label={collapsed ? t("nav.jobQueues") : undefined}
   >
     {#if jobCount > 0 && collapsed}
       <span
@@ -205,7 +249,7 @@ const badgeCounts = derived(
       type="button"
       class="flex items-center rounded-md text-sm font-medium transition-colors w-full text-muted-foreground hover:bg-accent/50 hover:text-foreground
         {collapsed ? "justify-center p-2" : "gap-2 px-3 py-2 text-left"}"
-      onclick={() => settings.toggleSidebarCollapsed()}
+      onclick={toggleCollapsed}
       title={collapsed ? t("nav.expandSidebar") : t("nav.collapseSidebar")}
       aria-label={collapsed ? t("nav.expandSidebar") : t("nav.collapseSidebar")}
     >
@@ -226,6 +270,7 @@ const badgeCounts = derived(
         : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"}"
       onclick={() => navigate("/connections")}
       title={collapsed ? t("nav.connections") : undefined}
+      aria-label={collapsed ? t("nav.connections") : undefined}
     >
       <PlugsConnectedIcon class="{collapsed ? "w-6 h-6" : "w-4 h-4"} shrink-0" aria-hidden="true" />
       {#if !collapsed}
@@ -243,6 +288,7 @@ const badgeCounts = derived(
           : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"}"
         onclick={() => navigate("/users")}
         title={collapsed ? t("nav.users") : undefined}
+        aria-label={collapsed ? t("nav.users") : undefined}
       >
         <UsersIcon class="{collapsed ? "w-6 h-6" : "w-4 h-4"} shrink-0" aria-hidden="true" />
         {#if !collapsed}
@@ -260,6 +306,7 @@ const badgeCounts = derived(
         : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"}"
       onclick={() => navigate("/settings")}
       title={collapsed ? t("nav.settings") : undefined}
+      aria-label={collapsed ? t("nav.settings") : undefined}
     >
       <GearIcon class="{collapsed ? "w-6 h-6" : "w-4 h-4"} shrink-0" aria-hidden="true" />
       {#if !collapsed}
