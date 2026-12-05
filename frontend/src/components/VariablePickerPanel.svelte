@@ -9,6 +9,7 @@
 import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
 import MagnifyingGlassIcon from "phosphor-svelte/lib/MagnifyingGlassIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
+import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
 import { visualForStepType } from "$lib/nodeVisuals";
 import { categoryForType, iconIdForType } from "$lib/stepTypes";
@@ -210,13 +211,14 @@ function portal(node: HTMLElement) {
           class="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground"
           aria-hidden="true"
         />
-        <input
+        <Input
           type="search"
-          class="w-full rounded-md border border-border bg-background py-1 pl-7 pr-2 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
+          class="py-1 pl-7 pr-2"
           placeholder={t("variablePicker.search")}
           aria-label={t("variablePicker.search")}
           bind:value={query}
-        >
+          size="sm"
+        />
       </label>
       <div class="flex gap-1 border-b border-border" role="tablist">
         {#each TABS as id (id)}

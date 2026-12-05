@@ -1,4 +1,5 @@
 <script lang="ts">
+import { NativeSelect } from "$lib/components/ui/native-select";
 import { t } from "$lib/i18n.svelte";
 import { queueLabel, statusLabel } from "$lib/i18nCore";
 import type { JobEntry } from "../../../shared/jobs";
@@ -70,9 +71,9 @@ function onQueueSelect(e: Event) {
 <div class="filters-section">
   <div class="filter-row">
     <label class="filter-label" for="queue-filter">{t("jobs.queueFilter")}</label>
-    <select
+    <NativeSelect
       id="queue-filter"
-      class="filter-select"
+      class="w-auto max-w-full"
       value={queueValue}
       disabled={allQueues.length === 0}
       onchange={onQueueSelect}
@@ -81,17 +82,17 @@ function onQueueSelect(e: Event) {
       {#each allQueues as queue}
         <option value={queue}>{queueLabel(queue)}</option>
       {/each}
-    </select>
+    </NativeSelect>
   </div>
 
   <div class="filter-row">
     <label class="filter-label" for="status-filter">{t("jobs.statusFilter")}</label>
-    <select id="status-filter" class="filter-select" value={statusValue} onchange={onStatusSelect}>
+    <NativeSelect id="status-filter" class="w-auto max-w-full" value={statusValue} onchange={onStatusSelect}>
       <option value="__all__">{t("jobs.allStatuses")}</option>
       {#each statuses as status}
         <option value={status}>{statusLabel(status)}</option>
       {/each}
-    </select>
+    </NativeSelect>
   </div>
 </div>
 
@@ -120,28 +121,5 @@ function onQueueSelect(e: Event) {
   font-weight: 500;
   font-size: 0.9rem;
   min-width: 3.5rem;
-}
-
-.filter-select {
-  min-width: 0;
-  max-width: 100%;
-  padding: 0.375rem 0.75rem;
-  border-radius: 0.375rem;
-  border: 1px solid hsl(var(--border));
-  background-color: hsl(var(--background));
-  color: hsl(var(--foreground));
-  font-size: 0.875rem;
-  cursor: pointer;
-  outline: none;
-}
-
-.filter-select:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.filter-select:focus {
-  border-color: hsl(var(--ring));
-  box-shadow: 0 0 0 2px hsl(var(--ring) / 0.2);
 }
 </style>

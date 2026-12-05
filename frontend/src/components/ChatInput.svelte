@@ -3,6 +3,7 @@ import PaperPlaneRightIcon from "phosphor-svelte/lib/PaperPlaneRightIcon";
 import StopIcon from "phosphor-svelte/lib/StopIcon";
 import { tick } from "svelte";
 import { Button } from "$lib/components/ui/button";
+import { Textarea } from "$lib/components/ui/textarea";
 import { t } from "$lib/i18n.svelte";
 
 interface Props {
@@ -77,17 +78,17 @@ function handleFormSubmit(e: SubmitEvent) {
 </script>
 
 <form class="flex items-end gap-2 border-t border-border bg-background p-4" onsubmit={handleFormSubmit}>
-  <textarea
-    bind:this={textareaEl}
+  <Textarea
+    bind:ref={textareaEl}
     bind:value
     name="chat-input"
     onkeydown={handleKeydown}
     disabled={disabled && !streaming}
-    rows="1"
+    rows={1}
     placeholder={t("chat.inputPlaceholder")}
-    class="flex-1 resize-none rounded-md border border-input bg-background px-3 py-2 text-sm leading-5 placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 overflow-hidden"
+    class="flex-1 resize-none py-2 leading-5 overflow-hidden"
     aria-label={t("chat.inputLabel")}
-  ></textarea>
+  />
   {#if streaming}
     <Button type="button" size="icon" variant="destructive" onclick={() => oncancel?.()}>
       <StopIcon class="w-4 h-4" aria-hidden="true" />

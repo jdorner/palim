@@ -8,6 +8,8 @@ import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { Card, CardContent, CardHeader } from "$lib/components/ui/card";
+import { Input } from "$lib/components/ui/input";
+import { NativeSelect } from "$lib/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { t } from "$lib/i18n.svelte";
 import DeleteButton from "./DeleteButton.svelte";
@@ -241,40 +243,31 @@ $effect(() => {
       {#if formMode === "create"}
         <div class="space-y-1">
           <label for="fw-slug" class="text-xs font-medium text-muted-foreground">{t("webhooks.slug")}</label>
-          <input
+          <Input
             autocomplete="off"
             id="fw-slug"
             type="text"
             bind:value={formSlug}
             placeholder="inbox-ocr"
             pattern="^[a-z0-9][a-z0-9\-]*$"
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          >
+          />
         </div>
       {/if}
 
       <div class="grid grid-cols-2 gap-3">
         <div class="space-y-1">
           <label for="fw-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
-          <input
+          <Input
             autocomplete="off"
             id="fw-name"
             type="text"
             bind:value={formName}
             placeholder={t("fileWatchers.namePlaceholder")}
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          >
+          />
         </div>
         <div class="space-y-1">
           <label for="fw-path" class="text-xs font-medium text-muted-foreground">{t("fileWatchers.path")}</label>
-          <input
-            autocomplete="off"
-            id="fw-path"
-            type="text"
-            bind:value={formPath}
-            placeholder="inbox"
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          >
+          <Input autocomplete="off" id="fw-path" type="text" bind:value={formPath} placeholder="inbox" />
         </div>
       </div>
 
@@ -282,14 +275,13 @@ $effect(() => {
         <label for="fw-patterns" class="text-xs font-medium text-muted-foreground">
           {t("fileWatchers.patterns")}
         </label>
-        <input
+        <Input
           autocomplete="off"
           id="fw-patterns"
           type="text"
           bind:value={formPatterns}
           placeholder="*.png, *.jpg, *.pdf"
-          class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-        >
+        />
       </div>
 
       <div class="space-y-1">
@@ -310,38 +302,26 @@ $effect(() => {
           <label for="fw-recursive" class="text-xs font-medium text-muted-foreground"
             >{t("fileWatchers.recursive")}</label
           >
-          <select
-            id="fw-recursive"
-            bind:value={formRecursive}
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          >
+          <NativeSelect id="fw-recursive" bind:value={formRecursive}>
             <option value={false}>{t("common.no")}</option>
             <option value={true}>{t("common.yes")}</option>
-          </select>
+          </NativeSelect>
         </div>
         <div class="space-y-1">
           <label for="fw-existing" class="text-xs font-medium text-muted-foreground"
             >{t("fileWatchers.processExisting")}</label
           >
-          <select
-            id="fw-existing"
-            bind:value={formProcessExisting}
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          >
+          <NativeSelect id="fw-existing" bind:value={formProcessExisting}>
             <option value={false}>{t("common.no")}</option>
             <option value={true}>{t("common.yes")}</option>
-          </select>
+          </NativeSelect>
         </div>
         <div class="space-y-1">
           <label for="fw-enabled" class="text-xs font-medium text-muted-foreground">{t("webhooks.enabled")}</label>
-          <select
-            id="fw-enabled"
-            bind:value={formEnabled}
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          >
+          <NativeSelect id="fw-enabled" bind:value={formEnabled}>
             <option value={true}>{t("common.yes")}</option>
             <option value={false}>{t("common.no")}</option>
-          </select>
+          </NativeSelect>
         </div>
       </div>
 

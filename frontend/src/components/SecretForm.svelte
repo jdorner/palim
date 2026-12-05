@@ -5,6 +5,7 @@ import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
+import { Input } from "$lib/components/ui/input";
 import { Flash } from "$lib/flash.svelte";
 import { ensureOk, responseError } from "$lib/http";
 import { t, tx } from "$lib/i18n.svelte";
@@ -321,15 +322,14 @@ async function executeDelete() {
             <!-- Value display / edit -->
             {#if isEditing}
               <div class="flex items-center gap-2">
-                <input
+                <Input
                   autocomplete="new-password"
                   type="password"
                   maxlength={4096}
-                  class="block w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
                   placeholder={t("secrets.enterValue")}
                   value={editedValues[entry.key] ?? ""}
                   oninput={(e) => updateValue(entry.key, e.currentTarget.value)}
-                >
+                />
                 <Button
                   type="button"
                   variant="ghost"
@@ -341,14 +341,14 @@ async function executeDelete() {
                 </Button>
               </div>
             {:else if isSet}
-              <input
+              <Input
                 autocomplete="new-password"
                 type="password"
-                class="block w-full rounded-md border border-border bg-muted/30 px-3 py-1.5 text-sm text-muted-foreground"
+                class="bg-muted/30 text-muted-foreground"
                 value="********"
                 readonly
                 tabindex={-1}
-              >
+              />
             {/if}
 
             <!-- Row error -->

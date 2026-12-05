@@ -3,6 +3,7 @@ import ArrowsClockwiseIcon from "phosphor-svelte/lib/ArrowsClockwiseIcon";
 import { authFetch } from "$lib/auth";
 import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Badge } from "$lib/components/ui/badge";
+import { NativeSelect } from "$lib/components/ui/native-select";
 import { t } from "$lib/i18n.svelte";
 import { modelStore } from "$lib/modelStore.svelte";
 import type { AvailableModel } from "../../../shared/models";
@@ -127,9 +128,9 @@ $effect(() => {
 
 <div class="space-y-2">
   <div class="flex items-center gap-3">
-    <select
+    <NativeSelect
       name="model"
-      class="flex-1 h-9 rounded-md border border-border bg-background px-3 text-sm text-foreground shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+      class="flex-1 h-9 py-0"
       value={selectedModelId ?? ""}
       onchange={onModelChange}
       disabled={loading || saving || models.length === 0}
@@ -141,7 +142,7 @@ $effect(() => {
       {#each models as model (model.id)}
         <option value={model.id}>{model.id}</option>
       {/each}
-    </select>
+    </NativeSelect>
 
     <button
       type="button"

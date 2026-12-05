@@ -20,6 +20,9 @@ import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import { untrack } from "svelte";
 import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
+import { Input } from "$lib/components/ui/input";
+import { NativeSelect } from "$lib/components/ui/native-select";
+import { Textarea } from "$lib/components/ui/textarea";
 import { t, tx } from "$lib/i18n.svelte";
 import { type CoreKey, translateCore } from "$lib/i18nCore";
 import {
@@ -309,20 +312,20 @@ function parseNumberList(raw: string): number[] {
         <!-- Optional boolean without a default has three states: unset, true, false.
              A toggle cannot express "unset", so render a select instead. -->
         {@render fieldLabel(key, label, description)}
-        <select
+        <NativeSelect
           id="{idPrefix}{key}"
-          class="block w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
           value={formValues[key] === undefined ? "" : String(formValues[key])}
           onchange={(e) => {
             const v = e.currentTarget.value;
             if (v === "") clearValue(key);
             else updateValue(key, v === "true");
           }}
+          size="sm"
         >
           <option value="">{t("schemaForm.anyNotSet")}</option>
           <option value="true">{t("schemaForm.yes")}</option>
           <option value="false">{t("schemaForm.no")}</option>
-        </select>
+        </NativeSelect>
       {:else if inputType === "boolean"}
         <div class="flex items-center gap-2">
           <ToggleSwitch
@@ -340,16 +343,16 @@ function parseNumberList(raw: string): number[] {
         </div>
       {:else if inputType === "enum"}
         {@render fieldLabel(key, label, description)}
-        <select
+        <NativeSelect
           id="{idPrefix}{key}"
-          class="block w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
           value={String(formValues[key] ?? "")}
           onchange={(e) => updateValue(key, e.currentTarget.value)}
+          size="sm"
         >
           {#each getEnumOptions(prop) as option (option)}
             <option value={option}>{option}</option>
           {/each}
-        </select>
+        </NativeSelect>
       {:else if inputType === "multiselect"}
         {@render fieldLabel(key, label, description)}
         {@const itemLabels = (prop.itemLabels ?? undefined) as Record<string, string> | undefined}
@@ -375,16 +378,16 @@ function parseNumberList(raw: string): number[] {
         />
       {:else if inputType === "tags"}
         {@render fieldLabel(key, label, description)}
-        <input
+        <Input
           id="{idPrefix}{key}"
-          bind:this={fieldRefs[key]}
+          bind:ref={fieldRefs[key]}
           type="text"
           autocomplete="off"
-          class="block w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
           value={Array.isArray(formValues[key]) ? (formValues[key] as string[]).join(", ") : ""}
           placeholder={t("condition.valuesPlaceholder")}
           oninput={(e) => updateValue(key, parseTagList(e.currentTarget.value))}
-        >
+          size="sm"
+        />
         {#if autocompleteEnabled && prop.template !== false}
           <TemplateAutocomplete
             targetElement={fieldRefs[key] ?? null}
@@ -400,11 +403,10 @@ function parseNumberList(raw: string): number[] {
         {/if}
       {:else if inputType === "number"}
         {@render fieldLabel(key, label, description)}
-        <input
+        <Input
           autocomplete="off"
           id="{idPrefix}{key}"
           type="number"
-          class="block w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
           value={formValues[key] as number}
           min={prop.minimum as number | undefined}
           max={prop.maximum as number | undefined}
@@ -417,19 +419,20 @@ function parseNumberList(raw: string): number[] {
           onchange={(e) => {
             if (e.currentTarget.value === "") clearValue(key);
           }}
-        >
+          size="sm"
+        />
       {:else if inputType === "password"}
         {@render fieldLabel(key, label, description)}
-        <input
+        <Input
           id="{idPrefix}{key}"
           type="password"
           autocomplete="new-password"
-          class="block w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
           value={String(formValues[key] ?? "")}
           minlength={prop.minLength as number | undefined}
           maxlength={prop.maxLength as number | undefined}
           oninput={(e) => updateValue(key, e.currentTarget.value)}
-        >
+          size="sm"
+        />
       {:else if inputType === "textarea"}
         <div class="flex items-center justify-between">
           {@render fieldLabel(key, label, description)}
@@ -445,16 +448,17 @@ function parseNumberList(raw: string): number[] {
               )}
           />
         </div>
-        <textarea
+        <Textarea
           id="{idPrefix}{key}"
-          bind:this={fieldRefs[key]}
-          class="block w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-ring resize-y min-h-20"
+          bind:ref={fieldRefs[key]}
+          class="font-mono leading-relaxed min-h-20"
           minlength={prop.minLength as number | undefined}
           maxlength={prop.maxLength as number | undefined}
           rows={4}
           value={String(formValues[key] ?? "")}
           oninput={(e) => updateValue(key, (e.target as HTMLTextAreaElement).value)}
-        ></textarea>
+          size="sm"
+        />
         {#if autocompleteEnabled && prop.template !== false}
           <TemplateAutocomplete
             targetElement={fieldRefs[key] ?? null}
@@ -472,7 +476,7 @@ function parseNumberList(raw: string): number[] {
         {@render fieldLabel(key, label, description)}
         <ConnectionSelect
           id="{idPrefix}{key}"
-          class="px-2 py-1.5 text-xs"
+          size="sm"
           value={String(formValues[key] ?? "")}
           items={getAvailableItems(prop)}
           capabilities={connectionFieldOf(prop)?.capabilities ?? []}
@@ -481,18 +485,18 @@ function parseNumberList(raw: string): number[] {
         />
       {:else if inputType === "select"}
         {@render fieldLabel(key, label, description)}
-        <input
+        <Input
           id="{idPrefix}{key}"
-          bind:this={fieldRefs[key]}
+          bind:ref={fieldRefs[key]}
           type="text"
           list="{idPrefix}{key}-options"
           autocomplete="off"
-          class="block w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
           value={String(formValues[key] ?? "")}
           minlength={prop.minLength as number | undefined}
           maxlength={prop.maxLength as number | undefined}
           oninput={(e) => updateValue(key, (e.target as HTMLInputElement).value)}
-        >
+          size="sm"
+        />
         <datalist id="{idPrefix}{key}-options">
           {#each getAvailableItems(prop) as option (option)}
             <option value={option}></option>
@@ -513,17 +517,17 @@ function parseNumberList(raw: string): number[] {
         {/if}
       {:else if inputType === "text"}
         {@render fieldLabel(key, label, description)}
-        <input
+        <Input
           id="{idPrefix}{key}"
-          bind:this={fieldRefs[key]}
+          bind:ref={fieldRefs[key]}
           type="text"
           autocomplete="off"
-          class="block w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
           value={String(formValues[key] ?? "")}
           minlength={prop.minLength as number | undefined}
           maxlength={prop.maxLength as number | undefined}
           oninput={(e) => updateValue(key, (e.target as HTMLInputElement).value)}
-        >
+          size="sm"
+        />
         {#if autocompleteEnabled && prop.template !== false}
           <TemplateAutocomplete
             targetElement={fieldRefs[key] ?? null}
@@ -539,25 +543,25 @@ function parseNumberList(raw: string): number[] {
         {/if}
       {:else if inputType === "numberlist"}
         {@render fieldLabel(key, label, description)}
-        <input
+        <Input
           id="{idPrefix}{key}"
           type="text"
           inputmode="numeric"
           autocomplete="off"
-          class="block w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
           value={listValue(key).join(", ")}
           placeholder="200, 201, ..."
           oninput={(e) => updateValue(key, parseNumberList(e.currentTarget.value))}
-        >
+          size="sm"
+        />
       {:else if inputType === "stringlist"}
         {@render fieldLabel(key, label, description)}
         <div class="space-y-1.5">
           {#each listValue(key) as item, i (i)}
             <div class="flex items-start gap-1.5">
-              <textarea
-                bind:this={fieldRefs[`${key}[${i}]`]}
+              <Textarea
+                bind:ref={fieldRefs[`${key}[${i}]`]}
                 aria-label="{label} {i + 1}"
-                class="block flex-1 min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-xs font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-ring resize-y"
+                class="flex-1 font-mono leading-relaxed"
                 rows={2}
                 value={String(item ?? "")}
                 oninput={(e) =>
@@ -565,7 +569,8 @@ function parseNumberList(raw: string): number[] {
                     key,
                     listValue(key).map((v, j) => (j === i ? e.currentTarget.value : v)),
                   )}
-              ></textarea>
+                size="sm"
+              />
               <div class="flex shrink-0 flex-col">
                 <ExpandButton
                   label="{label} {i + 1}"

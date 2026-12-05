@@ -12,6 +12,8 @@ import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { Card, CardContent, CardHeader } from "$lib/components/ui/card";
+import { Input } from "$lib/components/ui/input";
+import { NativeSelect } from "$lib/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { t } from "$lib/i18n.svelte";
 import DeleteButton from "./DeleteButton.svelte";
@@ -280,67 +282,56 @@ $effect(() => {
       {#if formMode === "create"}
         <div class="space-y-1">
           <label for="wh-slug" class="text-xs font-medium text-muted-foreground">{t("webhooks.slug")}</label>
-          <input
+          <Input
             autocomplete="off"
             id="wh-slug"
             type="text"
             bind:value={formSlug}
             placeholder="my-webhook"
             pattern="^[a-z0-9][a-z0-9\-]*$"
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          >
+          />
         </div>
       {/if}
 
       <div class="grid grid-cols-2 gap-3">
         <div class="space-y-1">
           <label for="wh-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
-          <input
+          <Input
             autocomplete="off"
             id="wh-name"
             type="text"
             bind:value={formName}
             placeholder={t("webhooks.namePlaceholder")}
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          >
+          />
         </div>
         <div class="space-y-1">
           <label for="wh-enabled" class="text-xs font-medium text-muted-foreground">{t("webhooks.enabled")}</label>
-          <select
-            id="wh-enabled"
-            bind:value={formEnabled}
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          >
+          <NativeSelect id="wh-enabled" bind:value={formEnabled}>
             <option value={true}>{t("common.yes")}</option>
             <option value={false}>{t("common.no")}</option>
-          </select>
+          </NativeSelect>
         </div>
       </div>
 
       <div class="grid grid-cols-2 gap-3">
         <div class="space-y-1">
           <label for="wh-auth" class="text-xs font-medium text-muted-foreground">{t("webhooks.authType")}</label>
-          <select
-            id="wh-auth"
-            bind:value={formAuthType}
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          >
+          <NativeSelect id="wh-auth" bind:value={formAuthType}>
             <option value="none">{t("webhooks.authNone")}</option>
             <option value="bearer">{t("webhooks.authBearer")}</option>
             <option value="hmac-sha256">HMAC-SHA256</option>
-          </select>
+          </NativeSelect>
         </div>
         {#if formAuthType === "hmac-sha256"}
           <div class="space-y-1">
             <label for="wh-header" class="text-xs font-medium text-muted-foreground">{t("webhooks.headerName")}</label>
-            <input
+            <Input
               autocomplete="off"
               id="wh-header"
               type="text"
               bind:value={formHeaderName}
               placeholder="X-Hub-Signature-256"
-              class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-            >
+            />
             <p class="text-xs text-muted-foreground">{t("webhooks.headerDefault")}</p>
           </div>
         {:else}
@@ -355,14 +346,13 @@ $effect(() => {
               {t("webhooks.secret")}
               {formMode === "edit" ? t("webhooks.keepCurrent") : ""}
             </label>
-            <input
+            <Input
               autocomplete="new-password"
               id="wh-secret"
               type="password"
               bind:value={formSecret}
               placeholder={formMode === "edit" ? t("webhooks.unchanged") : t("webhooks.minChars")}
-              class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-            >
+            />
           </div>
           <div class="space-y-1"></div>
         </div>

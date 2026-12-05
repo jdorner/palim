@@ -10,6 +10,7 @@
 <script lang="ts">
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
+import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
 import { applyFormEdit, buildInitialValues, getFormSchema, type SchemaProperty } from "$lib/schemaForm";
 import type { OutputSchemas, SlugEdge } from "$lib/templateScope";
@@ -132,15 +133,16 @@ function entryErrors(key: string): Map<string, string> | undefined {
   {#each rows as row, i (i)}
     <div class="rounded-md border border-border bg-muted/40 p-2 space-y-2">
       <div class="flex items-center gap-1.5">
-        <input
+        <Input
           type="text"
           autocomplete="off"
           placeholder={t("kv.key")}
           aria-label={t("kv.key")}
-          class="block flex-1 min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-ring"
+          class="flex-1 font-medium"
           value={row.key}
           oninput={(e) => setKey(i, e.currentTarget.value)}
-        >
+          size="sm"
+        />
         <button
           type="button"
           class="shrink-0 rounded p-1 text-muted-foreground hover:text-destructive hover:bg-muted"

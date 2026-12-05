@@ -9,6 +9,7 @@ import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import AlertDialog from "$lib/components/ui/alert-dialog/AlertDialog.svelte";
 import { Button } from "$lib/components/ui/button";
 import { Card, CardContent, CardHeader } from "$lib/components/ui/card";
+import { Input } from "$lib/components/ui/input";
 import { ensureOk } from "$lib/http";
 import { i18n, t } from "$lib/i18n.svelte";
 import type { GlobalVariableEntry } from "../../../shared/variables";
@@ -338,15 +339,15 @@ function handleKeydown(event: KeyboardEvent) {
         <label for="variable-key" class="text-xs font-medium text-muted-foreground"
           >{t("globalSecrets.keyLabel")}</label
         >
-        <input
+        <Input
           autocomplete="off"
           id="variable-key"
           type="text"
-          class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm font-mono disabled:opacity-60"
+          class="font-mono"
           placeholder={t("variables.keyPlaceholder")}
           bind:value={formKey}
           disabled={formMode === "edit"}
-        >
+        />
         {#if formMode === "edit"}
           <p class="text-xs text-muted-foreground">{t("variables.keyLocked")}</p>
         {/if}
@@ -354,30 +355,28 @@ function handleKeydown(event: KeyboardEvent) {
 
       <div class="space-y-1">
         <label for="variable-value" class="text-xs font-medium text-muted-foreground">{t("globalSecrets.value")}</label>
-        <input
+        <Input
           autocomplete="off"
           id="variable-value"
           type="text"
           maxlength={MAX_VALUE_LEN}
-          class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
           placeholder={t("variables.valuePlaceholder")}
           bind:value={formValue}
-        >
+        />
       </div>
 
       <div class="space-y-1">
         <label for="variable-desc" class="text-xs font-medium text-muted-foreground"
           >{t("globalSecrets.descriptionLabel")}</label
         >
-        <input
+        <Input
           autocomplete="off"
           id="variable-desc"
           type="text"
           maxlength={MAX_DESCRIPTION_LEN}
-          class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
           placeholder={t("variables.descriptionPlaceholder")}
           bind:value={formDescription}
-        >
+        />
       </div>
 
       {#if formError}

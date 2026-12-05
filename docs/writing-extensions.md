@@ -1747,6 +1747,7 @@ Host state is exposed as stores rather than runes because runes do not cross Sve
 `@palim/ui` (`frontend/src/lib/extensionKit.ts`) exports the core components, compiled into the extension's bundle so pages look exactly like core pages:
 
 - Primitives: `Button`, `Badge`, `Card` (+ `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`), `Checkbox`, `Label`, `Select` (+ parts), `Table` (+ parts), `Dialog`, `AlertDialog`
+- Form fields: `Input`, `Textarea` and `NativeSelect` (a styled native `<select>`; use `Select` only when options need rich content). They share one border, focus ring and disabled state, take `bind:value` and `bind:ref`, `invalid` for a red border with `aria-invalid`, and `size`: `default` for forms, `sm` for dense panels, `lg` for touch-first pages. `fieldVariants({ size })` gives the same classes for a field the kit does not cover.
 - Components: `LoadingIndicator`, `ToggleSwitch`, `StatusDot`, `MultiSelect`, `InfoTip` (an (i) icon next to a field label that shows its explanation as a tooltip, used instead of a hint line under the field), `IconAction` (an icon-only ghost button for list row actions such as edit or delete, with its label as tooltip; `tone="destructive"` tints it muted red, `size="xs"` for compact lists. Rightmost goes the delete action; ask for confirmation with `palim.confirm` before deleting)
 - Helpers: `cn` (class merging)
 

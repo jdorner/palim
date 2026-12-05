@@ -6,6 +6,8 @@
 <script lang="ts">
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
+import { Input } from "$lib/components/ui/input";
+import { NativeSelect } from "$lib/components/ui/native-select";
 import { emptyShapeRow, isPlainKey, SHAPE_FIELD_TYPES, type ShapeFieldRow } from "$lib/fieldBuilder";
 import { t } from "$lib/i18n.svelte";
 import ShapeFieldRows from "./ShapeFieldRows.svelte";
@@ -19,9 +21,6 @@ interface Props {
 
 let { rows = $bindable(), onchange }: Props = $props();
 
-const inputClass =
-  "min-w-0 px-2 py-1 text-xs border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring";
-
 function remove(index: number) {
   rows = rows.filter((_, i) => i !== index);
   onchange();
@@ -31,8 +30,8 @@ function remove(index: number) {
 {#each rows as row, i (i)}
   <div class="flex flex-col gap-1">
     <div class="flex items-center gap-1">
-      <input
-        class="{inputClass} flex-1 font-mono"
+      <Input
+        class="py-1 flex-1 font-mono"
         aria-label={t("fieldBuilder.key")}
         placeholder={t("fieldBuilder.key")}
         autocomplete="off"
@@ -42,9 +41,10 @@ function remove(index: number) {
           row.key = e.currentTarget.value;
           onchange();
         }}
-      >
-      <select
-        class="{inputClass} w-24"
+        size="sm"
+      />
+      <NativeSelect
+        class="py-1 w-24"
         aria-label={t("fieldBuilder.type")}
         value={row.type}
         onchange={(e) => {
@@ -52,11 +52,12 @@ function remove(index: number) {
           if (row.type !== "object") row.children = [];
           onchange();
         }}
+        size="sm"
       >
         {#each SHAPE_FIELD_TYPES as type (type)}
           <option value={type}>{t(`fieldBuilder.shapeTypes.${type}`)}</option>
         {/each}
-      </select>
+      </NativeSelect>
       <label
         class="flex items-center gap-1 text-[11px] text-muted-foreground shrink-0"
         title={t("fieldBuilder.listTitle")}

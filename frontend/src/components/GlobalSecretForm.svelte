@@ -6,6 +6,7 @@ import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { Card, CardContent, CardHeader } from "$lib/components/ui/card";
+import { Input } from "$lib/components/ui/input";
 import { Flash } from "$lib/flash.svelte";
 import { ensureOk } from "$lib/http";
 import { i18n, t } from "$lib/i18n.svelte";
@@ -272,14 +273,14 @@ function handleKeydown(event: KeyboardEvent) {
     <CardContent class="space-y-3">
       <div class="space-y-1">
         <label for="secret-key" class="text-xs font-medium text-muted-foreground">{t("globalSecrets.keyLabel")}</label>
-        <input
+        <Input
           autocomplete="off"
           id="secret-key"
           type="text"
-          class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm font-mono"
+          class="font-mono"
           placeholder={t("globalSecrets.keyPlaceholder")}
           bind:value={formKey}
-        >
+        />
       </div>
 
       <div class="space-y-1">
@@ -289,46 +290,44 @@ function handleKeydown(event: KeyboardEvent) {
             <span class="font-normal">{t("globalSecrets.keepUnchanged")}</span>
           {/if}
         </label>
-        <input
+        <Input
           autocomplete="new-password"
           id="secret-value"
           type="password"
           maxlength={4096}
-          class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
           placeholder={formMode === "edit"
             ? t("globalSecrets.newValuePlaceholder")
             : t("globalSecrets.valuePlaceholder")}
           bind:value={formValue}
-        >
+        />
       </div>
 
       <div class="space-y-1">
         <label for="secret-desc" class="text-xs font-medium text-muted-foreground"
           >{t("globalSecrets.descriptionLabel")}</label
         >
-        <input
+        <Input
           autocomplete="off"
           id="secret-desc"
           type="text"
           maxlength={200}
-          class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
           placeholder={t("globalSecrets.descriptionPlaceholder")}
           bind:value={formDescription}
-        >
+        />
       </div>
 
       <div class="space-y-1">
         <label for="secret-consumers" class="text-xs font-medium text-muted-foreground">
           {t("globalSecrets.consumersLabel")}
         </label>
-        <input
+        <Input
           autocomplete="off"
           id="secret-consumers"
           type="text"
-          class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm font-mono"
+          class="font-mono"
           placeholder="workflow:*"
           bind:value={formConsumers}
-        >
+        />
         <p class="text-xs text-muted-foreground">
           {t("globalSecrets.examples")} <code class="bg-muted px-1 rounded">workflow:*</code>
           {t("globalSecrets.allWorkflows")}

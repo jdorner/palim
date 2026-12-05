@@ -13,6 +13,8 @@ import { untrack } from "svelte";
 import { authFetch } from "$lib/auth";
 import { Button } from "$lib/components/ui/button";
 import { Card, CardContent, CardHeader } from "$lib/components/ui/card";
+import { Input } from "$lib/components/ui/input";
+import { NativeSelect } from "$lib/components/ui/native-select";
 import {
   authModeDescription,
   authModeLabel,
@@ -213,31 +215,25 @@ function handleKeydown(event: KeyboardEvent) {
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div class="space-y-1">
         <label for="connection-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
-        <input
+        <Input
           autocomplete="off"
           id="connection-name"
           type="text"
           bind:value={name}
           placeholder="github-api"
           disabled={connection !== null}
-          class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm disabled:opacity-60"
-        >
+        />
       </div>
       <div class="space-y-1">
         <label for="connection-type" class="text-xs font-medium text-muted-foreground">{t("connections.type")}</label>
-        <select
-          id="connection-type"
-          bind:value={typeId}
-          disabled={connection !== null}
-          class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm disabled:opacity-60"
-        >
+        <NativeSelect id="connection-type" bind:value={typeId} disabled={connection !== null}>
           {#each types as candidate (candidate.type)}
             <option value={candidate.type}>{connectionTypeLabel(candidate)}</option>
           {/each}
           {#if connection && !type}
             <option value={connection.type}>{connection.type}</option>
           {/if}
-        </select>
+        </NativeSelect>
       </div>
     </div>
 
@@ -250,15 +246,11 @@ function handleKeydown(event: KeyboardEvent) {
         <label for="connection-auth" class="text-xs font-medium text-muted-foreground"
           >{t("connections.authMode")}</label
         >
-        <select
-          id="connection-auth"
-          bind:value={authMode}
-          class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-        >
+        <NativeSelect id="connection-auth" bind:value={authMode}>
           {#each type.authModes as candidate (candidate.id)}
             <option value={candidate.id}>{authModeLabel(type, candidate)}</option>
           {/each}
-        </select>
+        </NativeSelect>
         {#if mode && authModeDescription(type, mode)}
           <p class="text-xs text-muted-foreground">{authModeDescription(type, mode)}</p>
         {/if}
@@ -295,27 +287,20 @@ function handleKeydown(event: KeyboardEvent) {
       <label for="connection-description" class="text-xs font-medium text-muted-foreground">
         {t("connections.description")}
       </label>
-      <input
-        autocomplete="off"
-        id="connection-description"
-        type="text"
-        bind:value={description}
-        class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-      >
+      <Input autocomplete="off" id="connection-description" type="text" bind:value={description} />
     </div>
 
     <div class="space-y-1">
       <label for="connection-consumers" class="text-xs font-medium text-muted-foreground">
         {t("connections.consumers")}
       </label>
-      <input
+      <Input
         autocomplete="off"
         id="connection-consumers"
         type="text"
         bind:value={consumers}
         placeholder="workflow:daily-report, workflow:*"
-        class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-      >
+      />
       <p class="text-xs text-muted-foreground">{t("connections.consumersHint")}</p>
     </div>
 

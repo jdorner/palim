@@ -20,6 +20,12 @@
         "useConst": "error",
         "useNodejsImportProtocol": "on"
       },
+      "a11y": {
+        "noLabelWithoutControl": {
+          "level": "error",
+          "options": { "inputComponents": ["Input", "Textarea", "NativeSelect"] }
+        }
+      },
       "suspicious": {
         "noExplicitAny": "off",
         "noControlCharactersInRegex": "off"

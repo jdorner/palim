@@ -7,6 +7,7 @@ import { ApiError } from "$app/api";
 import FormFields from "$app/FormFields.svelte";
 import { collectData, formFields, initialValues } from "$app/form";
 import { i18n, t } from "$app/i18n.svelte";
+import { Textarea } from "$lib/components/ui/textarea";
 import { createMarkdownPlugins, MARKDOWN_PARSER_OPTIONS } from "$lib/markdownPlugins";
 import type { HumanTaskDetail, HumanTaskOutcome } from "$shared/portal";
 import { dueText, isUrgent, outcomeLabel, userName } from "./labels";
@@ -172,14 +173,14 @@ const outcomeVariant = (o: HumanTaskOutcome) =>
           <label class="text-sm font-medium" for="task-comment">
             {task.requireComment ? t("tasks.commentRequired") : t("tasks.comment")}
           </label>
-          <textarea
+          <Textarea
             id="task-comment"
-            rows="3"
-            class="w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            rows={3}
             placeholder={task.requireComment ? "" : t("tasks.commentPlaceholder")}
             bind:value={comment}
             disabled={submitting}
-          ></textarea>
+            size="lg"
+          />
         </div>
         {#if message}
           <p class="text-sm {message.kind === "error" ? "text-destructive" : "text-muted-foreground"}" role="alert">

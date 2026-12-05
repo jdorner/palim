@@ -12,6 +12,7 @@ import ListBulletsIcon from "phosphor-svelte/lib/ListBulletsIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import { untrack } from "svelte";
 import { Button } from "$lib/components/ui/button";
+import { Textarea } from "$lib/components/ui/textarea";
 import {
   emptyFormRow,
   emptyShapeRow,
@@ -236,15 +237,16 @@ function countFields(rows: ShapeFieldRow[]): number {
       {#if fallbackReason}
         <span class="text-xs text-muted-foreground">{t("fieldBuilder.jsonFallback", { reason: fallbackReason })}</span>
       {/if}
-      <textarea
+      <Textarea
         aria-label={t("fieldBuilder.editAsJson")}
-        class="min-h-24 max-h-80 px-2 py-1.5 text-xs font-mono border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring"
-        rows="6"
+        class="min-h-24 max-h-80 font-mono"
+        rows={6}
         spellcheck="false"
         placeholder={jsonPlaceholder}
         value={jsonText}
         oninput={(e) => onJsonInput(e.currentTarget.value)}
-      ></textarea>
+        size="sm"
+      />
     {:else if mode === "form"}
       <FormFieldRows bind:rows={formRows} idPrefix={id} onchange={emitRows} />
     {:else}

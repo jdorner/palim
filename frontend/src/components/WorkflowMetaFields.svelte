@@ -1,6 +1,7 @@
 <script lang="ts">
-/** Description and group inputs shown above the graph while a workflow is edited. */
 import { slide } from "svelte/transition";
+/** Description and group inputs shown above the graph while a workflow is edited. */
+import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
 import { MAX_GROUP_LENGTH } from "$lib/workflowValidation";
 import { WORKFLOW_DESCRIPTION_MAX_LENGTH } from "$shared/workflows";
@@ -19,9 +20,6 @@ interface Props {
 }
 
 let { description, descriptionError, ondescription, group, groupError, knownGroups, ongroup }: Props = $props();
-
-const inputClass =
-  "px-2 py-1.5 text-sm border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring";
 </script>
 
 <div
@@ -30,32 +28,32 @@ const inputClass =
 >
   <div class="flex flex-col gap-1 min-w-0">
     <label for="edit-description" class="text-xs font-medium text-muted-foreground">{t("common.description")}</label>
-    <input
+    <Input
       id="edit-description"
       type="text"
-      class={inputClass}
+      class="px-2"
       value={description}
       maxlength={WORKFLOW_DESCRIPTION_MAX_LENGTH}
       oninput={(e) => ondescription((e.target as HTMLInputElement).value)}
       placeholder={t("workflows.descriptionPlaceholder")}
-    >
+    />
     {#if descriptionError}
       <span class="text-xs text-destructive">{descriptionError}</span>
     {/if}
   </div>
   <div class="flex flex-col gap-1 min-w-0">
     <label for="edit-group" class="text-xs font-medium text-muted-foreground">{t("workflows.group")}</label>
-    <input
+    <Input
       id="edit-group"
       type="text"
-      class={inputClass}
+      class="px-2"
       value={group}
       maxlength={MAX_GROUP_LENGTH}
       list="workflow-group-options"
       autocomplete="off"
       oninput={(e) => ongroup((e.target as HTMLInputElement).value)}
       placeholder={t("workflows.groupPlaceholder")}
-    >
+    />
     <datalist id="workflow-group-options">
       {#each knownGroups as option (option)}
         <option value={option}></option>

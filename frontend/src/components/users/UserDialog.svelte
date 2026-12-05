@@ -5,6 +5,8 @@ import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import { untrack } from "svelte";
 import { Button } from "$lib/components/ui/button";
 import { Dialog } from "$lib/components/ui/dialog";
+import { Input } from "$lib/components/ui/input";
+import { NativeSelect } from "$lib/components/ui/native-select";
 import { t } from "$lib/i18n.svelte";
 import { identity } from "$lib/identity.svelte";
 import { ROLE_PORTAL_USER, type UserKind } from "$shared/auth";
@@ -165,8 +167,6 @@ async function save(e: SubmitEvent) {
 function saveShortcut() {
   if (!saving && dirty && !confirmingDelete) formEl?.requestSubmit();
 }
-
-const inputClass = "w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm";
 </script>
 
 <Dialog
@@ -181,27 +181,27 @@ const inputClass = "w-full rounded-md border border-input bg-background px-3 py-
       <div class="space-y-1">
         <label for="user-username" class="text-xs font-medium text-muted-foreground">{t("users.username")}</label>
         {#if isCreate}
-          <input id="user-username" type="text" autocomplete="off" bind:value={username} class={inputClass}>
+          <Input id="user-username" type="text" autocomplete="off" bind:value={username} />
         {:else}
-          <input id="user-username" type="text" value={user?.username} disabled class="{inputClass} opacity-60">
+          <Input id="user-username" type="text" value={user?.username} disabled />
         {/if}
       </div>
       <div class="space-y-1">
         <label for="user-display" class="text-xs font-medium text-muted-foreground">
           {t("users.displayName")} <span class="font-normal">{t("common.optional")}</span>
         </label>
-        <input id="user-display" type="text" bind:value={displayName} class={inputClass}>
+        <Input id="user-display" type="text" bind:value={displayName} />
       </div>
     </div>
 
     <div class="space-y-1">
       <label for="user-locale" class="text-xs font-medium text-muted-foreground">{t("users.language")}</label>
-      <select id="user-locale" bind:value={locale} class="{inputClass} sm:w-1/2" aria-describedby="user-locale-hint">
+      <NativeSelect id="user-locale" bind:value={locale} class="sm:w-1/2" aria-describedby="user-locale-hint">
         <option value="">{t("language.browserDefault")}</option>
         {#each SUPPORTED_LOCALES as option (option)}
           <option value={option}>{LOCALE_NAMES[option]}</option>
         {/each}
-      </select>
+      </NativeSelect>
       <p id="user-locale-hint" class="text-xs text-muted-foreground">{t("users.languageHint")}</p>
     </div>
 
@@ -209,16 +209,16 @@ const inputClass = "w-full rounded-md border border-input bg-background px-3 py-
     {#if identity.hitlEnabled || initialKind === "portal"}
       <div class="space-y-1">
         <label for="user-kind" class="text-xs font-medium text-muted-foreground">{t("users.accountType")}</label>
-        <select
+        <NativeSelect
           id="user-kind"
           value={kind}
           onchange={(e) => changeKind(e.currentTarget.value as UserKind)}
-          class="{inputClass} sm:w-1/2"
+          class="sm:w-1/2"
           aria-describedby="user-kind-hint"
         >
           <option value="operator">{t("users.kindOperator")}</option>
           <option value="portal">{t("users.kindPortal")}</option>
-        </select>
+        </NativeSelect>
         <p id="user-kind-hint" class="text-xs text-muted-foreground">
           {kind === "portal" ? t("users.kindPortalHint") : t("users.kindOperatorHint")}
         </p>

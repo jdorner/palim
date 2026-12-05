@@ -5,6 +5,7 @@ import EyeIcon from "phosphor-svelte/lib/EyeIcon";
 import EyeSlashIcon from "phosphor-svelte/lib/EyeSlashIcon";
 import SparkleIcon from "phosphor-svelte/lib/SparkleIcon";
 import { Button } from "$lib/components/ui/button";
+import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
 import { generatePassword, MIN_PASSWORD_LENGTH } from "./userAdmin";
 
@@ -41,8 +42,6 @@ async function copy() {
     // Clipboard unavailable (e.g. insecure context) — the password is visible for manual copy.
   }
 }
-
-const inputClass = "rounded-md border border-input bg-background px-3 py-1.5 text-sm font-mono";
 </script>
 
 <div class="space-y-3">
@@ -61,14 +60,14 @@ const inputClass = "rounded-md border border-input bg-background px-3 py-1.5 tex
       </button>
     </div>
     <div class="flex gap-2">
-      <input
+      <Input
         id="{idPrefix}-password"
         type={visible ? "text" : "password"}
         autocomplete="new-password"
         bind:value={password}
         oninput={() => (generated = false)}
-        class="{inputClass} min-w-0 flex-1"
-      >
+        class="font-mono flex-1"
+      />
       <Button
         size="icon"
         variant="outline"
@@ -107,13 +106,13 @@ const inputClass = "rounded-md border border-input bg-background px-3 py-1.5 tex
       <label for="{idPrefix}-confirm" class="text-xs font-medium text-muted-foreground"
         >{t("users.confirmPassword")}</label
       >
-      <input
+      <Input
         id="{idPrefix}-confirm"
         type={visible ? "text" : "password"}
         autocomplete="new-password"
         bind:value={confirm}
-        class="{inputClass} w-full"
-      >
+        class="font-mono"
+      />
     </div>
   {/if}
 </div>

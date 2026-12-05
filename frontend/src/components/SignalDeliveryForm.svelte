@@ -10,6 +10,7 @@
 import PaperPlaneTiltIcon from "phosphor-svelte/lib/PaperPlaneTiltIcon";
 import { authFetch } from "$lib/auth";
 import { Button } from "$lib/components/ui/button";
+import { Textarea } from "$lib/components/ui/textarea";
 import { t } from "$lib/i18n.svelte";
 import { buildInitialValues, getProperties } from "$lib/schemaForm";
 import StepConfigForm from "./StepConfigForm.svelte";
@@ -121,16 +122,17 @@ async function handleSubmit() {
   {:else}
     <div class="space-y-1">
       <label class="text-xs font-medium text-muted-foreground" for="signal-payload">{t("signal.payload")}</label>
-      <textarea
+      <Textarea
         id="signal-payload"
-        class="block w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-ring resize-y min-h-20"
+        class="font-mono leading-relaxed min-h-20"
         rows={4}
         disabled={submitting || submitted}
         bind:value={rawJson}
         oninput={() => {
           errorMessage = null;
         }}
-      ></textarea>
+        size="sm"
+      />
     </div>
   {/if}
 

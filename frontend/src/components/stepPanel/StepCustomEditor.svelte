@@ -3,6 +3,7 @@
  * Edit form of a custom (extension-registered) step: a form generated from the
  * step type's config schema, or the raw JSON config.
  */
+import { Textarea } from "$lib/components/ui/textarea";
 import { t } from "$lib/i18n.svelte";
 import {
   type PanelStepType,
@@ -97,12 +98,13 @@ function onJsonInput(raw: string) {
         <label for="step-config" class="text-xs font-medium text-muted-foreground">{t("stepSidebar.configJson")}</label>
         <ExpandButton label={t("stepSidebar.configJson")} onclick={() => (jsonExpanded = true)} />
       </div>
-      <textarea
+      <Textarea
         id="step-config"
-        class="w-full flex-1 px-2 py-1.5 text-xs font-mono border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring resize-none"
+        class="flex-1 font-mono resize-none"
         value={JSON.stringify(step.config ?? {}, null, 2)}
         oninput={(e) => onJsonInput((e.target as HTMLTextAreaElement).value)}
-      ></textarea>
+        size="sm"
+      />
       {#if validationErrors.get(`steps[${index}].config`)}
         <span class="text-xs text-destructive">{validationErrors.get(`steps[${index}].config`)}</span>
       {/if}

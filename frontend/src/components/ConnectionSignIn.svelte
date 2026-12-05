@@ -14,6 +14,7 @@ import { authFetch } from "$lib/auth";
 import { Button } from "$lib/components/ui/button";
 import { buttonVariants } from "$lib/components/ui/button/button.svelte";
 import { Card, CardContent, CardHeader } from "$lib/components/ui/card";
+import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
 import type { ConnectionInfo } from "../../../shared/connections";
 
@@ -189,13 +190,7 @@ onDestroy(stopPolling);
           {t("connections.signIn.pasteLabel")}
         </label>
         <div class="flex gap-2">
-          <input
-            id="connection-signin-paste"
-            type="text"
-            bind:value={pasted}
-            placeholder={start.redirectUri}
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          >
+          <Input id="connection-signin-paste" type="text" bind:value={pasted} placeholder={start.redirectUri} />
           <Button size="sm" variant="outline" disabled={busy || !pasted.trim()} onclick={completeFromPaste}>
             {t("connections.signIn.finish")}
           </Button>

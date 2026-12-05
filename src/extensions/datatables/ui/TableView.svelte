@@ -9,7 +9,9 @@ import {
   Badge,
   Button,
   Checkbox,
+  Input,
   LoadingIndicator,
+  NativeSelect,
   TableBody,
   TableCell,
   TableHead,
@@ -41,7 +43,7 @@ import {
   type TableDef,
   VALUELESS_OPS,
 } from "../types";
-import { displayValue, errorText, INPUT_CLASS, type NavigateDirection, PAGE_ROUTE, queryParams, request } from "./api";
+import { displayValue, errorText, type NavigateDirection, PAGE_ROUTE, queryParams, request } from "./api";
 import CellInput from "./CellInput.svelte";
 
 let { palim, name, canWrite }: { palim: PalimHost; name: string; canWrite: boolean } = $props();
@@ -430,7 +432,7 @@ function goToPage(n: number) {
 
   {#if showFilter && table}
     <div class="flex shrink-0 flex-wrap items-center gap-2 rounded-md border border-border bg-muted/30 p-2">
-      <select class="{INPUT_CLASS} w-auto" aria-label={$i18n.t("view.filterColumn")} bind:value={filterDraft.column}>
+      <NativeSelect class="w-auto" aria-label={$i18n.t("view.filterColumn")} bind:value={filterDraft.column}>
         <option value="" disabled>{$i18n.t("view.columnPlaceholder")}</option>
         {#each table.columns as col (col.key)}
           <option value={col.key}>{col.label}</option>
@@ -438,20 +440,20 @@ function goToPage(n: number) {
         <option value="_id">{$i18n.t("sysColumns.id")}</option>
         <option value="_createdAt">{$i18n.t("sysColumns.created")}</option>
         <option value="_updatedAt">{$i18n.t("sysColumns.updated")}</option>
-      </select>
-      <select class="{INPUT_CLASS} w-auto" aria-label={$i18n.t("view.filterOperator")} bind:value={filterDraft.op}>
+      </NativeSelect>
+      <NativeSelect class="w-auto" aria-label={$i18n.t("view.filterOperator")} bind:value={filterDraft.op}>
         {#each FILTER_OPS as op (op)}
           <option value={op}>{$i18n.t(`filterOps.${op}`, { default: FILTER_OP_LABELS[op] })}</option>
         {/each}
-      </select>
+      </NativeSelect>
       {#if !VALUELESS_OPS.includes(filterDraft.op)}
-        <input
-          class="{INPUT_CLASS} w-56"
+        <Input
+          class="w-56"
           aria-label={$i18n.t("view.filterValue")}
           placeholder={filterDraft.op === "in" ? "a, b, c" : $i18n.t("view.value")}
           bind:value={filterDraft.value}
           onkeydown={(e) => e.key === "Enter" && addFilter()}
-        >
+        />
       {/if}
       <Button size="sm" disabled={!filterDraft.column} onclick={addFilter}>{$i18n.t("view.addFilter")}</Button>
     </div>

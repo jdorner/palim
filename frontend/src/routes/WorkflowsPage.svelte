@@ -16,6 +16,7 @@ import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
+import { Input } from "$lib/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { extensions } from "$lib/extensionStore";
 import { t } from "$lib/i18n.svelte";
@@ -525,8 +526,7 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
       <form class="flex flex-wrap items-end gap-2 rounded-md border border-border p-3" onsubmit={submitNewGroup}>
         <label class="flex min-w-48 flex-1 flex-col gap-1 text-sm">
           <span class="font-medium">{t("workflows.newGroupFor", { name: newGroupFor })}</span>
-          <input
-            class="rounded-md border border-input bg-background px-3 py-1.5 text-sm"
+          <Input
             bind:value={newGroupName}
             maxlength={GROUP_NAME_MAX_LENGTH}
             placeholder={t("workflows.newGroupPlaceholder")}
@@ -534,7 +534,7 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
             onkeydown={(e) => {
               if (e.key === "Escape") newGroupFor = null;
             }}
-          >
+          />
         </label>
         <div class="flex gap-2">
           <Button size="sm" type="submit" disabled={!normalizeGroupName(newGroupName)}>{t("workflows.move")}</Button>

@@ -11,7 +11,9 @@ import {
   CardContent,
   CardHeader,
   Checkbox,
+  Input,
   LoadingIndicator,
+  NativeSelect,
   Table,
   TableBody,
   TableCell,
@@ -21,7 +23,7 @@ import {
 } from "@palim/ui";
 import { onMount } from "svelte";
 import { type ImportPreview, type ImportResult, slugify, type TableSummary } from "../types";
-import { type EditableColumn, errorText, INPUT_CLASS, PAGE_ROUTE, request, toColumnDefs, toEditable } from "./api";
+import { type EditableColumn, errorText, PAGE_ROUTE, request, toColumnDefs, toEditable } from "./api";
 import ColumnEditor from "./ColumnEditor.svelte";
 
 let { palim, initialTable = "" }: { palim: PalimHost; initialTable?: string } = $props();
@@ -217,11 +219,11 @@ const back = () => palim.navigate(initialTable ? `${PAGE_ROUTE}/t/${encodeURICom
       {#if preview && preview.sheets.length > 1}
         <label class="flex items-center gap-2 text-sm">
           {$i18n.t("import.sheet")}
-          <select class="{INPUT_CLASS} w-auto" bind:value={sheet} onchange={loadPreview}>
+          <NativeSelect class="w-auto" bind:value={sheet} onchange={loadPreview}>
             {#each preview.sheets as s (s)}
               <option value={s}>{s}</option>
             {/each}
-          </select>
+          </NativeSelect>
         </label>
       {/if}
     </CardContent>
@@ -271,29 +273,29 @@ const back = () => palim.navigate(initialTable ? `${PAGE_ROUTE}/t/${encodeURICom
         <div class="flex flex-wrap items-end gap-3">
           <label class="space-y-1 text-xs font-medium text-muted-foreground">
             <span class="block">{$i18n.t("import.into")}</span>
-            <select class="{INPUT_CLASS} w-64" bind:value={target}>
+            <NativeSelect class="w-64" bind:value={target}>
               <option value="">{$i18n.t("import.newTable")}</option>
               {#each tables as t (t.name)}
                 <option value={t.name}>{t.label} ({t.name})</option>
               {/each}
-            </select>
+            </NativeSelect>
           </label>
           {#if target}
             <label class="space-y-1 text-xs font-medium text-muted-foreground">
               <span class="block">{$i18n.t("import.mode")}</span>
-              <select class="{INPUT_CLASS} w-48" bind:value={mode}>
+              <NativeSelect class="w-48" bind:value={mode}>
                 <option value="append">{$i18n.t("import.append")}</option>
                 <option value="replace">{$i18n.t("import.replaceAll")}</option>
-              </select>
+              </NativeSelect>
             </label>
           {:else}
             <label class="space-y-1 text-xs font-medium text-muted-foreground">
               <span class="block">{$i18n.t("form.label")}</span>
-              <input class="{INPUT_CLASS} w-56" bind:value={label}>
+              <Input class="w-56" bind:value={label} />
             </label>
             <label class="space-y-1 text-xs font-medium text-muted-foreground">
               <span class="block">{$i18n.t("form.name")}</span>
-              <input class="{INPUT_CLASS} w-48 font-mono" bind:value={tableName}>
+              <Input class="w-48 font-mono" bind:value={tableName} />
             </label>
           {/if}
         </div>
@@ -319,8 +321,7 @@ const back = () => palim.navigate(initialTable ? `${PAGE_ROUTE}/t/${encodeURICom
                       >
                     </TableCell>
                     <TableCell class="py-2">
-                      <select
-                        class={INPUT_CLASS}
+                      <NativeSelect
                         aria-label={$i18n.t("import.fileColumnFor", { label: col.label })}
                         value={mapping[col.key] ?? ""}
                         onchange={(e) =>
@@ -330,7 +331,7 @@ const back = () => palim.navigate(initialTable ? `${PAGE_ROUTE}/t/${encodeURICom
                         {#each preview.headers as h, i (i)}
                           <option value={i}>{h}</option>
                         {/each}
-                      </select>
+                      </NativeSelect>
                     </TableCell>
                   </TableRow>
                 {/each}

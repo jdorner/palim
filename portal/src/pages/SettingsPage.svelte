@@ -4,6 +4,7 @@ import { Button } from "@palim/ui";
 import SignOutIcon from "phosphor-svelte/lib/SignOutIcon";
 import { session } from "$app/auth.svelte";
 import { t } from "$app/i18n.svelte";
+import { NativeSelect } from "$lib/components/ui/native-select";
 import { isLocale, LOCALE_NAMES, SUPPORTED_LOCALES } from "$shared/i18n";
 
 type Theme = "system" | "light" | "dark";
@@ -44,9 +45,6 @@ async function changeLocale(next: string) {
     error = t("settings.saveFailed", { message: err instanceof Error ? err.message : String(err) });
   }
 }
-
-const selectClass =
-  "w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 </script>
 
 <div class="space-y-6">
@@ -55,31 +53,26 @@ const selectClass =
 
   <div class="space-y-1">
     <label class="text-sm font-medium" for="settings-locale">{t("settings.language")}</label>
-    <select
-      id="settings-locale"
-      class={selectClass}
-      value={locale}
-      onchange={(e) => changeLocale(e.currentTarget.value)}
-    >
+    <NativeSelect id="settings-locale" value={locale} onchange={(e) => changeLocale(e.currentTarget.value)} size="lg">
       <option value="">{t("settings.browserDefault")}</option>
       {#each SUPPORTED_LOCALES as option (option)}
         <option value={option}>{LOCALE_NAMES[option]}</option>
       {/each}
-    </select>
+    </NativeSelect>
   </div>
 
   <div class="space-y-1">
     <label class="text-sm font-medium" for="settings-theme">{t("settings.theme")}</label>
-    <select
+    <NativeSelect
       id="settings-theme"
-      class={selectClass}
       value={theme}
       onchange={(e) => applyTheme(e.currentTarget.value as Theme)}
+      size="lg"
     >
       <option value="system">{t("settings.themeSystem")}</option>
       <option value="light">{t("settings.themeLight")}</option>
       <option value="dark">{t("settings.themeDark")}</option>
-    </select>
+    </NativeSelect>
   </div>
 
   {#if error}

@@ -1,5 +1,8 @@
 <!-- Renders form fields from a JSON Schema (common subset; see lib/form.ts). Used by task answers and workflow launchers. -->
 <script lang="ts">
+import { Input } from "$lib/components/ui/input";
+import { NativeSelect } from "$lib/components/ui/native-select";
+import { Textarea } from "$lib/components/ui/textarea";
 import type { FormField } from "./form";
 import { t } from "./i18n.svelte";
 
@@ -15,9 +18,6 @@ interface Props {
 }
 
 let { fields, values = $bindable(), errors = {}, disabled = false }: Props = $props();
-
-const inputClass =
-  "w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-60";
 </script>
 
 <div class="space-y-4">
@@ -37,28 +37,28 @@ const inputClass =
           {/if}
         </label>
         {#if field.kind === "textarea"}
-          <textarea {id} rows="4" class={inputClass} bind:value={values[field.key]} {disabled}></textarea>
+          <Textarea {id} rows={4} bind:value={values[field.key]} {disabled} size="lg" />
         {:else if field.kind === "select"}
-          <select {id} class={inputClass} bind:value={values[field.key]} {disabled}>
+          <NativeSelect {id} bind:value={values[field.key]} {disabled} size="lg">
             <option value="">{t("form.choose")}</option>
             {#each field.options as option (option.value)}
               <option value={String(option.value)}>{option.label}</option>
             {/each}
-          </select>
+          </NativeSelect>
         {:else if field.kind === "number" || field.kind === "integer"}
-          <input
+          <Input
             {id}
             type="number"
             inputmode={field.kind === "integer" ? "numeric" : "decimal"}
             step={field.kind === "integer" ? 1 : "any"}
-            class={inputClass}
             bind:value={values[field.key]}
             {disabled}
-          >
+            size="lg"
+          />
         {:else if field.kind === "date"}
-          <input {id} type="date" class={inputClass} bind:value={values[field.key]} {disabled}>
+          <Input {id} type="date" bind:value={values[field.key]} {disabled} size="lg" />
         {:else if field.kind === "text"}
-          <input {id} type="text" class={inputClass} bind:value={values[field.key]} {disabled}>
+          <Input {id} type="text" bind:value={values[field.key]} {disabled} size="lg" />
         {:else}
           <p class="text-xs text-muted-foreground">{t("form.unsupportedField")}</p>
         {/if}

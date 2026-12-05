@@ -1,9 +1,11 @@
 <script lang="ts">
+import { genericFormSchema } from "$lib/builtinStepSchemas";
 /**
  * Edit form of a built-in control-flow step: the condition form for `if`, a
  * schema-driven form for the others, or the raw JSON config.
  */
-import { genericFormSchema } from "$lib/builtinStepSchemas";
+import { Input } from "$lib/components/ui/input";
+import { Textarea } from "$lib/components/ui/textarea";
 import { t } from "$lib/i18n.svelte";
 import {
   applyCfValues,
@@ -108,27 +110,29 @@ function setBranchLabel(branch: "then" | "else", value: string) {
       <span class="text-xs font-medium text-muted-foreground">{t("stepSidebar.branchLabelsOptional")}</span>
       <div class="flex flex-col gap-1">
         <label for="if-then-label" class="text-[11px] text-muted-foreground">{t("stepSidebar.thenLabel")}</label>
-        <input
+        <Input
           id="if-then-label"
           type="text"
-          class="px-2 py-1 text-xs border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+          class="py-1"
           maxlength={64}
           value={branchLabels.then ?? ""}
           placeholder="then"
           oninput={(e) => setBranchLabel("then", (e.target as HTMLInputElement).value)}
-        >
+          size="sm"
+        />
       </div>
       <div class="flex flex-col gap-1">
         <label for="if-else-label" class="text-[11px] text-muted-foreground">{t("stepSidebar.elseLabel")}</label>
-        <input
+        <Input
           id="if-else-label"
           type="text"
-          class="px-2 py-1 text-xs border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+          class="py-1"
           maxlength={64}
           value={branchLabels.else ?? ""}
           placeholder="else"
           oninput={(e) => setBranchLabel("else", (e.target as HTMLInputElement).value)}
-        >
+          size="sm"
+        />
       </div>
     </div>
   {:else if !editAsJson && cfSchema}
@@ -175,12 +179,13 @@ function setBranchLabel(branch: "then" | "else", value: string) {
         >
         <ExpandButton label={t("stepSidebar.configJson")} onclick={() => (jsonExpanded = true)} />
       </div>
-      <textarea
+      <Textarea
         id="step-cf-config"
-        class="w-full flex-1 px-2 py-1.5 text-xs font-mono border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring resize-none"
+        class="flex-1 font-mono resize-none"
         value={JSON.stringify(cfStepConfig(step), null, 2)}
         oninput={(e) => onJsonInput(e.currentTarget.value)}
-      ></textarea>
+        size="sm"
+      />
     </div>
   {/if}
 </div>

@@ -4,8 +4,8 @@
  * any tag, branch, or commit ("custom ref").
  */
 import type { PalimHost } from "@ext/ui";
-import { Button, Checkbox, Dialog, Label } from "@palim/ui";
-import { type CatalogEntry, INPUT_CLASS, refLabel, shortSha, type VersionChoice } from "./api";
+import { Button, Checkbox, Dialog, Input, Label, NativeSelect } from "@palim/ui";
+import { type CatalogEntry, refLabel, shortSha, type VersionChoice } from "./api";
 
 let {
   palim,
@@ -80,7 +80,7 @@ const title = $derived(
 
     <div class="space-y-1.5">
       <Label for="hub-version">{$i18n.t("dialog.version")}</Label>
-      <select id="hub-version" class={INPUT_CLASS} bind:value={choice}>
+      <NativeSelect id="hub-version" bind:value={choice}>
         {#each releases as release (release.tag)}
           <option value={`v:${release.version}`}>
             {release.version}{release.prerelease ? ` (${$i18n.t("dialog.prerelease")})` : ""}{release.tag ===
@@ -95,20 +95,20 @@ const title = $derived(
           </option>
         {/if}
         <option value="custom">{$i18n.t("dialog.customRef")}</option>
-      </select>
+      </NativeSelect>
     </div>
 
     {#if choice === "custom"}
       <div class="space-y-1.5">
         <Label for="hub-ref">{$i18n.t("dialog.ref")}</Label>
-        <input
+        <Input
           id="hub-ref"
-          class="{INPUT_CLASS} font-mono"
+          class="font-mono"
           placeholder={$i18n.t("dialog.refPlaceholder")}
           bind:value={customRef}
           autocomplete="off"
           spellcheck="false"
-        >
+        />
         <p class="text-xs text-muted-foreground">{$i18n.t("dialog.refHint")}</p>
       </div>
     {:else if targetCommit}

@@ -4,13 +4,25 @@ import { useI18n } from "@ext/ui";
  * Editable column list: label, key, type, flags, default, key column, order.
  * With `headers`, each column also picks its source column from an imported file.
  */
-import { Button, Checkbox, IconAction, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@palim/ui";
+import {
+  Button,
+  Checkbox,
+  IconAction,
+  Input,
+  NativeSelect,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@palim/ui";
 import ArrowDownIcon from "phosphor-svelte/lib/ArrowDownIcon";
 import ArrowUpIcon from "phosphor-svelte/lib/ArrowUpIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import { COLUMN_TYPE_LABELS, COLUMN_TYPES, MAX_COLUMNS, slugify } from "../types";
-import { type EditableColumn, INPUT_CLASS, nextUid } from "./api";
+import { type EditableColumn, nextUid } from "./api";
 
 let {
   columns = $bindable(),
@@ -90,8 +102,7 @@ const duplicateKeys = $derived(new Set(columns.map((c) => c.key).filter((key, i,
         <TableRow class="hover:bg-transparent">
           {#if headers}
             <TableCell class="px-2 py-2">
-              <select
-                class={INPUT_CLASS}
+              <NativeSelect
                 aria-label={$i18n.t("columns.sourceColumn")}
                 value={col.source ?? ""}
                 onchange={(e) => (col.source = e.currentTarget.value === "" ? null : Number(e.currentTarget.value))}
@@ -100,37 +111,35 @@ const duplicateKeys = $derived(new Set(columns.map((c) => c.key).filter((key, i,
                 {#each headers as header, h (h)}
                   <option value={h}>{header}</option>
                 {/each}
-              </select>
+              </NativeSelect>
             </TableCell>
           {/if}
           <TableCell class="px-2 py-2">
-            <input
-              class={INPUT_CLASS}
+            <Input
               aria-label={$i18n.t("columns.columnLabel")}
               placeholder={$i18n.t("columns.label")}
               value={col.label}
               oninput={(e) => setLabel(col, i, e.currentTarget.value)}
-            >
+            />
           </TableCell>
           <TableCell class="px-2 py-2">
-            <input
-              class="{INPUT_CLASS} font-mono {duplicateKeys.has(col.key) || !/^[a-z][a-z0-9_]*$/.test(col.key)
-                ? "border-destructive"
-                : ""}"
+            <Input
+              class="font-mono"
+              invalid={duplicateKeys.has(col.key) || !/^[a-z][a-z0-9_]*$/.test(col.key)}
               aria-label={$i18n.t("columns.columnKey")}
               value={col.key}
               title={col.originalKey && col.originalKey !== col.key
                 ? $i18n.t("columns.renamedFrom", { key: col.originalKey })
                 : undefined}
               oninput={(e) => setKey(col, e.currentTarget.value)}
-            >
+            />
           </TableCell>
           <TableCell class="px-2 py-2">
-            <select class={INPUT_CLASS} aria-label={$i18n.t("columns.columnType")} bind:value={col.type}>
+            <NativeSelect aria-label={$i18n.t("columns.columnType")} bind:value={col.type}>
               {#each COLUMN_TYPES as type (type)}
                 <option value={type}>{$i18n.t(`columnTypes.${type}`, { default: COLUMN_TYPE_LABELS[type] })}</option>
               {/each}
-            </select>
+            </NativeSelect>
           </TableCell>
           <TableCell class="px-2 py-2"
             ><div class="flex justify-center">
@@ -165,13 +174,12 @@ const duplicateKeys = $derived(new Set(columns.map((c) => c.key).filter((key, i,
             </div></TableCell
           >
           <TableCell class="px-2 py-2">
-            <input
-              class={INPUT_CLASS}
+            <Input
               aria-label={$i18n.t("columns.defaultValue")}
               placeholder={col.type === "boolean" ? "true / false" : ""}
               value={col.default === undefined || col.default === null ? "" : String(col.default)}
               oninput={(e) => (col.default = e.currentTarget.value === "" ? undefined : e.currentTarget.value)}
-            >
+            />
           </TableCell>
           <!-- Row actions: Move up, Move down, Remove rightmost -->
           <TableCell class="whitespace-nowrap px-2 py-2 text-right">

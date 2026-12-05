@@ -10,6 +10,9 @@ import { Value } from "typebox/value";
 import { authFetch } from "$lib/auth";
 import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Button } from "$lib/components/ui/button";
+import { Input } from "$lib/components/ui/input";
+import { NativeSelect } from "$lib/components/ui/native-select";
+import { Textarea } from "$lib/components/ui/textarea";
 import { t, tx } from "$lib/i18n.svelte";
 import { getAvailableItems, getEmptyValue, getEnumOptions, getInputType, getLabel } from "$lib/schemaForm";
 import { connectionFieldOf } from "../../../shared/connections";
@@ -264,16 +267,15 @@ function handleKeydown(event: KeyboardEvent) {
             {@render infoTip(description)}
           {/if}
         </span>
-        <select
+        <NativeSelect
           id="settings-{key}"
-          class="block w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
           value={String(formValues[key] ?? "")}
           onchange={(e) => updateValue(key, e.currentTarget.value)}
         >
           {#each getEnumOptions(prop) as option (option)}
             <option value={option}>{option}</option>
           {/each}
-        </select>
+        </NativeSelect>
       {:else if inputType === "multiselect"}
         <span class="inline-flex items-center gap-1.5">
           <label class="text-sm font-medium" for="settings-{key}">{label}</label>
@@ -296,11 +298,10 @@ function handleKeydown(event: KeyboardEvent) {
             {@render infoTip(description)}
           {/if}
         </span>
-        <input
+        <Input
           id="settings-{key}"
           type="text"
-          class="block w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring
-            {error ? "border-destructive" : ""}"
+          invalid={!!error}
           value={Array.isArray(formValues[key]) ? (formValues[key] as string[]).join(", ") : ""}
           placeholder={t("condition.valuesPlaceholder")}
           oninput={(e) => {
@@ -311,7 +312,7 @@ function handleKeydown(event: KeyboardEvent) {
               .filter((s) => s.length > 0);
             updateValue(key, items);
           }}
-        >
+        />
       {:else if inputType === "number"}
         <span class="inline-flex items-center gap-1.5">
           <label class="text-sm font-medium" for="settings-{key}">{label}</label>
@@ -319,17 +320,16 @@ function handleKeydown(event: KeyboardEvent) {
             {@render infoTip(description)}
           {/if}
         </span>
-        <input
+        <Input
           id="settings-{key}"
           type="number"
-          class="block w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring
-            {error ? "border-destructive" : ""}"
+          invalid={!!error}
           value={formValues[key] as number}
           min={prop.minimum as number | undefined}
           max={prop.maximum as number | undefined}
           step={(prop.multipleOf as number | undefined) ?? "any"}
           oninput={(e) => updateValue(key, Number(e.currentTarget.value))}
-        >
+        />
       {:else if inputType === "password"}
         <span class="inline-flex items-center gap-1.5">
           <label class="text-sm font-medium" for="settings-{key}">{label}</label>
@@ -337,16 +337,15 @@ function handleKeydown(event: KeyboardEvent) {
             {@render infoTip(description)}
           {/if}
         </span>
-        <input
+        <Input
           id="settings-{key}"
           type="password"
-          class="block w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring
-            {error ? "border-destructive" : ""}"
+          invalid={!!error}
           value={String(formValues[key] ?? "")}
           minlength={prop.minLength as number | undefined}
           maxlength={prop.maxLength as number | undefined}
           oninput={(e) => updateValue(key, e.currentTarget.value)}
-        >
+        />
       {:else if inputType === "textarea"}
         <span class="inline-flex items-center gap-1.5">
           <label class="text-sm font-medium" for="settings-{key}">{label}</label>
@@ -354,16 +353,16 @@ function handleKeydown(event: KeyboardEvent) {
             {@render infoTip(description)}
           {/if}
         </span>
-        <textarea
+        <Textarea
           id="settings-{key}"
-          class="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-mono leading-relaxed focus:outline-none focus:ring-1 focus:ring-ring resize-y min-h-32
-            {error ? "border-destructive" : ""}"
+          class="py-2 font-mono leading-relaxed min-h-32"
+          invalid={!!error}
           minlength={prop.minLength as number | undefined}
           maxlength={prop.maxLength as number | undefined}
           rows={8}
           value={String(formValues[key] ?? "")}
           oninput={(e) => updateValue(key, e.currentTarget.value)}
-        ></textarea>
+        />
       {:else if inputType === "connection"}
         <span class="inline-flex items-center gap-1.5">
           <label class="text-sm font-medium" for="settings-{key}">{label}</label>
@@ -373,7 +372,7 @@ function handleKeydown(event: KeyboardEvent) {
         </span>
         <ConnectionSelect
           id="settings-{key}"
-          class="px-3 py-1.5 text-sm {error ? "border-destructive" : ""}"
+          invalid={!!error}
           value={String(formValues[key] ?? "")}
           items={getAvailableItems(prop)}
           capabilities={connectionFieldOf(prop)?.capabilities ?? []}
@@ -386,17 +385,16 @@ function handleKeydown(event: KeyboardEvent) {
             {@render infoTip(description)}
           {/if}
         </span>
-        <input
+        <Input
           id="settings-{key}"
           type="text"
           list="settings-{key}-options"
-          class="block w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring
-            {error ? "border-destructive" : ""}"
+          invalid={!!error}
           value={String(formValues[key] ?? "")}
           minlength={prop.minLength as number | undefined}
           maxlength={prop.maxLength as number | undefined}
           oninput={(e) => updateValue(key, e.currentTarget.value)}
-        >
+        />
         <datalist id="settings-{key}-options">
           {#each getAvailableItems(prop) as option (option)}
             <option value={option}></option>
@@ -409,16 +407,15 @@ function handleKeydown(event: KeyboardEvent) {
             {@render infoTip(description)}
           {/if}
         </span>
-        <input
+        <Input
           id="settings-{key}"
           type="text"
-          class="block w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring
-            {error ? "border-destructive" : ""}"
+          invalid={!!error}
           value={String(formValues[key] ?? "")}
           minlength={prop.minLength as number | undefined}
           maxlength={prop.maxLength as number | undefined}
           oninput={(e) => updateValue(key, e.currentTarget.value)}
-        >
+        />
       {:else}
         <span class="text-sm font-medium text-muted-foreground">{label}</span>
         <p class="text-xs text-muted-foreground italic">{t("settings.notConfigurable")}</p>

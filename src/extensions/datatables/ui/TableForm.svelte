@@ -6,14 +6,13 @@
  * option to clear the failing values.
  */
 import type { PalimHost } from "@ext/ui";
-import { Button, Card, CardContent, CardHeader, LoadingIndicator } from "@palim/ui";
+import { Button, Card, CardContent, CardHeader, Input, LoadingIndicator, Textarea } from "@palim/ui";
 import { onMount } from "svelte";
 import { type RowError, slugify, type TableDef } from "../types";
 import {
   ApiError,
   type EditableColumn,
   errorText,
-  INPUT_CLASS,
   nextUid,
   PAGE_ROUTE,
   request,
@@ -140,15 +139,15 @@ async function save(force = false) {
     <CardContent class="grid gap-3 sm:grid-cols-2">
       <div class="space-y-1">
         <label for="dt-label" class="text-xs font-medium text-muted-foreground">{$i18n.t("form.label")}</label>
-        <input id="dt-label" class={INPUT_CLASS} value={label} oninput={(e) => onLabelInput(e.currentTarget.value)}>
+        <Input id="dt-label" value={label} oninput={(e) => onLabelInput(e.currentTarget.value)} />
       </div>
       <div class="space-y-1">
         <label for="dt-name" class="text-xs font-medium text-muted-foreground">
           {$i18n.t("form.name")} <span class="font-normal">{$i18n.t("form.nameHint")}</span>
         </label>
-        <input
+        <Input
           id="dt-name"
-          class="{INPUT_CLASS} font-mono"
+          class="font-mono"
           value={tableName}
           disabled={editing}
           placeholder="my_table"
@@ -156,11 +155,11 @@ async function save(force = false) {
             tableName = e.currentTarget.value;
             nameTouched = true;
           }}
-        >
+        />
       </div>
       <div class="space-y-1 sm:col-span-2">
         <label for="dt-desc" class="text-xs font-medium text-muted-foreground">{$i18n.t("form.description")}</label>
-        <textarea id="dt-desc" class={INPUT_CLASS} rows="2" bind:value={description}></textarea>
+        <Textarea id="dt-desc" rows={2} bind:value={description} />
       </div>
     </CardContent>
   </Card>

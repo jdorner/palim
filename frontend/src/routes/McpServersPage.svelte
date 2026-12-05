@@ -10,7 +10,10 @@ import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { Card, CardContent, CardHeader } from "$lib/components/ui/card";
+import { Input } from "$lib/components/ui/input";
+import { NativeSelect } from "$lib/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
+import { Textarea } from "$lib/components/ui/textarea";
 import { t } from "$lib/i18n.svelte";
 import { formatTimestamp } from "$lib/utils";
 import ConnectionSelect from "../components/ConnectionSelect.svelte";
@@ -340,52 +343,45 @@ $effect(() => {
       <div class="grid grid-cols-2 gap-3">
         <div class="space-y-1">
           <label for="mcp-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
-          <input
+          <Input
             autocomplete="off"
             id="mcp-name"
             type="text"
             bind:value={formName}
             placeholder="my-server"
             disabled={formMode === "edit"}
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm disabled:opacity-60"
-          >
+          />
         </div>
         <div class="space-y-1">
           <label for="mcp-type" class="text-xs font-medium text-muted-foreground">{t("mcp.type")}</label>
-          <select
-            id="mcp-type"
-            bind:value={formType}
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          >
+          <NativeSelect id="mcp-type" bind:value={formType}>
             <option value="stdio">{mcpTypeLabel("stdio")}</option>
             <option value="streamable-http">{mcpTypeLabel("streamable-http")}</option>
             <option value="sse">{mcpTypeLabel("sse")}</option>
-          </select>
+          </NativeSelect>
         </div>
       </div>
 
       {#if formType === "stdio"}
         <div class="space-y-1">
           <label for="mcp-command" class="text-xs font-medium text-muted-foreground">{t("mcp.command")}</label>
-          <input
+          <Input
             autocomplete="off"
             id="mcp-command"
             type="text"
             bind:value={formCommand}
             placeholder="/usr/local/bin/mcp-server-postgres"
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          >
+          />
         </div>
         <div class="space-y-1">
           <label for="mcp-args" class="text-xs font-medium text-muted-foreground">{t("mcp.arguments")}</label>
-          <input
+          <Input
             autocomplete="off"
             id="mcp-args"
             type="text"
             bind:value={formArgs}
             placeholder="--connection-string=postgres://..."
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          >
+          />
         </div>
       {:else}
         <div class="space-y-1">
@@ -395,7 +391,6 @@ $effect(() => {
             value={formConnection}
             items={httpConnections}
             capabilities={[HTTP_CAPABILITY]}
-            class="px-3 py-1.5 text-sm"
             onchange={(value) => (formConnection = value)}
           />
           <p class="text-xs text-muted-foreground">{t("mcp.connectionHint")}</p>
@@ -404,27 +399,26 @@ $effect(() => {
           <label for="mcp-url" class="text-xs font-medium text-muted-foreground">
             {formConnection ? t("mcp.path") : t("mcp.url")}
           </label>
-          <input
+          <Input
             autocomplete="off"
             id="mcp-url"
             type="text"
             bind:value={formUrl}
             placeholder={formConnection ? "" : "https://api.example.com/mcp"}
-            class="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-          >
+          />
           {#if formConnection}
             <p class="text-xs text-muted-foreground">{t("mcp.pathHint")}</p>
           {/if}
         </div>
         <div class="space-y-1">
           <label for="mcp-headers" class="text-xs font-medium text-muted-foreground">{t("mcp.headers")}</label>
-          <textarea
+          <Textarea
             id="mcp-headers"
             bind:value={formHeaders}
             placeholder={t("mcp.headersPlaceholder")}
-            rows="2"
-            class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-          ></textarea>
+            rows={2}
+            class="py-2"
+          />
           {#if formMode === "edit"}
             <p class="text-xs text-muted-foreground">{t("mcp.headersRedactedHint")}</p>
           {/if}
@@ -484,12 +478,12 @@ $effect(() => {
         <p class="text-xs text-muted-foreground">
           {t("mcp.importHint")}
         </p>
-        <textarea
+        <Textarea
           bind:value={importJson}
           placeholder={'{\n  "mcpServers": {\n    "server-name": {\n      "command": "npx",\n      "args": ["-y", "@some/mcp-server"]\n    }\n  }\n}'}
-          rows="8"
-          class="block w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-mono"
-        ></textarea>
+          rows={8}
+          class="py-2 font-mono"
+        />
 
         {#if importError}
           <p class="text-sm font-bold text-destructive">{importError}</p>

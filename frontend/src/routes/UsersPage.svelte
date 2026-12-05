@@ -14,6 +14,7 @@ import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
+import { Input } from "$lib/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { t } from "$lib/i18n.svelte";
 import { identity } from "$lib/identity.svelte";
@@ -243,13 +244,13 @@ function permissionSummary(role: RoleRow): { resource: string; actions: string }
             class="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
           />
-          <input
+          <Input
             type="search"
             placeholder={t("users.filterUsers")}
             aria-label={t("users.filterUsers")}
             bind:value={search}
-            class="w-48 rounded-md border border-input bg-background py-1.5 pl-8 pr-3 text-sm"
-          >
+            class="w-48 pl-8 pr-3"
+          />
         </div>
       {/if}
 

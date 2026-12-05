@@ -5,6 +5,8 @@
   marked "not found"; links to the Connections page when none fits.
 -->
 <script lang="ts">
+import type { FieldSize } from "$lib/components/ui/input";
+import { NativeSelect } from "$lib/components/ui/native-select";
 import { t } from "$lib/i18n.svelte";
 
 interface Props {
@@ -20,7 +22,11 @@ interface Props {
   required?: boolean;
   /** Renders the select disabled. */
   readonly?: boolean;
-  /** Extra classes for the select (size, error border). */
+  /** Field size: `default` for forms, `sm` for dense panels. */
+  size?: FieldSize;
+  /** Marks the select as invalid (red border). */
+  invalid?: boolean;
+  /** Extra classes for the select. */
   class?: string;
   /** Called with the chosen name, or "" for none. */
   onchange: (value: string) => void;
@@ -33,6 +39,8 @@ let {
   capabilities,
   required = false,
   readonly = false,
+  size = "default",
+  invalid = false,
   class: className = "",
   onchange,
 }: Props = $props();
@@ -40,9 +48,11 @@ let {
 let missing = $derived(value !== "" && !items.includes(value));
 </script>
 
-<select
+<NativeSelect
   {id}
-  class="block w-full rounded-md border border-border bg-background focus:outline-none focus:ring-2 focus:ring-ring {className}"
+  class={className}
+  {size}
+  {invalid}
   {value}
   disabled={readonly}
   onchange={(e) => onchange(e.currentTarget.value)}
@@ -56,7 +66,7 @@ let missing = $derived(value !== "" && !items.includes(value));
   {#each items as name (name)}
     <option value={name}>{name}</option>
   {/each}
-</select>
+</NativeSelect>
 {#if items.length === 0}
   <p class="text-xs text-muted-foreground">
     {t("schemaForm.connectionEmpty", { capabilities: capabilities.join(", ") })}
