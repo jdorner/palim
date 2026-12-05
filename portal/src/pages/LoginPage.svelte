@@ -36,7 +36,7 @@ async function submit(e: SubmitEvent) {
       <p class="text-sm text-muted-foreground">{t("login.subtitle")}</p>
     </div>
     <div class="space-y-1">
-      <label class="text-sm font-medium" for="login-username">{t("login.username")}</label>
+      <label class="text-xs font-medium text-muted-foreground" for="login-username">{t("login.username")}</label>
       <Input
         id="login-username"
         autocomplete="username"
@@ -47,7 +47,7 @@ async function submit(e: SubmitEvent) {
       />
     </div>
     <div class="space-y-1">
-      <label class="text-sm font-medium" for="login-password">{t("login.password")}</label>
+      <label class="text-xs font-medium text-muted-foreground" for="login-password">{t("login.password")}</label>
       <Input
         id="login-password"
         type="password"

@@ -60,7 +60,7 @@ function handleKeydown(e: KeyboardEvent) {
 
     <div class="space-y-4">
       <div class="space-y-2">
-        <label for="username" class="text-sm font-medium">{t("login.username")}</label>
+        <label for="username" class="text-xs font-medium text-muted-foreground">{t("login.username")}</label>
         <Input
           id="username"
           type="text"
@@ -74,7 +74,7 @@ function handleKeydown(e: KeyboardEvent) {
       </div>
 
       <div class="space-y-2">
-        <label for="password" class="text-sm font-medium">{t("login.password")}</label>
+        <label for="password" class="text-xs font-medium text-muted-foreground">{t("login.password")}</label>
         <Input
           id="password"
           type="password"

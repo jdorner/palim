@@ -50,14 +50,10 @@ async function copy() {
       <label for="{idPrefix}-password" class="text-xs font-medium text-muted-foreground">
         {t("users.password")} <span class="font-normal">{t("users.passwordMin", { min: MIN_PASSWORD_LENGTH })}</span>
       </label>
-      <button
-        type="button"
-        class="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-        onclick={generate}
-      >
-        <SparkleIcon size={12} aria-hidden="true" />
+      <Button size="xs" variant="ghost" onclick={generate}>
+        <SparkleIcon size={14} class="mr-1.5" aria-hidden="true" />
         {t("users.generate")}
-      </button>
+      </Button>
     </div>
     <div class="flex gap-2">
       <Input

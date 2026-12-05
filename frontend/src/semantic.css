@@ -1,0 +1,47 @@
+/*
+ * Semantic colors outside the theme tokens (DESIGN.md "Color"): errors,
+ * warnings, success and neutral info. Shared by the host app (app.css) and the
+ * portal (portal/src/app.css); extension pages run in the host document and
+ * get them from there.
+ */
+@layer components {
+  /* Persistent error box (DESIGN.md: "Persistent error") */
+  .error-card {
+    @apply rounded-md border border-red-300 bg-red-50 px-4 py-3 dark:border-red-800 dark:bg-red-950/40;
+  }
+  .error-card-message {
+    @apply text-sm text-red-700 dark:text-red-300;
+  }
+  .error-card-detail {
+    @apply text-xs text-red-500/70 font-mono mt-1 dark:text-red-400/60;
+  }
+
+  /*
+   * Warning box: subtle amber border and background. The text is dark amber in
+   * light mode, since amber-500/600 on the pale background lacks contrast.
+   */
+  .warning-box,
+  .warning-banner {
+    @apply rounded-md border border-amber-500/50 bg-amber-500/10 text-amber-800 dark:text-amber-400;
+  }
+
+  /* Warning banner: a one-line warning box with a leading icon */
+  .warning-banner {
+    @apply flex items-center gap-2 px-3 py-1.5;
+  }
+
+  /* Inline warning text and icons outside a box: dark amber for contrast in light mode */
+  .warning-text {
+    @apply text-amber-700 dark:text-amber-400;
+  }
+
+  /* Inline success text and icons (saved, set, copied, completed) */
+  .success-text {
+    @apply text-green-700 dark:text-green-400;
+  }
+
+  /* Info banner: a one-line neutral hint box with a leading icon, for standing notes on a page */
+  .info-banner {
+    @apply flex items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground;
+  }
+}

@@ -276,7 +276,7 @@ async function executeDelete() {
             {tx(extensionName, `secretGroups.${group.label}`, group.label)}
           </h4>
           {#if isGroupIncomplete(group.entries)}
-            <Badge variant="warning" class="text-xs gap-1">
+            <Badge variant="warning-outline" class="gap-1">
               <WarningIcon class="w-3 h-3" aria-hidden="true" />
               {t("secrets.incomplete")}
             </Badge>
@@ -298,9 +298,9 @@ async function executeDelete() {
           >
             {#snippet badges()}
               {#if entry.required}
-                <Badge variant="outline" class="text-xs font-normal">{t("secrets.required")}</Badge>
+                <Badge variant="outline">{t("secrets.required")}</Badge>
               {:else}
-                <Badge variant="secondary" class="text-xs font-normal">{t("secrets.optional")}</Badge>
+                <Badge variant="outline" class="text-muted-foreground">{t("secrets.optional")}</Badge>
               {/if}
               {#if isMissingRequired}
                 <WarningIcon class="w-4 h-4 warning-text shrink-0" aria-label={t("secrets.missingRequired")} />
@@ -327,9 +327,9 @@ async function executeDelete() {
                 />
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
-                  class="shrink-0 text-xs"
+                  class="shrink-0"
                   onclick={() => cancelEdit(entry.key)}
                 >
                   {t("common.cancel")}

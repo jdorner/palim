@@ -230,7 +230,7 @@ $effect(() => {
     </p>
   {/if}
   {#if (connection.oauth?.missingScopes.length ?? 0) > 0}
-    <p class="text-xs text-yellow-600 dark:text-yellow-400 mt-0.5">
+    <p class="text-xs warning-text mt-0.5">
       {t("connections.missingScopes", { scopes: connection.oauth?.missingScopes.join(" ") ?? "" })}
     </p>
   {/if}
@@ -327,7 +327,9 @@ $effect(() => {
               <span class="font-medium block">{connection.name}</span>
               {@render details(connection)}
               {#if connection.lastError}
-                <p class="text-xs text-destructive mt-0.5 line-clamp-2">{connection.lastError}</p>
+                <p class="text-xs text-destructive mt-0.5 truncate" title={connection.lastError}>
+                  {connection.lastError}
+                </p>
               {/if}
             </div>
             {@render statusBadge(connection)}
@@ -365,7 +367,9 @@ $effect(() => {
                 <span class="font-medium">{connection.name}</span>
                 {@render details(connection)}
                 {#if connection.lastError}
-                  <p class="text-xs text-destructive mt-0.5">{connection.lastError}</p>
+                  <p class="max-w-sm text-xs text-destructive mt-0.5 truncate" title={connection.lastError}>
+                    {connection.lastError}
+                  </p>
                 {/if}
               </TableCell>
               <TableCell class="text-sm">{@render typeCell(connection)}</TableCell>

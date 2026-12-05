@@ -6,14 +6,13 @@ import { onDestroy, untrack } from "svelte";
 import { onReconnect } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
-import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { detailPanelMode } from "$lib/detailPanelMode.svelte";
 import { extensions } from "$lib/extensionStore";
 import { t } from "$lib/i18n.svelte";
 import { statusLabel } from "$lib/i18nCore";
 import { localizeStepType } from "$lib/stepTypes";
-import { formatTimestamp, isFinished, isRunCancellable, statusVariant } from "$lib/utils";
+import { formatTimestamp, isFinished, isRunCancellable, runDisplayStatus } from "$lib/utils";
 import { buildStatusMap, type GraphStepStatus } from "$lib/workflowRunStatus";
 import { type RunStep, workflowStore } from "$lib/workflowRunStore.svelte";
 import CancelButton from "../components/CancelButton.svelte";
@@ -52,6 +51,8 @@ const workflowName = $derived(params.name ?? "");
 
 /** Reactive reference to the store's run state. */
 const run = $derived(workflowStore.run);
+/** The run's status for its dot and label in the header. */
+const shownRunStatus = $derived(run ? runDisplayStatus(run.status, run.steps) : "unknown");
 
 /**
  * The inspected step, read live from the run so status changes arriving over
@@ -281,7 +282,10 @@ onDestroy(() => {
             }}
           />
         {/if}
-        <Badge variant={statusVariant(run.status)}>{statusLabel(run.status)}</Badge>
+        <span class="inline-flex items-center gap-1.5 whitespace-nowrap text-sm">
+          <StatusDot status={shownRunStatus} size="md" />
+          {statusLabel(shownRunStatus)}
+        </span>
       </div>
     </div>
 
@@ -353,7 +357,7 @@ onDestroy(() => {
           {@render emptyState(HourglassIcon, t("runs.waitingPrevious"))}
         {:else if inspectedStep.status === "waiting-signal"}
           <div class="flex items-center gap-2 mb-3">
-            <PauseCircleIcon size={16} class="text-amber-500" aria-hidden="true" />
+            <PauseCircleIcon size={16} class="warning-text" aria-hidden="true" />
             <p class="text-sm text-muted-foreground">{t("runs.waitingSignal")}</p>
           </div>
           {#if inspectedStep.type === "humanTask"}
@@ -406,7 +410,7 @@ onDestroy(() => {
             {#each stepLogs as log}
               <div class="flex flex-col gap-0.5 text-xs font-mono bg-muted p-2 rounded">
                 {#if log.timestamp}
-                  <span class="text-muted-foreground text-[10px]">{formatTimestamp(log.timestamp)}</span>
+                  <span class="text-muted-foreground">{formatTimestamp(log.timestamp)}</span>
                 {/if}
                 <div class="whitespace-pre-wrap wrap-break-word"><ChatMarkdown content={log.message} /></div>
               </div>

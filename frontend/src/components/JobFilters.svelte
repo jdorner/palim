@@ -68,9 +68,9 @@ function onQueueSelect(e: Event) {
 }
 </script>
 
-<div class="filters-section">
-  <div class="filter-row">
-    <label class="filter-label" for="queue-filter">{t("jobs.queueFilter")}</label>
+<div class="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+  <div class="flex min-w-0 max-w-full items-center gap-2">
+    <label class="shrink-0 text-xs font-medium text-muted-foreground" for="queue-filter">{t("jobs.queueFilter")}</label>
     <NativeSelect
       id="queue-filter"
       class="w-auto max-w-full"
@@ -85,8 +85,10 @@ function onQueueSelect(e: Event) {
     </NativeSelect>
   </div>
 
-  <div class="filter-row">
-    <label class="filter-label" for="status-filter">{t("jobs.statusFilter")}</label>
+  <div class="flex min-w-0 max-w-full items-center gap-2">
+    <label class="shrink-0 text-xs font-medium text-muted-foreground" for="status-filter"
+      >{t("jobs.statusFilter")}</label
+    >
     <NativeSelect id="status-filter" class="w-auto max-w-full" value={statusValue} onchange={onStatusSelect}>
       <option value="__all__">{t("jobs.allStatuses")}</option>
       {#each statuses as status}
@@ -95,31 +97,3 @@ function onQueueSelect(e: Event) {
     </NativeSelect>
   </div>
 </div>
-
-<style>
-.filters-section {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  padding: 1rem;
-  border-radius: 0.5rem;
-  margin-bottom: 1rem;
-  background-color: hsl(var(--muted));
-}
-
-.filter-row {
-  display: flex;
-  min-width: 0;
-  max-width: 100%;
-  align-items: center;
-  gap: 0.25rem;
-  padding-left: 1rem;
-}
-
-.filter-label {
-  font-weight: 500;
-  font-size: 0.9rem;
-  min-width: 3.5rem;
-}
-</style>

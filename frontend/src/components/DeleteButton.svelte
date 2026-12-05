@@ -69,14 +69,14 @@ async function remove() {
 {:else}
   <Button
     {size}
-    variant="destructive"
+    variant="destructive-outline"
     disabled={deleting}
     onclick={(e: Event) => {
       e.stopPropagation();
       confirming = true;
     }}
   >
-    <TrashIcon size={size === "xs" ? 12 : 14} class="mr-1" aria-hidden="true" />
+    <TrashIcon size={14} class="mr-1.5" aria-hidden="true" />
     {deleting ? t("common.deleting") : t("common.delete")}
   </Button>
 {/if}

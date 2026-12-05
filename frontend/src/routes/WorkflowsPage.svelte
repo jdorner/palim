@@ -472,12 +472,7 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
 {/snippet}
 
 {#snippet draftBadge()}
-  <Badge
-    variant="outline"
-    class="shrink-0 font-normal border-amber-500/50 text-amber-600 dark:text-amber-400"
-    title={t("workflows.draftHint")}
-    >{t("workflows.draft")}</Badge
-  >
+  <Badge variant="warning-outline" class="shrink-0" title={t("workflows.draftHint")}>{t("workflows.draft")}</Badge>
 {/snippet}
 
 {#snippet cardSubtotals(totals: WorkflowRunCounts)}

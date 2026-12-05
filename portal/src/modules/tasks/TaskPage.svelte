@@ -124,7 +124,7 @@ const outcomeVariant = (o: HumanTaskOutcome) =>
   </a>
 
   {#if loadError}
-    <p class="rounded-lg border p-4 text-sm">{loadError}</p>
+    <div class="error-card" role="alert"><p class="error-card-message">{loadError}</p></div>
   {:else if !task}
     <p class="py-8 text-center text-sm text-muted-foreground">{t("app.loading")}</p>
   {:else}
@@ -132,17 +132,17 @@ const outcomeVariant = (o: HumanTaskOutcome) =>
     <header class="space-y-2">
       <h2 class="text-xl font-semibold leading-tight">{task.title}</h2>
       <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <Badge variant={task.status === "open" ? "default" : "outline"} class="text-[10px] px-1.5 py-0">
+        <Badge variant={task.status === "open" ? "default" : "outline"} class="px-1.5 py-0">
           {t(`tasks.status.${task.status}`)}
         </Badge>
         {#if task.priority !== "normal"}
-          <Badge variant={task.priority === "high" ? "warning-outline" : "outline"} class="text-[10px] px-1.5 py-0">
+          <Badge variant={task.priority === "high" ? "warning-outline" : "outline"} class="px-1.5 py-0">
             {t(task.priority === "high" ? "tasks.priorityHigh" : "tasks.priorityLow")}
           </Badge>
         {/if}
         <span>{i18n.current.format.date(task.createdAt)}</span>
         {#if due}
-          <span class={isUrgent(task) ? "font-medium text-red-600 dark:text-red-400" : ""}>· {due}</span>
+          <span class={isUrgent(task) ? "font-medium text-destructive" : ""}>· {due}</span>
         {/if}
       </div>
     </header>
@@ -170,7 +170,7 @@ const outcomeVariant = (o: HumanTaskOutcome) =>
           <FormFields {fields} bind:values errors={fieldErrors} disabled={submitting} />
         {/if}
         <div class="space-y-1">
-          <label class="text-sm font-medium" for="task-comment">
+          <label class="text-xs font-medium text-muted-foreground" for="task-comment">
             {task.requireComment ? t("tasks.commentRequired") : t("tasks.comment")}
           </label>
           <Textarea
@@ -232,10 +232,10 @@ const outcomeVariant = (o: HumanTaskOutcome) =>
       <h3 class="text-sm font-semibold">{t("tasks.assignedTo")}</h3>
       <div class="flex flex-wrap gap-1.5">
         {#each task.assignees.users as user (user.id)}
-          <Badge variant="outline" class="text-xs">{userName(user)}</Badge>
+          <Badge variant="secondary" class="font-normal">{userName(user)}</Badge>
         {/each}
         {#each task.assignees.roles as role (role)}
-          <Badge variant="outline" class="text-xs">{t("tasks.role", { role })}</Badge>
+          <Badge variant="secondary" class="font-normal">{t("tasks.role", { role })}</Badge>
         {/each}
       </div>
     </section>

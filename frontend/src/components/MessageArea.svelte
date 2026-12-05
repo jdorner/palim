@@ -16,6 +16,7 @@ import { authFetch } from "$lib/auth";
 import type { Message } from "$lib/chatStore";
 import { updateMessageContent } from "$lib/chatStore";
 import type { StreamSegment } from "$lib/chatStreamStore.svelte";
+import { Button } from "$lib/components/ui/button";
 import { t } from "$lib/i18n.svelte";
 import { settings } from "$lib/settingsStore.svelte";
 import ChatMarkdown from "./ChatMarkdown.svelte";
@@ -614,20 +615,13 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
 
   {#if error}
     <div class="flex justify-start">
-      <div
-        class="max-w-[80%] rounded-lg px-3 py-2 text-sm bg-red-100 dark:bg-red-500/25 text-red-700 dark:text-red-200 border border-red-300 dark:border-red-400/40"
-      >
-        <p>{error}</p>
+      <div class="error-card max-w-[80%] px-3 py-2" role="alert">
+        <p class="error-card-message">{error}</p>
         {#if onRetry}
-          <button
-            type="button"
-            class="mt-2 inline-flex items-center gap-1.5 rounded-md bg-red-200 dark:bg-red-500/30 px-3 py-1 text-xs font-medium text-red-700 dark:text-red-200 hover:bg-red-300 dark:hover:bg-red-500/40 transition-colors disabled:opacity-50 disabled:pointer-events-none"
-            onclick={onRetry}
-            {disabled}
-          >
-            <ArrowCounterClockwiseIcon class="w-3 h-3" aria-hidden="true" />
+          <Button size="xs" variant="outline" class="mt-2" onclick={onRetry} {disabled}>
+            <ArrowCounterClockwiseIcon size={14} class="mr-1.5" aria-hidden="true" />
             {t("common.retry")}
-          </button>
+          </Button>
         {/if}
       </div>
     </div>

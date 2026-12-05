@@ -160,12 +160,11 @@ const title = $derived(
           {#if confirmingDelete}
             <span class="text-xs text-muted-foreground">{t("common.deleteNamed", { name: role.name })}</span>
             <Button size="sm" variant="destructive" disabled={saving} onclick={remove}>{t("common.delete")}</Button>
-            <Button size="sm" variant="ghost" onclick={() => (confirmingDelete = false)}>{t("common.keep")}</Button>
+            <Button size="sm" variant="outline" onclick={() => (confirmingDelete = false)}>{t("common.keep")}</Button>
           {:else}
             <Button
               size="sm"
-              variant="ghost"
-              class="text-destructive"
+              variant="destructive-outline"
               disabled={deleteLock !== null}
               onclick={() => (confirmingDelete = true)}
             >

@@ -152,12 +152,10 @@ $effect(() => {
   {#if selectedModel}
     <div class="flex flex-wrap items-center gap-1.5">
       {#if selectedModel.contextWindow}
-        <Badge variant="outline" class="text-xs font-normal"
-          >{t("models.ctx", { tokens: formatTokens(selectedModel.contextWindow) })}</Badge
-        >
+        <Badge variant="outline">{t("models.ctx", { tokens: formatTokens(selectedModel.contextWindow) })}</Badge>
       {/if}
       {#if selectedModel.vision}
-        <Badge variant="outline" class="text-xs font-normal">{t("models.vision")}</Badge>
+        <Badge variant="outline">{t("models.vision")}</Badge>
       {/if}
     </div>
 

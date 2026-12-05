@@ -3,8 +3,6 @@ import ArrowCounterClockwiseIcon from "phosphor-svelte/lib/ArrowCounterClockwise
 import CaretDownIcon from "phosphor-svelte/lib/CaretDownIcon";
 import CaretLeftIcon from "phosphor-svelte/lib/CaretLeftIcon";
 import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
-import CheckIcon from "phosphor-svelte/lib/CheckIcon";
-import CopyIcon from "phosphor-svelte/lib/CopyIcon";
 import FileTextIcon from "phosphor-svelte/lib/FileTextIcon";
 import FlowArrowIcon from "phosphor-svelte/lib/FlowArrowIcon";
 import type { SlideParams, TransitionConfig } from "svelte/transition";
@@ -26,6 +24,7 @@ import {
 } from "$lib/utils";
 import type { JobEntry } from "../../../shared/jobs";
 import CancelButton from "./CancelButton.svelte";
+import CopyAction from "./CopyAction.svelte";
 import DeleteButton from "./DeleteButton.svelte";
 import IconAction from "./IconAction.svelte";
 import JobLogs from "./JobLogs.svelte";
@@ -64,7 +63,6 @@ let {
 } = $props();
 
 let selectedJobId = $state<string | null>(null);
-let copiedJobId = $state<string | null>(null);
 let expandedWorkflows = $state<Set<string>>(new Set());
 
 /** Represents either a standalone job or a workflow group. */
@@ -179,14 +177,6 @@ function toggleWorkflow(workflowRunId: string) {
   expandedWorkflows = next;
 }
 
-async function copyWorkflowId(jobId: string, workflowId: string) {
-  await navigator.clipboard.writeText(workflowId);
-  copiedJobId = jobId;
-  setTimeout(() => {
-    copiedJobId = null;
-  }, 1500);
-}
-
 let retryingJobId = $state<string | null>(null);
 /** Refused retry, shown next to that job's button. */
 let retryFailure = $state<{ jobId: string; message: string } | null>(null);
@@ -224,6 +214,20 @@ function trackColumnWidths(container: HTMLElement) {
       ro.disconnect();
     },
   };
+}
+
+/** A bare UUID, such as the chat session id that names a chat job. */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Extra classes for a job description: ids are set in mono (DESIGN.md
+ * "Identifiers, paths and code"), readable names stay sans.
+ *
+ * @param description - The job's description
+ * @returns The font and size classes
+ */
+function descriptionClass(description: string): string {
+  return UUID_RE.test(description) ? "font-mono text-xs" : "text-sm";
 }
 </script>
 
@@ -347,22 +351,7 @@ function trackColumnWidths(container: HTMLElement) {
 {/snippet}
 
 {#snippet copyWorkflowIdButton(workflowRunId: string)}
-  <button
-    type="button"
-    class="inline-flex shrink-0 items-center p-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted border-none bg-transparent cursor-pointer"
-    title={t("jobs.copyWorkflowId", { id: workflowRunId })}
-    onclick={(e) => {
-      e.stopPropagation();
-      copyWorkflowId(workflowRunId, workflowRunId);
-    }}
-    aria-label={t("jobs.copyWorkflowIdLabel", { id: workflowRunId })}
-  >
-    {#if copiedJobId === workflowRunId}
-      <CheckIcon size={12} aria-hidden="true" />
-    {:else}
-      <CopyIcon size={12} aria-hidden="true" />
-    {/if}
-  </button>
+  <CopyAction value={workflowRunId} label={t("jobs.copyWorkflowIdLabel", { id: workflowRunId })} />
 {/snippet}
 
 <!-- Mobile & Tablet: Card layout -->
@@ -377,7 +366,7 @@ function trackColumnWidths(container: HTMLElement) {
               {@render queueBadge(job.queue)}
               <StatusDot status={job.status} title={statusLabel(job.status)} size="md" />
             </div>
-            <p class="text-sm mt-1.5 truncate" title={job.description}>{job.description}</p>
+            <p class="mt-1.5 truncate {descriptionClass(job.description)}" title={job.description}>{job.description}</p>
             {@render jobError(job)}
           </div>
         </div>
@@ -441,7 +430,9 @@ function trackColumnWidths(container: HTMLElement) {
                   <div class="min-w-0 flex-1 space-y-2">
                     <div class="flex items-center gap-2 flex-wrap">
                       <StatusDot status={job.status} title={statusLabel(job.status)} />
-                      <span class="text-sm truncate" title={job.description}>{job.description}</span>
+                      <span class="truncate {descriptionClass(job.description)}" title={job.description}
+                        >{job.description}</span
+                      >
                     </div>
                     {@render jobError(job, "")}
                     {@render cardTimestamps(job.createdAt, job.completedAt)}
@@ -485,7 +476,9 @@ function trackColumnWidths(container: HTMLElement) {
               <StatusDot status={job.status} title={statusLabel(job.status)} />
             </TableCell>
             <TableCell class="max-w-48">
-              <span class="truncate block" title={job.description}>{job.description}</span>
+              <span class="truncate block {descriptionClass(job.description)}" title={job.description}
+                >{job.description}</span
+              >
               {@render jobError(job)}
             </TableCell>
             <TableCell class="hidden xl:table-cell text-sm text-muted-foreground">
@@ -558,7 +551,9 @@ function trackColumnWidths(container: HTMLElement) {
                         <StatusDot status={job.status} title={statusLabel(job.status)} />
                       </div>
                       <div class="p-3 min-w-0 flex-1">
-                        <span class="truncate block text-sm" title={job.description}>{job.description}</span>
+                        <span class="truncate block {descriptionClass(job.description)}" title={job.description}
+                          >{job.description}</span
+                        >
                         {@render jobError(job)}
                       </div>
                       <div

@@ -8,7 +8,6 @@ import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Badge } from "$lib/components/ui/badge";
-import { Button } from "$lib/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tabs";
 import { extensions as liveExtensions } from "$lib/extensionStore";
@@ -21,6 +20,7 @@ import type { ExtensionInfo } from "../../../shared/extensions";
 import type { AvailableModel, ModelIntent } from "../../../shared/models";
 import GlobalSecretForm from "../components/GlobalSecretForm.svelte";
 import GlobalVariableForm from "../components/GlobalVariableForm.svelte";
+import IconAction from "../components/IconAction.svelte";
 import IntentModelSelector from "../components/IntentModelSelector.svelte";
 import ModelSelector from "../components/ModelSelector.svelte";
 import SecretForm from "../components/SecretForm.svelte";
@@ -278,15 +278,12 @@ $effect(() => {
               <TableRow>
                 <TableCell>
                   {#if ext.settingsSchema || ext.secretsSchema}
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      class="h-7 w-7 p-0"
-                      aria-label={t("settings.settingsFor", { name: ext.name })}
+                    <IconAction
+                      size="xs"
+                      icon={GearIcon}
+                      label={t("settings.settingsFor", { name: ext.name })}
                       onclick={() => openSettings(ext)}
-                    >
-                      <GearIcon class="w-4 h-4" aria-hidden="true" />
-                    </Button>
+                    />
                   {/if}
                 </TableCell>
                 <TableCell class="font-medium">
@@ -306,7 +303,7 @@ $effect(() => {
                       {ext.name}
                     {/if}
                     {#if ext.error}
-                      <span title={ext.error} class="text-destructive dark:text-red-400 cursor-help">
+                      <span title={ext.error} class="text-destructive cursor-help">
                         <WarningIcon class="w-4 h-4" aria-label={t("settings.initError", { error: ext.error })} />
                       </span>
                     {:else if warningsOf(ext).length > 0}
@@ -324,12 +321,10 @@ $effect(() => {
                   </span>
                 </TableCell>
                 <TableCell class="hidden sm:table-cell">
-                  <Badge variant="outline" class="text-xs font-normal">v{ext.version}</Badge>
+                  <Badge variant="secondary" class="font-mono font-normal">v{ext.version}</Badge>
                 </TableCell>
                 <TableCell class="hidden sm:table-cell">
-                  <Badge variant={ext.source === "external" ? "default" : "secondary"} class="text-xs font-normal"
-                    >{t(`settings.source.${ext.source}`)}</Badge
-                  >
+                  <Badge variant="outline">{t(`settings.source.${ext.source}`)}</Badge>
                 </TableCell>
                 <TableCell class="hidden lg:table-cell text-xs text-muted-foreground">
                   {ext.description ? tx(ext.name, "description", ext.description) : "-"}

@@ -1,6 +1,4 @@
 <script lang="ts">
-import CheckIcon from "phosphor-svelte/lib/CheckIcon";
-import CopyIcon from "phosphor-svelte/lib/CopyIcon";
 import CopySimpleIcon from "phosphor-svelte/lib/CopySimpleIcon";
 import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
@@ -11,11 +9,13 @@ import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
+import { Checkbox } from "$lib/components/ui/checkbox";
 import { Dialog } from "$lib/components/ui/dialog";
 import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { t } from "$lib/i18n.svelte";
+import CopyAction from "./CopyAction.svelte";
 import DeleteButton from "./DeleteButton.svelte";
 import IconAction from "./IconAction.svelte";
 
@@ -42,7 +42,6 @@ let sortedWebhooks = $derived([...webhooks].sort((a, b) => a.slug.localeCompare(
 let loading = $state(true);
 let error = $state<string | null>(null);
 let errorDetail = $state<string | null>(null);
-let copiedSlug = $state<string | null>(null);
 
 let formMode = $state<"create" | "edit" | null>(null);
 let editingSlug = $state<string | null>(null);
@@ -205,36 +204,6 @@ function saveShortcut() {
   if (!submitting) submitForm();
 }
 
-function copyEndpoint(slug: string) {
-  const url = `${window.location.origin}/ext/webhooks/receive/${slug}`;
-  try {
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(url).catch(() => fallbackCopy(url));
-    } else {
-      fallbackCopy(url);
-    }
-  } catch {
-    fallbackCopy(url);
-  }
-  copiedSlug = slug;
-  setTimeout(() => {
-    copiedSlug = null;
-  }, 2000);
-}
-
-/** Fallback copy for iOS Safari and other browsers without Clipboard API support. */
-function fallbackCopy(text: string) {
-  const textarea = document.createElement("textarea");
-  textarea.value = text;
-  textarea.style.position = "fixed";
-  textarea.style.opacity = "0";
-  document.body.appendChild(textarea);
-  textarea.focus();
-  textarea.select();
-  document.execCommand("copy");
-  document.body.removeChild(textarea);
-}
-
 async function toggleEnabled(webhook: Webhook) {
   const newEnabled = !webhook.enabled;
   try {
@@ -256,6 +225,14 @@ $effect(() => {
 </script>
 
 <!-- Row actions: Duplicate, Edit, Delete rightmost -->
+<!-- The receive URL: a chip to copy, with its copy action -->
+{#snippet endpoint(slug: string)}
+  <code class="min-w-0 truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs" title="/ext/webhooks/receive/{slug}">
+    /ext/webhooks/receive/{slug}
+  </code>
+  <CopyAction value="{window.location.origin}/ext/webhooks/receive/{slug}" label={t("webhooks.copyUrl")} />
+{/snippet}
+
 {#snippet actions(webhook: Webhook)}
   <IconAction label={t("common.duplicate")} icon={CopySimpleIcon} onclick={() => duplicateWebhook(webhook)} />
   <IconAction label={t("common.edit")} icon={PencilSimpleIcon} onclick={() => openEditForm(webhook)} />
@@ -313,27 +290,9 @@ $effect(() => {
             </div>
           </div>
 
-          <div class="text-sm">
-            <span>{t("webhooks.endpoint")}</span>
-            <code
-              class="text-xs bg-muted px-2 py-0.5 rounded font-mono truncate"
-              title={`/ext/webhooks/receive/${webhook.slug}`}
-            >
-              /ext/webhooks/receive/{webhook.slug}
-            </code>
-            <Button
-              size="icon"
-              variant="ghost"
-              onclick={() => copyEndpoint(webhook.slug)}
-              class="shrink-0 h-6 w-0 py-2 inline"
-            >
-              {#if copiedSlug === webhook.slug}
-                <CheckIcon size={12} class="text-green-600 dark:text-green-400" aria-hidden="true" />
-              {:else}
-                <CopyIcon size={12} aria-hidden="true" />
-              {/if}
-              <span class="sr-only">{copiedSlug === webhook.slug ? t("common.copied") : t("webhooks.copyUrl")}</span>
-            </Button>
+          <div class="flex min-w-0 items-center gap-1.5 text-sm">
+            <span class="shrink-0">{t("webhooks.endpoint")}</span>
+            {@render endpoint(webhook.slug)}
           </div>
 
           <hr>
@@ -367,28 +326,8 @@ $effect(() => {
                 </p>
               </TableCell>
               <TableCell>
-                <div class="gap-1.5">
-                  <code
-                    class="text-xs bg-muted px-2 py-0.5 rounded font-mono truncate text-wrap"
-                    title={`/ext/webhooks/receive/${webhook.slug}`}
-                  >
-                    /ext/webhooks/receive/{webhook.slug}
-                  </code>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    onclick={() => copyEndpoint(webhook.slug)}
-                    class="shrink-0 h-6 w-0 p-0 py-2 inline"
-                  >
-                    {#if copiedSlug === webhook.slug}
-                      <CheckIcon size={12} class="text-green-600 dark:text-green-400" aria-hidden="true" />
-                    {:else}
-                      <CopyIcon size={12} aria-hidden="true" />
-                    {/if}
-                    <span class="sr-only"
-                      >{copiedSlug === webhook.slug ? t("common.copied") : t("webhooks.copyUrl")}</span
-                    >
-                  </Button>
+                <div class="flex min-w-0 items-center gap-1.5">
+                  {@render endpoint(webhook.slug)}
                 </div>
               </TableCell>
               <TableCell>
@@ -458,12 +397,9 @@ $effect(() => {
           placeholder={t("webhooks.namePlaceholder")}
         />
       </div>
-      <div class="space-y-1">
-        <label for="wh-enabled" class="text-xs font-medium text-muted-foreground">{t("webhooks.enabled")}</label>
-        <NativeSelect id="wh-enabled" bind:value={formEnabled}>
-          <option value={true}>{t("common.yes")}</option>
-          <option value={false}>{t("common.no")}</option>
-        </NativeSelect>
+      <div class="flex items-center gap-2 pt-5">
+        <Checkbox id="wh-enabled" bind:checked={formEnabled} />
+        <label for="wh-enabled" class="text-sm">{t("webhooks.enabled")}</label>
       </div>
     </div>
 

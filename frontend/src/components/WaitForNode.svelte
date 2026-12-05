@@ -46,7 +46,7 @@ let ringClass = $derived(data.selected ? "ring-2 ring-primary" : `ring-2 ${statu
 
   <div class="min-w-0 flex-1 text-left">
     <div class="truncate text-xs font-semibold text-foreground">{data.slug}</div>
-    <div class="truncate text-[10px] text-muted-foreground">{typeLabel}</div>
+    <div class="truncate text-[11px] text-muted-foreground">{typeLabel}</div>
   </div>
 
   {#if statusInfo.icon}

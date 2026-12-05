@@ -6,11 +6,13 @@ import { onDestroy, onMount } from "svelte";
 import { MediaQuery } from "svelte/reactivity";
 import { connected } from "$lib/appStore";
 import { chatStream } from "$lib/chatStreamStore.svelte";
+import { Button } from "$lib/components/ui/button";
 import { t } from "$lib/i18n.svelte";
 import { modelStore } from "$lib/modelStore.svelte";
 import { navigate } from "../router";
 import ChatInput from "./ChatInput.svelte";
 import ConversationList from "./ConversationList.svelte";
+import IconAction from "./IconAction.svelte";
 import MessageArea from "./MessageArea.svelte";
 
 interface Props {
@@ -146,26 +148,19 @@ async function onSubmit(content: string) {
   <div class="flex-1 flex flex-col min-w-0">
     {#if narrowScreen.current}
       <div class="flex items-center gap-2 border-b border-border bg-muted/30 px-2 py-1.5">
-        <button
-          type="button"
-          class="p-2 rounded-md text-muted-foreground hover:bg-accent/50 hover:text-foreground transition-colors"
+        <Button
+          size="icon"
+          variant="ghost"
+          class="size-9 text-muted-foreground"
           onclick={() => (listOpen = !listOpen)}
           title={t("chat.showConversations")}
           aria-label={t("chat.showConversations")}
           aria-expanded={listOpen}
         >
-          <ListIcon class="w-5 h-5" aria-hidden="true" />
-        </button>
+          <ListIcon size={20} aria-hidden="true" />
+        </Button>
         <span class="flex-1 min-w-0 truncate text-sm font-medium" title={activeTitle}>{activeTitle}</span>
-        <button
-          type="button"
-          class="p-2 rounded-md text-muted-foreground hover:bg-accent/50 hover:text-foreground transition-colors"
-          onclick={onCreate}
-          title={t("chat.newChat")}
-          aria-label={t("chat.newChat")}
-        >
-          <PlusIcon class="w-5 h-5" aria-hidden="true" />
-        </button>
+        <IconAction label={t("chat.newChat")} icon={PlusIcon} onclick={onCreate} />
       </div>
     {/if}
 
@@ -198,9 +193,9 @@ async function onSubmit(content: string) {
         <div class="text-center text-muted-foreground space-y-3">
           <ChatTextIcon class="w-12 h-12 mx-auto opacity-50" aria-hidden="true" />
           <p class="text-sm">{t("chat.emptyHint")}</p>
-          <button type="button" class="text-sm text-primary hover:underline" onclick={onCreate}>
+          <Button variant="link" size="sm" onclick={onCreate}>
             {t("chat.newChat")}
-          </button>
+          </Button>
         </div>
       </div>
     {/if}

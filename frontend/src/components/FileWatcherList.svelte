@@ -279,7 +279,7 @@ $effect(() => {
             <div class="flex items-center gap-1 mt-1">
               <span>{t("fileWatchers.eventsLabel")}</span>
               {#each watcher.events ?? ["new"] as event}
-                <Badge variant="outline" class="ml-1"
+                <Badge variant="secondary" class="ml-1 font-normal"
                   >{t(`fileWatchers.event.${event}` as "fileWatchers.event.new", { default: event })}</Badge
                 >
               {/each}
@@ -315,7 +315,7 @@ $effect(() => {
                 <span class="font-medium">{watcher.name}</span>
                 <p class="text-xs text-muted-foreground mt-0.5 font-mono">{watcher.slug}</p>
               </TableCell>
-              <TableCell class="font-mono text-sm">
+              <TableCell class="font-mono text-xs">
                 {watcher.path}
                 {#if watcher.recursive}
                   <Badge variant="outline" class="ml-2">{t("fileWatchers.recursiveBadge")}</Badge>
@@ -324,14 +324,14 @@ $effect(() => {
               <TableCell>
                 <div class="flex flex-wrap gap-1">
                   {#each watcher.patterns as pattern}
-                    <Badge variant="secondary" class="font-mono text-xs">{pattern}</Badge>
+                    <Badge variant="secondary" class="font-mono font-normal">{pattern}</Badge>
                   {/each}
                 </div>
               </TableCell>
               <TableCell>
                 <div class="flex flex-wrap gap-1">
                   {#each watcher.events ?? ["new"] as event}
-                    <Badge variant="outline" class="text-xs"
+                    <Badge variant="secondary" class="font-normal"
                       >{t(`fileWatchers.event.${event}` as "fileWatchers.event.new", { default: event })}</Badge
                     >
                   {/each}

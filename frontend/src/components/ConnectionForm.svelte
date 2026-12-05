@@ -30,6 +30,7 @@ import {
   type ExtensionConnectionUsage,
   sensitiveFieldKeys,
 } from "../../../shared/connections";
+import CopyAction from "./CopyAction.svelte";
 import StepConfigForm from "./StepConfigForm.svelte";
 
 interface Props {
@@ -257,10 +258,15 @@ function saveShortcut() {
         {/key}
       {/if}
       {#if mode?.oauth?.grant === "authorizationCode" && redirectUri}
-        <p class="text-xs text-muted-foreground">
-          {t("connections.redirectUriHint")}
-          <code class="select-all break-all rounded bg-background px-1">{redirectUri}</code>
-        </p>
+        <div class="space-y-1">
+          <p class="text-xs text-muted-foreground">{t("connections.redirectUriHint")}</p>
+          <div class="flex min-w-0 items-center gap-1.5">
+            <code class="min-w-0 truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs" title={redirectUri}
+              >{redirectUri}</code
+            >
+            <CopyAction value={redirectUri} label={t("connections.copyRedirectUri")} />
+          </div>
+        </div>
       {/if}
       {#if mode?.oauth && mode.oauth.grant !== "clientCredentials" && !connection?.oauth?.signedIn}
         <p class="text-xs text-muted-foreground">{t("connections.signInAfterSave")}</p>

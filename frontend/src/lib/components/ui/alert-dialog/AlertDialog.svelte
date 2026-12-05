@@ -35,7 +35,7 @@ let {
 
 const i18n = useI18n();
 
-let cancelBtnEl = $state<HTMLButtonElement | undefined>(undefined);
+let cancelBtnEl = $state<HTMLButtonElement | null>(null);
 
 $effect(() => {
   if (open) {
@@ -74,14 +74,9 @@ function handleKeydown(e: KeyboardEvent) {
         <p class="text-sm text-muted-foreground">{description}</p>
       {/if}
       <div class="flex justify-end gap-2">
-        <button
-          bind:this={cancelBtnEl}
-          type="button"
-          class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-9 px-3"
-          onclick={() => onCancel?.()}
-        >
+        <Button bind:ref={cancelBtnEl} size="sm" variant="outline" onclick={() => onCancel?.()}>
           {cancelLabel ?? $i18n.t("common.cancel")}
-        </button>
+        </Button>
         <Button size="sm" variant={confirmVariant} onclick={() => onConfirm?.()}>
           {confirmLabel ?? $i18n.t("common.confirm")}
         </Button>

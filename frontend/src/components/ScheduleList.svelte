@@ -132,7 +132,9 @@ $effect(() => {
                 <p class="text-xs text-muted-foreground mt-0.5 line-clamp-2">{schedule.description}</p>
               {/if}
             </div>
-            <Badge variant="outline" class="shrink-0">{formatRepeat(schedule)}</Badge>
+            <Badge variant="secondary" class="shrink-0 font-normal {schedule.pattern ? "font-mono" : ""}"
+              >{formatRepeat(schedule)}</Badge
+            >
           </div>
 
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
@@ -175,7 +177,9 @@ $effect(() => {
                 <code class="text-xs text-muted-foreground">{schedule.id}</code>
               </TableCell>
               <TableCell class="whitespace-nowrap">
-                <Badge variant="outline">{formatRepeat(schedule)}</Badge>
+                <Badge variant="secondary" class="font-normal {schedule.pattern ? "font-mono" : ""}"
+                  >{formatRepeat(schedule)}</Badge
+                >
               </TableCell>
               <TableCell class="text-sm text-muted-foreground whitespace-nowrap">
                 {schedule.limit != null ? `${schedule.executions}/${schedule.limit}` : `${schedule.executions}/\u221E`}

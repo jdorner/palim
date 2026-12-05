@@ -334,7 +334,7 @@ function saveShortcut() {
             <!-- Header row -->
             <div class="flex items-start gap-2">
               <span class="flex h-7 shrink-0 items-center">
-                <CheckCircleIcon class="w-4 h-4 text-green-600 dark:text-green-400" aria-label={t("variables.isSet")} />
+                <CheckCircleIcon class="w-4 h-4 success-text" aria-label={t("variables.isSet")} />
               </span>
               <span class="min-w-0 break-all text-sm leading-7 font-medium font-mono">{entry.key}</span>
 

@@ -159,9 +159,9 @@ function portal(node: HTMLElement) {
         </button>
       {/if}
       {#if node.kind === "function" && node.signature}
-        <span class="truncate text-[10px] text-muted-foreground font-mono">{node.signature}</span>
+        <span class="truncate text-[11px] text-muted-foreground font-mono">{node.signature}</span>
       {:else if node.schemaType}
-        <span class="shrink-0 text-[10px] text-muted-foreground"
+        <span class="shrink-0 text-[11px] text-muted-foreground"
           >{node.schemaType === "array" ? "[ ]" : node.schemaType}</span
         >
       {/if}

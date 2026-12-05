@@ -96,15 +96,15 @@ async function cancelTask() {
       <p class="text-sm font-medium">{task.title}</p>
       <div class="flex flex-wrap items-center gap-1.5">
         {#if task.priority !== "normal"}
-          <Badge variant={task.priority === "high" ? "warning-outline" : "outline"} class="text-[10px] px-1.5 py-0">
+          <Badge variant={task.priority === "high" ? "warning-outline" : "outline"} class="px-1.5 py-0">
             {t(task.priority === "high" ? "humanTask.priorityHigh" : "humanTask.priorityLow")}
           </Badge>
         {/if}
         {#each task.assignees.users as user (user)}
-          <Badge variant="outline" class="text-[10px] px-1.5 py-0 font-mono">{user}</Badge>
+          <Badge variant="secondary" class="font-mono font-normal">{user}</Badge>
         {/each}
         {#each task.assignees.roles as role (role)}
-          <Badge variant="outline" class="text-[10px] px-1.5 py-0 font-mono">{t("humanTask.role", { role })}</Badge>
+          <Badge variant="secondary" class="font-mono font-normal">{t("humanTask.role", { role })}</Badge>
         {/each}
       </div>
       <p class="text-xs text-muted-foreground">
@@ -136,9 +136,9 @@ async function cancelTask() {
             <Button size="sm" variant="destructive" disabled={busy} onclick={cancelTask}
               >{t("humanTask.cancel")}</Button
             >
-            <Button size="sm" variant="ghost" onclick={() => (confirmingCancel = false)}>{t("common.keep")}</Button>
+            <Button size="sm" variant="outline" onclick={() => (confirmingCancel = false)}>{t("common.keep")}</Button>
           {:else}
-            <Button size="sm" variant="destructive" onclick={() => (confirmingCancel = true)}>
+            <Button size="sm" variant="destructive-outline" onclick={() => (confirmingCancel = true)}>
               {t("humanTask.cancel")}
             </Button>
           {/if}

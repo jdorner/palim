@@ -121,7 +121,7 @@ const title = $derived(
     {/if}
 
     {#if selectedRelease?.problem}
-      <p class="rounded-md border border-yellow-500/30 px-3 py-2 text-xs text-yellow-700 dark:text-yellow-400">
+      <p class="warning-box px-3 py-2 text-xs">
         {selectedRelease.problem}
       </p>
     {/if}

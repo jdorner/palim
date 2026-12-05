@@ -41,12 +41,21 @@ interface Props extends Record<string, any> {
   class?: string;
   variant?: ButtonVariant;
   size?: ButtonSize;
+  /** The rendered `<button>`, for focusing it (`bind:ref`). */
+  ref?: HTMLButtonElement | null;
   children?: Snippet;
 }
 
-let { class: className, variant = "default", size = "default", children, ...restProps }: Props = $props();
+let {
+  class: className,
+  variant = "default",
+  size = "default",
+  ref = $bindable(null),
+  children,
+  ...restProps
+}: Props = $props();
 </script>
 
-<button type="button" class={cn(buttonVariants({ variant, size }), className)} {...restProps}>
+<button bind:this={ref} type="button" class={cn(buttonVariants({ variant, size }), className)} {...restProps}>
   {@render children?.()}
 </button>

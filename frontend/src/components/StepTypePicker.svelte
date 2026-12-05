@@ -173,7 +173,7 @@ function handleKeydown(e: KeyboardEvent) {
         {/if}
         <div
           role="presentation"
-          class="px-2 pt-1 pb-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wide"
+          class="px-2 pt-1 pb-1.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide"
         >
           {t(SECTION_TITLE_KEYS[section.id])}
         </div>

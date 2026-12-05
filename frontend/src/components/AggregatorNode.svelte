@@ -52,7 +52,7 @@ let strokeClass = $derived(data.selected ? "stroke-primary" : "stroke-sky-400/70
     <div class="flex h-6 w-6 shrink-0 items-center justify-center rounded text-white {visual.tileClass}">
       <visual.icon size={13} weight="bold" aria-hidden="true" />
     </div>
-    <div class="max-w-16 truncate text-[10px] font-semibold text-foreground">{data.slug}</div>
+    <div class="max-w-16 truncate text-[11px] font-semibold text-foreground">{data.slug}</div>
   </div>
 
   <!-- Status badge -->

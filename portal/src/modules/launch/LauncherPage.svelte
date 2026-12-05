@@ -144,7 +144,7 @@ function again() {
     <p class="rounded-lg border p-4 text-sm">{t("launch.notAvailable")}</p>
   {:else if started}
     <section class="space-y-4 rounded-lg border p-6 text-center">
-      <CheckCircleIcon size={48} class="mx-auto text-green-600 dark:text-green-400" aria-hidden="true" />
+      <CheckCircleIcon size={48} class="mx-auto success-text" aria-hidden="true" />
       <div class="space-y-1">
         <h2 class="text-lg font-semibold">{t("launch.started")}</h2>
         <p class="text-sm text-muted-foreground">{t("launch.startedDescription", { title: launcher.title })}</p>
@@ -200,7 +200,7 @@ function again() {
                 >
                 {t("launch.replace")}
               </label>
-              <Button type="button" size="sm" variant="ghost" onclick={clearFile} disabled={submitting}>
+              <Button type="button" size="sm" variant="outline" onclick={clearFile} disabled={submitting}>
                 {t("launch.remove")}
               </Button>
             </div>

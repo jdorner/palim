@@ -1,9 +1,10 @@
 <script lang="ts">
 import ArrowClockwiseIcon from "phosphor-svelte/lib/ArrowClockwiseIcon";
-import CheckIcon from "phosphor-svelte/lib/CheckIcon";
+import CheckCircleIcon from "phosphor-svelte/lib/CheckCircleIcon";
 import KeyIcon from "phosphor-svelte/lib/KeyIcon";
 import LockSimpleIcon from "phosphor-svelte/lib/LockSimpleIcon";
 import MagnifyingGlassIcon from "phosphor-svelte/lib/MagnifyingGlassIcon";
+import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import ProhibitIcon from "phosphor-svelte/lib/ProhibitIcon";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
@@ -231,15 +232,13 @@ function permissionSummary(role: RoleRow): { resource: string; actions: string }
                       </a>
                     {/if}
                     {#if user.id === currentUserId}
-                      <Badge variant="outline" class="text-[10px] px-1.5 py-0">{t("users.you")}</Badge>
+                      <Badge variant="outline" class="px-1.5 py-0">{t("users.you")}</Badge>
                     {/if}
                     {#if user.kind === "portal"}
-                      <Badge variant="outline" class="text-[10px] px-1.5 py-0">{t("users.portalBadge")}</Badge>
+                      <Badge variant="outline" class="px-1.5 py-0">{t("users.portalBadge")}</Badge>
                     {/if}
                     {#if user.disabled}
-                      <Badge variant="warning-outline" class="text-[10px] px-1.5 py-0"
-                        >{t("users.disabledBadge")}</Badge
-                      >
+                      <Badge variant="warning-outline" class="px-1.5 py-0">{t("users.disabledBadge")}</Badge>
                     {/if}
                   </div>
                   {#if user.displayName}
@@ -251,14 +250,11 @@ function permissionSummary(role: RoleRow): { resource: string; actions: string }
                 <TableCell class={user.disabled ? "opacity-60" : ""}>
                   <div class="flex flex-wrap gap-1">
                     {#each user.roles as role}
-                      <Badge
-                        variant={role === ROLE_ADMIN ? "default" : "secondary"}
-                        class="text-xs font-mono font-normal"
-                      >
+                      <Badge variant={role === ROLE_ADMIN ? "default" : "secondary"} class="font-mono font-normal">
                         {role}
                       </Badge>
                     {:else}
-                      <span class="text-xs text-yellow-600 dark:text-yellow-400">{t("users.noRoles")}</span>
+                      <span class="text-xs warning-text">{t("users.noRoles")}</span>
                     {/each}
                   </div>
                 </TableCell>
@@ -268,24 +264,25 @@ function permissionSummary(role: RoleRow): { resource: string; actions: string }
                   {system ? "-" : languageLabel(user)}
                 </TableCell>
                 <TableCell class="w-1">
-                  <!-- Two-column grid: the cell width is shared by all rows, so the second action lines up -->
-                  <div class="grid grid-cols-[auto_1fr] items-center gap-1 whitespace-nowrap">
+                  <!-- Three-column grid: the cell width is shared by all rows, so the actions line up -->
+                  <div class="grid grid-cols-[auto_auto_1fr] items-center gap-1 whitespace-nowrap">
                     {#if system}
-                      <span class="col-start-2 pl-2 text-xs text-muted-foreground">{t("users.readOnly")}</span>
+                      <span class="col-start-3 pl-2 text-xs text-muted-foreground">{t("users.readOnly")}</span>
                     {:else}
                       {@const lock = shortDisableLock(user)}
+                      <IconAction
+                        label={t("common.edit")}
+                        icon={PencilSimpleIcon}
+                        onclick={() => (userDialog = { user })}
+                      />
                       <IconAction label={t("users.password")} icon={KeyIcon} onclick={() => (passwordUser = user)} />
                       {#if user.disabled}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          class="justify-start"
+                        <IconAction
+                          label={t("users.enable")}
+                          icon={CheckCircleIcon}
                           disabled={busyUserId === user.id}
                           onclick={() => setDisabled(user, false)}
-                        >
-                          <CheckIcon size={14} class="mr-1.5 shrink-0" aria-hidden="true" />
-                          {t("users.enable")}
-                        </Button>
+                        />
                       {:else if lock}
                         <span
                           class="inline-flex items-center gap-1 pl-2 text-xs text-muted-foreground"
@@ -295,16 +292,13 @@ function permissionSummary(role: RoleRow): { resource: string; actions: string }
                           {lock}
                         </span>
                       {:else}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          class="justify-start text-destructive/70 hover:bg-destructive/10 hover:text-destructive dark:text-red-400/80 dark:hover:bg-red-400/10 dark:hover:text-red-400"
+                        <IconAction
+                          label={t("users.disable")}
+                          icon={ProhibitIcon}
+                          tone="destructive"
                           disabled={busyUserId === user.id}
                           onclick={() => (confirmDisable = user)}
-                        >
-                          <ProhibitIcon size={14} class="mr-1.5 shrink-0" aria-hidden="true" />
-                          {t("users.disable")}
-                        </Button>
+                        />
                       {/if}
                     {/if}
                   </div>
@@ -349,7 +343,7 @@ function permissionSummary(role: RoleRow): { resource: string; actions: string }
                       {role.name}
                     </a>
                     {#if role.builtIn}
-                      <Badge variant="outline" class="text-[10px] px-1.5 py-0">{t("users.builtIn")}</Badge>
+                      <Badge variant="outline" class="px-1.5 py-0">{t("users.builtIn")}</Badge>
                     {/if}
                   </span>
                 </TableCell>
@@ -362,12 +356,12 @@ function permissionSummary(role: RoleRow): { resource: string; actions: string }
                       <span class="text-xs text-muted-foreground">{t("users.allPermissions")}</span>
                     {:else}
                       {#each permissionSummary(role) as { resource, actions } (resource)}
-                        <span class="inline-flex items-center gap-1 rounded bg-secondary px-1.5 py-0.5 text-xs">
+                        <Badge variant="secondary" class="gap-1 font-normal">
                           <span class="font-mono">{resource}</span>
                           <span class="text-muted-foreground">{actions}</span>
-                        </span>
+                        </Badge>
                       {:else}
-                        <span class="text-xs text-yellow-600 dark:text-yellow-400">{t("users.noPermissions")}</span>
+                        <span class="text-xs warning-text">{t("users.noPermissions")}</span>
                       {/each}
                     {/if}
                   </div>

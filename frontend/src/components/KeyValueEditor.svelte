@@ -10,10 +10,12 @@
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
+import { Button } from "$lib/components/ui/button";
 import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
 import type { SchemaProperty } from "$lib/schemaForm";
 import type { OutputSchemas, SlugEdge } from "$lib/templateScope";
+import IconAction from "./IconAction.svelte";
 import TemplateAutocomplete from "./TemplateAutocomplete.svelte";
 
 interface Props {
@@ -167,23 +169,17 @@ function setValue(index: number, val: unknown) {
           />
         {/if}
       {/if}
-      <button
-        type="button"
-        class="shrink-0 rounded p-1 text-muted-foreground hover:text-destructive hover:bg-muted"
-        aria-label={t("kv.removeEntry")}
+      <IconAction
+        size="xs"
+        tone="destructive"
+        icon={TrashIcon}
+        label={t("kv.removeEntry")}
         onclick={() => removeRow(i)}
-      >
-        <TrashIcon class="w-3.5 h-3.5" aria-hidden="true" />
-      </button>
+      />
     </div>
   {/each}
-  <button
-    {id}
-    type="button"
-    class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-    onclick={addRow}
-  >
-    <PlusIcon class="w-3.5 h-3.5" aria-hidden="true" />
+  <Button {id} type="button" size="xs" variant="outline" onclick={addRow}>
+    <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
     {t("kv.addEntry")}
-  </button>
+  </Button>
 </div>

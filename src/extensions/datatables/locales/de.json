@@ -117,7 +117,7 @@
     "emptyHint": "Lege eine von Hand an oder importiere eine CSV- oder Excel-Datei, um die Spalten abzuleiten.",
     "importFile": "Datei importieren",
     "loading": "Tabellen werden geladen...",
-    "newTable": "Neue Tabelle",
+    "newTable": "Tabelle hinzufügen",
     "updatedAt": "Aktualisiert {date}"
   },
   "nav": {

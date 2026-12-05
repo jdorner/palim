@@ -34,7 +34,7 @@ let { secretKey, isSet, onEdit, onDelete, badges, children }: Props = $props();
   <div class="flex items-start gap-2">
     <span class="flex h-7 shrink-0 items-center">
       {#if isSet}
-        <CheckCircleIcon class="w-4 h-4 text-green-600 dark:text-green-400" aria-label={t("secrets.isSet")} />
+        <CheckCircleIcon class="w-4 h-4 success-text" aria-label={t("secrets.isSet")} />
       {:else}
         <CircleIcon class="w-4 h-4 text-muted-foreground" aria-label={t("secrets.notSet")} />
       {/if}

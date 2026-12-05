@@ -54,7 +54,7 @@ let strokeClass = $derived(data.selected ? "stroke-primary" : "stroke-sky-400/70
     <div class="flex h-6 w-6 shrink-0 items-center justify-center rounded text-white {visual.tileClass}">
       <visual.icon size={13} weight="bold" aria-hidden="true" />
     </div>
-    <div class="max-w-16 truncate text-[10px] font-semibold text-foreground">{data.slug}</div>
+    <div class="max-w-16 truncate text-[11px] font-semibold text-foreground">{data.slug}</div>
   </div>
 
   <!-- Status badge -->
@@ -107,7 +107,7 @@ let strokeClass = $derived(data.selected ? "stroke-primary" : "stroke-sky-400/70
         class="h-2.5! w-2.5! border-2! border-background! bg-sky-500!"
       />
       <span
-        class="pointer-events-none absolute z-20 whitespace-nowrap rounded bg-muted px-1 py-px text-[8px] font-medium text-muted-foreground"
+        class="pointer-events-none absolute z-20 whitespace-nowrap rounded bg-muted px-1 py-px text-[11px] leading-none font-medium text-muted-foreground"
         style="left: calc(100% + 6px); top: calc(50% + {yOffset}px); transform: translateY(-50%);"
       >
         {branch}

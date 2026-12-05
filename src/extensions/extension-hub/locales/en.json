@@ -92,7 +92,7 @@
     }
   },
   "sources": {
-    "add": "Add source",
+    "add": "Add Source",
     "addTitle": "Add source",
     "branch": "Branch",
     "branchPlaceholder": "default branch of the repository",

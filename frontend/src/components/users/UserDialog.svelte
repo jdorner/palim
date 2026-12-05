@@ -4,6 +4,7 @@ import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import { untrack } from "svelte";
 import { Button } from "$lib/components/ui/button";
+import { Checkbox } from "$lib/components/ui/checkbox";
 import { Dialog } from "$lib/components/ui/dialog";
 import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
@@ -234,21 +235,24 @@ function saveShortcut() {
       <div class="rounded-md border border-border divide-y divide-border">
         {#each roles as role (role.id)}
           {@const lock = lockReason(role)}
-          <label class="flex items-start gap-3 px-3 py-2 {lock ? "opacity-70" : "cursor-pointer hover:bg-muted/50"}">
-            <input
-              type="checkbox"
+          <label
+            for="user-role-{role.id}"
+            class="flex items-start gap-3 px-3 py-2 {lock ? "opacity-70" : "cursor-pointer hover:bg-muted/50"}"
+          >
+            <Checkbox
+              id="user-role-{role.id}"
               class="mt-0.5"
               checked={roleIds.includes(role.id)}
               disabled={lock !== null}
-              onchange={() => toggleRole(role.id)}
-            >
+              onCheckedChange={() => toggleRole(role.id)}
+            />
             <span class="min-w-0 flex-1">
               <span class="block text-sm font-mono">{role.name}</span>
               {#if role.description}
                 <span class="block text-xs text-muted-foreground">{role.description}</span>
               {/if}
               {#if lock}
-                <span class="mt-0.5 inline-flex items-center gap-1 text-xs text-yellow-600 dark:text-yellow-400">
+                <span class="mt-0.5 inline-flex items-center gap-1 text-xs warning-text">
                   <LockSimpleIcon size={12} aria-hidden="true" />
                   {lock}
                 </span>
@@ -258,7 +262,7 @@ function saveShortcut() {
         {/each}
       </div>
       {#if roleIds.length === 0}
-        <p class="flex items-center gap-1 text-xs text-yellow-600 dark:text-yellow-400">
+        <p class="flex items-center gap-1 text-xs warning-text">
           <WarningIcon size={12} class="shrink-0" aria-hidden="true" />
           {t("users.noRoleWarning")}
         </p>
@@ -276,12 +280,11 @@ function saveShortcut() {
         {#if confirmingDelete}
           <span class="text-xs text-muted-foreground">{t("users.confirmDeleteUser")}</span>
           <Button size="sm" variant="destructive" disabled={saving} onclick={remove}>{t("common.delete")}</Button>
-          <Button size="sm" variant="ghost" onclick={() => (confirmingDelete = false)}>{t("common.keep")}</Button>
+          <Button size="sm" variant="outline" onclick={() => (confirmingDelete = false)}>{t("common.keep")}</Button>
         {:else}
           <Button
             size="sm"
-            variant="ghost"
-            class="text-destructive hover:text-destructive"
+            variant="destructive-outline"
             disabled={deleteLock !== null}
             title={deleteLock ?? undefined}
             onclick={() => (confirmingDelete = true)}

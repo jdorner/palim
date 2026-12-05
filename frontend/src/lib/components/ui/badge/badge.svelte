@@ -9,7 +9,7 @@ export const badgeVariants = tv({
       secondary: "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
       destructive: "border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80",
       success: "border-transparent bg-green-700 text-white hover:bg-green-800",
-      warning: "border-transparent bg-yellow-500 text-white hover:bg-yellow-600",
+      warning: "border-transparent bg-amber-600 text-white hover:bg-amber-700",
       outline: "text-foreground",
       "warning-outline": "border-amber-500/50 text-amber-700 dark:text-amber-400 dark:border-amber-500/30",
     },

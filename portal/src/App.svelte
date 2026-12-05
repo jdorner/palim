@@ -122,7 +122,7 @@ const isActive = (path: string) => router.path === path || router.path.startsWit
         </nav>
       </div>
       {#if !connected}
-        <p class="bg-amber-100 px-4 py-1 text-center text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        <p class="warning-box rounded-none border-x-0 border-b-0 px-4 py-1 text-center text-xs">
           {t("app.offline")}
         </p>
       {/if}
@@ -149,7 +149,7 @@ const isActive = (path: string) => router.path === path || router.path.startsWit
           {item.label}
           {#if item.badge > 0}
             <span
-              class="absolute left-1/2 top-1 ml-2 rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground"
+              class="absolute left-1/2 top-1 ml-2 rounded-full bg-primary px-1.5 text-[11px] text-primary-foreground"
             >
               {item.badge}
             </span>

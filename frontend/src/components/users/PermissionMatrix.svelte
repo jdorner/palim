@@ -1,4 +1,6 @@
 <script lang="ts">
+import { Button } from "$lib/components/ui/button";
+import { Checkbox } from "$lib/components/ui/checkbox";
 import { t } from "$lib/i18n.svelte";
 import { groupPermissions } from "./userAdmin";
 
@@ -44,27 +46,28 @@ function toggleRow(perms: Map<string, string>) {
             {#if readonly}
               <span class="font-mono text-xs">{resource}</span>
             {:else}
-              <button
-                type="button"
-                class="font-mono text-xs hover:underline"
+              <Button
+                variant="link"
+                size="xs"
+                class="h-auto px-0 font-mono text-xs"
                 title={t("users.toggleAllResource", { resource })}
                 onclick={() => toggleRow(perms)}
               >
                 {resource}
-              </button>
+              </Button>
             {/if}
           </td>
           {#each groups.actions as action}
             {@const perm = perms.get(action)}
             <td class="px-3 py-1.5 text-center">
               {#if perm}
-                <input
-                  type="checkbox"
+                <Checkbox
+                  class="align-middle"
                   aria-label={perm}
                   checked={selected.includes(perm)}
                   disabled={readonly}
-                  onchange={() => toggle(perm)}
-                >
+                  onCheckedChange={() => toggle(perm)}
+                />
               {:else}
                 <span class="text-muted-foreground/40" aria-hidden="true">—</span>
               {/if}

@@ -52,7 +52,7 @@ async function changeLocale(next: string) {
   <p class="text-sm text-muted-foreground">{t("settings.account", { username: session.user?.username ?? "" })}</p>
 
   <div class="space-y-1">
-    <label class="text-sm font-medium" for="settings-locale">{t("settings.language")}</label>
+    <label class="text-xs font-medium text-muted-foreground" for="settings-locale">{t("settings.language")}</label>
     <NativeSelect id="settings-locale" value={locale} onchange={(e) => changeLocale(e.currentTarget.value)} size="lg">
       <option value="">{t("settings.browserDefault")}</option>
       {#each SUPPORTED_LOCALES as option (option)}
@@ -62,7 +62,7 @@ async function changeLocale(next: string) {
   </div>
 
   <div class="space-y-1">
-    <label class="text-sm font-medium" for="settings-theme">{t("settings.theme")}</label>
+    <label class="text-xs font-medium text-muted-foreground" for="settings-theme">{t("settings.theme")}</label>
     <NativeSelect
       id="settings-theme"
       value={theme}

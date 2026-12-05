@@ -240,7 +240,7 @@ function handleKeydown(event: KeyboardEvent) {
     <div class="space-y-1">
       {#if inputType === "boolean"}
         <div class="flex items-center gap-1.5">
-          <label class="text-sm font-medium" for="settings-{key}">{label}</label>
+          <label class="text-xs font-medium text-muted-foreground" for="settings-{key}">{label}</label>
           {#if description}
             {@render infoTip(description)}
           {/if}
@@ -253,7 +253,7 @@ function handleKeydown(event: KeyboardEvent) {
         />
       {:else if inputType === "enum"}
         <span class="inline-flex items-center gap-1.5">
-          <label class="text-sm font-medium" for="settings-{key}">{label}</label>
+          <label class="text-xs font-medium text-muted-foreground" for="settings-{key}">{label}</label>
           {#if description}
             {@render infoTip(description)}
           {/if}
@@ -269,7 +269,7 @@ function handleKeydown(event: KeyboardEvent) {
         </NativeSelect>
       {:else if inputType === "multiselect"}
         <span class="inline-flex items-center gap-1.5">
-          <label class="text-sm font-medium" for="settings-{key}">{label}</label>
+          <label class="text-xs font-medium text-muted-foreground" for="settings-{key}">{label}</label>
           {#if description}
             {@render infoTip(description)}
           {/if}
@@ -284,7 +284,7 @@ function handleKeydown(event: KeyboardEvent) {
         />
       {:else if inputType === "tags"}
         <span class="inline-flex items-center gap-1.5">
-          <label class="text-sm font-medium" for="settings-{key}">{label}</label>
+          <label class="text-xs font-medium text-muted-foreground" for="settings-{key}">{label}</label>
           {#if description}
             {@render infoTip(description)}
           {/if}
@@ -306,7 +306,7 @@ function handleKeydown(event: KeyboardEvent) {
         />
       {:else if inputType === "number"}
         <span class="inline-flex items-center gap-1.5">
-          <label class="text-sm font-medium" for="settings-{key}">{label}</label>
+          <label class="text-xs font-medium text-muted-foreground" for="settings-{key}">{label}</label>
           {#if description}
             {@render infoTip(description)}
           {/if}
@@ -323,7 +323,7 @@ function handleKeydown(event: KeyboardEvent) {
         />
       {:else if inputType === "password"}
         <span class="inline-flex items-center gap-1.5">
-          <label class="text-sm font-medium" for="settings-{key}">{label}</label>
+          <label class="text-xs font-medium text-muted-foreground" for="settings-{key}">{label}</label>
           {#if description}
             {@render infoTip(description)}
           {/if}
@@ -339,7 +339,7 @@ function handleKeydown(event: KeyboardEvent) {
         />
       {:else if inputType === "textarea"}
         <span class="inline-flex items-center gap-1.5">
-          <label class="text-sm font-medium" for="settings-{key}">{label}</label>
+          <label class="text-xs font-medium text-muted-foreground" for="settings-{key}">{label}</label>
           {#if description}
             {@render infoTip(description)}
           {/if}
@@ -356,7 +356,7 @@ function handleKeydown(event: KeyboardEvent) {
         />
       {:else if inputType === "connection"}
         <span class="inline-flex items-center gap-1.5">
-          <label class="text-sm font-medium" for="settings-{key}">{label}</label>
+          <label class="text-xs font-medium text-muted-foreground" for="settings-{key}">{label}</label>
           {#if description}
             {@render infoTip(description)}
           {/if}
@@ -371,7 +371,7 @@ function handleKeydown(event: KeyboardEvent) {
         />
       {:else if inputType === "select"}
         <span class="inline-flex items-center gap-1.5">
-          <label class="text-sm font-medium" for="settings-{key}">{label}</label>
+          <label class="text-xs font-medium text-muted-foreground" for="settings-{key}">{label}</label>
           {#if description}
             {@render infoTip(description)}
           {/if}
@@ -393,7 +393,7 @@ function handleKeydown(event: KeyboardEvent) {
         </datalist>
       {:else if inputType === "text"}
         <span class="inline-flex items-center gap-1.5">
-          <label class="text-sm font-medium" for="settings-{key}">{label}</label>
+          <label class="text-xs font-medium text-muted-foreground" for="settings-{key}">{label}</label>
           {#if description}
             {@render infoTip(description)}
           {/if}
@@ -408,7 +408,7 @@ function handleKeydown(event: KeyboardEvent) {
           oninput={(e) => updateValue(key, e.currentTarget.value)}
         />
       {:else}
-        <span class="text-sm font-medium text-muted-foreground">{label}</span>
+        <span class="text-xs font-medium text-muted-foreground">{label}</span>
         <p class="text-xs text-muted-foreground italic">{t("settings.notConfigurable")}</p>
       {/if}
 

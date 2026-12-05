@@ -9,6 +9,7 @@ import {
   Badge,
   Button,
   Checkbox,
+  IconAction,
   Input,
   LoadingIndicator,
   NativeSelect,
@@ -359,7 +360,7 @@ function goToPage(n: number) {
   {/if}
 
   <div class="flex shrink-0 flex-wrap items-center gap-2">
-    <Button size="sm" variant={filters.length > 0 ? "secondary" : "outline"} onclick={() => (showFilter = !showFilter)}>
+    <Button size="sm" variant="outline" onclick={() => (showFilter = !showFilter)}>
       <FunnelIcon size={14} class="mr-1.5" aria-hidden="true" />
       {filters.length > 0 ? $i18n.t("view.filterCount", { count: filters.length }) : $i18n.t("view.filter")}
     </Button>
@@ -403,27 +404,15 @@ function goToPage(n: number) {
       </Button>
       <div class="ml-auto flex flex-wrap gap-1">
         {#if selected.size > 0}
-          <Button size="sm" variant="destructive" onclick={deleteSelected}>
+          <Button size="sm" variant="destructive-outline" onclick={deleteSelected}>
             <TrashIcon size={14} class="mr-1.5" aria-hidden="true" />
             {$i18n.t("view.deleteSelected", { count: selected.size })}
           </Button>
         {/if}
-        <Button
-          size="sm"
-          variant="ghost"
-          class="text-destructive hover:text-destructive"
-          disabled={!table?.rowCount}
-          onclick={truncate}
-        >
+        <Button size="sm" variant="destructive-outline" disabled={!table?.rowCount} onclick={truncate}>
           <EraserIcon size={14} class="mr-1.5" aria-hidden="true" />{$i18n.t("view.deleteAllRows")}
         </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          class="text-destructive hover:text-destructive"
-          disabled={!table}
-          onclick={dropTable}
-        >
+        <Button size="sm" variant="destructive-outline" disabled={!table} onclick={dropTable}>
           <TrashIcon size={14} class="mr-1.5" aria-hidden="true" />{$i18n.t("view.deleteTable")}
         </Button>
       </div>
@@ -470,14 +459,7 @@ function goToPage(n: number) {
           {#if f.value !== undefined}
             <span>{String(f.value)}</span>
           {/if}
-          <button
-            type="button"
-            class="text-muted-foreground hover:text-foreground"
-            aria-label={$i18n.t("view.removeFilter")}
-            onclick={() => removeFilter(i)}
-          >
-            <XIcon size={12} />
-          </button>
+          <IconAction size="xs" icon={XIcon} label={$i18n.t("view.removeFilter")} onclick={() => removeFilter(i)} />
         </span>
       {/each}
     </div>
@@ -543,7 +525,9 @@ function goToPage(n: number) {
               <TableCell class={CELL_CLASS} colspan={canWrite ? 2 : 1}>
                 <div class="flex gap-1">
                   <Button size="xs" onclick={saveNewRow}>{$i18n.t("common.save")}</Button>
-                  <Button size="xs" variant="ghost" onclick={() => (newRow = null)}>{$i18n.t("common.cancel")}</Button>
+                  <Button size="xs" variant="outline" onclick={() => (newRow = null)}
+                    >{$i18n.t("common.cancel")}</Button
+                  >
                 </div>
               </TableCell>
               {#each table.columns as col, i (col.key)}

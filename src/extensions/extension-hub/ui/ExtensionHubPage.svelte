@@ -6,7 +6,7 @@
  * Sub-paths: "" (catalog), "sources".
  */
 import type { PalimHost } from "@ext/ui";
-import { Badge, Button, cn, TABS_LIST_CLASS, tabsTriggerVariants } from "@palim/ui";
+import { Button, cn, TABS_LIST_CLASS, tabsTriggerVariants } from "@palim/ui";
 import ArrowsClockwiseIcon from "phosphor-svelte/lib/ArrowsClockwiseIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import { onMount } from "svelte";
@@ -88,9 +88,9 @@ function sourceAdded() {
       >
         {$i18n.t("tabs.catalog")}
         {#if updateCount > 0}
-          <Badge class="ml-1 px-1.5 py-0 text-[10px]" title={$i18n.t("check.updates", { count: updateCount })}>
+          <span class="ml-1 text-xs text-muted-foreground" title={$i18n.t("check.updates", { count: updateCount })}>
             {updateCount}
-          </Badge>
+          </span>
         {/if}
       </button>
       <button

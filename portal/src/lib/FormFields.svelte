@@ -1,5 +1,6 @@
 <!-- Renders form fields from a JSON Schema (common subset; see lib/form.ts). Used by task answers and workflow launchers. -->
 <script lang="ts">
+import { Checkbox } from "$lib/components/ui/checkbox";
 import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { Textarea } from "$lib/components/ui/textarea";
@@ -25,12 +26,12 @@ let { fields, values = $bindable(), errors = {}, disabled = false }: Props = $pr
     {@const id = `field-${field.key}`}
     <div class="space-y-1">
       {#if field.kind === "boolean"}
-        <label class="flex items-center gap-2 text-sm font-medium" for={id}>
-          <input {id} type="checkbox" class="size-4" bind:checked={values[field.key] as boolean} {disabled}>
-          {field.label}
-        </label>
+        <div class="flex items-center gap-2">
+          <Checkbox {id} bind:checked={values[field.key] as boolean} {disabled} />
+          <label class="text-sm" for={id}>{field.label}</label>
+        </div>
       {:else}
-        <label class="text-sm font-medium" for={id}>
+        <label class="text-xs font-medium text-muted-foreground" for={id}>
           {field.label}
           {#if field.required}
             <span class="text-destructive" title={t("form.required")}>*</span>

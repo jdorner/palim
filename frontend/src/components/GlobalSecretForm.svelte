@@ -385,11 +385,11 @@ function saveShortcut() {
         bind:value={formConsumers}
       />
       <p class="text-xs text-muted-foreground">
-        {t("globalSecrets.examples")} <code class="bg-muted px-1 rounded">workflow:*</code>
+        {t("globalSecrets.examples")} <code class="font-mono">workflow:*</code>
         {t("globalSecrets.allWorkflows")}
-        <code class="bg-muted px-1 rounded">workflow:my-wf</code>
+        <code class="font-mono">workflow:my-wf</code>
         {t("globalSecrets.specificWorkflow")}
-        <code class="bg-muted px-1 rounded">ext:telegram</code>
+        <code class="font-mono">ext:telegram</code>
         {t("globalSecrets.specificExtension")}
       </p>
     </div>

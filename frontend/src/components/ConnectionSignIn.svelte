@@ -8,7 +8,6 @@
 -->
 <script lang="ts">
 import ArrowSquareOutIcon from "phosphor-svelte/lib/ArrowSquareOutIcon";
-import CopyIcon from "phosphor-svelte/lib/CopyIcon";
 import { onDestroy, untrack } from "svelte";
 import { authFetch } from "$lib/auth";
 import { Button } from "$lib/components/ui/button";
@@ -17,6 +16,7 @@ import { Dialog } from "$lib/components/ui/dialog";
 import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
 import type { ConnectionInfo } from "../../../shared/connections";
+import CopyAction from "./CopyAction.svelte";
 
 /** Result of a finished sign-in. */
 export interface SignInResult {
@@ -54,7 +54,6 @@ let start = $state<Start | null>(null);
 let error = $state<string | null>(null);
 let pasted = $state("");
 let busy = $state(false);
-let copied = $state(false);
 let timer: ReturnType<typeof setInterval> | undefined;
 
 /**
@@ -149,17 +148,6 @@ async function completeFromPaste() {
   }
 }
 
-/**
- * Copies the device code.
- *
- * @param code - The code
- */
-async function copyCode(code: string) {
-  await navigator.clipboard.writeText(code);
-  copied = true;
-  setTimeout(() => (copied = false), 1500);
-}
-
 $effect(() => {
   untrack(() => begin());
 });
@@ -203,16 +191,7 @@ onDestroy(stopPolling);
         <code class="rounded-md border border-border bg-background px-3 py-1.5 text-lg font-semibold tracking-widest">
           {start.userCode}
         </code>
-        <Button
-          size="icon"
-          variant="ghost"
-          class="size-9"
-          title={copied ? t("connections.signIn.copied") : t("connections.signIn.copy")}
-          aria-label={t("connections.signIn.copy")}
-          onclick={() => start?.kind === "device" && copyCode(start.userCode)}
-        >
-          <CopyIcon size={16} aria-hidden="true" />
-        </Button>
+        <CopyAction size="sm" value={start.userCode} label={t("connections.signIn.copy")} />
       </div>
       <a
         href={start.verificationUri}

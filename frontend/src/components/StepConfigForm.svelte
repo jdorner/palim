@@ -20,6 +20,7 @@ import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import { untrack } from "svelte";
 import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
+import { Button } from "$lib/components/ui/button";
 import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { Textarea } from "$lib/components/ui/textarea";
@@ -45,6 +46,7 @@ import { connectionFieldOf } from "../../../shared/connections";
 import ConnectionSelect from "./ConnectionSelect.svelte";
 import ExpandButton from "./ExpandButton.svelte";
 import ExpandedTextEditor from "./ExpandedTextEditor.svelte";
+import IconAction from "./IconAction.svelte";
 import InfoTip from "./InfoTip.svelte";
 import KeyValueEditor from "./KeyValueEditor.svelte";
 import MultiSelect from "./MultiSelect.svelte";
@@ -587,18 +589,17 @@ function parseNumberList(raw: string): number[] {
                       `${pathPrefix}${key}.${i}`,
                     )}
                 />
-                <button
-                  type="button"
-                  class="rounded p-1 text-muted-foreground hover:text-destructive hover:bg-muted"
-                  aria-label={t("schemaForm.removeItem", { index: i + 1 })}
+                <IconAction
+                  size="xs"
+                  tone="destructive"
+                  icon={TrashIcon}
+                  label={t("schemaForm.removeItem", { index: i + 1 })}
                   onclick={() =>
                     updateValue(
                       key,
                       listValue(key).filter((_, j) => j !== i),
                     )}
-                >
-                  <TrashIcon class="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
+                />
               </div>
             </div>
             {#if autocompleteEnabled && prop.template !== false}
@@ -619,15 +620,16 @@ function parseNumberList(raw: string): number[] {
               />
             {/if}
           {/each}
-          <button
+          <Button
             id="{idPrefix}{key}"
             type="button"
-            class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+            size="xs"
+            variant="outline"
             onclick={() => updateValue(key, [...listValue(key), ""])}
           >
-            <PlusIcon class="w-3.5 h-3.5" aria-hidden="true" />
+            <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
             {t("schemaForm.addItem")}
-          </button>
+          </Button>
         </div>
       {:else if inputType === "keyvalue"}
         {@render fieldLabel(key, label, description)}
@@ -690,39 +692,32 @@ function parseNumberList(raw: string): number[] {
             {@const count = listValue(key).length}
             <div class="relative rounded-md border border-border bg-muted/40 p-2 pr-8">
               <div class="absolute top-1.5 right-1.5 flex flex-col">
-                <button
-                  type="button"
-                  class="rounded p-1 text-muted-foreground hover:text-destructive hover:bg-muted"
-                  aria-label={t("schemaForm.removeItem", { index: i + 1 })}
+                <IconAction
+                  size="xs"
+                  tone="destructive"
+                  icon={TrashIcon}
+                  label={t("schemaForm.removeItem", { index: i + 1 })}
                   onclick={() =>
                     updateValue(
                       key,
                       listValue(key).filter((_, j) => j !== i),
                     )}
-                >
-                  <TrashIcon class="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
+                />
                 {#if count > 1}
-                  <button
-                    type="button"
-                    class="rounded p-1 text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-40 disabled:pointer-events-none"
+                  <IconAction
+                    size="xs"
+                    icon={ArrowUpIcon}
                     disabled={isReadonly || i === 0}
-                    aria-label={t("schemaForm.moveItemUp", { index: i + 1 })}
-                    title={t("schemaForm.moveItemUp", { index: i + 1 })}
+                    label={t("schemaForm.moveItemUp", { index: i + 1 })}
                     onclick={() => updateValue(key, moveItem(listValue(key), i, i - 1))}
-                  >
-                    <ArrowUpIcon class="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    class="rounded p-1 text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-40 disabled:pointer-events-none"
+                  />
+                  <IconAction
+                    size="xs"
+                    icon={ArrowDownIcon}
                     disabled={isReadonly || i === count - 1}
-                    aria-label={t("schemaForm.moveItemDown", { index: i + 1 })}
-                    title={t("schemaForm.moveItemDown", { index: i + 1 })}
+                    label={t("schemaForm.moveItemDown", { index: i + 1 })}
                     onclick={() => updateValue(key, moveItem(listValue(key), i, i + 1))}
-                  >
-                    <ArrowDownIcon class="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
+                  />
                 {/if}
               </div>
               <StepConfigForm
@@ -747,16 +742,17 @@ function parseNumberList(raw: string): number[] {
               />
             </div>
           {/each}
-          <button
+          <Button
             id="{idPrefix}{key}"
             type="button"
-            class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+            size="xs"
+            variant="outline"
             onclick={() =>
               updateValue(key, [...listValue(key), buildInitialValues(getFormSchema(itemSchema, undefined))])}
           >
-            <PlusIcon class="w-3.5 h-3.5" aria-hidden="true" />
+            <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
             {t("schemaForm.addItem")}
-          </button>
+          </Button>
         </div>
       {:else}
         {@render fieldLabel(key, label, description)}

@@ -8,6 +8,7 @@ import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Button } from "$lib/components/ui/button";
 import { t } from "$lib/i18n.svelte";
 import { readState } from "$lib/readState.svelte";
+import IconAction from "./IconAction.svelte";
 
 interface Props {
   /** All conversations, expected sorted by most recent first. */
@@ -125,30 +126,19 @@ let deleteTitle = $derived(
               ? "flex"
               : "hidden group-hover:flex group-focus-within:flex"}"
           >
-            <button
-              type="button"
-              class="p-1 rounded hover:bg-muted transition-colors"
-              title={t("common.rename")}
-              onclick={(e) => {
-                e.stopPropagation();
-                startRename(conv);
-              }}
-              aria-label={t("chat.renameConversationNamed", { title: conv.title })}
-            >
-              <PencilSimpleIcon class="w-3 h-3" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              class="p-1 rounded hover:bg-destructive/10 text-destructive transition-colors"
-              title={t("common.delete")}
-              onclick={(e) => {
-                e.stopPropagation();
-                confirmDeleteId = conv.id;
-              }}
-              aria-label={t("chat.deleteConversationNamed", { title: conv.title })}
-            >
-              <TrashIcon class="w-3 h-3" aria-hidden="true" />
-            </button>
+            <IconAction
+              size="xs"
+              icon={PencilSimpleIcon}
+              label={t("chat.renameConversationNamed", { title: conv.title })}
+              onclick={() => startRename(conv)}
+            />
+            <IconAction
+              size="xs"
+              tone="destructive"
+              icon={TrashIcon}
+              label={t("chat.deleteConversationNamed", { title: conv.title })}
+              onclick={() => (confirmDeleteId = conv.id)}
+            />
           </div>
         {/if}
       </div>
