@@ -159,6 +159,8 @@
     "newChatShort": "New Chat",
     "noConversations": "No conversations yet",
     "noMessages": "No messages yet. Start a conversation below.",
+    "showConversations": "Show conversations",
+    "hideConversations": "Hide conversations",
     "push": "Push",
     "regenerate": "Regenerate",
     "regenerateResponse": "Regenerate response",

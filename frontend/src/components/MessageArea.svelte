@@ -387,13 +387,13 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
         {#each msg.segments as seg, si (si)}
           {#if seg.type === "text"}
             <div class="flex justify-start">
-              <div class="rounded-lg px-4 py-2 text-sm bg-muted text-foreground">
+              <div class="min-w-0 max-w-full overflow-x-auto rounded-lg px-4 py-2 text-sm bg-muted text-foreground">
                 <ChatMarkdown content={seg.content} />
               </div>
             </div>
           {:else if seg.type === "thinking"}
             <div class="flex justify-start">
-              <div class="max-w-[80%]">
+              <div class="min-w-0 max-w-[80%]">
                 <button
                   type="button"
                   class="inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors"
@@ -411,7 +411,7 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
                 </button>
                 {#if isThinkingExpanded(`${msg.id}-${si}`)}
                   <div
-                    class="mt-1 rounded-lg px-4 py-2 text-sm border border-border/50 bg-muted/30 text-muted-foreground italic"
+                    class="mt-1 overflow-x-auto rounded-lg px-4 py-2 text-sm border border-border/50 bg-muted/30 text-muted-foreground italic"
                   >
                     <ChatMarkdown content={seg.content} />
                   </div>
@@ -420,7 +420,7 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
             </div>
           {:else if seg.type === "tools"}
             <div class="flex justify-start">
-              <div class="max-w-[80%] bg-none">
+              <div class="min-w-0 max-w-[80%] bg-none">
                 <div class="flex flex-row flex-wrap gap-1">
                   {#each seg.tools as tc, j (j)}
                     <span
@@ -522,14 +522,14 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
     {#each streamSegments as seg, i (i)}
       {#if seg.type === "text"}
         <div class="flex justify-start">
-          <div class="rounded-lg px-4 py-2 text-sm bg-muted text-foreground">
+          <div class="min-w-0 max-w-full overflow-x-auto rounded-lg px-4 py-2 text-sm bg-muted text-foreground">
             <ChatMarkdown content={seg.content} streaming={i === streamSegments.length - 1} />
           </div>
         </div>
       {:else if seg.type === "thinking"}
         {@const isActiveThinking = i === streamSegments.length - 1}
         <div class="flex justify-start">
-          <div class="max-w-[80%]">
+          <div class="min-w-0 max-w-[80%]">
             <button
               type="button"
               class="inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors"
@@ -547,7 +547,7 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
             </button>
             {#if isThinkingExpanded(`stream-${i}`)}
               <div
-                class="mt-1 rounded-lg px-4 py-2 text-sm border border-border/50 bg-muted/30 text-muted-foreground italic"
+                class="mt-1 overflow-x-auto rounded-lg px-4 py-2 text-sm border border-border/50 bg-muted/30 text-muted-foreground italic"
               >
                 <ChatMarkdown content={seg.content} streaming={isActiveThinking} />
               </div>
@@ -556,7 +556,7 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
         </div>
       {:else if seg.type === "tools"}
         <div class="flex justify-start">
-          <div class="max-w-[80%] bg-none">
+          <div class="min-w-0 max-w-[80%] bg-none">
             <div class="flex flex-row flex-wrap items-start gap-1">
               {#each seg.tools as tc, j (j)}
                 <div

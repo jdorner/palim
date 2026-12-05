@@ -159,6 +159,8 @@
     "newChatShort": "Neuer Chat",
     "noConversations": "Noch keine Unterhaltungen",
     "noMessages": "Noch keine Nachrichten. Starte unten eine Unterhaltung.",
+    "showConversations": "Unterhaltungen anzeigen",
+    "hideConversations": "Unterhaltungen ausblenden",
     "push": "Push",
     "regenerate": "Neu generieren",
     "regenerateResponse": "Antwort neu generieren",

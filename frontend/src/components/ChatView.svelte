@@ -1,6 +1,9 @@
 <script lang="ts">
 import ChatTextIcon from "phosphor-svelte/lib/ChatTextIcon";
+import ListIcon from "phosphor-svelte/lib/ListIcon";
+import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import { onDestroy, onMount } from "svelte";
+import { MediaQuery } from "svelte/reactivity";
 import { connected } from "$lib/appStore";
 import { chatStream } from "$lib/chatStreamStore.svelte";
 import { t } from "$lib/i18n.svelte";
@@ -17,6 +20,23 @@ interface Props {
 let { conversationId = null }: Props = $props();
 
 let chatInputRef = $state<ChatInput | undefined>(undefined);
+
+/**
+ * Below `lg` the conversation list leaves the layout so the messages keep
+ * their width; a header button opens it as an overlay over the chat.
+ */
+const narrowScreen = new MediaQuery("max-width: 1023.98px");
+let listOpen = $state(false);
+let listOverlay = $derived(narrowScreen.current && listOpen);
+
+// Close the overlay when switching conversations and when the window becomes wide.
+$effect(() => {
+  void conversationId;
+  void narrowScreen.current;
+  listOpen = false;
+});
+
+let activeTitle = $derived(chatStream.conversations.find((c) => c.id === chatStream.activeConversationId)?.title ?? "");
 
 // Only show streaming UI when the stream targets the currently viewed conversation
 let isStreamingHere = $derived(chatStream.activeStreaming);
@@ -82,22 +102,73 @@ async function onSubmit(content: string) {
 }
 </script>
 
-<div class="flex h-full border border-border rounded-lg overflow-hidden">
-  <div class="w-56 shrink-0">
+<svelte:window
+  onkeydown={(e) => {
+    if (listOverlay && e.key === "Escape") listOpen = false;
+  }}
+/>
+
+<div class="relative flex h-full border border-border rounded-lg overflow-hidden">
+  {#if listOverlay}
+    <button
+      type="button"
+      class="absolute inset-0 z-20 bg-black/40 cursor-default"
+      tabindex="-1"
+      aria-label={t("chat.hideConversations")}
+      onclick={() => (listOpen = false)}
+    ></button>
+  {/if}
+
+  <div
+    class="w-56 shrink-0 {listOverlay
+      ? "absolute inset-y-0 left-0 z-30 bg-background shadow-lg"
+      : narrowScreen.current
+        ? "hidden"
+        : ""}"
+  >
     <ConversationList
       conversations={chatStream.conversations}
       activeId={chatStream.activeConversationId}
       onSelect={(id) => {
+        listOpen = false;
         chatStream.selectConversation(id);
         navigate("/chat/:conversationId", { params: { conversationId: id } });
       }}
-      {onCreate}
+      onCreate={() => {
+        listOpen = false;
+        onCreate();
+      }}
       onRename={(id, title) => chatStream.handleRename(id, title)}
       {onDelete}
     />
   </div>
 
   <div class="flex-1 flex flex-col min-w-0">
+    {#if narrowScreen.current}
+      <div class="flex items-center gap-2 border-b border-border bg-muted/30 px-2 py-1.5">
+        <button
+          type="button"
+          class="p-2 rounded-md text-muted-foreground hover:bg-accent/50 hover:text-foreground transition-colors"
+          onclick={() => (listOpen = !listOpen)}
+          title={t("chat.showConversations")}
+          aria-label={t("chat.showConversations")}
+          aria-expanded={listOpen}
+        >
+          <ListIcon class="w-5 h-5" aria-hidden="true" />
+        </button>
+        <span class="flex-1 min-w-0 truncate text-sm font-medium" title={activeTitle}>{activeTitle}</span>
+        <button
+          type="button"
+          class="p-2 rounded-md text-muted-foreground hover:bg-accent/50 hover:text-foreground transition-colors"
+          onclick={onCreate}
+          title={t("chat.newChat")}
+          aria-label={t("chat.newChat")}
+        >
+          <PlusIcon class="w-5 h-5" aria-hidden="true" />
+        </button>
+      </div>
+    {/if}
+
     {#if chatStream.activeConversationId || isStreamingHere}
       <MessageArea
         messages={chatStream.messages}
