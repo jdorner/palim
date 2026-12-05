@@ -1005,11 +1005,10 @@
     "notConfigurable": "This setting type is not configurable via the UI.",
     "queues_one": "{count} queue",
     "queues_other": "{count} queues",
-    "resetDefaults": "Reset to Default",
+    "resetDefaults": "Reset to defaults",
     "routes_one": "{count} route",
     "routes_other": "{count} routes",
     "saveFailed": "Failed to save settings",
-    "saveSettings": "Save Settings",
     "saved": "Settings saved",
     "secrets": "Secrets",
     "settingsFor": "Settings for {name}",
@@ -1030,7 +1029,8 @@
     "toggleThinking": "Toggle thinking expanded by default",
     "tools_one": "{count} tool",
     "tools_other": "{count} tools",
-    "undo": "Undo"
+    "undo": "Undo",
+    "reset": "Reset"
   },
   "signal": {
     "delivered": "Signal Delivered",

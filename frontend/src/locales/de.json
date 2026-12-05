@@ -1005,11 +1005,10 @@
     "notConfigurable": "Dieser Einstellungstyp kann nicht über die Oberfläche konfiguriert werden.",
     "queues_one": "{count} Warteschlange",
     "queues_other": "{count} Warteschlangen",
-    "resetDefaults": "Auf Standard zurücksetzen",
+    "resetDefaults": "Auf Standardwerte zurücksetzen",
     "routes_one": "{count} Route",
     "routes_other": "{count} Routen",
     "saveFailed": "Einstellungen konnten nicht gespeichert werden",
-    "saveSettings": "Einstellungen speichern",
     "saved": "Einstellungen gespeichert",
     "secrets": "Secrets",
     "settingsFor": "Einstellungen für {name}",
@@ -1030,7 +1029,8 @@
     "toggleThinking": "Standardmäßiges Ausklappen des Denkprozesses umschalten",
     "tools_one": "{count} Tool",
     "tools_other": "{count} Tools",
-    "undo": "Rückgängig"
+    "undo": "Rückgängig",
+    "reset": "Zurücksetzen"
   },
   "signal": {
     "delivered": "Signal zugestellt",

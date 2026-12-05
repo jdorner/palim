@@ -444,18 +444,35 @@ function handleKeydown(event: KeyboardEvent) {
     </div>
   {/if}
 
-  <div class="flex items-center gap-2 pt-2">
-    <Button type="submit" disabled={submitting} size="sm" class="gap-1.5">
+  <!-- Short labels; on narrow screens whole buttons wrap, never their text -->
+  <div class="flex flex-wrap items-center gap-2 pt-2">
+    <Button type="submit" disabled={submitting} size="sm" class="gap-1.5 whitespace-nowrap">
       <FloppyDiskIcon class="w-4 h-4" aria-hidden="true" />
-      {submitting ? t("common.saving") : t("settings.saveSettings")}
+      {submitting ? t("common.saving") : t("common.save")}
     </Button>
-    <Button type="button" variant="outline" size="sm" class="gap-1.5" disabled={!dirty} onclick={undoChanges}>
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      class="gap-1.5 whitespace-nowrap"
+      disabled={!dirty}
+      onclick={undoChanges}
+    >
       <ArrowUUpLeftIcon class="w-4 h-4" aria-hidden="true" />
       {t("settings.undo")}
     </Button>
-    <Button type="button" variant="outline" size="sm" class="gap-1.5" disabled={isDefaults} onclick={resetToDefaults}>
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      class="gap-1.5 whitespace-nowrap"
+      disabled={isDefaults}
+      onclick={resetToDefaults}
+      title={t("settings.resetDefaults")}
+      aria-label={t("settings.resetDefaults")}
+    >
       <ArrowCounterClockwiseIcon class="w-4 h-4" aria-hidden="true" />
-      {t("settings.resetDefaults")}
+      {t("settings.reset")}
     </Button>
   </div>
 </form>
