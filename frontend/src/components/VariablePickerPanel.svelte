@@ -10,6 +10,7 @@ import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
 import MagnifyingGlassIcon from "phosphor-svelte/lib/MagnifyingGlassIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
 import { Input } from "$lib/components/ui/input";
+import { TABS_LIST_CLASS, tabsTriggerVariants } from "$lib/components/ui/tabs";
 import { t } from "$lib/i18n.svelte";
 import { visualForStepType } from "$lib/nodeVisuals";
 import { categoryForType, iconIdForType } from "$lib/stepTypes";
@@ -220,15 +221,14 @@ function portal(node: HTMLElement) {
           size="sm"
         />
       </label>
-      <div class="flex gap-1 border-b border-border" role="tablist">
+      <!-- Plain buttons rather than TabsTrigger: mousedown must not move focus out of the field being edited -->
+      <div class={TABS_LIST_CLASS} role="tablist">
         {#each TABS as id (id)}
           <button
             type="button"
             role="tab"
             aria-selected={tab === id}
-            class="-mb-px border-b-2 px-2 py-1 text-xs {tab === id
-              ? "border-primary text-foreground"
-              : "border-transparent text-muted-foreground hover:text-foreground"}"
+            class={tabsTriggerVariants({ size: "sm" })}
             onmousedown={(e) => e.preventDefault()}
             onclick={() => (tab = id)}
           >

@@ -27,6 +27,15 @@ export { Label } from "$lib/components/ui/label";
 export { NativeSelect } from "$lib/components/ui/native-select";
 export { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "$lib/components/ui/select";
 export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
+export {
+  TABS_LIST_CLASS,
+  Tabs,
+  TabsContent,
+  TabsList,
+  type TabsSize,
+  TabsTrigger,
+  tabsTriggerVariants,
+} from "$lib/components/ui/tabs";
 export { Textarea } from "$lib/components/ui/textarea";
 export { cn } from "$lib/utils";
 export { default as IconAction } from "../components/IconAction.svelte";

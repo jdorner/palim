@@ -1,5 +1,4 @@
 <script lang="ts">
-import { Tabs } from "bits-ui";
 import GearIcon from "phosphor-svelte/lib/GearIcon";
 import InfoIcon from "phosphor-svelte/lib/InfoIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
@@ -11,9 +10,11 @@ import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tabs";
 import { extensions as liveExtensions } from "$lib/extensionStore";
 import { t, tx } from "$lib/i18n.svelte";
 import { modelStore } from "$lib/modelStore.svelte";
+import { PersistedTab } from "$lib/persistedTab.svelte";
 import { settings } from "$lib/settingsStore.svelte";
 import { toast } from "$lib/toast.svelte";
 import type { ExtensionInfo } from "../../../shared/extensions";
@@ -169,13 +170,8 @@ async function openSettings(ext: ExtensionInfo) {
   }
 }
 
-const SETTINGS_TAB_KEY = "settings-active-tab";
-let activeTab = $state(sessionStorage.getItem(SETTINGS_TAB_KEY) ?? "model");
-
-function onTabChange(tab: string) {
-  activeTab = tab;
-  sessionStorage.setItem(SETTINGS_TAB_KEY, tab);
-}
+const SETTINGS_TABS = ["model", "extensions", "variables", "secrets"] as const;
+const activeTab = new PersistedTab<(typeof SETTINGS_TABS)[number]>("settings-active-tab", "model", SETTINGS_TABS);
 
 $effect(() => {
   untrack(() => {
@@ -184,35 +180,27 @@ $effect(() => {
 });
 </script>
 
-<Tabs.Root value={activeTab} onValueChange={onTabChange} class="space-y-4">
-  <Tabs.List class="flex gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] border-b border-border">
-    <Tabs.Trigger
-      value="model"
-      class="px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:text-foreground data-[state=active]:border-b-2 data-[state=active]:border-primary -mb-px"
-    >
+<Tabs
+  value={activeTab.value}
+  onValueChange={(tab) => activeTab.set(tab as (typeof SETTINGS_TABS)[number])}
+  class="space-y-4"
+>
+  <TabsList>
+    <TabsTrigger value="model">
       {t("settings.tabModels")}
-    </Tabs.Trigger>
-    <Tabs.Trigger
-      value="extensions"
-      class="px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:text-foreground data-[state=active]:border-b-2 data-[state=active]:border-primary -mb-px"
-    >
+    </TabsTrigger>
+    <TabsTrigger value="extensions">
       {t("settings.tabExtensions")}
-    </Tabs.Trigger>
-    <Tabs.Trigger
-      value="variables"
-      class="px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:text-foreground data-[state=active]:border-b-2 data-[state=active]:border-primary -mb-px"
-    >
+    </TabsTrigger>
+    <TabsTrigger value="variables">
       {t("settings.tabVariables")}
-    </Tabs.Trigger>
-    <Tabs.Trigger
-      value="secrets"
-      class="px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:text-foreground data-[state=active]:border-b-2 data-[state=active]:border-primary -mb-px"
-    >
+    </TabsTrigger>
+    <TabsTrigger value="secrets">
       {t("settings.tabSecrets")}
-    </Tabs.Trigger>
-  </Tabs.List>
+    </TabsTrigger>
+  </TabsList>
 
-  <Tabs.Content value="model" class="space-y-4">
+  <TabsContent value="model" class="space-y-4">
     <div class="info-banner">
       <InfoIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
       <span>{t("settings.changesNextJob")}</span>
@@ -254,9 +242,9 @@ $effect(() => {
         onchange={handleIntentChange}
       />
     </div>
-  </Tabs.Content>
+  </TabsContent>
 
-  <Tabs.Content value="extensions" class="space-y-3">
+  <TabsContent value="extensions" class="space-y-3">
     <div class="info-banner">
       <InfoIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
       <span>{t("settings.disableWarning")}</span>
@@ -402,13 +390,13 @@ $effect(() => {
         </Table>
       </div>
     {/if}
-  </Tabs.Content>
+  </TabsContent>
 
-  <Tabs.Content value="variables" class="space-y-3">
+  <TabsContent value="variables" class="space-y-3">
     <GlobalVariableForm />
-  </Tabs.Content>
+  </TabsContent>
 
-  <Tabs.Content value="secrets" class="space-y-3">
+  <TabsContent value="secrets" class="space-y-3">
     <GlobalSecretForm />
-  </Tabs.Content>
-</Tabs.Root>
+  </TabsContent>
+</Tabs>

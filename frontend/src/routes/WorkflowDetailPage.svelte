@@ -1,15 +1,16 @@
 <script lang="ts">
 import type { Edge } from "@xyflow/svelte";
-import { Tabs } from "bits-ui";
 import { blockNavigation } from "sv-router";
 import { onDestroy, onMount } from "svelte";
 import { onReconnect } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tabs";
 import { detailPanelMode } from "$lib/detailPanelMode.svelte";
 import { extensions } from "$lib/extensionStore";
 import { t } from "$lib/i18n.svelte";
+import { PersistedTab } from "$lib/persistedTab.svelte";
 import { localizeStepType } from "$lib/stepTypes";
 import { extensionTriggerTypes } from "$lib/triggerTypes";
 import { UndoHistory } from "$lib/undoHistory";
@@ -72,7 +73,6 @@ let loading = $state(true);
 let error = $state<string | null>(null);
 let selectedStep = $state<StepDef | null>(null);
 let sidebarOpen = $state(false);
-let activeTab = $state("definition");
 
 // Edit mode state
 let editMode = $state(false);
@@ -195,6 +195,8 @@ function enterEditMode() {
   validationErrors = new Map();
   clearHistory();
   editMode = true;
+  // The editor lives in the Definition tab; the page may have opened on Runs.
+  activeTab.set("definition");
   loadEditorMeta();
 }
 
@@ -755,6 +757,11 @@ let triggerErrors = $derived.by(() => {
 });
 
 const name = $derived((route.params as { name?: string }).name ?? "");
+/** Selected tab per workflow, so returning from a run (Back or browser back) reopens "Runs". */
+const activeTab = new PersistedTab<"definition" | "runs">(() => `workflow-detail-tab:${name}`, "definition", [
+  "definition",
+  "runs",
+]);
 
 async function fetchWorkflow() {
   if (!name) return;
@@ -1012,7 +1019,7 @@ onDestroy(() => {
       onRunWithPayload={() => {
         payloadDialogOpen = true;
       }}
-      onDelete={activeTab === "definition" ? deleteWorkflow : undefined}
+      onDelete={activeTab.value === "definition" ? deleteWorkflow : undefined}
     />
 
     {#if workflow.draft}
@@ -1040,26 +1047,27 @@ onDestroy(() => {
       />
     {/if}
 
-    <Tabs.Root bind:value={activeTab} class="flex flex-col flex-1 min-h-0">
-      <Tabs.List class="flex gap-1 border-b border-border mb-3">
-        <Tabs.Trigger
-          value="definition"
-          class="px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:text-foreground data-[state=active]:border-b-2 data-[state=active]:border-primary -mb-px"
-        >
-          {t("workflows.tabDefinition")}
-        </Tabs.Trigger>
-        <Tabs.Trigger
-          value="runs"
-          class="px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:text-foreground data-[state=active]:border-b-2 data-[state=active]:border-primary -mb-px"
-        >
-          {t("workflows.tabRuns", { count: workflow.runs.length })}
-        </Tabs.Trigger>
-        {#if activeTab === "definition"}
+    <Tabs
+      value={activeTab.value}
+      onValueChange={(tab) => activeTab.set(tab as "definition" | "runs")}
+      class="flex flex-col flex-1 min-h-0"
+    >
+      <!-- The panel-mode toggle sits beside the tab row, not inside the tablist -->
+      <div class="mb-3 flex items-end gap-3 border-b border-border">
+        <TabsList class="-mb-px">
+          <TabsTrigger value="definition">
+            {t("workflows.tabDefinition")}
+          </TabsTrigger>
+          <TabsTrigger value="runs">
+            {t("workflows.tabRuns", { count: workflow.runs.length })}
+          </TabsTrigger>
+        </TabsList>
+        {#if activeTab.value === "definition"}
           <DetailPanelModeToggle class="ml-auto self-center" />
         {/if}
-      </Tabs.List>
+      </div>
 
-      <Tabs.Content value="definition" class="flex flex-col flex-1 min-h-0">
+      <TabsContent value="definition" class="flex flex-col flex-1 min-h-0">
         <!-- Graph area -->
         <div class="flex flex-1 min-w-0 min-h-0 transition-all duration-200">
           <div class="flex-1 min-w-0 min-h-0">
@@ -1107,12 +1115,12 @@ onDestroy(() => {
             </div>
           {/if}
         </div>
-      </Tabs.Content>
+      </TabsContent>
 
-      <Tabs.Content value="runs" class="flex-1 min-h-0 overflow-y-auto">
+      <TabsContent value="runs" class="flex-1 min-h-0 overflow-y-auto">
         <WorkflowRunsTab workflowName={name} runs={workflow.runs} onRunChanged={fetchWorkflow} />
-      </Tabs.Content>
-    </Tabs.Root>
+      </TabsContent>
+    </Tabs>
   </div>
 {/if}
 

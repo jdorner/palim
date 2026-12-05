@@ -1,5 +1,4 @@
 <script lang="ts">
-import { Tabs } from "bits-ui";
 import ArrowClockwiseIcon from "phosphor-svelte/lib/ArrowClockwiseIcon";
 import CheckIcon from "phosphor-svelte/lib/CheckIcon";
 import KeyIcon from "phosphor-svelte/lib/KeyIcon";
@@ -13,8 +12,10 @@ import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { Input } from "$lib/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tabs";
 import { t } from "$lib/i18n.svelte";
 import { identity } from "$lib/identity.svelte";
+import { PersistedTab } from "$lib/persistedTab.svelte";
 import { toast } from "$lib/toast.svelte";
 import { ROLE_ADMIN, ROLE_SYSTEM } from "$shared/auth";
 import { isLocale, LOCALE_NAMES } from "$shared/i18n";
@@ -35,30 +36,8 @@ import {
 /** Show the user search box once the list gets long enough to need it. */
 const SEARCH_THRESHOLD = 8;
 
-/** Tab trigger styling, matching the Settings page. */
-const TAB_TRIGGER_CLASS =
-  "px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:text-foreground data-[state=active]:border-b-2 data-[state=active]:border-primary -mb-px";
-
 // --- Tabs (remembered per browser session, like Settings) ---
-const TAB_KEY = "users-active-tab";
-let activeTab = $state(readTab());
-
-function readTab(): string {
-  try {
-    return sessionStorage.getItem(TAB_KEY) ?? "users";
-  } catch {
-    return "users";
-  }
-}
-
-function onTabChange(tab: string) {
-  activeTab = tab;
-  try {
-    sessionStorage.setItem(TAB_KEY, tab);
-  } catch {
-    // Storage unavailable; the tab just won't be remembered.
-  }
-}
+const activeTab = new PersistedTab("users-active-tab", "users", ["users", "roles"]);
 
 // --- Data ---
 let loading = $state(true);
@@ -176,17 +155,17 @@ function permissionSummary(role: RoleRow): { resource: string; actions: string }
     </Button>
   </div>
 {:else}
-  <Tabs.Root value={activeTab} onValueChange={onTabChange} class="space-y-4">
+  <Tabs value={activeTab.value} onValueChange={(tab) => activeTab.set(tab as "users" | "roles")} class="space-y-4">
     <div class="flex items-end gap-3 border-b border-border">
-      <Tabs.List class="flex gap-1">
-        <Tabs.Trigger value="users" class={TAB_TRIGGER_CLASS}>
+      <TabsList class="-mb-px">
+        <TabsTrigger value="users">
           {t("users.tabUsers")} <span class="ml-1 text-xs text-muted-foreground">{users.length}</span>
-        </Tabs.Trigger>
-        <Tabs.Trigger value="roles" class={TAB_TRIGGER_CLASS}>
+        </TabsTrigger>
+        <TabsTrigger value="roles">
           {t("users.tabRoles")} <span class="ml-1 text-xs text-muted-foreground">{roles.length}</span>
-        </Tabs.Trigger>
-      </Tabs.List>
-      {#if activeTab === "roles"}
+        </TabsTrigger>
+      </TabsList>
+      {#if activeTab.value === "roles"}
         <Button size="sm" class="mb-1 ml-auto" onclick={() => (roleDialog = { role: null })}>
           <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
           {t("users.addRole")}
@@ -200,7 +179,7 @@ function permissionSummary(role: RoleRow): { resource: string; actions: string }
     </div>
 
     <!-- ================= Users ================= -->
-    <Tabs.Content value="users" class="space-y-3">
+    <TabsContent value="users" class="space-y-3">
       {#if users.length > SEARCH_THRESHOLD}
         <div class="relative">
           <MagnifyingGlassIcon
@@ -336,10 +315,10 @@ function permissionSummary(role: RoleRow): { resource: string; actions: string }
           </TableBody>
         </Table>
       </div>
-    </Tabs.Content>
+    </TabsContent>
 
     <!-- ================= Roles ================= -->
-    <Tabs.Content value="roles" class="space-y-3">
+    <TabsContent value="roles" class="space-y-3">
       <div class="rounded-md border border-border">
         <Table>
           <TableHeader class="bg-muted/30">
@@ -396,8 +375,8 @@ function permissionSummary(role: RoleRow): { resource: string; actions: string }
           </TableBody>
         </Table>
       </div>
-    </Tabs.Content>
-  </Tabs.Root>
+    </TabsContent>
+  </Tabs>
 {/if}
 
 {#if userDialog}
