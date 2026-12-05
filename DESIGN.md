@@ -2,7 +2,7 @@
 
 Design and UX rules for the operator UI (`frontend/`), the end-user portal (`portal/`) and extension pages (`src/extensions/*/ui`). The rules come from the existing frontend. Where the code had competing patterns, one was chosen and the others count as violations.
 
-Each rule says what to do, which component to use, and why. Components marked **(planned)** do not exist yet. Until they do, follow the "today" note.
+Each rule says what to do, which component to use, and why.
 
 ## 1. Principles
 
@@ -16,11 +16,11 @@ Each rule says what to do, which component to use, and why. Components marked **
 
 ### Color
 
-- Use theme tokens only: `background`, `foreground`, `card`, `primary`, `secondary`, `muted`, `muted-foreground`, `accent`, `destructive`, `border`, `input`, `ring`. They are defined in `frontend/src/app.css` and mapped in `frontend/src/theme.css`, which extension pages share.
-- Semantic colors outside the tokens go through the utility classes in `app.css`:
+- Use theme tokens only: `background`, `foreground`, `card`, `primary`, `secondary`, `muted`, `muted-foreground`, `accent`, `destructive`, `border`, `input`, `ring`. Their values are defined in `frontend/src/tokens.css` (shared by the app and the portal) and mapped in `frontend/src/theme.css`, which extension pages share.
+- Semantic colors outside the tokens go through the classes in `frontend/src/semantic.css` (app, portal and extension pages):
   - Warning: `.warning-box`, `.warning-banner`, `.warning-text` (amber, contrast-checked for light mode)
-  - Error: `.error-card`, `.error-card-message`, `.error-card-detail` (defined in `frontend/src/errorCard.css`, which the portal imports too)
-  - Success: `text-green-600 dark:text-green-400`, until a `.success-text` class exists **(planned)**
+  - Error: `.error-card`, `.error-card-message`, `.error-card-detail`
+  - Success: `.success-text` (green, for icons and short text: set, copied, completed)
 - Raw palette colors (`text-red-500`, `bg-amber-400`, ...) are allowed only in:
   - status visuals with a fixed meaning (`StatusDot`, `Badge` variants, workflow graph nodes in `lib/nodeVisuals.ts`)
   - extension nav icon colors (manifest `iconColor`)
@@ -51,15 +51,15 @@ Each rule says what to do, which component to use, and why. Components marked **
 
 Everything a machine reads is monospace: slugs, ids, keys, variable and secret names, cron expressions, glob patterns, file paths, URLs and endpoints, commands, expressions, JSON.
 
-| Case                                                             | Style                                                                                                                                                              | Example                                                   |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
-| The identifier _is_ the object's name (no separate display name) | Normal name style `font-medium`, **not** mono                                                                                                                      | workflow name, connection name, MCP server name, username |
-| Slug or id as secondary line under a display name                | `text-xs font-mono text-muted-foreground` (+ `truncate`)                                                                                                           | webhook slug, file watcher slug, table key                |
-| Identifier, path or URL in its own table column or detail line   | `font-mono text-xs`, plain foreground or `text-muted-foreground`, no background                                                                                    | schedule id, file watcher path, MCP command               |
-| Value the user copies and uses elsewhere                         | Chip `font-mono text-xs bg-muted px-1.5 py-0.5 rounded` with `truncate` + `title`, followed by a copy action (`IconAction`, size `xs`) that confirms with "Copied" | webhook endpoint URL, device sign-in code                 |
-| Identifier inside running text                                   | `<code>` in the size of the surrounding text, `font-mono`, no background                                                                                           | "Add JSON5 files to `<AGENT_WORK_DIR>/workflows/`"        |
-| Several values of one kind (patterns, roles, skills)             | Value chips, see [Badges](#42-badges)                                                                                                                              | file watcher patterns                                     |
-| Multi-line code, JSON, logs                                      | `CodeBlock`, or `font-mono text-xs bg-muted p-2 rounded whitespace-pre-wrap`                                                                                       | run logs                                                  |
+| Case                                                             | Style                                                                                                                                                                 | Example                                                   |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| The identifier _is_ the object's name (no separate display name) | Normal name style `font-medium`, **not** mono                                                                                                                         | workflow name, connection name, MCP server name, username |
+| Slug or id as secondary line under a display name                | `text-xs font-mono text-muted-foreground` (+ `truncate`)                                                                                                              | webhook slug, file watcher slug, table key                |
+| Identifier, path or URL in its own table column or detail line   | `font-mono text-xs`, plain foreground or `text-muted-foreground`, no background                                                                                       | schedule id, file watcher path, MCP command               |
+| Value the user copies and uses elsewhere                         | Chip `font-mono text-xs bg-muted px-1.5 py-0.5 rounded` with `truncate` + `title`, followed by `CopyAction` (an `IconAction`, size `xs`, that confirms with "Copied") | webhook endpoint URL, device sign-in code                 |
+| Identifier inside running text                                   | `<code>` in the size of the surrounding text, `font-mono`, no background                                                                                              | "Add JSON5 files to `<AGENT_WORK_DIR>/workflows/`"        |
+| Several values of one kind (patterns, roles, skills)             | Value chips, see [Badges](#42-badges)                                                                                                                                 | file watcher patterns                                     |
+| Multi-line code, JSON, logs                                      | `CodeBlock`, or `font-mono text-xs bg-muted p-2 rounded whitespace-pre-wrap`                                                                                          | run logs                                                  |
 
 - A background marks something to copy, not "this is technical". Don't use it otherwise.
 - Long paths and URLs use `truncate` with the full value in `title`, or `break-all` in detail views. They never overflow.
@@ -87,6 +87,7 @@ Use the kit components in `frontend/src/lib/components/ui` and the shared compon
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | Button                          | `Button`; choose variant and size by [Buttons](#41-buttons)                                                                                                                                                | raw `<button>` with hand-written classes                       |
 | Icon-only row action            | `IconAction` (tooltip and accessible name built in)                                                                                                                                                        | `Button size="icon"` without a label                           |
+| Copy a value                    | `CopyAction` (an `IconAction` that copies and confirms with "Copied")                                                                                                                                      | your own clipboard code and check icon                         |
 | Delete a row                    | `DeleteButton` (confirm + DELETE + error)                                                                                                                                                                  | your own confirm flow                                          |
 | Confirm                         | `AlertDialog` (`confirmVariant="destructive"` for destructive actions)                                                                                                                                     | `confirm()`, inline "are you sure" text                        |
 | Form or content in an overlay   | `Dialog` (title band, Escape, backdrop, Ctrl/Cmd+S, autofocus)                                                                                                                                             | your own `fixed inset-0` modal                                 |
@@ -273,7 +274,7 @@ Order from top to bottom:
 
 ## 9. Portal and extensions
 
-- **Portal**: same tokens (one shared token file **(planned; today a copy in `portal/src/app.css`)**), same kit through `$lib`. The audience is end users: fewer, larger actions, no technical ids, plain-language errors.
+- **Portal**: same tokens (`tokens.css`) and semantic classes (`semantic.css`), same kit through `$lib`. The audience is end users: fewer, larger actions, no technical ids, plain-language errors.
 - **Extension pages**: import only from `@palim/ui` and follow these rules exactly. An extension page should be indistinguishable from a core page. Confirm with `palim.confirm`, give transient feedback with `palim.notify`. Both are rendered by the host with the same components as core pages.
 
 ## 10. Checklist for a new page or change
