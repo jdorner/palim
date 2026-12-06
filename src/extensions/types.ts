@@ -731,7 +731,11 @@ export interface RunAgentOptions {
   tools?: string[];
   /** Skill names to mount in the agent's shell. */
   skills?: string[];
-  /** Thinking level passed to the agent. */
+  /**
+   * Thinking level for this run. Omit it to use the reasoning level the
+   * operator configured for the intent (Settings → Models); set it only when
+   * the task needs a specific level regardless of that setting.
+   */
   thinkingLevel?: ThinkingLevel;
   /** Session ID for conversation context. */
   sessionId: string;

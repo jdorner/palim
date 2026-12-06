@@ -361,7 +361,6 @@ async function executeDagAgentStep(
       systemPrompt,
       tools,
       skills,
-      thinkingLevel: "low",
       sessionId: job.data.sessionId,
       onAgentEvent: (event) => deps.emitEvent(event, job.id, job.data),
     });

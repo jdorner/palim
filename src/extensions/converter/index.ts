@@ -188,7 +188,7 @@ function cleanupTempFiles(tempFiles: string[]): void {
 
 const manifest = {
   name: "converter",
-  version: "1.3.2",
+  version: "1.3.3",
   description: "Converts files (PDFs, images) to markdown via vision LLM",
   settingsSchema: Type.Object({
     resizeImagePx: Type.Number({
@@ -413,7 +413,6 @@ export function createExtension(): Extension {
           const result: AgentProcessorResult = await ctx.agent.run(job, {
             systemPrompt,
             tools: [],
-            thinkingLevel: "low",
             sessionId: session.id,
             intent: "vision",
           });

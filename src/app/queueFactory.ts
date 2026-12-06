@@ -8,12 +8,11 @@
  */
 
 import type { AgentTool } from "@mariozechner/pi-agent-core";
-import type { Model } from "@mariozechner/pi-ai";
 import type { ModelIntent } from "@shared/models";
 import type { CoreQueueName, ExtensionRegistry } from "@src/extensions";
 import type { AgentJob, ChatJob } from "@src/jobs";
 import { buildAgentSystemPrompt, buildChatSystemPrompt, createJobQueue } from "@src/jobs";
-import { getModelForIntent } from "@src/models";
+import { getModelForIntent, type ResolvedModel } from "@src/models";
 import type { ManagedQueuePort, QueueJob } from "@src/queue";
 import { getSkillsForContext } from "@src/skills/skills";
 import type { SkillEntry } from "@src/tools/sandbox";
@@ -29,8 +28,8 @@ export interface CoreQueueDeps {
   registry: ExtensionRegistry;
   /** API key for the LLM provider. */
   openaiApiKey: string;
-  /** Resolves the currently selected model at job processing time. */
-  getSelectedModel: () => Promise<Model<"openai-completions">>;
+  /** Resolves the currently selected model and its thinking level at job processing time. */
+  getSelectedModel: () => Promise<ResolvedModel>;
   /**
    * Mints a short-lived internal bearer token for a job's initiating user so
    * internal calls during processing authorize as that user. Optional; when
@@ -77,10 +76,10 @@ export function createCoreQueues(deps: CoreQueueDeps): CoreQueues {
    * The fallback keeps the job running; pi-ai replaces unsupported images with
    * a placeholder instead of failing the request.
    */
-  const resolveModel = async (intent?: ModelIntent): Promise<Model<"openai-completions">> => {
+  const resolveModel = async (intent?: ModelIntent): Promise<ResolvedModel> => {
     if (!intent) return getSelectedModel();
     try {
-      return (await getModelForIntent(intent)).model;
+      return await getModelForIntent(intent);
     } catch (err) {
       logger.warn(
         `Could not resolve model for intent "${intent}", using selected model: ${err instanceof Error ? err.message : String(err)}`,
@@ -98,14 +97,16 @@ export function createCoreQueues(deps: CoreQueueDeps): CoreQueues {
     variant: {
       buildSystemPrompt: (skillsContext: string) => string;
       sandboxTools: string[];
-      pickModel: (job: QueueJob<T>) => Promise<Model<"openai-completions">>;
+      pickModel: (job: QueueJob<T>) => Promise<ResolvedModel>;
     },
   ): ManagedQueuePort<T> =>
     createJobQueue<T>(queue, {
       buildProcessor: async (job) => {
         const activeSkills = registry.getSkillNames();
+        const { model, thinkingLevel } = await variant.pickModel(job);
         return {
-          model: await variant.pickModel(job),
+          model,
+          thinkingLevel,
           tools: [...variant.sandboxTools, ...getExtensionTools().map((t) => t.name)],
           toolResolver: resolveExtensionTool,
           apiKey: openaiApiKey,

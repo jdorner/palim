@@ -255,9 +255,10 @@ describe("detectAndSetProvider", () => {
 // getModelForIntent
 // ---------------------------------------------------------------------------
 
-import { MODEL_INTENTS } from "@shared/models";
+import { streamSimple } from "@mariozechner/pi-ai";
+import { MODEL_INTENTS, REASONING_LEVELS, type ReasoningLevel } from "@shared/models";
 import { appConfig, getDb } from "@src/db";
-import { getModelForIntent } from "./models";
+import { buildModelConfig, getModelForIntent, getReasoningLevel, thinkingLevelFor } from "./models";
 
 describe("getModelForIntent", () => {
   beforeEach(() => {
@@ -287,6 +288,8 @@ describe("getModelForIntent", () => {
       // Clear any intent overrides
       appConfig.remove("selected_model:vision");
       appConfig.remove("selected_model:embedding");
+      appConfig.remove("model_reasoning_level:chat");
+      appConfig.remove("model_reasoning_level:vision");
     });
   });
 
@@ -332,5 +335,80 @@ describe("getModelForIntent", () => {
     expect(MODEL_INTENTS).toContain("vision");
     expect(MODEL_INTENTS).toContain("embedding");
     expect(MODEL_INTENTS.length).toBe(3);
+  });
+
+  test("the thinking level follows the intent's own reasoning level", async () => {
+    appConfig.set("model_reasoning_level:chat", "high");
+    appConfig.set("model_reasoning_level:vision", "low");
+    appConfig.set("selected_model:vision", "vision-model");
+
+    expect((await getModelForIntent("chat")).thinkingLevel).toBe("high");
+    expect((await getModelForIntent("vision")).thinkingLevel).toBe("low");
+    expect((await getModelForIntent("embedding")).thinkingLevel).toBe("off");
+  });
+
+  test("unset or unknown reasoning levels fall back to default", () => {
+    expect(getReasoningLevel("chat")).toBe("default");
+    appConfig.set("model_reasoning_level:chat", "true");
+    expect(getReasoningLevel("chat")).toBe("default");
+    expect(getReasoningLevel("embedding")).toBe("default");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// What pi-ai sends for each reasoning level
+// ---------------------------------------------------------------------------
+
+/**
+ * Builds the model and thinking level for a reasoning level the way the
+ * queues do and returns the `reasoning_effort` pi-ai would put in the
+ * request body (the request itself is stopped before it is sent).
+ */
+async function sentReasoningEffort(level: ReasoningLevel): Promise<unknown> {
+  const model = await buildModelConfig("default-model", level);
+  const thinkingLevel = thinkingLevelFor(level);
+  let payload: Record<string, unknown> | undefined;
+  const stream = streamSimple(
+    model,
+    { messages: [{ role: "user", content: "hi", timestamp: 0 }] },
+    {
+      apiKey: "test",
+      // Mirrors pi-agent-core: the "off" level is passed as no reasoning at all.
+      reasoning: thinkingLevel === "off" ? undefined : thinkingLevel,
+      onPayload: (p) => {
+        payload = p as Record<string, unknown>;
+        throw new Error("stop before sending");
+      },
+    },
+  );
+  for await (const _ of stream) {
+    // drain until the stopped request ends the stream
+  }
+  if (!payload) throw new Error("no payload captured");
+  return payload.reasoning_effort;
+}
+
+describe("reasoning level in the request", () => {
+  beforeEach(() => {
+    routes.set("/v1/models", () =>
+      Response.json({ data: [{ id: "default-model", object: "model", meta: { n_ctx: 8192 } }] }),
+    );
+    return detectAndSetProvider(`${baseUrl}/v1`);
+  });
+
+  test.each([
+    ["default", undefined],
+    ["off", "none"],
+    ["minimal", "minimal"],
+    ["low", "low"],
+    ["medium", "medium"],
+    ["high", "high"],
+    ["xhigh", "xhigh"],
+  ] as const)("%s sends reasoning_effort %p", async (level, expected) => {
+    expect(await sentReasoningEffort(level)).toBe(expected);
+  });
+
+  test("every reasoning level is covered", () => {
+    expect(REASONING_LEVELS).toEqual(["default", "off", "minimal", "low", "medium", "high", "xhigh"]);
   });
 });

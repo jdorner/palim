@@ -8,13 +8,28 @@
  * - `GET  /api/models/intents`
  * - `PUT  /api/models/intents/:intent`
  * - `DELETE /api/models/intents/:intent`
+ * - `PUT  /api/models/reasoning/:intent`
  */
 
-import { MODEL_INTENTS, type ModelIntent } from "@shared/models";
+import {
+  isReasoningIntent,
+  MODEL_INTENTS,
+  type ModelIntent,
+  REASONING_INTENTS,
+  REASONING_LEVELS,
+  type ReasoningIntent,
+  type ReasoningLevel,
+} from "@shared/models";
 import { Type } from "@sinclair/typebox";
 import { appConfig } from "@src/db";
 import type { ExtensionRegistry } from "@src/extensions";
-import { fetchAvailableModels, getCachedModels, getModelProvider } from "@src/models";
+import {
+  fetchAvailableModels,
+  getCachedModels,
+  getModelProvider,
+  getReasoningLevel,
+  reasoningLevelKey,
+} from "@src/models";
 import { mainLogger as log } from "@src/utils/logger";
 import { Elysia } from "elysia";
 
@@ -29,6 +44,18 @@ function getIntentAssignments(): Record<ModelIntent, string | null> {
     vision: appConfig.get("selected_model:vision") ?? null,
     embedding: appConfig.get("selected_model:embedding") ?? null,
   };
+}
+
+/**
+ * Returns the configured reasoning level of every intent that has one.
+ *
+ * @returns A record mapping each reasoning intent to its level
+ */
+function getReasoningLevels(): Record<ReasoningIntent, ReasoningLevel> {
+  return Object.fromEntries(REASONING_INTENTS.map((intent) => [intent, getReasoningLevel(intent)])) as Record<
+    ReasoningIntent,
+    ReasoningLevel
+  >;
 }
 
 /**
@@ -58,7 +85,6 @@ export function modelRoutes(getRegistry?: () => ExtensionRegistry | undefined) {
     .get("/api/models/selected", async ({ status }) => {
       try {
         const modelId = appConfig.get("selected_model") || process.env.OPENAI_DEFAULT_MODEL || null;
-        const reasoning = appConfig.get("model_reasoning") === "true";
 
         // Resolve context window for the selected model
         let contextWindow: number | null = null;
@@ -70,7 +96,7 @@ export function modelRoutes(getRegistry?: () => ExtensionRegistry | undefined) {
 
         const intents = getIntentAssignments();
 
-        return status(200, { modelId, reasoning, contextWindow, intents });
+        return status(200, { modelId, reasoningLevels: getReasoningLevels(), contextWindow, intents });
       } catch (error) {
         log.error("Failed to read selected model", { error });
         return status(500, { error: "Failed to read selected model" });
@@ -80,7 +106,7 @@ export function modelRoutes(getRegistry?: () => ExtensionRegistry | undefined) {
       "/api/models/selected",
       ({ body, status }) => {
         try {
-          const { modelId, reasoning } = body;
+          const { modelId } = body;
 
           // Validate that the requested model is actually available
           const availableModels = getCachedModels();
@@ -90,12 +116,9 @@ export function modelRoutes(getRegistry?: () => ExtensionRegistry | undefined) {
           }
 
           appConfig.set("selected_model", modelId);
-          if (reasoning !== undefined) {
-            appConfig.set("model_reasoning", String(reasoning));
-          }
 
-          log.info(`Selected model updated to "${modelId}", reasoning=${reasoning ?? "unchanged"}`);
-          return status(200, { modelId, reasoning: reasoning ?? false });
+          log.info(`Selected model updated to "${modelId}"`);
+          return status(200, { modelId });
         } catch (error) {
           log.error("Failed to update selected model", { error });
           return status(500, { error: "Failed to update selected model" });
@@ -104,7 +127,6 @@ export function modelRoutes(getRegistry?: () => ExtensionRegistry | undefined) {
       {
         body: Type.Object({
           modelId: Type.String({ minLength: 1, description: "The model ID to select" }),
-          reasoning: Type.Optional(Type.Boolean({ description: "Whether reasoning mode is enabled" })),
         }),
       },
     )
@@ -194,6 +216,35 @@ export function modelRoutes(getRegistry?: () => ExtensionRegistry | undefined) {
       },
       {
         params: Type.Object({ intent: Type.String() }),
+      },
+    )
+    .put(
+      "/api/models/reasoning/:intent",
+      ({ params, body, status }) => {
+        try {
+          const { intent } = params;
+          if (!isReasoningIntent(intent)) {
+            return status(400, {
+              error: `Invalid intent "${intent}". Valid intents: ${REASONING_INTENTS.join(", ")}`,
+            });
+          }
+
+          appConfig.set(reasoningLevelKey(intent), body.level);
+          log.info(`Reasoning level for intent "${intent}" set to "${body.level}"`);
+          return status(200, { intent, level: body.level });
+        } catch (error) {
+          log.error("Failed to update reasoning level", { error });
+          return status(500, { error: "Failed to update reasoning level" });
+        }
+      },
+      {
+        params: Type.Object({ intent: Type.String() }),
+        body: Type.Object({
+          level: Type.Union(
+            REASONING_LEVELS.map((level) => Type.Literal(level)),
+            { description: "Reasoning level; default lets the server decide" },
+          ),
+        }),
       },
     );
 }

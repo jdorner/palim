@@ -846,14 +846,23 @@
     "loadFailedHttp": "Modelle konnten nicht geladen werden: HTTP {status}",
     "loadSelectionFailed": "Auswahl konnte nicht geladen werden: HTTP {status}",
     "reasoning": "Reasoning",
-    "reasoningHint": "Erweitertes Nachdenken aktivieren, damit das Modell vor der Antwort Schritt für Schritt überlegt",
+    "reasoningHint": "Wie viel das Modell vor der Antwort nachdenkt. „Standard“ überlässt es dem Server.",
+    "reasoningLevel": {
+      "default": "Standard (Server entscheidet)",
+      "off": "Aus",
+      "minimal": "Minimal",
+      "low": "Niedrig",
+      "medium": "Mittel",
+      "high": "Hoch",
+      "xhigh": "Sehr hoch"
+    },
     "refresh": "Modellliste aktualisieren",
     "saveFailed": "Modelleinstellungen konnten nicht gespeichert werden",
     "saved": "Modelleinstellungen gespeichert",
     "selectForIntent": "Modell für Zweck „{label}“ auswählen",
     "selectLabel": "LLM-Modell auswählen",
     "selectPlaceholder": "Modell auswählen...",
-    "toggleReasoning": "Reasoning-Modus umschalten",
+    "selectReasoning": "Reasoning-Stufe für „{label}“ auswählen",
     "vision": "Bilder"
   },
   "nav": {

@@ -156,7 +156,7 @@ function buildAnalysisPrompt(data: AnalysisJobData, reportPath: string): string 
 
 const manifest = {
   name: "error-analyzer",
-  version: "1.1.1",
+  version: "1.1.2",
   description: "Automatic failure analysis and error reporting for jobs and workflows",
   dependencies: ["workflows"],
   settingsSchema: Type.Object({
@@ -309,7 +309,6 @@ export function createExtension(): Extension {
             systemPrompt: ctx.config.get<string>("OVERRIDE_PROMPT", ERROR_ANALYSIS_SYSTEM_PROMPT),
             tools: ["write_file"],
             skills: ["workflows", "webhooks"],
-            thinkingLevel: "low",
             sessionId: session.id,
           });
         },

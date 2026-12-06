@@ -1,13 +1,13 @@
 <script lang="ts">
 import ArrowsClockwiseIcon from "phosphor-svelte/lib/ArrowsClockwiseIcon";
 import { authFetch } from "$lib/auth";
-import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { t } from "$lib/i18n.svelte";
 import { modelStore } from "$lib/modelStore.svelte";
 import { toast } from "$lib/toast.svelte";
 import type { AvailableModel } from "../../../shared/models";
+import ReasoningSubRow from "./ReasoningSubRow.svelte";
 
 interface Props {
   /** Bindable list of available models (exposed so parent can reuse without duplicate fetch). */
@@ -18,7 +18,6 @@ let { availableModels = $bindable([]) }: Props = $props();
 
 let models = $state<AvailableModel[]>([]);
 let selectedModelId = $state<string | null>(null);
-let reasoning = $state(false);
 let loading = $state(true);
 let saving = $state(false);
 /** Why the models could not be loaded; shown in place of the details. */
@@ -49,7 +48,6 @@ async function fetchModels() {
     availableModels = models;
     const selected = await selectedRes.json();
     selectedModelId = selected.modelId;
-    reasoning = selected.reasoning ?? false;
   } catch (err) {
     loadError = err instanceof Error ? err.message : t("models.loadFailed");
   } finally {
@@ -57,8 +55,8 @@ async function fetchModels() {
   }
 }
 
-/** Persists the current model + reasoning selection to the backend. */
-async function saveSelection(modelId: string, reasoningValue: boolean) {
+/** Persists the selected model to the backend. */
+async function saveSelection(modelId: string) {
   if (saving) return;
 
   saving = true;
@@ -68,7 +66,7 @@ async function saveSelection(modelId: string, reasoningValue: boolean) {
     const res = await authFetch("/api/models/selected", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ modelId, reasoning: reasoningValue }),
+      body: JSON.stringify({ modelId }),
     });
 
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -91,22 +89,10 @@ async function onModelChange(event: Event) {
   const previousId = selectedModelId;
   selectedModelId = modelId;
 
-  await saveSelection(modelId, reasoning);
+  await saveSelection(modelId);
 
   // Revert on error
   if (error) selectedModelId = previousId;
-}
-
-/** Handles reasoning toggle. */
-async function onReasoningToggle() {
-  const previous = reasoning;
-  reasoning = !reasoning;
-
-  if (selectedModelId) {
-    await saveSelection(selectedModelId, reasoning);
-    // Revert on error
-    if (error) reasoning = previous;
-  }
 }
 
 $effect(() => {
@@ -115,63 +101,56 @@ $effect(() => {
 </script>
 
 <div class="space-y-2">
-  <div class="flex items-center gap-3">
-    <NativeSelect
-      name="model"
-      class="flex-1 h-9 py-0"
-      value={selectedModelId ?? ""}
-      onchange={onModelChange}
-      disabled={loading || saving || models.length === 0}
-      aria-label={t("models.selectLabel")}
-    >
-      {#if !selectedModelId}
-        <option value="" disabled>{t("models.selectPlaceholder")}</option>
-      {/if}
-      {#each models as model (model.id)}
-        <option value={model.id}>{model.id}</option>
-      {/each}
-    </NativeSelect>
+  <div class="rounded-md border border-border">
+    <div class="space-y-2 px-3 py-2">
+      <div class="flex items-center gap-3">
+        <NativeSelect
+          name="model"
+          class="flex-1 h-9 py-0"
+          value={selectedModelId ?? ""}
+          onchange={onModelChange}
+          disabled={loading || saving || models.length === 0}
+          aria-label={t("models.selectLabel")}
+        >
+          {#if !selectedModelId}
+            <option value="" disabled>{t("models.selectPlaceholder")}</option>
+          {/if}
+          {#each models as model (model.id)}
+            <option value={model.id}>{model.id}</option>
+          {/each}
+        </NativeSelect>
 
-    <button
-      type="button"
-      class="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
-      onclick={fetchModels}
-      disabled={loading}
-      aria-label={t("models.refresh")}
-    >
-      <ArrowsClockwiseIcon class="w-4 h-4 {loading ? "animate-spin" : ""}" aria-hidden="true" />
-    </button>
+        <button
+          type="button"
+          class="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
+          onclick={fetchModels}
+          disabled={loading}
+          aria-label={t("models.refresh")}
+        >
+          <ArrowsClockwiseIcon class="w-4 h-4 {loading ? "animate-spin" : ""}" aria-hidden="true" />
+        </button>
+      </div>
+
+      {#if selectedModel && (selectedModel.contextWindow || selectedModel.vision)}
+        <div class="flex flex-wrap items-center gap-1.5">
+          {#if selectedModel.contextWindow}
+            <Badge variant="outline">{t("models.ctx", { tokens: formatTokens(selectedModel.contextWindow) })}</Badge>
+          {/if}
+          {#if selectedModel.vision}
+            <Badge variant="outline">{t("models.vision")}</Badge>
+          {/if}
+        </div>
+      {/if}
+    </div>
+
+    {#if selectedModel}
+      <ReasoningSubRow intent="chat" label={t("settings.defaultModel")} />
+    {/if}
   </div>
 
   {#if loadError}
     <div class="error-card" role="alert">
       <p class="error-card-message">{loadError}</p>
-    </div>
-  {/if}
-
-  {#if selectedModel}
-    <div class="flex flex-wrap items-center gap-1.5">
-      {#if selectedModel.contextWindow}
-        <Badge variant="outline">{t("models.ctx", { tokens: formatTokens(selectedModel.contextWindow) })}</Badge>
-      {/if}
-      {#if selectedModel.vision}
-        <Badge variant="outline">{t("models.vision")}</Badge>
-      {/if}
-    </div>
-
-    <div class="flex items-center justify-between rounded-md border border-border px-3 py-2">
-      <div>
-        <p class="text-sm font-medium">{t("models.reasoning")}</p>
-        <p class="text-xs text-muted-foreground">
-          {t("models.reasoningHint")}
-        </p>
-      </div>
-      <ToggleSwitch
-        checked={reasoning}
-        onChange={() => onReasoningToggle()}
-        aria-label={t("models.toggleReasoning")}
-        disabled={saving || !selectedModelId}
-      />
     </div>
   {/if}
 </div>

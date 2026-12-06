@@ -95,6 +95,7 @@ describe("runAgent cancellation", () => {
       tools: [],
       apiKey: "test",
       systemPrompt: "Test",
+      thinkingLevel: "off",
       sessionId: session.id,
     });
     await arrived;
@@ -120,7 +121,14 @@ describe("runAgent cancellation", () => {
     });
 
     await expect(
-      runAgent(job, { model: fakeModel(), tools: [], apiKey: "test", systemPrompt: "Test", sessionId: session.id }),
+      runAgent(job, {
+        model: fakeModel(),
+        tools: [],
+        apiKey: "test",
+        systemPrompt: "Test",
+        thinkingLevel: "off",
+        sessionId: session.id,
+      }),
     ).rejects.toThrow("Cancelled by bob");
     expect(logs.at(-1)).toBe("**Error:** Cancelled by bob");
     expect(requested).toBe(false);

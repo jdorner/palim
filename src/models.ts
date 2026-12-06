@@ -16,8 +16,15 @@
  * @module
  */
 
+import type { ThinkingLevel } from "@mariozechner/pi-agent-core";
 import type { Model } from "@mariozechner/pi-ai";
-import type { ModelIntent } from "@shared/models";
+import {
+  isReasoningIntent,
+  isReasoningLevel,
+  type ModelIntent,
+  type ReasoningIntent,
+  type ReasoningLevel,
+} from "@shared/models";
 import createLogger from "logging";
 import { API_BASE_URL } from "./config";
 import { appConfig } from "./db";
@@ -314,11 +321,21 @@ export function getCachedModels(): ModelMetadata[] {
  * Builds a pi-ai {@link Model} object for the given model ID.
  * Uses the active {@link ModelProvider} to resolve context window and vision support.
  *
+ * The model is always marked as reasoning-capable so pi-ai sends whatever
+ * thinking level the agent runs with; whether anything is sent at all is
+ * decided by the level. `default` and `off` both run the agent at pi's
+ * `"off"` level: `default` sends no `reasoning_effort` (the server decides),
+ * `off` sends `reasoning_effort: "none"` through `thinkingLevelMap.off`.
+ * Pair the model with {@link thinkingLevelFor} of the same level.
+ *
  * @param modelId - The model identifier (as returned by the endpoint)
- * @param reasoning - Whether to enable reasoning mode for this model
+ * @param reasoningLevel - The configured reasoning level for this model
  * @returns A Model configured for the OpenAI-completions API
  */
-export async function buildModelConfig(modelId: string, reasoning = false): Promise<Model<"openai-completions">> {
+export async function buildModelConfig(
+  modelId: string,
+  reasoningLevel: ReasoningLevel = "default",
+): Promise<Model<"openai-completions">> {
   const capabilities = await activeProvider.fetchCapabilities(modelId);
 
   const contextWindow = capabilities.contextWindow ?? DEFAULT_CONTEXT_WINDOW;
@@ -330,7 +347,9 @@ export async function buildModelConfig(modelId: string, reasoning = false): Prom
     api: "openai-completions",
     provider: "openai",
     baseUrl: API_BASE_URL,
-    reasoning,
+    reasoning: true,
+    // pi-ai only offers xhigh when it is mapped; an unmapped off sends nothing.
+    thinkingLevelMap: reasoningLevel === "off" ? { off: "none", xhigh: "xhigh" } : { xhigh: "xhigh" },
     input: vision ? ["text", "image"] : ["text"],
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     contextWindow,
@@ -339,6 +358,40 @@ export async function buildModelConfig(modelId: string, reasoning = false): Prom
       supportsDeveloperRole: false,
     },
   };
+}
+
+/**
+ * Maps a configured reasoning level to the pi-agent thinking level that goes
+ * with a model built by {@link buildModelConfig} for the same level.
+ *
+ * @param reasoningLevel - The configured reasoning level
+ * @returns The thinking level to run the agent at
+ */
+export function thinkingLevelFor(reasoningLevel: ReasoningLevel): ThinkingLevel {
+  return reasoningLevel === "default" || reasoningLevel === "off" ? "off" : reasoningLevel;
+}
+
+/**
+ * Returns the app_config key holding the reasoning level of an intent.
+ *
+ * @param intent - An intent with a configurable reasoning level
+ * @returns The app_config key
+ */
+export function reasoningLevelKey(intent: ReasoningIntent): string {
+  return `model_reasoning_level:${intent}`;
+}
+
+/**
+ * Reads the configured reasoning level for an intent. Intents without their
+ * own level (embedding) and unset or unknown values yield `default`.
+ *
+ * @param intent - The model intent
+ * @returns The configured reasoning level
+ */
+export function getReasoningLevel(intent: ModelIntent): ReasoningLevel {
+  if (!isReasoningIntent(intent)) return "default";
+  const stored = appConfig.get(reasoningLevelKey(intent));
+  return isReasoningLevel(stored) ? stored : "default";
 }
 
 // ---------------------------------------------------------------------------
@@ -351,6 +404,8 @@ export interface ResolvedModel {
   modelId: string;
   /** The full model configuration ready for use with the agent. */
   model: Model<"openai-completions">;
+  /** The thinking level to run the agent at, derived from the intent's reasoning level. */
+  thinkingLevel: ThinkingLevel;
 }
 
 /**
@@ -362,9 +417,11 @@ export interface ResolvedModel {
  * 3. First available model from the endpoint
  *
  * The `chat` intent always uses the global default directly (no namespaced key).
+ * The thinking level comes from the intent's own reasoning level
+ * ({@link getReasoningLevel}), also when the model is inherited.
  *
  * @param intent - The model intent to resolve
- * @returns The resolved model ID and full model configuration
+ * @returns The resolved model ID, full model configuration and thinking level
  * @throws If no model can be resolved (no override, no default, no available models)
  */
 export async function getModelForIntent(intent: ModelIntent): Promise<ResolvedModel> {
@@ -391,12 +448,13 @@ export async function getModelForIntent(intent: ModelIntent): Promise<ResolvedMo
     logger.info(`No model configured for intent "${intent}", using first available: ${modelId}`);
   }
 
-  const model = await buildModelConfig(modelId);
+  const reasoningLevel = getReasoningLevel(intent);
+  const model = await buildModelConfig(modelId, reasoningLevel);
 
   // Check if the resolved model supports the requested intent
   if (intent === "vision" && !model.input.includes("image")) {
     throw new Error(`Model ${modelId} does not support image input, but intent "${intent}" requires it`);
   }
 
-  return { modelId, model };
+  return { modelId, model, thinkingLevel: thinkingLevelFor(reasoningLevel) };
 }
