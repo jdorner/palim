@@ -1808,7 +1808,7 @@ The UI ships in English and German. Each user picks a language in the user menu,
 <button>{$i18n.t("common.save")}</button>
 ```
 
-`t` looks up the extension's catalog first, then the core UI catalog, so core keys such as `common.save`, `common.cancel`, and `common.delete` can be reused. `format` has `date`, `number`, and `relative` (`"3 minutes ago"`). Outside markup, for example in `palim.notify(...)` or `palim.confirm(...)`, read the current snapshot with `palim.i18n.current.t(...)`. Nested components that do not receive `palim` call `useI18n()` from `@ext/ui`, which returns the same store:
+`t` looks up the extension's catalog first, then the core UI catalog, so core keys such as `common.save`, `common.cancel`, and `common.delete` can be reused. `format` has `date`, `number`, `relative` (`"3 minutes ago"`), and `list` (`"a, b, and c"`). Outside markup, for example in `palim.notify(...)` or `palim.confirm(...)`, read the current snapshot with `palim.i18n.current.t(...)`. Nested components that do not receive `palim` call `useI18n()` from `@ext/ui`, which returns the same store:
 
 ```svelte
 <script lang="ts">
