@@ -43,6 +43,8 @@
   },
   "scripts": {
     "check": "bunx biome check --write",
+    "lint": "bunx biome check",
+    "typecheck": "bunx tsc --noEmit",
     "cli": "bun src/sandboxCLI.ts",
     "dev": "bun run --watch src/main.ts",
     "eval:workflows": "bun src/eval/workflows/run.ts",
@@ -50,7 +52,12 @@
     "publish": "bun scripts/publish.ts",
     "setup": "bun scripts/setup.ts",
     "start": "bun src/main.ts",
-    "test": "AGENT=1 bun test ./src ./shared"
+    "test": "NODE_ENV=test AGENT=1 bun test ./src ./shared",
+    "verify": "bun run lint && bun run typecheck && bun run test && bun run verify:frontend && bun run verify:portal",
+    "verify:frontend": "cd frontend && bun run check && bun test",
+    "verify:portal": "cd portal && bun run check && bun test",
+    "prepare": "git config core.hooksPath .githooks || true",
+    "ci:local": "act -W .github/workflows/ci.yml --env-file /dev/null"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

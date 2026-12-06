@@ -89,9 +89,11 @@ bun install              # Install dependencies
 bun run setup            # Interactive first-time setup (.env, LLM config, admin password, frontend + portal build)
 bun run start            # Start (no file watching); UI at http://localhost:3000 by default
 bun run dev              # Start with file watching
-bun run check            # Lint and format (Biome)
+bun run check            # Lint and format (Biome, writes fixes); `bun run lint` only checks
 bun run cli              # Sandbox CLI (interactive shell)
-bun run test             # Backend tests only; also run `bun test` in frontend/ and portal/
+bun run test             # Backend tests only (forces NODE_ENV=test)
+bun run verify           # Everything CI checks: lint, tsc, backend tests, svelte-check + tests in frontend/ and portal/. Run before reporting work done; also the pre-push hook
+bun run ci:local         # The real CI workflow in Docker via act (clean env, pinned Bun); for ci.yml changes or "green locally, red in CI"
 bun run eval:workflows   # Workflow design eval: chat agent writes workflows, checks print as a table (needs the LLM; --runs, --scenario, --model)
 bun run reset-admin [username]   # Break-glass: re-enable user, grant admin, print new password
 cd frontend && bun run build     # Build frontend
