@@ -86,7 +86,7 @@ let deleteTitle = $derived(
       <div
         role="button"
         tabindex="0"
-        class="group flex items-center gap-1 px-3 py-2.5 text-sm cursor-pointer transition-colors
+        class="group flex items-center gap-1 min-h-11 px-3 py-2.5 text-sm cursor-pointer transition-colors
           {conv.id === activeId
           ? "bg-accent text-accent-foreground"
           : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"}"
