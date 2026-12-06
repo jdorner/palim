@@ -23,6 +23,7 @@ You define a working directory where the agent has full read/write access. This 
 - [Configuration](#configuration)
   - [Environment Variables](#environment-variables)
   - [Secrets](#secrets)
+  - [Connections](#connections)
 - [Current State](#current-state)
 - [Development](#development)
 - [Production](#production)
@@ -52,6 +53,7 @@ After first start, check Settings > Extensions in the web UI to enable the capab
 - **Local LLM support** - Use any inference engine with an OpenAI-compatible API (llama.cpp, llama-swap, vLLM, etc.)
 - **Workflows** - DAG pipelines in JSON5 with parallel steps, joins, branching, per-item loops, signals, and `{{...}}` template expressions. Build them in the visual editor or describe them in chat and let the agent write them
 - **Extension system** - 15 built-in extensions covering webhooks, scheduling, Telegram, workflows, data tables, wiki, MCP bridging, ntfy notifications, and more. Extensions can add their own Svelte pages to the web UI, and external extensions can be installed from git repositories
+- **Connections** - Set up access to outside services once (HTTP APIs, OAuth2 accounts at Google, Microsoft, GitHub, mail accounts) and refer to them by name in workflows and MCP servers; credentials stay in the encrypted vault
 - **Sandboxed execution** - The agent's shell runs inside a virtual filesystem where only `AGENT_WORK_DIR` is mounted - file operations are real, but the agent cannot access anything outside that directory
 - **Multi-user** - Per-user logins with role-based permissions; agent jobs run as the user who started them
 - **Web UI in English and German**
@@ -67,23 +69,23 @@ After first start, check Settings > Extensions in the web UI to enable the capab
 
 Palim ships with 15 built-in extensions (10 optional, 5 core):
 
-| Extension        | Type     | Purpose                                                                                                                      |
-| ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `filewatcher`    | Core     | Configurable directory watchers that emit events on file changes                                                             |
-| `scheduler`      | Core     | Cron and interval-based job scheduling with persistence                                                                      |
-| `webhooks`       | Core     | Authenticated HTTP endpoints for receiving external service events                                                           |
-| `workflows`      | Core     | DAG job pipelines defined in JSON5 (parallel steps, joins, control flow, `{{...}}` template expressions with function calls) |
-| `core-wf-steps`  | Core     | Built-in workflow step types (HTTP request, fail, noop, chunk, set-variables, start-workflow)                                |
-| `converter`      | Optional | Converts files (PDFs, images) to markdown via vision LLM                                                                     |
-| `datatables`     | Optional | Typed data tables with CSV/Excel import and export, a UI page, workflow step types, and a `datatable` agent command          |
-| `error-analyzer` | Optional | Automatic failure analysis and error reporting for jobs and workflows                                                        |
-| `extension-hub`  | Optional | Install, update, and remove external extensions from git repositories                                                        |
-| `mcp`            | Optional | Bridges MCP (Model Context Protocol) servers into the skill system                                                           |
-| `ntfy`           | Optional | Sends push notifications via ntfy.sh, exposed as a workflow step type                                                        |
-| `steering`       | Optional | Injects additional system prompt text to steer agent behavior                                                                |
-| `telegram`       | Optional | Telegram bot integration                                                                                                     |
-| `web-fetch`      | Optional | Fetch and read webpages (replacement for curl, wget, etc.)                                                                   |
-| `wiki`           | Optional | Agent skill for reading and writing wiki pages                                                                               |
+| Extension        | Type     | Purpose                                                                                                                                          |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `filewatcher`    | Core     | Configurable directory watchers that emit events on file changes                                                                                 |
+| `scheduler`      | Core     | Cron and interval-based job scheduling with persistence                                                                                          |
+| `webhooks`       | Core     | Authenticated HTTP endpoints for receiving external service events                                                                               |
+| `workflows`      | Core     | DAG job pipelines defined in JSON5 (parallel steps, joins, control flow, `{{...}}` template expressions with function calls)                     |
+| `core-wf-steps`  | Core     | Built-in workflow step types (HTTP request, fail, noop, chunk, set-variables, start-workflow)                                                    |
+| `converter`      | Optional | Converts files (PDFs, images) to markdown via vision LLM                                                                                         |
+| `datatables`     | Optional | Typed data tables with CSV/Excel import and export, a UI page, workflow step types, and a `datatable` agent command                              |
+| `error-analyzer` | Optional | Automatic failure analysis and error reporting for jobs and workflows                                                                            |
+| `extension-hub`  | Optional | Install, update, and remove external extensions from git repositories                                                                            |
+| `mcp`            | Optional | Bridges MCP (Model Context Protocol) servers into the skill system; http/sse servers can use a connection (bearer, basic, API key, or OAuth 2.1) |
+| `ntfy`           | Optional | Sends push notifications via ntfy.sh, exposed as a workflow step type                                                                            |
+| `steering`       | Optional | Injects additional system prompt text to steer agent behavior                                                                                    |
+| `telegram`       | Optional | Telegram bot integration                                                                                                                         |
+| `web-fetch`      | Optional | Fetch and read webpages (replacement for curl, wget, etc.)                                                                                       |
+| `wiki`           | Optional | Agent skill for reading and writing wiki pages                                                                                                   |
 
 Core extensions cannot be deactivated. Optional extensions are disabled by default on first setup - enable the ones you need in the web UI under Settings > Extensions.
 
@@ -95,27 +97,28 @@ The `humanTask` workflow step and `/portal/` are experimental and disabled by de
 
 ### Environment Variables
 
-| Variable                 | Purpose                                                                                                 | Default                     |
-| ------------------------ | ------------------------------------------------------------------------------------------------------- | --------------------------- |
-| `OPENAI_API_KEY`         | LLM provider API key                                                                                    | -                           |
-| `OPENAI_API_BASE_URL`    | LLM endpoint base URL                                                                                   | `http://localhost:11434/v1` |
-| `OPENAI_DEFAULT_MODEL`   | LLM default model                                                                                       | -                           |
-| `AGENT_WORK_DIR`         | Agent working directory (mounted into the sandbox; must not contain the project or `DATA_DIR`)          | `.work/`                    |
-| `WEB_SCHEME`             | URL scheme (`http` or `https`)                                                                          | `http`                      |
-| `WEB_HOST`               | Web server bind address                                                                                 | `localhost`                 |
-| `WEB_PORT`               | Web server port                                                                                         | `3000`                      |
-| `WEB_PUBLIC_URL`         | Public operator UI origin used by `{{run.baseUrl}}` and `{{run.url}}`                                   | - (server origin)           |
-| `TRUSTED_PROXIES`        | Comma-separated IPs/CIDRs of reverse proxies whose `X-Forwarded-For` header is trusted                  | - (header ignored)          |
-| `WORKFLOW_ENV_ALLOWLIST` | Comma-separated additions to the safe workflow `env` namespace                                          | -                           |
-| `WORKFLOW_TIMEZONE`      | Default time zone of the workflow template date functions (IANA name, e.g. `Europe/Berlin`)             | - (server time zone)        |
-| `AUTH_ADMIN_USER`        | Username of the admin account seeded on first boot                                                      | `admin`                     |
-| `AUTH_ADMIN_PASSWORD`    | Password for the seeded admin (empty = generate a one-time password and log it once)                    | -                           |
-| `AUTH_SESSION_TTL_MS`    | Login token lifetime in ms                                                                              | `604800000` (7 days)        |
-| `HITL_ENABLED`           | Enable the experimental human-task/portal feature                                                       | `false`                     |
-| `PORTAL_PUBLIC_URL`      | Public URL of the [portal](docs/portal.md)                                                              | -                           |
-| `DATA_DIR`               | Directory for databases, generated content, and external extensions (must not overlap `AGENT_WORK_DIR`) | `<project>/.palim/`         |
-| `SECRETS_MASTER_KEY`     | Derivation key for SecretVault encryption                                                               | -                           |
-| `DEBUG`                  | Debug log filter (e.g. `DEBUG=*` shows all logs)                                                        | -                           |
+| Variable                 | Purpose                                                                                                  | Default                     |
+| ------------------------ | -------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `OPENAI_API_KEY`         | LLM provider API key                                                                                     | -                           |
+| `OPENAI_API_BASE_URL`    | LLM endpoint base URL                                                                                    | `http://localhost:11434/v1` |
+| `OPENAI_DEFAULT_MODEL`   | LLM default model                                                                                        | -                           |
+| `AGENT_WORK_DIR`         | Agent working directory (mounted into the sandbox; must not contain the project or `DATA_DIR`)           | `.work/`                    |
+| `WEB_SCHEME`             | URL scheme (`http` or `https`)                                                                           | `http`                      |
+| `WEB_HOST`               | Web server bind address                                                                                  | `localhost`                 |
+| `WEB_PORT`               | Web server port                                                                                          | `3000`                      |
+| `WEB_PUBLIC_URL`         | Public operator UI origin used by `{{run.baseUrl}}`, `{{run.url}}`, and OAuth2 redirects of connections  | - (server origin)           |
+| `TRUSTED_PROXIES`        | Comma-separated IPs/CIDRs of reverse proxies whose `X-Forwarded-For` header is trusted                   | - (header ignored)          |
+| `WORKFLOW_ENV_ALLOWLIST` | Comma-separated additions to the safe workflow `env` namespace                                           | -                           |
+| `WORKFLOW_TIMEZONE`      | Default time zone of the workflow template date functions (IANA name, e.g. `Europe/Berlin`)              | - (server time zone)        |
+| `AUTH_ADMIN_USER`        | Username of the admin account seeded on first boot                                                       | `admin`                     |
+| `AUTH_ADMIN_PASSWORD`    | Password for the seeded admin (empty = generate a one-time password and log it once)                     | -                           |
+| `AUTH_SESSION_TTL_MS`    | Login token lifetime in ms                                                                               | `604800000` (7 days)        |
+| `HITL_ENABLED`           | Enable the experimental human-task/portal feature                                                        | `false`                     |
+| `PORTAL_PUBLIC_URL`      | Public URL of the [portal](docs/portal.md)                                                               | -                           |
+| `DATA_DIR`               | Directory for databases, generated content, and external extensions (must not overlap `AGENT_WORK_DIR`)  | `<project>/.palim/`         |
+| `SECRETS_MASTER_KEY`     | Derivation key for SecretVault encryption                                                                | -                           |
+| `DEBUG`                  | Debug log filter (e.g. `DEBUG=*` shows all logs)                                                         | -                           |
+| `NODE_ENV`               | `development` (exactly) allows public webhooks without auth and turns off rate limits; dev machines only | - (production)              |
 
 Extensions read their own settings from `EXT_<NAME>_<KEY>` variables; see [`.env.example`](.env.example) and the per-extension docs.
 
@@ -127,9 +130,13 @@ For runtime secrets used by extensions and workflows, Palim provides a SQLite-ba
 
 For **non-sensitive** shared configuration, Palim also has a plaintext global variable store (no encryption, no ACL) managed in the web UI. Workflows reference these via `{{var.KEY_NAME}}` template syntax.
 
+### Connections
+
+A connection is a named, reusable set of access data for an outside service: an HTTP API (token, user name and password, or API key), an OAuth2 account at Google, Microsoft, GitHub, or a custom provider, or a mail account (IMAP or POP3, optionally SMTP). Set connections up once on the **Connections** page, test them there, and refer to them by name, e.g. in the HTTP request workflow step or as the sign-in of an MCP server. Their secrets and OAuth2 tokens live in the encrypted vault. See [docs/connections.md](docs/connections.md).
+
 ## Current State
 
-- **Local LLMs** - Tested with models in the 20B-35B parameter range (Qwen 3.6, Gemma 4, gpt-oss). Smaller models (like Qwen 3.6 4B) work but may struggle with complex multi-turn tasks. Enabling thinking mode is recommended for most models.
+- **Local LLMs** - Tested with models in the 20B-35B parameter range (Qwen 3.6, Gemma 4, gpt-oss). Smaller models (like Qwen 3.6 4B) work but may struggle with complex multi-turn tasks. A reasoning level other than off is recommended for most models; set it per intent next to the model in Settings.
 - **Extensions** - Functional with a stable SDK (`src/extensions/sdk.ts`). The API surface is still evolving.
 - **Workflows** - DAG-based engine with parallel fan-out, join barriers, control flow (`if`, `case`), per-item loops (`iterator`/`aggregator`), and signals (`waitFor`, `emit`). Agent steps can return structured output via an `outputSchema`. String fields support `{{...}}` template expressions with composable built-in function calls (e.g. `{{ jsonEscape(stripDataUri(image.dataUrl)) }}`). The chat agent can design workflows conversationally (`workflow-design` skill) and start, inspect, and wait for runs via the `workflow` command. Visual DAG editing in the web UI is functional but still being refined.
 - **Human tasks and portal** - Experimental (`HITL_ENABLED=true`): workflows can ask people for approvals or input in a separate end-user [portal](docs/portal.md).
@@ -144,12 +151,15 @@ cd frontend && bun run dev       # Frontend dev server (Vite HMR)
 cd portal && bun run dev         # Portal dev server (port 5174)
 bun run check                    # Lint and format (Biome)
 bunx tsc --noEmit                # Type check (never pass file arguments)
-bun run test                     # Backend tests (src/ and shared/)
-cd frontend && bun test          # Frontend tests (also run in portal/)
+bun run test                     # Backend tests only (src/ and shared/)
+bun run verify                   # Everything CI checks: lint, tsc, backend tests, svelte-check + tests in frontend/ and portal/
+bun run ci:local                 # The real CI workflow in Docker via act (clean env, pinned Bun)
 bun run cli                      # Interactive sandbox shell (just-bash)
 bun run eval:workflows           # Workflow design eval against the configured LLM
 bun run reset-admin [username]   # Break-glass: re-enable user, grant admin, print new password
 ```
+
+Run `bun run verify` before pushing; it is also the pre-push hook (installed by `bun install`).
 
 `bun run dev` starts the backend with auto-restart on file changes. `bun run start` runs without watching (for production-like usage). Changes to an extension's `.svelte` files need a rebuild: toggle the extension off and on in the web UI (core extensions need a restart).
 
@@ -217,6 +227,7 @@ src/
 ├── auth/          # Users, roles, permissions (RBAC), identity API
 ├── secrets/       # Encrypted vault, ACL, audit logging
 ├── variables/     # Plaintext global variable store (no ACL, no encryption)
+├── connections/   # Connections to outside services: types (http, OAuth2, mail), service, vault scope
 ├── hitl/          # Human task service (experimental)
 ├── portal/        # Portal workflow launchers (experimental)
 ├── skills/        # Skill loading and YAML frontmatter parsing
@@ -231,7 +242,7 @@ drizzle/           # Database migrations
 .work/             # Default AGENT_WORK_DIR - the agent's workspace (tasks, inbox, wiki, workflows)
 ```
 
-For implementation internals (workflow engine, signals, human tasks, template expressions, extension UI build, i18n, auth), see [ARCHITECTURE.md](ARCHITECTURE.md).
+For implementation internals (workflow engine, signals, human tasks, template expressions, extension UI build, i18n, auth), see [ARCHITECTURE.md](ARCHITECTURE.md). UI design rules are in [DESIGN.md](DESIGN.md).
 
 Key architectural decisions:
 
