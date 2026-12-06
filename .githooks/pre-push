@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs the same checks as CI (lint, type-check, backend/frontend/portal tests)
+# before a push. Skip once with `git push --no-verify`.
+# Enabled by `bun install` (the "prepare" script sets core.hooksPath).
+exec bun run verify

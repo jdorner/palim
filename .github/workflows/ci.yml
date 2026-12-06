@@ -44,13 +44,13 @@ jobs:
         continue-on-error: true
 
       - name: Lint & format
-        run: bunx biome check
+        run: bun run lint
 
       - name: Type-check
-        run: bunx tsc --noEmit
+        run: bun run typecheck
 
       - name: Run tests
-        run: AGENT=1 bun test ./src ./shared
+        run: bun run test
         env:
           OPENAI_API_KEY: sk-test
           OPENAI_API_BASE_URL: http://localhost:11434/v1
