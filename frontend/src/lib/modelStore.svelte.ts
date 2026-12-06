@@ -5,7 +5,7 @@
  * Fetches on init and exposes a refresh method.
  */
 
-import type { ModelIntent, SelectedModelResponse } from "../../../shared/models";
+import type { ModelIntent, ReasoningIntent, ReasoningLevel, SelectedModelResponse } from "../../../shared/models";
 import { authFetch } from "./auth";
 
 /**
@@ -19,6 +19,8 @@ class ModelStore {
   contextWindow = $state<number | null>(null);
   /** Per-intent model assignments (null = inherits from default). */
   intents = $state<Record<ModelIntent, string | null>>({ chat: null, vision: null, embedding: null });
+  /** Reasoning level per intent (`default` = the server decides). */
+  reasoningLevels = $state<Record<ReasoningIntent, ReasoningLevel>>({ chat: "default", vision: "default" });
   /** Whether the store has completed its initial fetch. */
   loaded = $state(false);
 
@@ -34,6 +36,7 @@ class ModelStore {
         this.selectedModelId = data.modelId;
         this.contextWindow = data.contextWindow;
         this.intents = data.intents ?? { chat: null, vision: null, embedding: null };
+        this.reasoningLevels = data.reasoningLevels;
       }
     } catch {
       // Non-critical - silently ignore
@@ -58,6 +61,30 @@ class ModelStore {
       });
       if (res.ok) {
         this.intents = { ...this.intents, [intent]: modelId };
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Sets the reasoning level of an intent.
+   *
+   * @param intent - The intent to configure
+   * @param level - The reasoning level to store
+   * @returns Whether the operation succeeded
+   */
+  async setReasoningLevel(intent: ReasoningIntent, level: ReasoningLevel): Promise<boolean> {
+    try {
+      const res = await authFetch(`/api/models/reasoning/${intent}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ level }),
+      });
+      if (res.ok) {
+        this.reasoningLevels = { ...this.reasoningLevels, [intent]: level };
         return true;
       }
       return false;

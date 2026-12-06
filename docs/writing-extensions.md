@@ -800,7 +800,7 @@ const extension: Extension = {
         systemPrompt: "Analyze the provided text and summarize key points.",
         tools: ["write_file"], // tool names - core resolves them
         skills: ["task-list"], // skill names - core builds the shell
-        thinkingLevel: "low",
+        // thinkingLevel: "high", // optional: omit it to use the reasoning level set in Settings > Models
         sessionId: "session-id", // session for conversation context
       });
 

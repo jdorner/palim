@@ -846,14 +846,23 @@
     "loadFailedHttp": "Failed to load models: HTTP {status}",
     "loadSelectionFailed": "Failed to load selection: HTTP {status}",
     "reasoning": "Reasoning",
-    "reasoningHint": "Enable extended thinking to let the model reason step-by-step before responding",
+    "reasoningHint": "How much the model thinks before answering. Default leaves it to the server.",
+    "reasoningLevel": {
+      "default": "Default (server decides)",
+      "off": "Off",
+      "minimal": "Minimal",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "xhigh": "Extra high"
+    },
     "refresh": "Refresh model list",
     "saveFailed": "Failed to save model settings",
     "saved": "Model settings saved",
     "selectForIntent": "Select model for {label} intent",
     "selectLabel": "Select LLM model",
     "selectPlaceholder": "Select a model...",
-    "toggleReasoning": "Toggle reasoning mode",
+    "selectReasoning": "Select reasoning level for “{label}”",
     "vision": "vision"
   },
   "nav": {

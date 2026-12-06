@@ -14,6 +14,7 @@ import { randomBytes } from "node:crypto";
 import { cp, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { ChatWebSocketEvent } from "@shared/chat";
+import type { ReasoningLevel } from "@shared/models";
 import { PROJECT_DIR } from "@src/config";
 
 /** How one chat turn ended. */
@@ -46,8 +47,8 @@ export interface EvalDeploymentOptions {
   extensions: readonly string[];
   /** Directory holding the installed external extensions to copy from; missing ones are skipped. */
   externalExtensionsDir: string;
-  /** Model the chat agent runs on. */
-  model: { id: string; reasoning: boolean };
+  /** Model the chat agent runs on, with its reasoning level. */
+  model: { id: string; reasoningLevel: ReasoningLevel };
 }
 
 /** A running eval deployment. */
@@ -227,9 +228,10 @@ export async function startEvalDeployment(options: EvalDeploymentOptions): Promi
     }
 
     await apiJson("/api/models"); // fills the model cache the selection is checked against
-    await apiJson("/api/models/selected", {
+    await apiJson("/api/models/selected", { method: "PUT", body: JSON.stringify({ modelId: model.id }) });
+    await apiJson("/api/models/reasoning/chat", {
       method: "PUT",
-      body: JSON.stringify({ modelId: model.id, reasoning: model.reasoning }),
+      body: JSON.stringify({ level: model.reasoningLevel }),
     });
 
     const chat = async (message: string, timeoutMs: number, sessionId?: string): Promise<ChatResult> => {

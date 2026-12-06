@@ -9,7 +9,6 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { AgentTool } from "@mariozechner/pi-agent-core";
-import type { Model } from "@mariozechner/pi-ai";
 import { OAUTH_CALLBACK_PATH } from "@shared/connections";
 import { isCancelReason } from "@shared/jobs";
 import type { WebSocketMessage } from "@shared/websocket";
@@ -34,7 +33,7 @@ import { defaultOAuthHttp } from "@src/connections/oauth/protocol";
 import { OAuthSignIn } from "@src/connections/oauth/signIn";
 import { ConnectionService } from "@src/connections/service";
 import { ConnectionTypeRegistry } from "@src/connections/typeRegistry";
-import { appConfig, closeDb, getDb } from "@src/db";
+import { closeDb, getDb } from "@src/db";
 import type {
   CoreQueueName,
   HttpMethod,
@@ -51,7 +50,7 @@ import { ExternalDependencyResolver } from "@src/extensions/engine/externalDepen
 import { createHitlService, createUserDirectory, TaskStore } from "@src/hitl";
 import type { AgentJob, AgentProcessorConfig, AgentProcessorResult, ChatJob } from "@src/jobs";
 import { runAgent as coreRunAgent } from "@src/jobs";
-import { buildModelConfig, detectAndSetProvider, fetchAvailableModels, getModelForIntent } from "@src/models";
+import { detectAndSetProvider, fetchAvailableModels, getModelForIntent, type ResolvedModel } from "@src/models";
 import { createPortalLauncherRegistry, describeRunAsUser } from "@src/portal";
 import type { ManagedQueuePort, QueueJob } from "@src/queue";
 import { closeLogStore, startLogPurgeTimer } from "@src/queue";
@@ -76,36 +75,9 @@ import type { AnyElysia } from "elysia";
 import { createCoreQueues } from "./queueFactory";
 import { deriveMasterKey } from "./secretFactory";
 
-/**
- * Resolves the currently selected model from the database.
- * Falls back to the first available model from the endpoint if none is configured.
- */
-async function getSelectedModel(): Promise<Model<"openai-completions">> {
-  let modelId = appConfig.get("selected_model");
-  const reasoning = appConfig.get("model_reasoning") === "true";
-
-  // Try environment variable instead
-  if (!modelId) {
-    modelId = process.env.OPENAI_DEFAULT_MODEL;
-  }
-
-  if (!modelId) {
-    const models = await fetchAvailableModels();
-
-    const firstModel = models?.[0];
-    if (!firstModel) {
-      throw new Error("No models available from LLM endpoint");
-    }
-    modelId = firstModel.id;
-    log.info(`No model selected, using first available: ${firstModel.id}`);
-  }
-
-  if (modelId) {
-    return await buildModelConfig(modelId, reasoning);
-  }
-
-  log.warn("No model selected");
-  return await buildModelConfig("", reasoning);
+/** Resolves the currently selected (chat) model and its thinking level. */
+function getSelectedModel(): Promise<ResolvedModel> {
+  return getModelForIntent("chat");
 }
 
 // ---------------------------------------------------------------------------
@@ -147,13 +119,14 @@ function createExtensionRunAgent(
     // Without this, tools like "exec" would be silently dropped from the LLM call.
     const needsShell = toolNames.some((name) => SANDBOX_TOOL_NAMES.has(name));
 
+    const resolved = await getModelForIntent(opts.intent ?? "chat");
     const config: AgentProcessorConfig = {
-      model: opts.intent ? (await getModelForIntent(opts.intent)).model : await getSelectedModel(),
+      model: resolved.model,
       tools: toolNames,
       toolResolver: createToolResolver(getExtensionTools),
       apiKey: getApiKey(),
       systemPrompt: opts.systemPrompt,
-      thinkingLevel: opts.thinkingLevel ?? "low",
+      thinkingLevel: opts.thinkingLevel ?? resolved.thinkingLevel,
       sessionId: opts.sessionId,
       shellFactory: needsShell
         ? (skills) => createShell({ skills, resolveSkill, sessionId: opts.sessionId })

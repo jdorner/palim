@@ -28,6 +28,7 @@ import { mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { isReasoningLevel, type ReasoningLevel } from "@shared/models";
 import { DATA_DIR, EXTERNAL_EXTENSIONS_DIR } from "@src/config";
 import { CHECKS, type CheckId, type CheckResults, evaluateChecks } from "./checks";
 import { type AnalyzerWarning, type ChatOutcome, type EvalDeployment, startEvalDeployment } from "./deployment";
@@ -63,14 +64,15 @@ const CONFIRMATION = "Yes, go ahead.";
  *
  * @returns The selected model, or `null` when there is no database or selection
  */
-function readDeploymentModel(): { id: string; reasoning: boolean } | null {
+function readDeploymentModel(): { id: string; reasoningLevel: ReasoningLevel } | null {
   try {
     const db = new Database(join(DATA_DIR, "palim.db"), { readonly: true });
     try {
       const get = (key: string) =>
         (db.query("SELECT value FROM app_config WHERE key = ?").get(key) as { value: string } | null)?.value;
       const id = get("selected_model");
-      return id ? { id, reasoning: get("model_reasoning") === "true" } : null;
+      const level = get("model_reasoning_level:chat");
+      return id ? { id, reasoningLevel: isReasoningLevel(level) ? level : "default" } : null;
     } finally {
       db.close();
     }
@@ -119,7 +121,7 @@ async function runOnce(
   scenario: Scenario,
   run: number,
   runDir: string,
-  model: { id: string; reasoning: boolean },
+  model: { id: string; reasoningLevel: ReasoningLevel },
   timeoutMs: number,
 ): Promise<RunRecord> {
   const started = Date.now();
@@ -250,9 +252,11 @@ if (unknown.length > 0 || scenarios.length === 0) {
 
 const explicitModel = args.model ?? process.env.EVAL_MODEL;
 const model = explicitModel
-  ? { id: explicitModel, reasoning: false }
+  ? { id: explicitModel, reasoningLevel: "default" as const }
   : (readDeploymentModel() ??
-    (process.env.OPENAI_DEFAULT_MODEL ? { id: process.env.OPENAI_DEFAULT_MODEL, reasoning: false } : null));
+    (process.env.OPENAI_DEFAULT_MODEL
+      ? { id: process.env.OPENAI_DEFAULT_MODEL, reasoningLevel: "default" as const }
+      : null));
 if (!model) {
   console.error("No model: pass --model, set EVAL_MODEL, or select a model in the configured deployment.");
   process.exit(2);
@@ -262,7 +266,7 @@ const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const outDir = join(tmpdir(), `palim-eval-workflows-${stamp}`);
 await mkdir(outDir, { recursive: true });
 
-console.log(`Model: ${model.id}${model.reasoning ? " (reasoning)" : ""}`);
+console.log(`Model: ${model.id} (reasoning: ${model.reasoningLevel})`);
 console.log(`Runs per scenario: ${runs}, limit per run: ${args.timeout} min`);
 console.log(`Artifacts: ${outDir}\n`);
 

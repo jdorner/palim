@@ -41,8 +41,12 @@ export interface AgentProcessorConfig {
   apiKey: string;
   /** System prompt (already assembled). */
   systemPrompt: string;
-  /** Thinking level passed to the agent. */
-  thinkingLevel?: ThinkingLevel;
+  /**
+   * Thinking level passed to the agent. Take it from the same
+   * resolved model as {@link model} (`getModelForIntent`): the two together decide what
+   * pi-ai sends as `reasoning_effort`.
+   */
+  thinkingLevel: ThinkingLevel;
   /** Session ID for conversation context. */
   sessionId: string;
   /** Factory to create an isolated shell instance scoped to the given skills. */
@@ -145,7 +149,7 @@ export async function runAgent(
       initialState: {
         model: config.model,
         tools,
-        thinkingLevel: config.thinkingLevel ?? "low",
+        thinkingLevel: config.thinkingLevel,
         systemPrompt: systemPrompt,
       },
       convertToLlm: (messages) => messages.filter((m) => m.role !== "push"),

@@ -231,6 +231,7 @@ $effect(() => {
         selectedModelId={modelStore.intents.vision}
         defaultModelId={modelStore.selectedModelId}
         onchange={handleIntentChange}
+        reasoningIntent="vision"
       />
       <IntentModelSelector
         intent="embedding"
