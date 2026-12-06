@@ -83,6 +83,11 @@ describe("createFormatters", () => {
     expect(createFormatters("en").relative(now - 3 * 60_000, now)).toBe("3 minutes ago");
     expect(createFormatters("de").relative(now - 3 * 60_000, now)).toBe("vor 3 Minuten");
   });
+
+  test("formats lists", () => {
+    expect(createFormatters("en").list(["a", "b", "c"])).toBe("a, b, and c");
+    expect(createFormatters("de").list(["a", "b", "c"])).toBe("a, b und c");
+  });
 });
 
 describe("diffCatalogKeys", () => {

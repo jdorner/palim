@@ -212,6 +212,14 @@ export interface Formatters {
    * @returns The formatted string
    */
   relative(value: Date | number | string, now?: number): string;
+  /**
+   * Joins items into a locale-aware list ("a, b, and c", "a, b und c").
+   *
+   * @param items - The items to join
+   * @param options - `Intl.ListFormat` options (default: conjunction, long)
+   * @returns The formatted string
+   */
+  list(items: string[], options?: Intl.ListFormatOptions): string;
 }
 
 /** Relative-time thresholds: unit and its length in seconds, largest first. */
@@ -251,6 +259,9 @@ export function createFormatters(locale: string): Formatters {
         }
       }
       return relativeFormat.format(0, "second");
+    },
+    list(items, options) {
+      return new Intl.ListFormat(locale, options).format(items);
     },
   };
 }

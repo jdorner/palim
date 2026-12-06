@@ -13,7 +13,7 @@ import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { Textarea } from "$lib/components/ui/textarea";
-import { t } from "$lib/i18n.svelte";
+import { i18n, t } from "$lib/i18n.svelte";
 import { toast } from "$lib/toast.svelte";
 import { formatTimestamp } from "$lib/utils";
 import ConnectionSelect from "../components/ConnectionSelect.svelte";
@@ -266,14 +266,18 @@ async function importServers() {
     const errors = results.filter((r) => r.status === "error");
 
     const parts: string[] = [];
-    if (created.length) parts.push(`${created.length} added`);
-    if (skipped.length) parts.push(`${skipped.length} skipped (already exist)`);
+    if (created.length) parts.push(t("mcp.importAdded", { count: created.length }));
+    if (skipped.length) parts.push(t("mcp.importSkipped", { count: skipped.length }));
     if (errors.length) {
-      const reasons = errors.map((r) => `${r.name}: ${r.reason ?? "unknown error"}`);
-      parts.push(`${errors.length} failed: ${reasons.join("; ")}`);
+      // Reasons are free text (may hold commas), so they stay "; "-separated rather than list-formatted.
+      const reasons = errors.map((r) =>
+        t("mcp.importFailedItem", { name: r.name, reason: r.reason ?? t("mcp.importUnknownError") }),
+      );
+      parts.push(t("mcp.importFailedCount", { count: errors.length, reasons: reasons.join("; ") }));
     }
-    if (errors.length) toast.error(parts.join(", "));
-    else toast.success(parts.join(", "));
+    const summary = i18n.format.list(parts);
+    if (errors.length) toast.error(summary);
+    else toast.success(summary);
 
     if (created.length > 0) {
       showImportForm = false;
