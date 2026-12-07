@@ -1,7 +1,7 @@
 ---
 
 name: web-fetch
-description: Fetch and read webpages to retrieve information from the internet
+description: Fetch and read webpages to retrieve information from the internet, and call APIs signed in by a connection (curl --connection)
 ---
 
 # Web Access
@@ -61,6 +61,27 @@ web fetch -H "Authorization: Bearer mytoken123" "https://api.example.com/data"
 ```sh
 web fetch -H "Authorization: Bearer tok" -H "Accept: application/json" -m 8000 "https://api.example.com/v2/items"
 ```
+
+## APIs with a connection
+
+An administrator can open a **connection** (an API with its base URL and sign-in) to you. Then you call that API without ever seeing its token:
+
+```sh
+connections list                                   # the connections you may use
+curl --connection <name> [options] "<path>"        # path relative to the connection's base URL
+```
+
+The host adds the sign-in (header or query parameter) to the request. All `curl` options work (`-X`, `-H`, `-d`, `-o`, `--max-length`).
+
+```sh
+curl --connection gitea "/api/v1/repos/acme/app/issues?state=open"
+curl --connection gitea -X POST -H "Content-Type: application/json" -d '{"title":"Bug"}' "/api/v1/repos/acme/app/issues"
+```
+
+- The path must stay on the connection's server; a full URL to another host is refused.
+- When an API has a connection, use it instead of putting a token into `-H`.
+- If `connections list` shows none, or a connection is refused, tell the user: an administrator must add the consumer `agent:sandbox` (or `agent:*`) to the connection on the Connections page. Don't retry.
+- A non-2xx answer shows the status and the start of the body; read it, it usually says what was wrong.
 
 ## Notes
 

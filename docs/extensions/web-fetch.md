@@ -12,6 +12,24 @@ The extension provides a skill with a sandbox script. When the agent needs to lo
 
 Requests go through the SDK's `safeFetch`: private, loopback and link-local targets (`localhost`, `192.168.x.x`, the `169.254.169.254` metadata address and so on) are refused, on the first request and on every redirect, unless they are allowlisted. Downloads stop at 5 MiB. See [API security model](../api-security-model.md#outbound-requests-to-agent-chosen-targets).
 
+## APIs with a Connection
+
+`curl --connection <name> <path>` calls an API with the access data of a [connection](../connections.md), without the agent ever seeing it:
+
+```sh
+connections list
+curl --connection gitea "/api/v1/repos/acme/app/issues?state=open"
+curl --connection gitea -X POST -H "Content-Type: application/json" -d '{"title":"Bug"}' "/api/v1/repos/acme/app/issues"
+```
+
+- The script posts the request to `POST /ext/web-fetch/connection-request`. The host resolves the connection as the consumer `agent:sandbox`, joins the path to its base URL, adds its sign-in headers and query parameters (replacing same-named headers of the agent), and sends it through `safeFetch`. Only the response goes back.
+- **Only the base URL:** a path that leads to another origin is refused, and the sign-in headers are dropped on a redirect that leaves the origin. The base URL's own host may be internal; other internal targets need `allowHosts`.
+- **Release:** a connection is open to the agent only when its consumers match `agent:sandbox`: `agent:sandbox`, `agent:*`, or `*`. New connections have no consumers, so none is open by default. `connections list` (`GET /ext/web-fetch/connections`) shows the agent the open HTTP connections: name, type, status, base URL, description.
+- **Who may call it:** the route needs `chat:write`, like sending a chat prompt. The sandbox calls it with the identity of the job (the chat user, the user who started the workflow, or the system principal).
+- **Audit:** the vault logs every secret read for the consumer `agent:sandbox`; the extension logs the user, the connection, the method and the path of each request.
+- The same identity serves the chat agent and workflow agent steps. A non-2xx answer fails the command with the status and the first 2000 characters of the body.
+- Mind what an API answers: an endpoint that echoes the request headers would show the token to the agent. Open only connections to APIs you trust with that.
+
 ## Settings
 
 | Setting      | Env override                | Default | Description                                                                                                                                       |

@@ -182,6 +182,11 @@ const RULES: readonly AuthorizationRule[] = [
   // Converter: enqueues an agent job, equivalent to sending a chat prompt.
   { methods: ["POST"], pattern: /^\/ext\/converter\/convert$/, action: "create", subject: "Session" },
 
+  // Web fetch: `curl --connection` from the agent's sandbox, which runs as the
+  // initiating user (or the system principal). Allowed to whoever may run the
+  // agent; which connections it may use is decided by their `agent` consumer.
+  { methods: ["POST"], pattern: /^\/ext\/web-fetch\/connection-request$/, action: "create", subject: "Session" },
+
   // Extension hub: sources, installs, and removals put code into the server process.
   { methods: WRITE_METHODS, pattern: /^\/ext\/extension-hub(\/|$)/, action: "manage", subject: "Extension" },
 

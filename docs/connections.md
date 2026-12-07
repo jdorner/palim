@@ -61,13 +61,17 @@ A step names a connection in a **connection field**: a config field whose schema
 - **Validation:** the workflow gets a warning on the step's field when the connection does not exist, its type is not available, it lacks a capability the field needs, or its consumers do not allow the workflow (`workflow:<name>`).
 - **Run time:** the engine resolves the connection as consumer `workflow:<name>`, so the same checks apply; a refused connection fails the step. Every secret read is audited.
 
+## Using Connections from the Agent
+
+With the [Web Fetch extension](./extensions/web-fetch.md#apis-with-a-connection), the agent calls an HTTP API with a connection: `curl --connection <name> <path>`. The host adds the access data, so the agent never sees a token, and the request may only go to the connection's base URL. A connection is open to the agent when its consumers match `agent:sandbox` (`agent:sandbox`, `agent:*`, or `*`); `connections list` shows the agent which ones are.
+
 ## Permissions
 
 Connections follow the rules of [secrets](./secrets.md):
 
 - Every operator can list and read connections. No secret value is ever returned by the API, only which secret fields are set.
 - Creating, changing, testing, and deleting need `secrets:write` (admins by default).
-- Using a connection's access data is controlled by its **consumers**, secret-vault consumer patterns such as `workflow:daily-report` or `workflow:*`. A connection without consumers can only be tested on the page. The core's own identity `core:connections` (used by the test) is always allowed.
+- Using a connection's access data is controlled by its **consumers**, secret-vault consumer patterns such as `workflow:daily-report`, `workflow:*`, or `agent:*` (the agent's `curl --connection`). A connection without consumers can only be tested on the page. The core's own identity `core:connections` (used by the test) is always allowed.
 
 ## Storage
 

@@ -526,7 +526,7 @@
     "colLastTested": "Last tested",
     "colStatus": "Status",
     "consumers": "Who may use it (consumer patterns, comma-separated)",
-    "consumersHint": "e.g. workflow:daily-report or workflow:* for all workflows. Empty: only for testing here.",
+    "consumersHint": "e.g. workflow:daily-report or workflow:* for all workflows, agent:* for the agent (curl --connection). Empty: only for testing here.",
     "copyRedirectUri": "Copy redirect address",
     "deleteConfirm": "Delete the connection \"{name}\" and its stored access data? Workflows and extensions (e.g. MCP servers) that use it will fail.",
     "deleteTitle": "Delete connection",

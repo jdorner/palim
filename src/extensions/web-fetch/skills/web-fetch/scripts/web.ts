@@ -3,27 +3,19 @@
  * from the agent sandbox.
  *
  * Subcommands: fetch
+ *
+ * Also registers `curl` (with `--connection <name>` for requests signed in by
+ * a connection on the host) and `connections list`.
  */
 
 import { allowHostsFromSetting, createCommand, registerProgram, type SkillScriptContext, safeFetch } from "@ext/sdk";
 import type { CommandContext, ExecResult } from "just-bash";
 import TurndownService from "turndown";
+import type { AgentConnection, ConnectionRequest, ConnectionResponse } from "../../../connectionRequest";
+import { MAX_BYTES, MAX_REDIRECTS, TIMEOUT_MS, USER_AGENT } from "../../../limits";
 
 /** Default maximum characters to return from a fetched page. */
 const DEFAULT_MAX_LENGTH = 12_000;
-
-/** Maximum redirects to follow. */
-const MAX_REDIRECTS = 10;
-
-/** Request timeout in milliseconds. */
-const TIMEOUT_MS = 15_000;
-
-/** Cap on the downloaded response body, in bytes. */
-const MAX_BYTES = 5 * 1024 * 1024;
-
-/** User-Agent header to reduce bot-blocking. */
-const USER_AGENT =
-  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36";
 
 /**
  * Parses a header string in "Key: Value" format.
@@ -78,7 +70,20 @@ export interface WebCommandOptions {
    * once. Without it, every private or loopback target is refused.
    */
   allowHosts?: () => Promise<readonly string[]> | readonly string[];
+  /**
+   * Sends a request with a connection's access data on the host
+   * (`curl --connection`). Without it, `--connection` is refused.
+   */
+  connectionRequest?: (request: ConnectionRequest) => Promise<ConnectionOutcome>;
+  /** Lists the connections the agent may use (`connections list`). */
+  listConnections?: () => Promise<AgentConnection[]>;
 }
+
+/** Outcome of a host-side connection request: the response, or why it was refused. */
+export type ConnectionOutcome = { ok: true; response: ConnectionResponse } | { ok: false; error: string };
+
+/** Characters of an error body shown after the status line of a failed connection request. */
+const ERROR_BODY_EXCERPT_CHARS = 2000;
 
 /**
  * Reads the allowlist from the options.
@@ -135,14 +140,45 @@ async function doRequest(
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
   if (!res.ok) return { ok: false, error: `HTTP ${res.status} ${res.statusText}`.trim() };
+  return { ok: true, text: responseText(res.text(), res.headers.get("content-type") ?? "", res.truncated) };
+}
 
-  const body = res.text();
-  const contentType = res.headers.get("content-type") ?? "";
+/**
+ * Turns a response body into text for the agent: HTML converted to markdown,
+ * with a note when the download was cut.
+ *
+ * @param body - The response body
+ * @param contentType - The `Content-Type` header
+ * @param truncated - Whether the body was cut at {@link MAX_BYTES}
+ * @returns The text
+ */
+function responseText(body: string, contentType: string, truncated: boolean): string {
   const start = body.trimStart();
   const isHtml = contentType.includes("html") || start.startsWith("<!") || start.startsWith("<html");
   let text = isHtml ? turndownService.turndown(body) : body;
-  if (res.truncated) text += `\n\n[Download stopped at ${MAX_BYTES} bytes]`;
-  return { ok: true, text };
+  if (truncated) text += `\n\n[Download stopped at ${MAX_BYTES} bytes]`;
+  return text;
+}
+
+/**
+ * Sends a `curl --connection` request through the host and turns the answer
+ * into a {@link RequestOutcome}. A non-2xx answer becomes an error with the
+ * start of its body, since APIs explain refusals there.
+ *
+ * @param request - The request
+ * @param options - Command options (connection request provider)
+ * @returns The text, or an error message
+ */
+async function doConnectionRequest(request: ConnectionRequest, options: WebCommandOptions): Promise<RequestOutcome> {
+  if (!options.connectionRequest) return { ok: false, error: "connections are not available here" };
+  const outcome = await options.connectionRequest(request);
+  if (!outcome.ok) return outcome;
+  const { status, statusText, contentType, body, truncated } = outcome.response;
+  if (status < 200 || status >= 300) {
+    const excerpt = body.length > ERROR_BODY_EXCERPT_CHARS ? `${body.slice(0, ERROR_BODY_EXCERPT_CHARS)}…` : body;
+    return { ok: false, error: `HTTP ${status} ${statusText}`.trim() + (excerpt ? `: ${excerpt}` : "") };
+  }
+  return { ok: true, text: responseText(body, contentType, truncated) };
 }
 
 /**
@@ -218,6 +254,7 @@ export function buildCurlCommand(options: WebCommandOptions = {}) {
     let maxLength = maxLen;
     let method = "";
     let url = "";
+    let connection = "";
 
     let i = 0;
     while (i < args.length) {
@@ -239,6 +276,16 @@ export function buildCurlCommand(options: WebCommandOptions = {}) {
           return { exitCode: 1, stdout: "", stderr: "curl: option -d requires a value" };
         }
         dataArgs.push(val);
+        i += 2;
+        continue;
+      }
+
+      if (token === "--connection") {
+        const val = args[i + 1];
+        if (!val) {
+          return { exitCode: 1, stdout: "", stderr: "curl: option --connection requires a connection name" };
+        }
+        connection = val;
         i += 2;
         continue;
       }
@@ -323,8 +370,8 @@ export function buildCurlCommand(options: WebCommandOptions = {}) {
       return { exitCode: 1, stdout: "", stderr: "curl: no URL specified\n\nUsage: curl [options] <url>" };
     }
 
-    // Validate URL
-    if (!url.startsWith("http://") && !url.startsWith("https://")) {
+    // Validate URL; with a connection it is a path below the connection's base URL
+    if (!connection && !url.startsWith("http://") && !url.startsWith("https://")) {
       return { exitCode: 1, stdout: "", stderr: "curl: URL must start with http:// or https://" };
     }
 
@@ -352,12 +399,23 @@ export function buildCurlCommand(options: WebCommandOptions = {}) {
     // Build request body from -d args (multiple -d are concatenated with &, like real curl)
     const requestBody = dataArgs.length > 0 ? dataArgs.join("&") : undefined;
 
-    const result = await doRequest(url, {
-      method: method || "GET",
-      headers: customHeaders,
-      body: requestBody,
-      allowHosts: await allowHostsOf(options),
-    });
+    const result = connection
+      ? await doConnectionRequest(
+          {
+            connection,
+            path: url,
+            method: (method || "GET") as ConnectionRequest["method"],
+            headers: customHeaders,
+            ...(requestBody === undefined ? {} : { body: requestBody }),
+          },
+          options,
+        )
+      : await doRequest(url, {
+          method: method || "GET",
+          headers: customHeaders,
+          body: requestBody,
+          allowHosts: await allowHostsOf(options),
+        });
     if (!result.ok) return { exitCode: 1, stdout: "", stderr: `curl: ${result.error}` };
     const text = truncate(result.text, maxLength);
 
@@ -382,10 +440,13 @@ export function buildCurlCommand(options: WebCommandOptions = {}) {
 
 /** Help text for the curl command. */
 const CURL_HELP = `Usage: curl [options] <url>
+       curl --connection <name> [options] <path>
 
 Fetch a webpage and return its text content (HTML is converted to markdown).
 
 Options:
+      --connection <name>        Sign in with a connection (see \`connections list\`); the URL is then a
+                                 path below the connection's base URL. The access data stays on the host.
   -X, --request <method>         HTTP method (GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS)
   -d, --data <data>              Send data in request body (implies POST if -X not set, repeatable)
       --data-raw <data>          Same as -d
@@ -402,7 +463,51 @@ Examples:
   curl -X PUT -d 'name=test' https://api.example.com/resource/1
   curl -H "Authorization: Bearer token" https://api.example.com/data
   curl -o page.md https://example.com
-  curl --max-length 5000 https://example.com`;
+  curl --max-length 5000 https://example.com
+  curl --connection gitea /api/v1/repos/acme/app/issues
+  curl --connection gitea -X POST -H "Content-Type: application/json" -d '{"title":"Bug"}' /api/v1/repos/acme/app/issues`;
+
+/**
+ * Builds the `connections` command: lists the connections the agent may use
+ * with `curl --connection`, without their access data.
+ *
+ * @param options - Command options (connection list provider)
+ * @returns A command handler suitable for `registerProgram()`
+ */
+export function buildConnectionsCommand(options: WebCommandOptions = {}) {
+  return createCommand({
+    name: "connections",
+    description: "Connections the agent may use with `curl --connection`.",
+    subcommands: [
+      {
+        name: "list",
+        description: "List the connections you may use (name, type, base URL, status, description)",
+        handler: async (): Promise<ExecResult> => {
+          let list: AgentConnection[];
+          try {
+            list = (await options.listConnections?.()) ?? [];
+          } catch (err) {
+            return { exitCode: 1, stdout: "", stderr: `Error: ${err instanceof Error ? err.message : String(err)}` };
+          }
+          if (list.length === 0) {
+            return {
+              exitCode: 0,
+              stdout:
+                "No connections are open to the agent. An administrator can allow one by adding the consumer `agent:sandbox` (or `agent:*`) on the Connections page.",
+              stderr: "",
+            };
+          }
+          const lines = list.map((c) => {
+            const base = c.baseUrl ? ` ${c.baseUrl}` : "";
+            const description = c.description ? ` - ${c.description}` : "";
+            return `${c.name} (${c.type}, ${c.status})${base}${description}`;
+          });
+          return { exitCode: 0, stdout: lines.join("\n"), stderr: "" };
+        },
+      },
+    ],
+  });
+}
 
 /**
  * Reads the extension's `allowHosts` setting from its route. Any failure
@@ -423,6 +528,46 @@ async function fetchAllowHosts(ctx: SkillScriptContext): Promise<string[]> {
 }
 
 /**
+ * Posts a `curl --connection` request to the extension's route, which signs
+ * it in on the host. The request carries the ambient identity of the job.
+ *
+ * @param ctx - The skill script context
+ * @param request - The request
+ * @returns The response, or the route's error message
+ */
+async function postConnectionRequest(ctx: SkillScriptContext, request: ConnectionRequest): Promise<ConnectionOutcome> {
+  let res: Response;
+  try {
+    res = await ctx.fetch(`${ctx.baseUrl}/connection-request`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+    });
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+  const data = (await res.json().catch(() => ({}))) as Partial<ConnectionResponse> & { error?: unknown };
+  if (!res.ok) {
+    return { ok: false, error: typeof data.error === "string" ? data.error : `HTTP ${res.status} from the host` };
+  }
+  return { ok: true, response: data as ConnectionResponse };
+}
+
+/**
+ * Reads the connections the agent may use from the extension's route.
+ *
+ * @param ctx - The skill script context
+ * @returns The connections
+ * @throws If the route cannot be reached or refuses
+ */
+async function fetchConnections(ctx: SkillScriptContext): Promise<AgentConnection[]> {
+  const res = await ctx.fetch(`${ctx.baseUrl}/connections`);
+  if (!res.ok) throw new Error(`HTTP ${res.status} from the host`);
+  const data = (await res.json()) as { connections?: AgentConnection[] };
+  return data.connections ?? [];
+}
+
+/**
  * Registers the `web` shell command with the sandbox.
  *
  * @param skillName - The skill name this program belongs to
@@ -434,12 +579,17 @@ export async function registerSkill(skillName: string, ctx: SkillScriptContext) 
     stdout: "Use `web fetch` or `curl` instead!",
     stderr: "Use `web fetch` or `curl` instead!",
   };
-  const options: WebCommandOptions = { allowHosts: () => fetchAllowHosts(ctx) };
+  const options: WebCommandOptions = {
+    allowHosts: () => fetchAllowHosts(ctx),
+    connectionRequest: (request) => postConnectionRequest(ctx, request),
+    listConnections: () => fetchConnections(ctx),
+  };
   const command = buildWebCommand(options);
   const curlCommand = buildCurlCommand(options);
 
   registerProgram("web", command, skillName);
   registerProgram("curl", curlCommand, skillName);
+  registerProgram("connections", buildConnectionsCommand(options), skillName);
   registerProgram("wget", async () => useAlternativeMessage, skillName);
 }
 
