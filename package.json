@@ -12,7 +12,7 @@
     "@sinclair/typebox": "^0.34.52",
     "@tailwindcss/node": "^4.3.5",
     "@tailwindcss/oxide": "^4.3.5",
-    "bunqueue": "^2.9.25",
+    "bunqueue": "^2.9.26",
     "chokidar": "^6.0.0",
     "date-fns": "^4.4.0",
     "drizzle-orm": "^0.45.4",

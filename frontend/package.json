@@ -16,7 +16,7 @@
     "@thisux/sveltednd": "0.8.0",
     "@xyflow/svelte": "^2.0.3",
     "beautiful-mermaid": "^1.1.3",
-    "bits-ui": "^2.22.0",
+    "bits-ui": "^2.24.0",
     "clsx": "^2.1.1",
     "comark": "^0.10.0",
     "phosphor-svelte": "^3.1.1",
@@ -24,7 +24,7 @@
     "sv-router": "^0.20.0",
     "tailwind-merge": "^3.7.3",
     "tailwind-variants": "^4.1.0",
-    "typebox": "^1.4.7"
+    "typebox": "^1.4.8"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
