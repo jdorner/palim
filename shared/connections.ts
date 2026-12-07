@@ -27,6 +27,14 @@ export const CONNECTION_NAME_PATTERN = "^[a-z][a-z0-9-]{0,63}$";
 export const CONNECTION_TYPE_PATTERN = "^[a-z][a-z0-9-]{0,63}$";
 
 /**
+ * Consumer identity of the agent (chat and workflow agent steps) when it uses
+ * a connection through `curl --connection`. A connection is open to the agent
+ * only when one of its consumer patterns matches it (`agent:sandbox`, `agent:*`
+ * or `*`). Consumer identities always have the form `<prefix>:<name>`.
+ */
+export const AGENT_CONNECTION_CONSUMER = "agent:sandbox";
+
+/**
  * Capability of connections that sign in HTTP requests. A connection type with
  * it provides a base URL plus auth headers and query parameters.
  */

@@ -142,6 +142,16 @@ describe("authorizeRequest", () => {
       expect(authorizeRequest("GET", "/ext/mcp/servers", builtInUserAbility).allowed).toBe(true);
     });
 
+    test("curl --connection needs chat:write, which users and the system principal have", () => {
+      const path = "/ext/web-fetch/connection-request";
+      const system = buildAbility({ userId: "sys", isAdmin: false, permissions: [PERMISSIONS.CHAT_WRITE] });
+      expect(authorizeRequest("POST", path, builtInUserAbility).allowed).toBe(true);
+      expect(authorizeRequest("POST", path, system).allowed).toBe(true);
+      const readOnly = buildAbility({ userId: "ro", isAdmin: false, permissions: [] });
+      expect(authorizeRequest("POST", path, readOnly).allowed).toBe(false);
+      expect(authorizeRequest("POST", "/ext/web-fetch/other", builtInUserAbility).allowed).toBe(false);
+    });
+
     test("built-in user can read but not edit or delete workflow definitions", () => {
       expect(authorizeRequest("GET", "/ext/workflows", builtInUserAbility).allowed).toBe(true);
       expect(authorizeRequest("GET", "/ext/workflows/wf", builtInUserAbility).allowed).toBe(true);

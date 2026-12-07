@@ -7,7 +7,15 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { CommandContext, ExecResult } from "just-bash";
 import { EMPTY_BYTES, InMemoryFs } from "just-bash";
-import { buildCurlCommand, buildWebCommand, parseHeader, parseHeaders } from "./web";
+import type { ConnectionRequest } from "../../../connectionRequest";
+import {
+  buildConnectionsCommand,
+  buildCurlCommand,
+  buildWebCommand,
+  type ConnectionOutcome,
+  parseHeader,
+  parseHeaders,
+} from "./web";
 
 // ---------------------------------------------------------------------------
 // Test helpers
@@ -944,5 +952,109 @@ describe("curl command", () => {
       expect(result.stdout).toContain("-d");
       expect(result.stdout).toContain("--data");
     });
+  });
+});
+
+describe("curl --connection", () => {
+  function curlWith(answer: ConnectionOutcome, sent: ConnectionRequest[] = []) {
+    return buildCurlCommand({
+      connectionRequest: async (request) => {
+        sent.push(request);
+        return answer;
+      },
+    });
+  }
+
+  const ok = (body: string, contentType = "application/json"): ConnectionOutcome => ({
+    ok: true,
+    response: { status: 200, statusText: "OK", contentType, body, truncated: false },
+  });
+
+  test("hands the request to the host with the path, method, headers and body", async () => {
+    const sent: ConnectionRequest[] = [];
+    const curl = curlWith(ok('{"id":1}'), sent);
+    const result = await curl(
+      ["--connection", "gitea", "-X", "POST", "-H", "Content-Type: application/json", "-d", '{"a":1}', "/api/v1/repos"],
+      makeCtx(),
+    );
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toBe('{"id":1}');
+    expect(sent).toEqual([
+      {
+        connection: "gitea",
+        path: "/api/v1/repos",
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: '{"a":1}',
+      },
+    ]);
+  });
+
+  test("defaults to GET without a body and accepts a path instead of a URL", async () => {
+    const sent: ConnectionRequest[] = [];
+    const result = await curlWith(ok("[]"), sent)(["--connection", "gitea", "repos"], makeCtx());
+    expect(result.exitCode).toBe(0);
+    expect(sent[0]).toEqual({ connection: "gitea", path: "repos", method: "GET", headers: {} });
+  });
+
+  test("converts an HTML answer to markdown", async () => {
+    const result = await curlWith(ok("<h1>Title</h1>", "text/html"))(["--connection", "c", "/"], makeCtx());
+    expect(result.stdout).toContain("Title");
+    expect(result.stdout).not.toContain("<h1>");
+  });
+
+  test("shows the status line and the start of the body for a non-2xx answer", async () => {
+    const answer: ConnectionOutcome = {
+      ok: true,
+      response: {
+        status: 404,
+        statusText: "Not Found",
+        contentType: "application/json",
+        body: '{"message":"repo not found"}',
+        truncated: false,
+      },
+    };
+    const result = await curlWith(answer)(["--connection", "gitea", "/repos/x"], makeCtx());
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toBe('curl: HTTP 404 Not Found: {"message":"repo not found"}');
+  });
+
+  test("shows the host's refusal", async () => {
+    const answer: ConnectionOutcome = { ok: false, error: '"agent:sandbox" may not use connection "gitea"' };
+    const result = await curlWith(answer)(["--connection", "gitea", "/repos"], makeCtx());
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toBe('curl: "agent:sandbox" may not use connection "gitea"');
+  });
+
+  test("is refused without a host-side provider", async () => {
+    const result = await buildCurlCommand()(["--connection", "gitea", "/repos"], makeCtx());
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("connections are not available");
+  });
+
+  test("needs a connection name", async () => {
+    const result = await curlWith(ok(""))(["--connection"], makeCtx());
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("requires a connection name");
+  });
+});
+
+describe("connections list", () => {
+  test("lists the connections with type, status, base URL and description", async () => {
+    const command = buildConnectionsCommand({
+      listConnections: async () => [
+        { name: "gitea", type: "http", description: "Git server", baseUrl: "https://git.example", status: "ok" },
+        { name: "graph", type: "microsoft", description: "", baseUrl: "", status: "untested" },
+      ],
+    });
+    const result = await command(["list"], makeCtx());
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toBe("gitea (http, ok) https://git.example - Git server\ngraph (microsoft, untested)");
+  });
+
+  test("says how to open a connection when there is none", async () => {
+    const result = await buildConnectionsCommand({ listConnections: async () => [] })(["list"], makeCtx());
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("consumer `agent:sandbox`");
   });
 });

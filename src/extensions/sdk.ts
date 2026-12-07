@@ -20,6 +20,7 @@
 // (mirrors the approach in ./publicTypes for `@ext/types`). The modules in
 // this closure are correspondingly kept free of `@src`/`@shared` imports.
 export {
+  AGENT_CONNECTION_CONSUMER,
   HTTP_CAPABILITY,
   IMAP_CAPABILITY,
   POP3_CAPABILITY,
@@ -29,6 +30,7 @@ export type { OutputSchema, OutputSchemaShorthand, OutputSchemaShorthandValue } 
 export { connectionUrl } from "../connections/httpUrl";
 export type { ConnectionFieldOptions } from "../connections/stepField";
 export { connectionField } from "../connections/stepField";
+export { matchesPattern as consumerMatches } from "../secrets/acl";
 export { parseSkillMd } from "../skills/frontmatter";
 export { getSkillsForContext } from "../skills/skills";
 export type { CreateShellOptions } from "../tools/sandbox";

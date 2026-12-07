@@ -277,23 +277,24 @@ Extension and workflow secrets are stored in the SecretVault (SQLite, AES-256-GC
 
 ## Threat model summary
 
-| Threat                                               | Mitigation                                                                                                                           |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Unauthenticated API access                           | Bearer token required on all `/api/` and `/ext/` routes; fails closed if auth is unavailable                                         |
-| Password guessing                                    | Login lockouts per IP and per username with exponential back-off                                                                     |
-| Request floods and runaway agent loops               | Per-token and per-IP rate limits; forged `X-Forwarded-For` ignored unless sent by a trusted proxy                                    |
-| Stolen database                                      | Only token hashes and argon2id password hashes are stored                                                                            |
-| A user exceeding their role                          | Central route rule table for all writes                                                                                              |
-| Seeing other users' conversations                    | Ownership checks on chat sessions and chat jobs; WebSocket chat-stream and chat-job events delivered only to the owner               |
-| Borrowing another user's authority through a trigger | Editing a trigger re-binds it to the editor                                                                                          |
-| Extension or skill acting as a "confused deputy"     | Internal fetch runs as the initiating user and is confined to the extension's own routes                                             |
-| Token leakage to external services                   | Token injected only for local-origin URLs                                                                                            |
-| Agent reaching internal services (SSRF)              | `web`, `curl` and `http-request` refuse private addresses on every redirect hop, pinned to the checked IP; admin-managed allowlist   |
-| Script injected into the UI (XSS)                    | Content Security Policy without inline or foreign scripts; no framing by other sites                                                 |
-| Background work with excess privilege                | Dedicated `system` principal without user-management or secret-write permissions                                                     |
-| Admin lockout                                        | Last-admin and self-lockout rules; `bun run reset-admin` for recovery                                                                |
-| Disabled or departed users                           | Disabling revokes all tokens immediately                                                                                             |
-| Webhook forgery                                      | Per-webhook HMAC or bearer validation, constant-time comparison                                                                      |
-| Secret file compromise                               | Optional dotenvx encryption of `.env`; SecretVault encryption at rest                                                                |
-| Unauthorized secret reads by extensions              | Per-secret ACL and audit log                                                                                                         |
-| End users seeing operational data                    | Portal accounts are fenced to the portal API, get no open reads, no WebSocket, and only portal-safe roles (`hitl:*`, `portal:start`) |
+| Threat                                               | Mitigation                                                                                                                            |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Unauthenticated API access                           | Bearer token required on all `/api/` and `/ext/` routes; fails closed if auth is unavailable                                          |
+| Password guessing                                    | Login lockouts per IP and per username with exponential back-off                                                                      |
+| Request floods and runaway agent loops               | Per-token and per-IP rate limits; forged `X-Forwarded-For` ignored unless sent by a trusted proxy                                     |
+| Stolen database                                      | Only token hashes and argon2id password hashes are stored                                                                             |
+| A user exceeding their role                          | Central route rule table for all writes                                                                                               |
+| Seeing other users' conversations                    | Ownership checks on chat sessions and chat jobs; WebSocket chat-stream and chat-job events delivered only to the owner                |
+| Borrowing another user's authority through a trigger | Editing a trigger re-binds it to the editor                                                                                           |
+| Extension or skill acting as a "confused deputy"     | Internal fetch runs as the initiating user and is confined to the extension's own routes                                              |
+| Token leakage to external services                   | Token injected only for local-origin URLs                                                                                             |
+| Agent reaching internal services (SSRF)              | `web`, `curl` and `http-request` refuse private addresses on every redirect hop, pinned to the checked IP; admin-managed allowlist    |
+| Script injected into the UI (XSS)                    | Content Security Policy without inline or foreign scripts; no framing by other sites                                                  |
+| Background work with excess privilege                | Dedicated `system` principal without user-management or secret-write permissions                                                      |
+| Admin lockout                                        | Last-admin and self-lockout rules; `bun run reset-admin` for recovery                                                                 |
+| Disabled or departed users                           | Disabling revokes all tokens immediately                                                                                              |
+| Webhook forgery                                      | Per-webhook HMAC or bearer validation, constant-time comparison                                                                       |
+| Secret file compromise                               | Optional dotenvx encryption of `.env`; SecretVault encryption at rest                                                                 |
+| Unauthorized secret reads by extensions              | Per-secret ACL and audit log                                                                                                          |
+| Agent reading or leaking API tokens                  | `curl --connection` signs in requests on the host, only toward the connection's base URL; opened per connection by consumer `agent:*` |
+| End users seeing operational data                    | Portal accounts are fenced to the portal API, get no open reads, no WebSocket, and only portal-safe roles (`hitl:*`, `portal:start`)  |

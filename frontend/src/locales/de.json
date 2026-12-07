@@ -526,7 +526,7 @@
     "colLastTested": "Zuletzt getestet",
     "colStatus": "Status",
     "consumers": "Wer sie benutzen darf (Consumer-Muster, durch Kommas getrennt)",
-    "consumersHint": "z. B. workflow:daily-report oder workflow:* für alle Workflows. Leer: nur zum Testen hier.",
+    "consumersHint": "z. B. workflow:daily-report oder workflow:* für alle Workflows, agent:* für den Agenten (curl --connection). Leer: nur zum Testen hier.",
     "copyRedirectUri": "Weiterleitungsadresse kopieren",
     "deleteConfirm": "Verbindung \"{name}\" und ihre gespeicherten Zugangsdaten löschen? Workflows und Extensions (z. B. MCP-Server), die sie benutzen, schlagen dann fehl.",
     "deleteTitle": "Verbindung löschen",
