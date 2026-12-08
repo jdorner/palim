@@ -7,12 +7,13 @@ import { onReconnect } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { Button } from "$lib/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tabs";
 import { detailPanelMode } from "$lib/detailPanelMode.svelte";
 import { extensions } from "$lib/extensionStore";
 import { t } from "$lib/i18n.svelte";
 import { statusLabel } from "$lib/i18nCore";
 import { localizeStepType } from "$lib/stepTypes";
-import { formatTimestamp, isFinished, isRunCancellable, runDisplayStatus } from "$lib/utils";
+import { formatTimestamp, isFinished, isRunCancellable, responseError, runDisplayStatus } from "$lib/utils";
 import { buildStatusMap, type GraphStepStatus } from "$lib/workflowRunStatus";
 import { type RunStep, workflowStore } from "$lib/workflowRunStore.svelte";
 import CancelButton from "../components/CancelButton.svelte";
@@ -21,6 +22,7 @@ import DeleteButton from "../components/DeleteButton.svelte";
 import DetailPanelModeToggle from "../components/DetailPanelModeToggle.svelte";
 import HumanTaskCard from "../components/HumanTaskCard.svelte";
 import RerunButton from "../components/RerunButton.svelte";
+import RunValueView from "../components/RunValueView.svelte";
 import SignalDeliveryForm from "../components/SignalDeliveryForm.svelte";
 import StatusDot from "../components/StatusDot.svelte";
 import StepPanelHeader from "../components/StepPanelHeader.svelte";
@@ -38,6 +40,28 @@ let error = $state<string | null>(null);
 let inspected = $state<{ slug: string; type: string; placeholder?: RunStep } | null>(null);
 let stepLogs = $state<Array<{ message: string; timestamp: number }>>([]);
 let loadingLogs = $state(false);
+let sidebarOpen = $state(false);
+/** Whether the panel shows the trigger (its payload) instead of a step. */
+let inspectingTrigger = $state(false);
+
+/** Tab of the step panel the user picked; null follows the step's status. */
+let chosenTab = $state<"result" | "logs" | null>(null);
+
+/**
+ * Step results and trigger payload of the run (`?include=results`). Only the
+ * run's starter and admins get them; the WebSocket events carry none, so the
+ * panel loads them when it opens and again when the inspected step changes
+ * status. `statuses` records the step statuses they were loaded at.
+ */
+let runResults = $state<{
+  results: Record<string, unknown>;
+  statuses: Record<string, string>;
+  triggerPayload: unknown;
+  hidden: boolean;
+  /** The `resultsNeed` the last load answered. */
+  loadedFor: string;
+} | null>(null);
+let resultsError = $state<string | null>(null);
 
 /** Full workflow definition steps (DAG nodes as an array with slug). */
 let definitionSteps = $state<Array<Record<string, unknown>>>([]);
@@ -64,6 +88,66 @@ const inspectedStep = $derived.by((): RunStep | null => {
   const live = run?.steps.find((s) => s.slug === inspected!.slug);
   if (live) return { ...live, type: live.type || inspected.type };
   return inspected.placeholder ?? null;
+});
+
+/** Whether the inspected step gets the result/logs tabs (it ran as a job). */
+const hasTabs = $derived(
+  !!inspectedStep?.jobId &&
+    !inspectedStep.evaluation &&
+    (inspectedStep.status === "active" || inspectedStep.status === "completed" || inspectedStep.status === "failed"),
+);
+/** Shown tab: the user's pick, else the result of a finished step and the logs of a running or failed one. */
+const panelTab = $derived(chosenTab ?? (inspectedStep?.status === "completed" ? "result" : "logs"));
+
+/**
+ * What the panel needs results for: the trigger, or the inspected step at its
+ * current status. Empty while nothing needing them is open.
+ */
+const resultsNeed = $derived(
+  !sidebarOpen
+    ? ""
+    : inspectingTrigger
+      ? "trigger"
+      : hasTabs && inspectedStep?.status !== "active"
+        ? `${inspectedStep!.slug}:${inspectedStep!.status}`
+        : "",
+);
+
+let resultsRequest = 0;
+$effect(() => {
+  const need = resultsNeed;
+  const id = runId;
+  if (!need || !id) return;
+  const loaded = untrack(() => runResults);
+  if (loaded) {
+    if (need === "trigger" || loaded.hidden) return;
+    const slug = need.slice(0, need.lastIndexOf(":"));
+    if (loaded.statuses[slug] === need.slice(need.lastIndexOf(":") + 1)) return;
+  }
+  const request = ++resultsRequest;
+  resultsError = null;
+  authFetch(`/ext/workflows/runs/${encodeURIComponent(id)}?include=results`)
+    .then(async (res) => {
+      if (request !== resultsRequest) return;
+      if (!res.ok) throw new Error(await responseError(res));
+      const detail = (await res.json()) as {
+        steps?: Array<{ slug: string; status: string; result?: unknown }>;
+        triggerPayload?: unknown;
+        resultsHidden?: boolean;
+      };
+      if (request !== resultsRequest) return;
+      const steps = detail.steps ?? [];
+      runResults = {
+        results: Object.fromEntries(steps.filter((st) => "result" in st).map((st) => [st.slug, st.result])),
+        statuses: Object.fromEntries(steps.map((st) => [st.slug, st.status])),
+        triggerPayload: detail.triggerPayload ?? null,
+        hidden: detail.resultsHidden === true,
+        loadedFor: need,
+      };
+    })
+    .catch((err) => {
+      if (request === resultsRequest) resultsError = err instanceof Error ? err.message : String(err);
+    });
 });
 
 /** Job whose logs the panel shows, re-read whenever the step's status changes. */
@@ -167,8 +251,6 @@ async function fetchRun(silent = false) {
   }
 }
 
-let sidebarOpen = $state(false);
-
 function openSidebar(step: { slug: string; type: string; status?: string; jobId?: string }) {
   const found = run?.steps.find((s) => s.slug === step.slug);
   if (!found) {
@@ -179,6 +261,7 @@ function openSidebar(step: { slug: string; type: string; status?: string; jobId?
         type: step.type,
         placeholder: { slug: step.slug, type: step.type, status: "waiting", jobId: "" },
       };
+      inspectingTrigger = false;
       stepLogs = [];
       sidebarOpen = true;
     }
@@ -186,12 +269,25 @@ function openSidebar(step: { slug: string; type: string; status?: string; jobId?
   }
 
   // Double-clicking the same step toggles the sidebar closed
-  if (inspected?.slug === found.slug && sidebarOpen) {
+  if (!inspectingTrigger && inspected?.slug === found.slug && sidebarOpen) {
     closeSidebar();
     return;
   }
 
+  inspectingTrigger = false;
   inspected = { slug: step.slug, type: step.type };
+  stepLogs = [];
+  sidebarOpen = true;
+}
+
+/** Opens the trigger panel (its payload); a second click closes it. */
+function openTrigger() {
+  if (inspectingTrigger && sidebarOpen) {
+    closeSidebar();
+    return;
+  }
+  inspectingTrigger = true;
+  inspected = null;
   stepLogs = [];
   sidebarOpen = true;
 }
@@ -202,6 +298,7 @@ function closeSidebar() {
   setTimeout(() => {
     if (!sidebarOpen) {
       inspected = null;
+      inspectingTrigger = false;
       stepLogs = [];
     }
   }, 200);
@@ -224,6 +321,10 @@ $effect(() => {
   untrack(() => {
     sidebarOpen = false;
     inspected = null;
+    inspectingTrigger = false;
+    chosenTab = null;
+    runResults = null;
+    resultsError = null;
     stepLogs = [];
     definitionSteps = [];
     definitionEdges = [];
@@ -314,9 +415,11 @@ onDestroy(() => {
           trigger={run.trigger ?? undefined}
           statusMap={definitionSteps.length > 0 ? statusMap : undefined}
           {customStepTypes}
-          selectedStepId={sidebarOpen ? inspectedStep?.slug : undefined}
+          selectedStepId={sidebarOpen && !inspectingTrigger ? inspectedStep?.slug : undefined}
+          triggerSelected={sidebarOpen && inspectingTrigger}
           nodePanel={detailPanelMode.current === "floating" ? floatingLogPanel : undefined}
           onNodeClick={openSidebar}
+          onTriggerClick={openTrigger}
           onPaneClick={() => {
             // The floating panel overlays the canvas, so clicking empty
             // canvas dismisses it. The docked sidebar stays open.
@@ -343,7 +446,20 @@ onDestroy(() => {
 <!-- Step status/log content, rendered either in the docked sidebar or in a
      floating panel anchored beneath the selected node. -->
 {#snippet logPanel()}
-  {#if inspectedStep && run}
+  {#if inspectingTrigger && run}
+    <div class="w-95 h-full flex flex-col">
+      <StepPanelHeader
+        type="trigger"
+        triggerType={run.trigger?.type}
+        subtitle={run.trigger?.ref}
+        onclose={closeSidebar}
+      />
+      <div class="flex-1 overflow-y-auto min-h-0 p-4">
+        <p class="text-xs font-medium text-muted-foreground mb-2">{t("runs.trigger.payload")}</p>
+        {@render resultValue(runResults?.triggerPayload, t("runs.trigger.noPayload"), !!runResults)}
+      </div>
+    </div>
+  {:else if inspectedStep && run}
     <div class="w-95 h-full flex flex-col">
       <StepPanelHeader type={inspectedStep.type} subtitle={inspectedStep.slug} onclose={closeSidebar}>
         {#snippet badge()}
@@ -356,73 +472,129 @@ onDestroy(() => {
         {/snippet}
       </StepPanelHeader>
 
-      <!-- Sidebar content -->
-      <div class="flex-1 overflow-y-auto min-h-0 p-4">
-        {#if inspectedStep.status === "waiting" || inspectedStep.status === "pending"}
-          {@render emptyState(HourglassIcon, t("runs.waitingPrevious"))}
-        {:else if inspectedStep.status === "waiting-signal"}
-          <div class="flex items-center gap-2 mb-3">
-            <PauseCircleIcon size={16} class="warning-text" aria-hidden="true" />
-            <p class="text-sm text-muted-foreground">{t("runs.waitingSignal")}</p>
-          </div>
-          {#if inspectedStep.type === "humanTask"}
-            <HumanTaskCard runId={run.runId} stepSlug={inspectedStep.slug} />
-          {:else if inspectedStep.waitEvent}
-            <SignalDeliveryForm
-              runId={run.runId}
-              stepSlug={inspectedStep.slug}
-              event={inspectedStep.waitEvent}
-              inputSchema={inspectedStep.waitInputSchema}
-            />
-          {/if}
-        {:else if inspectedStep.error}
-          <p class="text-xs font-medium text-muted-foreground mb-1">{t("runs.stepError")}</p>
-          <div
-            class="text-xs font-mono whitespace-pre-wrap wrap-break-word rounded bg-destructive/10 text-destructive p-2"
-          >
-            {inspectedStep.error}
-          </div>
-        {:else if inspectedStep.evaluation}
-          {@const evaluation = inspectedStep.evaluation}
-          <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-xs">
-            <dt class="text-muted-foreground">{t("runs.evaluation.expression")}</dt>
-            <dd class="font-mono break-all">{evaluation.expression}</dd>
-            {#if evaluation.value !== undefined}
-              <dt class="text-muted-foreground">{t("runs.evaluation.value")}</dt>
-              <dd class="font-mono break-all">
-                {#if evaluation.value === null}
-                  <span class="italic text-muted-foreground">{t("runs.evaluation.unresolved")}</span>
-                {:else}
-                  {JSON.stringify(evaluation.value)}
+      {#if hasTabs}
+        <!-- Ran as a job: result and logs side by side in tabs. -->
+        <Tabs
+          value={panelTab}
+          onValueChange={(tab) => (chosenTab = tab as "result" | "logs")}
+          class="flex flex-col flex-1 min-h-0"
+        >
+          <div class="shrink-0 border-b border-border px-4">
+            <TabsList class="-mb-px">
+              <TabsTrigger size="sm" value="result">{t("runs.tabs.result")}</TabsTrigger>
+              <TabsTrigger size="sm" value="logs">
+                {t("runs.tabs.logs")}
+                {#if stepLogs.length > 0}
+                  <span class="ml-1 text-muted-foreground">{stepLogs.length}</span>
                 {/if}
+              </TabsTrigger>
+            </TabsList>
+          </div>
+          <TabsContent value="result" class="flex-1 overflow-y-auto min-h-0 p-4">
+            {#if inspectedStep.status === "active"}
+              {@render emptyState(HourglassIcon, t("runs.result.pending"))}
+            {:else}
+              {@render resultValue(
+                runResults?.results[inspectedStep.slug],
+                t("runs.result.none"),
+                !!runResults &&
+                  (runResults.hidden ||
+                    runResults.statuses[inspectedStep.slug] === inspectedStep.status ||
+                    runResults.loadedFor === resultsNeed),
+              )}
+            {/if}
+          </TabsContent>
+          <TabsContent value="logs" class="flex-1 overflow-y-auto min-h-0 p-4"> {@render logList()} </TabsContent>
+        </Tabs>
+      {:else}
+        <div class="flex-1 overflow-y-auto min-h-0 p-4">
+          {#if inspectedStep.status === "waiting" || inspectedStep.status === "pending"}
+            {@render emptyState(HourglassIcon, t("runs.waitingPrevious"))}
+          {:else if inspectedStep.status === "waiting-signal"}
+            <div class="flex items-center gap-2 mb-3">
+              <PauseCircleIcon size={16} class="warning-text" aria-hidden="true" />
+              <p class="text-sm text-muted-foreground">{t("runs.waitingSignal")}</p>
+            </div>
+            {#if inspectedStep.type === "humanTask"}
+              <HumanTaskCard runId={run.runId} stepSlug={inspectedStep.slug} />
+            {:else if inspectedStep.waitEvent}
+              <SignalDeliveryForm
+                runId={run.runId}
+                stepSlug={inspectedStep.slug}
+                event={inspectedStep.waitEvent}
+                inputSchema={inspectedStep.waitInputSchema}
+              />
+            {/if}
+          {:else if inspectedStep.error}
+            {@render stepError(inspectedStep.error)}
+          {:else if inspectedStep.evaluation}
+            {@const evaluation = inspectedStep.evaluation}
+            <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-xs">
+              <dt class="text-muted-foreground">{t("runs.evaluation.expression")}</dt>
+              <dd class="font-mono break-all">{evaluation.expression}</dd>
+              {#if evaluation.value !== undefined}
+                <dt class="text-muted-foreground">{t("runs.evaluation.value")}</dt>
+                <dd class="font-mono break-all">
+                  {#if evaluation.value === null}
+                    <span class="italic text-muted-foreground">{t("runs.evaluation.unresolved")}</span>
+                  {:else}
+                    {JSON.stringify(evaluation.value)}
+                  {/if}
+                </dd>
+              {/if}
+              {#if evaluation.operator}
+                <dt class="text-muted-foreground">{t("runs.evaluation.comparison")}</dt>
+                <dd class="font-mono break-all">{evaluation.operator} {JSON.stringify(evaluation.operand)}</dd>
+              {/if}
+              <dt class="text-muted-foreground">{t("runs.evaluation.branch")}</dt>
+              <dd class="font-mono font-medium">
+                {evaluation.fallback ? t("runs.evaluation.fallback", { branch: evaluation.branch }) : evaluation.branch}
               </dd>
-            {/if}
-            {#if evaluation.operator}
-              <dt class="text-muted-foreground">{t("runs.evaluation.comparison")}</dt>
-              <dd class="font-mono break-all">{evaluation.operator} {JSON.stringify(evaluation.operand)}</dd>
-            {/if}
-            <dt class="text-muted-foreground">{t("runs.evaluation.branch")}</dt>
-            <dd class="font-mono font-medium">
-              {evaluation.fallback ? t("runs.evaluation.fallback", { branch: evaluation.branch }) : evaluation.branch}
-            </dd>
-          </dl>
-        {:else if loadingLogs}
-          <p class="text-sm text-muted-foreground">{t("jobs.loadingLogs")}</p>
-        {:else if stepLogs.length === 0}
-          {@render emptyState(InfoIcon, t("runs.noLogs"))}
-        {:else}
-          <div class="space-y-1">
-            {#each stepLogs as log}
-              <div class="flex flex-col gap-0.5 text-xs font-mono bg-muted p-2 rounded">
-                {#if log.timestamp}
-                  <span class="text-muted-foreground">{formatTimestamp(log.timestamp)}</span>
-                {/if}
-                <div class="whitespace-pre-wrap wrap-break-word"><ChatMarkdown content={log.message} /></div>
-              </div>
-            {/each}
-          </div>
-        {/if}
-      </div>
+            </dl>
+          {:else}
+            {@render logList()}
+          {/if}
+        </div>
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
+<!-- A run value (step result or trigger payload) with its loading and access states. -->
+{#snippet resultValue(value: unknown, emptyLabel: string, ready: boolean)}
+  {#if resultsError && !ready}
+    {@render stepError(t("runs.result.loadFailed", { error: resultsError }))}
+  {:else if !ready}
+    <p class="text-sm text-muted-foreground">{t("runs.result.loading")}</p>
+  {:else}
+    <RunValueView {value} hidden={runResults?.hidden} {emptyLabel} />
+  {/if}
+{/snippet}
+
+<!-- The red error box of a failed step. -->
+{#snippet stepError(message: string)}
+  <p class="text-xs font-medium text-muted-foreground mb-1">{t("runs.stepError")}</p>
+  <div class="text-xs font-mono whitespace-pre-wrap wrap-break-word rounded bg-destructive/10 text-destructive p-2">
+    {message}
+  </div>
+{/snippet}
+
+<!-- The step's job logs. -->
+{#snippet logList()}
+  {#if loadingLogs}
+    <p class="text-sm text-muted-foreground">{t("jobs.loadingLogs")}</p>
+  {:else if stepLogs.length === 0}
+    {@render emptyState(InfoIcon, t("runs.noLogs"))}
+  {:else}
+    <div class="space-y-1">
+      {#each stepLogs as log}
+        <div class="flex flex-col gap-0.5 text-xs font-mono bg-muted p-2 rounded">
+          {#if log.timestamp}
+            <span class="text-muted-foreground">{formatTimestamp(log.timestamp)}</span>
+          {/if}
+          <div class="whitespace-pre-wrap wrap-break-word"><ChatMarkdown content={log.message} /></div>
+        </div>
+      {/each}
     </div>
   {/if}
 {/snippet}

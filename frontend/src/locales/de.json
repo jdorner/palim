@@ -929,9 +929,38 @@
     "rerunFailed": "Erneute Ausführung fehlgeschlagen: {error}",
     "rerunHint": "Startet eine neue Ausführung mit demselben Trigger-Payload. Diese Ausführung bleibt unverändert.",
     "rerunning": "Wird gestartet...",
+    "result": {
+      "loadFailed": "Konnte nicht geladen werden: {error}",
+      "loading": "Wird geladen…",
+      "none": "Dieser Schritt hat kein Ergebnis geliefert.",
+      "pending": "Das Ergebnis erscheint, sobald der Schritt fertig ist."
+    },
     "runId": "Ausführung: {id}",
     "started": "Gestartet: {time}",
     "stepError": "Fehler",
+    "tabs": {
+      "logs": "Logs",
+      "result": "Ergebnis"
+    },
+    "trigger": {
+      "noPayload": "Ohne Payload gestartet.",
+      "payload": "Payload"
+    },
+    "value": {
+      "array": "Liste",
+      "copy": "Kopieren",
+      "fields_one": "{count} Feld",
+      "fields_other": "{count} Felder",
+      "formatted": "Formatiert",
+      "hidden": "Ergebnisse und Payload sehen nur, wer den Run gestartet hat, und Admins.",
+      "items_one": "{count} Eintrag",
+      "items_other": "{count} Einträge",
+      "object": "Objekt",
+      "raw": "Roh",
+      "scalar": "Wert",
+      "showAll": "Alles anzeigen ({size})",
+      "text": "Text"
+    },
     "waitingPrevious": "Warte auf den Abschluss des vorherigen Schritts",
     "waitingSignal": "Warte auf externes Signal"
   },

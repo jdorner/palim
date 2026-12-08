@@ -15,7 +15,7 @@ This is a core extension and cannot be disabled.
 
 ## Web UI
 
-The extension registers a **Workflows** page in the sidebar where you can view workflow definitions, trigger runs, and inspect run status with per-step execution logs.
+The extension registers a **Workflows** page in the sidebar where you can view workflow definitions, trigger runs, and inspect run status with per-step execution logs. On the run page, selecting a step that ran as a job shows its **Result** and **Logs** in tabs, and selecting the trigger shows the payload the run started with. Results and payload are shown only to the user who started the run and to admins.
 
 ### Run with payload
 
@@ -228,7 +228,7 @@ Trigger a manual workflow run. An optional JSON body becomes the trigger payload
 
 ### GET /ext/workflows/runs/:runId
 
-Get run status with per-step states. `if`/`case` steps carry an `evaluation` (expression, resolved value, branch), and a step that failed without a job (e.g. a `case` with no matching path) carries the failure reason as `error`. A failed run carries `failureReason`. With `?include=results`, each step that produced a result carries it as `result`, but only when the caller started the run (results can hold resolved secrets); everyone else gets statuses only. Meant for API clients; the run page does not request it.
+Get run status with per-step states. `if`/`case` steps carry an `evaluation` (expression, resolved value, branch), and a step that failed without a job (e.g. a `case` with no matching path) carries the failure reason as `error`. A failed run carries `failureReason`. With `?include=results`, each step that produced a result carries it as `result` and the run carries its `triggerPayload` (`null` for none), but only when the caller started the run or is an admin (results can hold resolved secrets). Everyone else gets statuses only and `resultsHidden: true`.
 
 ### GET /ext/workflows/runs/:runId/logs
 

@@ -819,6 +819,14 @@ export interface ExtensionContext {
      * @returns The requesting user's username, or `undefined` when the request is unauthenticated
      */
     requestUsername(request: Request): string | undefined;
+    /**
+     * Whether the user who made a request holds the built-in `admin`
+     * (superuser) role, for data only the owner or an admin may see.
+     *
+     * @param request - The incoming request
+     * @returns True for an admin; false otherwise, including unauthenticated requests
+     */
+    requestIsAdmin(request: Request): boolean;
   };
 
   // -------------------------------------------------------------------------

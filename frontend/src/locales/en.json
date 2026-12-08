@@ -929,9 +929,38 @@
     "rerunFailed": "Could not run again: {error}",
     "rerunHint": "Start a new run with the same trigger payload. This run stays unchanged.",
     "rerunning": "Starting...",
+    "result": {
+      "loadFailed": "Could not load: {error}",
+      "loading": "Loading…",
+      "none": "This step produced no result.",
+      "pending": "The result appears once the step has finished."
+    },
     "runId": "Run: {id}",
     "started": "Started: {time}",
     "stepError": "Error",
+    "tabs": {
+      "logs": "Logs",
+      "result": "Result"
+    },
+    "trigger": {
+      "noPayload": "Started without a payload.",
+      "payload": "Payload"
+    },
+    "value": {
+      "array": "List",
+      "copy": "Copy",
+      "fields_one": "{count} field",
+      "fields_other": "{count} fields",
+      "formatted": "Formatted",
+      "hidden": "Only the user who started the run and admins can see its results and payload.",
+      "items_one": "{count} item",
+      "items_other": "{count} items",
+      "object": "Object",
+      "raw": "Raw",
+      "scalar": "Value",
+      "showAll": "Show all ({size})",
+      "text": "Text"
+    },
     "waitingPrevious": "Waiting for previous step to complete",
     "waitingSignal": "Waiting for external signal"
   },

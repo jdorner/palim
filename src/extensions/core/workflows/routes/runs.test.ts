@@ -4,7 +4,7 @@ import type { ResolvedPrincipal } from "@src/auth";
 import { buildAbility } from "@src/auth";
 import { createTestDb } from "@src/test/db";
 import { setPrincipal } from "@src/web/auth";
-import { requestUserId, requestUsername } from "@src/web/triggerOwnership";
+import { requestIsAdmin, requestUserId, requestUsername } from "@src/web/triggerOwnership";
 import type { Context } from "elysia";
 import * as dagRunStore from "../dagRunStore";
 import { initSignalStore } from "../signalStore";
@@ -17,7 +17,7 @@ function routeHandler(route: string): RouteHandler {
   const handlers = new Map<string, RouteHandler>();
   const ctx = {
     routes: { register: (method: string, path: string, h: RouteHandler) => handlers.set(`${method} ${path}`, h) },
-    auth: { requestUserId, requestUsername },
+    auth: { requestUserId, requestUsername, requestIsAdmin },
   } as unknown as ExtensionContext;
   const log = { info() {}, warn() {}, error() {}, debug() {} } as unknown as Logger;
   const runs = createWorkflowRuns({
@@ -45,13 +45,13 @@ function routeHandler(route: string): RouteHandler {
 /** The run-detail handler. */
 const runDetailHandler = () => routeHandler("GET /runs/:runId");
 
-function call(handler: RouteHandler, runId: string, query = "", userId = "owner"): Promise<Response> {
+function call(handler: RouteHandler, runId: string, query = "", userId = "owner", isAdmin = false): Promise<Response> {
   const request = new Request(`http://localhost/ext/workflows/runs/${runId}${query}`);
   const principal: ResolvedPrincipal = {
     user: { id: userId, username: userId, roles: [], kind: "operator" },
-    isAdmin: false,
+    isAdmin,
     permissions: [],
-    ability: buildAbility({ userId, isAdmin: false, permissions: [] }),
+    ability: buildAbility({ userId, isAdmin, permissions: [] }),
   };
   setPrincipal(request, principal);
   return Promise.resolve(handler({ request, params: { runId } } as unknown as Context));
@@ -68,7 +68,7 @@ beforeEach(() => {
     edgeStates: {},
     stepStatuses: { a: "completed", b: "failed" },
     stepResults: { a: { text: "hello" } },
-    triggerPayload: null,
+    triggerPayload: { orderId: 4711 },
     failureReason: "b exploded",
     createdByUserId: "owner",
   });
@@ -92,6 +92,8 @@ describe("GET /runs/:runId", () => {
     };
     expect(body.failureReason).toBe("b exploded");
     expect(body.steps.every((s) => !("result" in s))).toBe(true);
+    expect("triggerPayload" in body).toBe(false);
+    expect("resultsHidden" in body).toBe(false);
   });
 
   test("adds persisted step results with include=results for the run's starter", async () => {
@@ -103,18 +105,51 @@ describe("GET /runs/:runId", () => {
     expect(bySlug.b && "result" in bySlug.b).toBe(false);
   });
 
-  test("withholds results from other users", async () => {
+  test("adds the trigger payload with the results", async () => {
+    const body = (await (await call(runDetailHandler(), "run-1", "?include=results")).json()) as Record<
+      string,
+      unknown
+    >;
+    expect(body.triggerPayload).toEqual({ orderId: 4711 });
+    expect("resultsHidden" in body).toBe(false);
+  });
+
+  test("withholds results and payload from other users and says so", async () => {
     const body = (await (await call(runDetailHandler(), "run-1", "?include=results", "someone-else")).json()) as {
       steps: Record<string, unknown>[];
+      triggerPayload?: unknown;
+      resultsHidden?: boolean;
     };
     expect(body.steps.every((s) => !("result" in s))).toBe(true);
+    expect("triggerPayload" in body).toBe(false);
+    expect(body.resultsHidden).toBe(true);
   });
 
   test("withholds results of runs without a recorded starter", async () => {
     const body = (await (await call(runDetailHandler(), "run-system", "?include=results")).json()) as {
       steps: Record<string, unknown>[];
+      resultsHidden?: boolean;
     };
     expect(body.steps.every((s) => !("result" in s))).toBe(true);
+    expect(body.resultsHidden).toBe(true);
+  });
+
+  test("gives admins the results of other users' runs", async () => {
+    const body = (await (await call(runDetailHandler(), "run-1", "?include=results", "admin", true)).json()) as {
+      steps: { slug: string; result?: unknown }[];
+      triggerPayload?: unknown;
+    };
+    expect(body.steps.find((s) => s.slug === "a")?.result).toEqual({ text: "hello" });
+    expect(body.triggerPayload).toEqual({ orderId: 4711 });
+  });
+
+  test("gives admins the results of runs without a recorded starter", async () => {
+    const body = (await (await call(runDetailHandler(), "run-system", "?include=results", "admin", true)).json()) as {
+      steps: { slug: string; result?: unknown }[];
+      triggerPayload?: unknown;
+    };
+    expect(body.steps.find((s) => s.slug === "a")?.result).toBe("system output");
+    expect(body.triggerPayload).toBeNull();
   });
 
   test("answers 404 for an unknown run", async () => {

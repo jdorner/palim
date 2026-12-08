@@ -40,6 +40,17 @@ export function requestUsername(request: Request): string | undefined {
 }
 
 /**
+ * Whether the user who made the current request holds the built-in `admin`
+ * (superuser) role. False when unauthenticated.
+ *
+ * @param request - The incoming request.
+ * @returns True for an admin principal.
+ */
+export function requestIsAdmin(request: Request): boolean {
+  return getPrincipal(request)?.isAdmin === true;
+}
+
+/**
  * Counts the triggers of one kind that a user created. Registered by the
  * trigger-owning core extensions so user deletion can refuse while the user
  * still owns triggers (which would otherwise fire with an unresolvable initiator).

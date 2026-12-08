@@ -121,6 +121,14 @@ export interface RunStepDescription {
   result?: unknown;
 }
 
+/** Who asks for a run's step results (see {@link WorkflowRuns.describe}). */
+export interface ResultsViewer {
+  /** The asking user's id, `undefined` when unauthenticated. */
+  userId: string | undefined;
+  /** Whether the asking user is an admin. */
+  isAdmin: boolean;
+}
+
 /** A run as the run page shows it. */
 export interface RunDescription {
   runId: string;
@@ -128,6 +136,10 @@ export interface RunDescription {
   status: dagRunStore.DagRunStatus;
   failureReason?: string;
   trigger: DagWorkflowDefinition["trigger"] | null;
+  /** The payload the run was started with (`null` for none); only with step results. */
+  triggerPayload?: unknown;
+  /** Set when results were asked for but the asker may not see them. */
+  resultsHidden?: true;
   /** Branch chosen by each decided control-flow node. */
   chosenBranches: Record<string, string>;
   steps: RunStepDescription[];
@@ -174,12 +186,13 @@ export interface WorkflowRuns {
    * Describes a run with per-step status, job IDs, waits, and control-flow decisions.
    *
    * @param runId - The run
-   * @param opts - `resultsFor`: add persisted step results when this user started the run
-   *   (results can hold resolved secrets, so nobody else gets them, and runs without
-   *   a recorded starter never do)
+   * @param opts - `resultsFor`: the user asking for the persisted step results and the
+   *   trigger payload. They get them when they started the run or are an admin
+   *   (results can hold resolved secrets, so nobody else does, and of a run without
+   *   a recorded starter only admins do); anyone else gets `resultsHidden`.
    * @returns The description, or null when the run does not exist
    */
-  describe(runId: string, opts?: { resultsFor?: string }): Promise<RunDescription | null>;
+  describe(runId: string, opts?: { resultsFor?: ResultsViewer }): Promise<RunDescription | null>;
   /**
    * Reads the execution logs of a run's steps in run order. Steps that ran as
    * jobs carry their job logs; steps the coordinator handled inline (human
@@ -426,7 +439,10 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
       const run = dagRunStore.get(runId);
       if (!run) return null;
       const wf = deps.getWorkflowDefinition(run.workflowName);
-      const includeResults = opts.resultsFor !== undefined && run.createdByUserId === opts.resultsFor;
+      const viewer = opts.resultsFor;
+      const includeResults =
+        viewer !== undefined &&
+        (viewer.isAdmin || (viewer.userId !== undefined && run.createdByUserId === viewer.userId));
 
       // A run may have more than one step paused concurrently.
       const waitingSignalsByStep = new Map<string, signalStore.SignalRecord>();
@@ -496,6 +512,8 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
         status: run.status,
         ...(run.failureReason ? { failureReason: run.failureReason } : {}),
         trigger: wf?.trigger ?? null,
+        ...(includeResults ? { triggerPayload: run.triggerPayload ?? null } : {}),
+        ...(viewer !== undefined && !includeResults ? { resultsHidden: true as const } : {}),
         chosenBranches,
         steps,
       };
