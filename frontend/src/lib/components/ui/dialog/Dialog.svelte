@@ -1,7 +1,14 @@
 <script lang="ts">
 import XIcon from "phosphor-svelte/lib/XIcon";
-import type { Snippet } from "svelte";
+import type { Component, Snippet } from "svelte";
 import { tick } from "svelte";
+import {
+  DEFAULT_DIALOG_TONE,
+  DIALOG_TONE_VAR,
+  dialogBandBackground,
+  dialogBandSeparator,
+  dialogToneColor,
+} from "$lib/dialogTone";
 import { useI18n } from "$lib/kitI18n";
 import { cn } from "$lib/utils";
 
@@ -12,6 +19,13 @@ interface Props {
   title: string;
   /** Optional muted text below the title. */
   description?: string;
+  /**
+   * Header color as a Tailwind text color class (`"text-violet-500 dark:text-violet-300"`),
+   * e.g. the color of the object the dialog is about. Defaults to the page's tone.
+   */
+  tone?: string;
+  /** Optional icon shown in a tile before the title. */
+  icon?: Component;
   /** Extra classes for the panel (e.g. a wider max-width). */
   class?: string;
   /** Called when the user dismisses the dialog (Escape, backdrop click, or the close button). */
@@ -24,9 +38,23 @@ interface Props {
   footer?: Snippet;
 }
 
-let { open = false, title, description, class: className, onClose, onSave, children, footer }: Props = $props();
+let {
+  open = false,
+  title,
+  description,
+  tone,
+  icon: Icon,
+  class: className,
+  onClose,
+  onSave,
+  children,
+  footer,
+}: Props = $props();
 
 const i18n = useI18n();
+
+/** Tone color: the explicit tone, else the page's tone (inherited CSS variable), else slate. */
+let bandColor = $derived(dialogToneColor(tone) ?? `var(${DIALOG_TONE_VAR}, ${DEFAULT_DIALOG_TONE})`);
 
 let panelEl = $state<HTMLDivElement | undefined>(undefined);
 const titleId = `dialog-title-${Math.random().toString(36).slice(2, 9)}`;
@@ -74,16 +102,21 @@ function handleKeydown(e: KeyboardEvent) {
         className,
       )}
     >
-      <div class="relative shrink-0 flex items-center gap-4 px-4 py-2 text-white bg-slate-500">
-        <!-- Subtle sheen so the flat color reads as a header band (matches StepPanelHeader) -->
-        <div
-          class="pointer-events-none absolute inset-0 bg-linear-to-r from-black/10 to-white/15"
-          aria-hidden="true"
-        ></div>
-        <div class="relative flex-1 min-w-0 flex flex-col leading-tight">
+      <div
+        class="shrink-0 flex items-center gap-3 px-4 py-2.5 border-b"
+        style:background-color={dialogBandBackground(bandColor)}
+        style:border-bottom-color={dialogBandSeparator(bandColor)}
+        data-dialog-band
+      >
+        {#if Icon}
+          <span class="flex shrink-0" style:color={bandColor}>
+            <Icon size={18} weight="bold" aria-hidden="true" />
+          </span>
+        {/if}
+        <div class="flex-1 min-w-0 flex flex-col leading-tight">
           <h2 id={titleId} class="text-sm font-semibold truncate">{title}</h2>
           {#if description}
-            <p class="text-[11px] text-white/80">{description}</p>
+            <p class="text-[11px] text-muted-foreground">{description}</p>
           {/if}
         </div>
         {#if onClose}
@@ -92,7 +125,7 @@ function handleKeydown(e: KeyboardEvent) {
             aria-label={$i18n.t("common.close")}
             data-dialog-close
             onclick={onClose}
-            class="relative -mr-1 shrink-0 rounded-md p-1.5 text-white/85 hover:bg-white/20 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            class="-mr-1 shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-foreground/10 hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <XIcon size={16} weight="bold" aria-hidden="true" />
           </button>

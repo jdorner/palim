@@ -26,6 +26,7 @@ import {
 import { registerClearIdentity, registerDisconnect } from "$lib/auth";
 import { chatStream } from "$lib/chatStreamStore.svelte";
 import { connectionManager } from "$lib/connectionStore.svelte";
+import { dialogToneColor } from "$lib/dialogTone";
 import { dispatchExtensionUiEvent } from "$lib/extensionHost";
 import { planLifecycleRefresh } from "$lib/extensionLifecycle";
 import { extensionNavItems, extensions, fetchBadgesForExtensions, fetchExtensions } from "$lib/extensionStore";
@@ -280,6 +281,9 @@ let currentExtNavItem = $derived.by(() => {
   );
 });
 
+/** Header color for dialogs on the current page: the color of its section icon. */
+let pageDialogTone = $derived(dialogToneColor(pageHeader?.color ?? currentExtNavItem?.iconColor));
+
 /** Title of the current extension page, for pages without a navigation entry. */
 let currentExtPageTitle = $derived.by(() => {
   if (!isExtensionPage) return null;
@@ -302,7 +306,10 @@ let currentExtPageTitle = $derived.by(() => {
         <Sidebar jobCount={$jobs.length} scheduleCount={$schedules.length} {hasUnreadChats} />
       {/if}
 
-      <div class={isLoginPage ? "" : `flex-1 min-w-0 p-6 ${isFullHeight ? "flex flex-col overflow-hidden" : ""}`}>
+      <div
+        class={isLoginPage ? "" : `flex-1 min-w-0 p-6 ${isFullHeight ? "flex flex-col overflow-hidden" : ""}`}
+        style:--dialog-tone={pageDialogTone}
+      >
         {#if !isLoginPage}
           <header class="flex items-center justify-between gap-3 mb-6">
             <h1 class="text-2xl font-bold flex items-center gap-2 pl-0.5 min-w-0">

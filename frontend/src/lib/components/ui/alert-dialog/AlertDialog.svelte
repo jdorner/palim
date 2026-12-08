@@ -1,6 +1,13 @@
 <script lang="ts">
 import { tick } from "svelte";
 import { Button } from "$lib/components/ui/button";
+import {
+  DEFAULT_DIALOG_TONE,
+  DESTRUCTIVE_DIALOG_TONE,
+  DIALOG_TONE_VAR,
+  dialogBandBackground,
+  dialogBandSeparator,
+} from "$lib/dialogTone";
 import { useI18n } from "$lib/kitI18n";
 
 interface Props {
@@ -35,6 +42,11 @@ let {
 
 const i18n = useI18n();
 
+/** Band color: red for destructive confirmations, else the page's tone (inherited CSS variable). */
+let bandColor = $derived(
+  confirmVariant === "destructive" ? DESTRUCTIVE_DIALOG_TONE : `var(${DIALOG_TONE_VAR}, ${DEFAULT_DIALOG_TONE})`,
+);
+
 let cancelBtnEl = $state<HTMLButtonElement | null>(null);
 
 $effect(() => {
@@ -68,12 +80,19 @@ function handleKeydown(e: KeyboardEvent) {
     onkeydown={handleKeydown}
   >
     <!-- text-left: the dialog may be rendered inside right-aligned content (e.g. a table actions cell). -->
-    <div class="bg-background border border-border rounded-lg shadow-lg p-6 max-w-sm w-full mx-4 space-y-4 text-left">
-      <h2 id="alert-dialog-title" class="text-lg font-semibold">{title ?? $i18n.t("common.areYouSure")}</h2>
+    <div class="bg-background border border-border rounded-lg shadow-lg max-w-sm w-full mx-4 overflow-hidden text-left">
+      <div
+        class="px-4 py-2.5 border-b"
+        style:background-color={dialogBandBackground(bandColor)}
+        style:border-bottom-color={dialogBandSeparator(bandColor)}
+        data-dialog-band
+      >
+        <h2 id="alert-dialog-title" class="text-sm font-semibold">{title ?? $i18n.t("common.areYouSure")}</h2>
+      </div>
       {#if description}
-        <p class="text-sm text-muted-foreground">{description}</p>
+        <p class="px-6 pt-4 text-sm text-muted-foreground">{description}</p>
       {/if}
-      <div class="flex justify-end gap-2">
+      <div class="px-6 pt-4 pb-5 flex justify-end gap-2">
         <Button bind:ref={cancelBtnEl} size="sm" variant="outline" onclick={() => onCancel?.()}>
           {cancelLabel ?? $i18n.t("common.cancel")}
         </Button>
