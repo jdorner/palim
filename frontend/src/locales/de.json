@@ -1526,6 +1526,8 @@
     "redoTitle": "Wiederholen (Strg+Umschalt+Z)",
     "run": "Ausführen",
     "runOptions": "Ausführungsoptionen",
+    "runStartFailed": "„{name}“ konnte nicht gestartet werden: {error}",
+    "runStarting": "Wird gestartet…",
     "runWithPayload": "Mit Payload ausführen",
     "runWorkflow": "Workflow ausführen",
     "runsActive": "{count} aktiv",

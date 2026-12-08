@@ -20,6 +20,7 @@ import { Input } from "$lib/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { extensions } from "$lib/extensionStore";
 import { t } from "$lib/i18n.svelte";
+import { toast } from "$lib/toast.svelte";
 import { extensionTriggerColor, extensionTriggerIcon, extensionTriggerType, triggerTypeLabel } from "$lib/triggerTypes";
 import { type AutomationStyle, triggerStyle } from "$lib/utils";
 import { warningLocation } from "$lib/workflowDetail";
@@ -39,6 +40,7 @@ import {
   writeCollapsedGroups,
 } from "$lib/workflowGroups";
 import { listNeedsRefetch } from "$lib/workflowList";
+import { startWorkflowRun } from "$lib/workflowRunStart";
 import { type WorkflowEvent, workflowStore } from "$lib/workflowRunStore.svelte";
 import type { ExtensionInfo } from "$shared/extensions";
 import type { WorkflowLoadError } from "../../../shared/workflows";
@@ -263,16 +265,26 @@ async function fetchWorkflows(showLoading = true) {
   }
 }
 
+/** Workflow whose run start is in flight; its Run action is disabled meanwhile. */
+let startingRun = $state<string | null>(null);
+
+/**
+ * Starts a run and opens it; a refused or failed start shows the reason in a toast.
+ *
+ * @param name - Workflow name
+ */
 async function triggerRun(name: string) {
+  if (startingRun) return;
+  startingRun = name;
   try {
-    const res = await authFetch(`/ext/workflows/run/${name}`, { method: "POST" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const result = (await res.json()) as { workflowRunId: string };
-    navigate("/workflows/:name/runs/:runId", {
-      params: { name, runId: result.workflowRunId },
-    });
-  } catch (err) {
-    console.error("Failed to trigger workflow:", err);
+    const result = await startWorkflowRun(authFetch, name);
+    if (!result.ok) {
+      toast.error(t("workflows.runStartFailed", { name, error: result.error }));
+      return;
+    }
+    navigate("/workflows/:name/runs/:runId", { params: { name, runId: result.runId } });
+  } finally {
+    startingRun = null;
   }
 }
 
@@ -374,7 +386,12 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
 
 <!-- Row actions: Run, Delete rightmost as a muted trash icon -->
 {#snippet actions(wf: WorkflowSummary)}
-  <IconAction label={t("workflows.run")} icon={PlayIcon} onclick={() => triggerRun(wf.name)} />
+  <IconAction
+    label={startingRun === wf.name ? t("workflows.runStarting") : t("workflows.run")}
+    icon={PlayIcon}
+    disabled={startingRun !== null}
+    onclick={() => triggerRun(wf.name)}
+  />
   <DeleteButton
     url="/ext/workflows/{wf.name}"
     confirmTitle={t("workflows.deleteTitle")}
