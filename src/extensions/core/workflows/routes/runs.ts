@@ -13,7 +13,7 @@ import type { WorkflowRouteDeps } from "./types";
 /** HTTP answers for rerun refusals. */
 const RERUN_REFUSALS: Record<Extract<RerunResult, { ok: false }>["reason"], { error: string; status: number }> = {
   run_not_found: { error: "Run not found", status: 404 },
-  not_failed: { error: "Only failed runs can be re-run", status: 409 },
+  not_finished: { error: "Only finished runs can be re-run", status: 409 },
   workflow_not_found: { error: "Workflow not found", status: 404 },
 };
 
@@ -41,8 +41,8 @@ const REMOVE_REFUSALS: Record<Extract<RemoveRunResult, { ok: false }>["reason"],
 export function registerRunsRoutes(deps: WorkflowRouteDeps): void {
   const { ctx, runs } = deps;
 
-  // Starts a fresh run of a failed run's workflow with the same trigger
-  // payload. The original run is left untouched (it stays failed).
+  // Starts a fresh run of a finished (completed or failed) run's workflow
+  // with the same trigger payload. The original run is left untouched.
   ctx.routes.register("POST", "/runs/:runId/rerun", async (reqCtx) => {
     const runId = (reqCtx.params as Record<string, string>).runId;
     if (!runId) return Response.json({ error: "Missing runId" }, { status: 400 });

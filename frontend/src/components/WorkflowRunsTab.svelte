@@ -7,11 +7,12 @@ import { t } from "$lib/i18n.svelte";
 /**
  * Paginated run history for a workflow: cards on small screens, a table on
  * desktop. Actions: Cancel while a run is in flight (it ends failed and stays
- * listed), Run again and Delete once it failed, Delete once it completed.
+ * listed), Run again (opens the new run) and Delete once it finished.
  */
 import { statusLabel } from "$lib/i18nCore";
 import { formatTimestamp, isFinished, isRunCancellable, runDisplayStatus } from "$lib/utils";
 import type { WorkflowRunSummary } from "$lib/workflowDetail";
+import { navigate } from "../router";
 import CancelButton from "./CancelButton.svelte";
 import DeleteButton from "./DeleteButton.svelte";
 import RerunButton from "./RerunButton.svelte";
@@ -56,13 +57,19 @@ $effect(() => {
   </a>
 {/snippet}
 
-<!-- Cancel while in flight; Run again and Delete once failed; Delete once completed. Delete is always rightmost. -->
+<!-- Cancel while in flight; Run again and Delete once finished. Delete is always rightmost. -->
 {#snippet runActions(runId: string, status: string, size: "xs" | "sm")}
   {#if isRunCancellable(status)}
     <CancelButton url="/ext/workflows/runs/{runId}/cancel" {size} onCancelled={onRunChanged} />
   {/if}
-  {#if status === "failed"}
-    <RerunButton {runId} {size} />
+  {#if isFinished(status)}
+    <RerunButton
+      {runId}
+      {size}
+      onStarted={(newRunId) => {
+        navigate("/workflows/:name/runs/:runId", { params: { name: workflowName, runId: newRunId } });
+      }}
+    />
   {/if}
   {#if isFinished(status)}
     <DeleteButton

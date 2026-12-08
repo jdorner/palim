@@ -10,7 +10,7 @@
  * - `POST   /ext/workflows/run/:name`    - trigger a workflow run
  * - `GET    /ext/workflows/runs/:runId`  - get run status with per-step states
  * - `GET    /ext/workflows/runs/:runId/logs` - get per-step execution logs
- * - `POST   /ext/workflows/runs/:runId/rerun` - start a new run of a failed run with its trigger payload
+ * - `POST   /ext/workflows/runs/:runId/rerun` - start a new run of a finished run with its trigger payload
  * - `POST   /ext/workflows/runs/:runId/steps/:slug/signal` - deliver a signal to a waiting step of a run
  * - `POST   /ext/workflows/signals/:signalId` - deliver a signal by signal ID
  * - `POST   /ext/workflows/runs/:runId/cancel` - cancel an active run (it ends failed and stays listed)
