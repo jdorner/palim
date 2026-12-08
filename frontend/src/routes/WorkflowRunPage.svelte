@@ -269,8 +269,13 @@ onDestroy(() => {
         {#if isRunCancellable(run.status)}
           <CancelButton url="/ext/workflows/runs/{run.runId}/cancel" />
         {/if}
-        {#if run.status === "failed"}
-          <RerunButton runId={run.runId} />
+        {#if isFinished(run.status)}
+          <RerunButton
+            runId={run.runId}
+            onStarted={(newRunId) => {
+              navigate("/workflows/:name/runs/:runId", { params: { name: workflowName, runId: newRunId } });
+            }}
+          />
         {/if}
         {#if isFinished(run.status)}
           <DeleteButton

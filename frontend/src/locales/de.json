@@ -926,7 +926,7 @@
     "loadFailed": "Ausführung konnte nicht geladen werden",
     "noLogs": "Keine Logs verfügbar",
     "rerun": "Erneut ausführen",
-    "rerunFailed": "Erneute Ausführung fehlgeschlagen",
+    "rerunFailed": "Erneute Ausführung fehlgeschlagen: {error}",
     "rerunHint": "Startet eine neue Ausführung mit demselben Trigger-Payload. Diese Ausführung bleibt unverändert.",
     "rerunning": "Wird gestartet...",
     "runId": "Ausführung: {id}",

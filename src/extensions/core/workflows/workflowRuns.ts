@@ -82,7 +82,7 @@ export interface StartedRun {
 /** Outcome of {@link WorkflowRuns.rerun}. */
 export type RerunResult =
   | ({ ok: true } & StartedRun)
-  | { ok: false; reason: "run_not_found" | "not_failed" | "workflow_not_found" };
+  | { ok: false; reason: "run_not_found" | "not_finished" | "workflow_not_found" };
 
 /** Outcome of {@link WorkflowRuns.cancel}. */
 export type CancelRunResult = { ok: true } | { ok: false; reason: "run_not_found" | "not_active" };
@@ -162,10 +162,10 @@ export interface WorkflowRuns {
    */
   start(wf: DagWorkflowDefinition, payload: unknown, initiatorUserId?: string): Promise<StartedRun>;
   /**
-   * Starts a fresh run of a failed run's workflow with the same trigger
-   * payload. The original run stays failed.
+   * Starts a fresh run of a finished (completed or failed) run's workflow
+   * with the same trigger payload. The original run stays unchanged.
    *
-   * @param runId - The failed run
+   * @param runId - The finished run
    * @param initiatorUserId - The user starting the new run
    * @returns The new run, or why it could not be started
    */
@@ -414,11 +414,11 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
     async rerun(runId, initiatorUserId) {
       const run = dagRunStore.get(runId);
       if (!run) return { ok: false, reason: "run_not_found" };
-      if (run.status !== "failed") return { ok: false, reason: "not_failed" };
+      if (run.status !== "completed" && run.status !== "failed") return { ok: false, reason: "not_finished" };
       const wf = deps.getWorkflowDefinition(run.workflowName);
       if (!wf) return { ok: false, reason: "workflow_not_found" };
       const started = await start(wf, run.triggerPayload, initiatorUserId);
-      log.info(`Re-ran failed workflow run ${runId} as ${started.workflowRunId}`);
+      log.info(`Re-ran ${run.status} workflow run ${runId} as ${started.workflowRunId}`);
       return { ok: true, ...started };
     },
 

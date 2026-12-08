@@ -407,7 +407,7 @@ describe("rerun", () => {
   test("starts a new run with the failed run's payload", async () => {
     harness = createHarness([fanOut]);
     const first = await harness.runs.start(fanOut, { x: 1 });
-    expect(await harness.runs.rerun(first.workflowRunId)).toEqual({ ok: false, reason: "not_failed" });
+    expect(await harness.runs.rerun(first.workflowRunId)).toEqual({ ok: false, reason: "not_finished" });
     dagRunStore.updateStatus(first.workflowRunId, "failed", "x");
 
     const result = await harness.runs.rerun(first.workflowRunId, "u1");
@@ -416,6 +416,18 @@ describe("rerun", () => {
     expect(result.workflowRunId).not.toBe(first.workflowRunId);
     expect(dagRunStore.get(result.workflowRunId)?.triggerPayload).toEqual({ x: 1 });
     expect(dagRunStore.get(first.workflowRunId)?.status).toBe("failed");
+  });
+
+  test("starts a new run of a completed run", async () => {
+    harness = createHarness([fanOut]);
+    const first = await harness.runs.start(fanOut, { x: 2 });
+    dagRunStore.updateStatus(first.workflowRunId, "completed");
+
+    const result = await harness.runs.rerun(first.workflowRunId, "u1");
+
+    if (!result.ok) throw new Error(result.reason);
+    expect(dagRunStore.get(result.workflowRunId)?.triggerPayload).toEqual({ x: 2 });
+    expect(dagRunStore.get(first.workflowRunId)?.status).toBe("completed");
   });
 
   test("refuses unknown runs", async () => {

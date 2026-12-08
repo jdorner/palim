@@ -3,43 +3,44 @@ import ArrowCounterClockwiseIcon from "phosphor-svelte/lib/ArrowCounterClockwise
 import { authFetch } from "$lib/auth";
 import { Button } from "$lib/components/ui/button";
 import { t } from "$lib/i18n.svelte";
+import { toast } from "$lib/toast.svelte";
 import { responseError } from "$lib/utils";
 
 /**
- * "Run again" action for a failed workflow run: starts a new run with the same
- * trigger payload. The failed run stays unchanged; the new run shows up via
- * the `workflow_started` WebSocket event. A refusal is shown next to the
- * button, with the server's reason as tooltip.
+ * "Run again" action for a finished (completed or failed) workflow run: starts
+ * a new run with the same trigger payload. The original run stays unchanged;
+ * the new run also shows up via the `workflow_started` WebSocket event. A
+ * refusal shows the server's reason in an error toast.
  */
 interface Props {
-  /** ID of the failed run. */
+  /** ID of the finished run. */
   runId: string;
   /** Button size. */
   size?: "xs" | "sm";
+  /** Called with the new run's ID once it started (e.g. to open it). */
+  onStarted?: (newRunId: string) => void;
 }
 
-let { runId, size = "sm" }: Props = $props();
+let { runId, size = "sm", onStarted }: Props = $props();
 
 let rerunning = $state(false);
-let failure = $state<string | null>(null);
 
 async function rerun() {
+  if (rerunning) return;
   rerunning = true;
-  failure = null;
   try {
-    const res = await authFetch(`/ext/workflows/runs/${runId}/rerun`, { method: "POST" });
+    const res = await authFetch(`/ext/workflows/runs/${encodeURIComponent(runId)}/rerun`, { method: "POST" });
     if (!res.ok) throw new Error(await responseError(res));
+    const data = (await res.json().catch(() => null)) as { workflowRunId?: unknown } | null;
+    if (typeof data?.workflowRunId === "string") onStarted?.(data.workflowRunId);
   } catch (err) {
-    failure = err instanceof Error ? err.message : String(err);
+    toast.error(t("runs.rerunFailed", { error: err instanceof Error ? err.message : String(err) }));
   } finally {
     rerunning = false;
   }
 }
 </script>
 
-{#if failure}
-  <span class="text-xs text-destructive" title={failure}>{t("runs.rerunFailed")}</span>
-{/if}
 <Button
   {size}
   variant="outline"

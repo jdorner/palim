@@ -926,7 +926,7 @@
     "loadFailed": "Failed to load run",
     "noLogs": "No logs available",
     "rerun": "Run again",
-    "rerunFailed": "Re-run failed",
+    "rerunFailed": "Could not run again: {error}",
     "rerunHint": "Start a new run with the same trigger payload. This run stays unchanged.",
     "rerunning": "Starting...",
     "runId": "Run: {id}",
