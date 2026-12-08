@@ -4,11 +4,16 @@ import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { Dialog } from "$lib/components/ui/dialog";
 import { t } from "$lib/i18n.svelte";
-import { formatTimestamp } from "$lib/utils";
+import { automationStyle, formatTimestamp } from "$lib/utils";
 import type { JobEntry, LogEntry } from "../../../shared/jobs";
 import ChatMarkdown from "./ChatMarkdown.svelte";
 
 let { job, onClose }: { job?: JobEntry; onClose: () => void } = $props();
+
+/** Header color: the workflow color for workflow steps, else the color of the job's queue type. */
+let tone = $derived(
+  job ? automationStyle(job.workflowRunId ? "workflow" : (job.queue.split(":")[0] ?? job.queue)).color : undefined,
+);
 
 let mergedLogs = $state<LogEntry[]>([]);
 let loading = $state(false);
@@ -49,7 +54,7 @@ onMount(() => {
 });
 </script>
 
-<Dialog open={!!job} title={job ? t("jobs.logsFor", { id: job.id }) : ""} class="max-w-3xl" {onClose}>
+<Dialog open={!!job} title={job ? t("jobs.logsFor", { id: job.id }) : ""} class="max-w-3xl" {tone} {onClose}>
   <div class="max-h-[60vh] overflow-y-auto text-sm">
     {#if loading}
       <div class="flex justify-center py-8"><LoadingIndicator message={t("jobs.loadingLogs")} /></div>
