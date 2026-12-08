@@ -35,7 +35,7 @@ import {
   registerDynamicDefaultProvider as registerDefaultProviderFn,
   registerDynamicItemProvider as registerProviderFn,
 } from "@src/web/dynamicProviders";
-import { requestUserId, requestUsername } from "@src/web/triggerOwnership";
+import { requestIsAdmin, requestUserId, requestUsername } from "@src/web/triggerOwnership";
 import type { FlowProducer } from "bunqueue/client";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
 import createLogger from "logging";
@@ -826,6 +826,7 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
     auth: {
       requestUserId,
       requestUsername,
+      requestIsAdmin,
     },
     queues: {
       create: createQueue,

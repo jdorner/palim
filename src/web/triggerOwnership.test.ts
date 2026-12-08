@@ -3,7 +3,7 @@ import type { Permission } from "@shared/auth";
 import type { ResolvedPrincipal } from "@src/auth";
 import { buildAbility } from "@src/auth";
 import { setPrincipal } from "./auth";
-import { requestUserId, requestUsername } from "./triggerOwnership";
+import { requestIsAdmin, requestUserId, requestUsername } from "./triggerOwnership";
 
 describe("triggerOwnership", () => {
   /** Builds a request with a principal (built from the given identity) attached. */
@@ -35,5 +35,14 @@ describe("triggerOwnership", () => {
 
   test("requestUsername is undefined for an unauthenticated request", () => {
     expect(requestUsername(new Request("http://localhost/x"))).toBeUndefined();
+  });
+
+  test("requestIsAdmin reflects the principal's admin role", () => {
+    expect(requestIsAdmin(reqWith("u1", true, []))).toBe(true);
+    expect(requestIsAdmin(reqWith("u2", false, ["triggers:write"]))).toBe(false);
+  });
+
+  test("requestIsAdmin is false for an unauthenticated request", () => {
+    expect(requestIsAdmin(new Request("http://localhost/x"))).toBe(false);
   });
 });

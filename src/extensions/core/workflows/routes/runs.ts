@@ -77,12 +77,14 @@ export function registerRunsRoutes(deps: WorkflowRouteDeps): void {
   ctx.routes.register("GET", "/runs/:runId", async (reqCtx) => {
     const runId = (reqCtx.params as Record<string, string>).runId;
     if (!runId) return Response.json({ error: "Missing runId" }, { status: 400 });
-    // `?include=results` adds each step's persisted result (API clients such
-    // as MCP servers); the run page does not need them. Only the run's
-    // starter gets them; everyone else sees statuses only.
+    // `?include=results` adds each step's persisted result and the trigger
+    // payload (run page step panel, API clients such as MCP servers). Only the
+    // run's starter and admins get them; everyone else gets `resultsHidden`.
     const wantsResults = new URL(reqCtx.request.url).searchParams.get("include") === "results";
     const description = await runs.describe(runId, {
-      resultsFor: wantsResults ? ctx.auth.requestUserId(reqCtx.request) : undefined,
+      resultsFor: wantsResults
+        ? { userId: ctx.auth.requestUserId(reqCtx.request), isAdmin: ctx.auth.requestIsAdmin(reqCtx.request) }
+        : undefined,
     });
     if (!description) return Response.json({ error: "Run not found" }, { status: 404 });
     return Response.json(description);
