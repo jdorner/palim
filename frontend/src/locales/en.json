@@ -1526,6 +1526,8 @@
     "redoTitle": "Redo (Ctrl+Shift+Z)",
     "run": "Run",
     "runOptions": "Run options",
+    "runStartFailed": "Could not start “{name}”: {error}",
+    "runStarting": "Starting…",
     "runWithPayload": "Run with payload",
     "runWorkflow": "Run Workflow",
     "runsActive": "{count} active",

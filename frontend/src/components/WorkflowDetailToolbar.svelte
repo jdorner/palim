@@ -33,6 +33,8 @@ interface Props {
   editMode: boolean;
   /** Whether a save is in flight. */
   saving: boolean;
+  /** Whether a run start is in flight (disables the Run actions). */
+  starting?: boolean;
   /** Whether the Save button is disabled. */
   saveDisabled: boolean;
   /** Whether there is a draft change to undo. */
@@ -67,6 +69,7 @@ let {
   group,
   editMode,
   saving,
+  starting = false,
   saveDisabled,
   canUndo,
   canRedo,
@@ -81,7 +84,7 @@ let {
 }: Props = $props();
 
 const menuItemClass =
-  "flex items-center gap-2 px-2 py-1.5 text-sm rounded-sm cursor-pointer outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground";
+  "flex items-center gap-2 px-2 py-1.5 text-sm rounded-sm cursor-pointer outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-50 data-disabled:cursor-default";
 
 let confirmingDelete = $state(false);
 let deleting = $state(false);
@@ -179,14 +182,15 @@ function keepDialogFocus(e: Event) {
           {t("common.edit")}
         </Button>
         <div class="flex items-center">
-          <Button size="sm" variant="default" class="text-nowrap rounded-r-none" onclick={onRun}>
+          <Button size="sm" variant="default" class="text-nowrap rounded-r-none" disabled={starting} onclick={onRun}>
             <PlayIcon size={14} class="mr-1.5" aria-hidden="true" />
-            {t("workflows.runWorkflow")}
+            {starting ? t("workflows.runStarting") : t("workflows.runWorkflow")}
           </Button>
           <DropdownMenu.Root>
             <DropdownMenu.Trigger
               class={`${buttonVariants({ variant: "default", size: "sm" })} min-w-0! w-8! p-0! rounded-l-none border-l border-primary-foreground/25`}
               aria-label={t("workflows.runOptions")}
+              disabled={starting}
             >
               <CaretDownIcon size={12} aria-hidden="true" />
             </DropdownMenu.Trigger>
@@ -222,9 +226,9 @@ function keepDialogFocus(e: Event) {
 
       <!-- Narrow: primary action stays inline, the rest collapse into a menu -->
       <div class="flex xl:hidden items-center gap-2">
-        <Button size="sm" variant="default" class="text-nowrap" onclick={onRun}>
+        <Button size="sm" variant="default" class="text-nowrap" disabled={starting} onclick={onRun}>
           <PlayIcon size={14} class="mr-1.5" aria-hidden="true" />
-          {t("workflows.runWorkflow")}
+          {starting ? t("workflows.runStarting") : t("workflows.runWorkflow")}
         </Button>
         <DropdownMenu.Root>
           <DropdownMenu.Trigger
@@ -240,7 +244,7 @@ function keepDialogFocus(e: Event) {
               onCloseAutoFocus={keepDialogFocus}
               class="z-9999 min-w-40 rounded-md border border-border bg-background p-1 shadow-lg"
             >
-              <DropdownMenu.Item class={menuItemClass} onSelect={selectRunWithPayload}>
+              <DropdownMenu.Item class={menuItemClass} disabled={starting} onSelect={selectRunWithPayload}>
                 <BracketsCurlyIcon size={14} aria-hidden="true" />
                 {t("workflows.runWithPayload")}
               </DropdownMenu.Item>

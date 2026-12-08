@@ -12,6 +12,7 @@ import { extensions } from "$lib/extensionStore";
 import { t } from "$lib/i18n.svelte";
 import { PersistedTab } from "$lib/persistedTab.svelte";
 import { localizeStepType } from "$lib/stepTypes";
+import { toast } from "$lib/toast.svelte";
 import { extensionTriggerTypes } from "$lib/triggerTypes";
 import { UndoHistory } from "$lib/undoHistory";
 import { responseError } from "$lib/utils";
@@ -45,6 +46,7 @@ import {
   type TriggerRefs,
   type WorkflowAnalysis,
 } from "$lib/workflowEditorMeta";
+import { startWorkflowRun } from "$lib/workflowRunStart";
 import { type WorkflowEvent, workflowStore } from "$lib/workflowRunStore.svelte";
 import {
   type EdgeDraft,
@@ -780,29 +782,27 @@ async function fetchWorkflow() {
   }
 }
 
+/** Whether a run start is in flight (disables Run so a double click starts one run). */
+let startingRun = $state(false);
+
 /**
- * Starts a run and opens it. Without a payload the request has no body, as
- * before; with one, the payload is sent as the JSON body.
+ * Starts a run and opens it; a refused or failed start shows the reason in a toast.
  *
  * @param payload - The trigger payload, or undefined for a plain run
  */
 async function triggerRun(payload?: unknown) {
-  if (!name) return;
+  if (!name || startingRun) return;
+  const workflowName = name;
+  startingRun = true;
   try {
-    const res = await authFetch(`/ext/workflows/run/${name}`, {
-      method: "POST",
-      ...(payload === undefined
-        ? {}
-        : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const result = (await res.json()) as { workflowRunId: string };
-
-    navigate("/workflows/:name/runs/:runId", {
-      params: { name: `${name}`, runId: `${result.workflowRunId}` },
-    });
-  } catch (err) {
-    console.error("Failed to trigger workflow:", err);
+    const result = await startWorkflowRun(authFetch, workflowName, payload);
+    if (!result.ok) {
+      toast.error(t("workflows.runStartFailed", { name: workflowName, error: result.error }));
+      return;
+    }
+    navigate("/workflows/:name/runs/:runId", { params: { name: workflowName, runId: result.runId } });
+  } finally {
+    startingRun = false;
   }
 }
 
@@ -1010,6 +1010,7 @@ onDestroy(() => {
       group={workflow.group}
       {editMode}
       {saving}
+      starting={startingRun}
       {saveDisabled}
       {canUndo}
       {canRedo}
