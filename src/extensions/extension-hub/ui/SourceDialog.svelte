@@ -15,9 +15,10 @@ let {
   onSaved: () => void;
   onClose: () => void;
 } = $props();
-const i18n = palim.i18n;
+const i18n = $derived(palim.i18n);
 
 // The dialog is recreated per source, so the initial values are read once.
+// svelte-ignore state_referenced_locally
 const initial = source;
 let name = $state(initial?.name ?? "");
 let url = $state(initial?.url ?? "");

@@ -9,8 +9,8 @@
  *   import { Button, Card } from "@palim/ui";
  *
  *   let { palim }: { palim: PalimHost } = $props();
- *   const theme = palim.theme; // a Svelte store: `$theme` is true in dark mode
- *   const i18n = palim.i18n; // a Svelte store: `$i18n.t("accounts.title")`
+ *   const theme = $derived(palim.theme); // a Svelte store: `$theme` is true in dark mode
+ *   const i18n = $derived(palim.i18n); // a Svelte store: `$i18n.t("accounts.title")`
  *   const accounts = palim.json<{ accounts: string[] }>("/accounts");
  * </script>
  * ```

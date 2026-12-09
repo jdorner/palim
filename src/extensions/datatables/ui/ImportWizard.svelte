@@ -27,7 +27,7 @@ import { type EditableColumn, errorText, PAGE_ROUTE, request, toColumnDefs, toEd
 import ColumnEditor from "./ColumnEditor.svelte";
 
 let { palim, initialTable = "" }: { palim: PalimHost; initialTable?: string } = $props();
-const i18n = palim.i18n;
+const i18n = $derived(palim.i18n);
 
 let tables: TableSummary[] = $state([]);
 let file: File | null = $state(null);
@@ -40,6 +40,8 @@ let error: string | null = $state(null);
 let result: ImportResult | null = $state(null);
 
 // Target
+// The preselected table is only a starting value; the user picks another here.
+// svelte-ignore state_referenced_locally
 let target = $state(initialTable); // "" = new table
 let mode: "append" | "replace" = $state("append");
 // New table

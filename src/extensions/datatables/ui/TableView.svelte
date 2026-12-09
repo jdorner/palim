@@ -48,7 +48,7 @@ import { displayValue, errorText, type NavigateDirection, PAGE_ROUTE, queryParam
 import CellInput from "./CellInput.svelte";
 
 let { palim, name, canWrite }: { palim: PalimHost; name: string; canWrite: boolean } = $props();
-const i18n = palim.i18n;
+const i18n = $derived(palim.i18n);
 
 const PAGE_SIZE = 50;
 /** Fixed row height, so checking a row or editing a cell never changes it. */

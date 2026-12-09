@@ -22,7 +22,7 @@ import {
 import ColumnEditor from "./ColumnEditor.svelte";
 
 let { palim, name }: { palim: PalimHost; name?: string } = $props();
-const i18n = palim.i18n;
+const i18n = $derived(palim.i18n);
 
 const editing = $derived(Boolean(name));
 

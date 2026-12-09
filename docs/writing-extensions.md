@@ -1805,7 +1805,7 @@ The UI ships in English and German. Each user picks a language in the user menu,
 <script lang="ts">
   import type { PalimHost } from "@ext/ui";
   let { palim }: { palim: PalimHost } = $props();
-  const i18n = palim.i18n;
+  const i18n = $derived(palim.i18n);
 </script>
 
 <h2>{$i18n.t("list.title")}</h2>

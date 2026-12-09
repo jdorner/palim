@@ -9,7 +9,7 @@ import { TABLE_CHANGED_EVENT, type TableSummary } from "../types";
 import { errorText, PAGE_ROUTE, request } from "./api";
 
 let { palim, canWrite }: { palim: PalimHost; canWrite: boolean } = $props();
-const i18n = palim.i18n;
+const i18n = $derived(palim.i18n);
 
 let tables: TableSummary[] = $state([]);
 let loading = $state(true);
