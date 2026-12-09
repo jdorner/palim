@@ -65,6 +65,26 @@ export function presentHelp(): string {
 }
 
 /**
+ * Builds the chat system prompt's section on cards. The program is no skill,
+ * so without it the agent does not know cards exist (it pastes files into
+ * its answer or says it cannot offer a download). Lists only type names and
+ * refs; `present --help` has the details.
+ *
+ * @returns The section, or `""` when no card type is registered
+ */
+export function presentPromptSection(): string {
+  const list = listPresentTypes();
+  if (list.length === 0) return "";
+  return [
+    "Chat cards: the built-in program `present <type> <ref>` shows the user an interactive card in this chat " +
+      "(run `present --help` for what each type shows and offers). Prefer a card to pasting content:",
+    "- a work-dir file to show or download (image, PDF, Markdown, CSV, JSON, ...): `present file <path>`",
+    "- a Palim object you created, changed or started: its card; a missing connection, secret or variable: its card, where the user enters the value",
+    `Types: ${list.map(([name, def]) => `${name} ${def.refHint}`).join(", ")}`,
+  ].join("\n");
+}
+
+/**
  * Fails the command with a message on stderr.
  *
  * @param message - What went wrong

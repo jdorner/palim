@@ -4,7 +4,7 @@
  * @module
  */
 
-export { buildPresentCommand, presentHelp } from "./command";
+export { buildPresentCommand, presentHelp, presentPromptSection } from "./command";
 export { registerFilePresentType } from "./fileType";
 export { convertToLlm, renderCardNotes, UI_NOTE_ROLE, type UiNoteMessage, uiNoteMessage } from "./notes";
 export {

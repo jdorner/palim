@@ -13,6 +13,7 @@ import type { CoreQueueName, ExtensionRegistry } from "@src/extensions";
 import type { AgentJob, ChatJob } from "@src/jobs";
 import { buildAgentSystemPrompt, buildChatSystemPrompt, createJobQueue } from "@src/jobs";
 import { getModelForIntent, type ResolvedModel } from "@src/models";
+import { presentPromptSection } from "@src/present";
 import type { ManagedQueuePort, QueueJob } from "@src/queue";
 import { getSkillsForContext } from "@src/skills/skills";
 import type { SkillEntry } from "@src/tools/sandbox";
@@ -128,7 +129,8 @@ export function createCoreQueues(deps: CoreQueueDeps): CoreQueues {
   });
 
   const chatQueue = createCoreQueue<ChatJob>("chat", {
-    buildSystemPrompt: buildChatSystemPrompt,
+    // Built per job, so card types of extensions enabled meanwhile are listed.
+    buildSystemPrompt: (skillsContext) => buildChatSystemPrompt(skillsContext, presentPromptSection()),
     sandboxTools: ["exec", "edit"],
     pickModel: () => getSelectedModel(),
   });

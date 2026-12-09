@@ -7,7 +7,7 @@ import { Type } from "@sinclair/typebox";
 import { createSandboxTools } from "@src/tools/file";
 import { createShell } from "@src/tools/sandbox";
 import type { CommandContext } from "just-bash";
-import { buildPresentCommand, CARD_NOTE, presentHelp } from "./command";
+import { buildPresentCommand, CARD_NOTE, presentHelp, presentPromptSection } from "./command";
 import { registerPresentType } from "./registry";
 
 const ctx = {} as CommandContext;
@@ -57,6 +57,19 @@ describe("present", () => {
     } finally {
       off();
     }
+  });
+
+  test("names the program and every type in the chat prompt section", () => {
+    const section = presentPromptSection();
+    expect(section).toContain("`present <type> <ref>`");
+    expect(section).toContain("`present file <path>`");
+    expect(section).toContain("Types: thing <name>, plan ");
+  });
+
+  test("leaves the chat prompt section empty without types", () => {
+    for (const off of unregister) off();
+    unregister = [];
+    expect(presentPromptSection()).toBe("");
   });
 
   test("lists the registered types in the help", async () => {
