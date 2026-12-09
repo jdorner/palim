@@ -17,4 +17,6 @@ export interface ScheduleEntry {
   executions: number;
   /** Human-readable description of what this schedule does. */
   description?: string;
+  /** IANA timezone of the cron pattern. */
+  tz?: string;
 }

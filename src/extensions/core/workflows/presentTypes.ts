@@ -1,6 +1,6 @@
 /**
- * Chat card types of the workflows extension: `workflow` (a definition) and
- * `run` (one run). The sandbox program `present` checks and summarizes them
+ * Chat card types of the workflows extension: `workflow` (a definition),
+ * `run` (one run) and `run-form` (a form to start a run with a payload). The sandbox program `present` checks and summarizes them
  * here; the chat renders them with the frontend presenters
  * (`frontend/src/components/present/`). See ARCHITECTURE.md, "Chat cards".
  *
@@ -8,6 +8,7 @@
  */
 
 import type { WorkflowLoadError } from "@shared/workflows";
+import { Type } from "@sinclair/typebox";
 import { registerPresentType } from "@src/present";
 import type { DagWorkflowRun } from "./dagRunStore";
 import type { DagWorkflowDefinition } from "./schemas";
@@ -68,11 +69,48 @@ export function summarizeRun(run: DagWorkflowRun): string {
   return `${base} (${reason.length > FAILURE_REASON_MAX ? `${reason.slice(0, FAILURE_REASON_MAX)}…` : reason})`;
 }
 
+/** Proposal of a `run-form` card: the proposed trigger payload. */
+export const RunFormProposal = Type.Record(Type.String(), Type.Unknown(), {
+  description: "Proposed payload fields, matching the trigger's outputSchema",
+});
+
 /**
- * Registers the `workflow` and `run` card types.
+ * The payload fields a workflow's trigger declares.
+ *
+ * @param wf - The workflow
+ * @returns The field names, or undefined when the trigger declares none
+ */
+export function payloadFields(wf: DagWorkflowDefinition): string[] | undefined {
+  const schema = wf.trigger.outputSchema;
+  if (!schema || typeof schema !== "object" || Array.isArray(schema)) return undefined;
+  const fields = Object.keys(schema);
+  return fields.length > 0 ? fields : undefined;
+}
+
+/**
+ * Checks a proposed payload against the fields the trigger declares.
+ *
+ * @param wf - The workflow
+ * @param data - The proposed payload
+ * @returns An error message for the agent, or undefined when the proposal fits
+ */
+export function runFormProblem(
+  wf: DagWorkflowDefinition,
+  data: Record<string, unknown> | undefined,
+): string | undefined {
+  const fields = payloadFields(wf);
+  if (!fields || !data) return undefined;
+  const unknown = Object.keys(data).filter((key) => !fields.includes(key));
+  return unknown.length > 0
+    ? `unknown payload field${unknown.length === 1 ? "" : "s"} ${unknown.join(", ")} for workflow ${wf.name} (fields: ${fields.join(", ")})`
+    : undefined;
+}
+
+/**
+ * Registers the `workflow`, `run` and `run-form` card types.
  *
  * @param deps - Lookups into the extension's workflows and runs
- * @returns A function that unregisters both types
+ * @returns A function that unregisters the types again
  * @throws {Error} If a type of the same name is already registered
  */
 export function registerWorkflowPresentTypes(deps: WorkflowPresentDeps): () => void {
@@ -98,8 +136,25 @@ export function registerWorkflowPresentTypes(deps: WorkflowPresentDeps): () => v
       return run ? `${run.workflowName}/${run.id}` : ref;
     },
   });
+  const offRunForm = registerPresentType("run-form", {
+    description:
+      "A form to start a workflow with a payload, built from its trigger's outputSchema. Pass the proposed values " +
+      '(--data \'{"field":"value"}\'; never secrets): the user checks them and starts the run in the card.',
+    refHint: "<workflow-name>",
+    dataSchema: RunFormProposal,
+    validate: (ref, data) => {
+      const wf = deps.getWorkflow(ref);
+      return wf ? runFormProblem(wf, data) : missingWorkflowMessage(ref, deps.loadErrorFor(ref));
+    },
+    summarize: (ref, data) => {
+      const proposed = Object.keys(data ?? {});
+      const values = proposed.length > 0 ? ` with proposed ${proposed.join(", ")}` : "";
+      return `Run form for workflow ${ref}${values}: the user checks the payload and starts the run in the card`;
+    },
+  });
   return () => {
     offWorkflow();
     offRun();
+    offRunForm();
   };
 }

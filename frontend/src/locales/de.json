@@ -197,6 +197,43 @@
       "variable": {
         "notSet": "Noch nicht gesetzt.",
         "proposed": "Vorgeschlagener Wert:"
+      },
+      "schedule": {
+        "proposed": "Vorgeschlagener Zeitplan. Prüfe, wann er läuft, und lege ihn an.",
+        "repeat": "Wiederholung",
+        "modeCron": "Cron",
+        "modeInterval": "Intervall",
+        "pattern": "Cron-Ausdruck",
+        "every": "Alle",
+        "unit": "Einheit",
+        "unitSeconds": "Sekunden",
+        "unitMinutes": "Minuten",
+        "unitHours": "Stunden",
+        "timezone": "Zeitzone",
+        "nextRuns": "Nächste Läufe:",
+        "limit": "Endet nach {count} Läufen.",
+        "nameRequired": "Name ist erforderlich.",
+        "repeatRequired": "Gib einen Cron-Ausdruck oder ein Intervall ein.",
+        "created": "Zeitplan „{name}“ angelegt",
+        "runs": "Läufe: {runs}",
+        "runNow": "Jetzt ausführen",
+        "runNowConfirmTitle": "„{name}“ jetzt ausführen?",
+        "runNowConfirmMessage": "Workflows, die dieser Zeitplan startet, laufen jetzt mit den Rechten seines Besitzers. Dieser Lauf zählt nicht zum Limit.",
+        "triggered": "„{name}“ ausgelöst",
+        "triggerFailed": "Zeitplan konnte nicht ausgeführt werden: {error}"
+      },
+      "webhook": {
+        "proposed": "Vorgeschlagener Webhook. Lege das Secret fest und erstelle ihn; das Secret gelangt nie in den Chat.",
+        "generate": "Erzeugen",
+        "copySecret": "Secret kopieren",
+        "copySecretHint": "Jetzt in den Absender kopieren. Es wird nicht wieder angezeigt.",
+        "urlAfterCreate": "Absender senden an:",
+        "created": "Webhook „{name}“ angelegt",
+        "disabled": "Deaktiviert",
+        "header": "Der Absender signiert Anfragen im Header {header}."
+      },
+      "runForm": {
+        "started": "Gestartet:"
       }
     },
     "regenerate": "Neu generieren",

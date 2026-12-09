@@ -36,6 +36,7 @@ import { identity } from "$lib/identity.svelte";
 import { provideI18n } from "$lib/kitI18n";
 import { readState } from "$lib/readState.svelte";
 import { notifyConnectionsChanged } from "$lib/setupCards";
+import { notifyWebhooksChanged } from "$lib/triggerCards";
 import { automationStyle } from "$lib/utils";
 import { workflowStore } from "$lib/workflowRunStore.svelte";
 import type { ExtensionLifecycleEvent } from "$shared/extensions";
@@ -107,6 +108,7 @@ function handleMessage(message: WebSocketMessage) {
       break;
     case "webhooks_reload":
       fetchWebhookCount();
+      notifyWebhooksChanged();
       break;
     case "filewatcher_reload":
       fetchFileWatcherCount();

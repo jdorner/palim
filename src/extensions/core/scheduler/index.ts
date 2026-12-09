@@ -30,6 +30,7 @@ import type {
 import { Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import { registerTriggerOwnerCounter } from "@src/web/triggerOwnership";
+import { nextRuns, PREVIEW_MAX, registerSchedulePresentType } from "./presentType";
 
 /** Payload for jobs produced by the scheduler. */
 interface ScheduledJobData {
@@ -68,7 +69,7 @@ const CreateSchedulePayload = Type.Object({
 
 const manifest = {
   name: "scheduler",
-  version: "1.1.0",
+  version: "1.2.0",
   description: "Cron and interval-based job scheduling with persistent schedules",
   dependencies: [],
   core: true,
@@ -94,6 +95,7 @@ const manifest = {
 export function createExtension(): Extension {
   let logger: Logger;
   let unregisterOwnerCounter: (() => void) | undefined;
+  let unregisterPresentType: (() => void) | undefined;
   let emitEvent: (event: EventParam) => void;
   let queue: ManagedQueuePort<ScheduledJobData> | null = null;
 
@@ -177,7 +179,31 @@ export function createExtension(): Extension {
           .length;
       });
 
+      // The chat card `schedule` (sandbox program `present`).
+      unregisterPresentType = registerSchedulePresentType({
+        getSchedule: async (id) => {
+          const info = queue ? await queue.getScheduler(id) : null;
+          return info ? toScheduleEntry(info) : null;
+        },
+      });
+
       // -- REST routes -------------------------------------------------------
+
+      // GET /ext/scheduler/preview?pattern=&tz=&every=&count= - next runs of a
+      // proposed schedule (chat card), without creating it
+      ctx.routes.register("GET", "/preview", async (reqCtx) => {
+        const query = new URL(reqCtx.request.url).searchParams;
+        const every = query.get("every") ? Number(query.get("every")) : undefined;
+        try {
+          const next = nextRuns(
+            { pattern: query.get("pattern") || undefined, every, tz: query.get("tz") || undefined },
+            Number(query.get("count") ?? PREVIEW_MAX) || PREVIEW_MAX,
+          );
+          return Response.json({ next });
+        } catch (err) {
+          return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status: 400 });
+        }
+      });
 
       // GET /ext/scheduler/schedules - list all schedulers
       ctx.routes.register("GET", "/schedules", async () => {
@@ -285,6 +311,7 @@ export function createExtension(): Extension {
 
     async shutdown() {
       unregisterOwnerCounter?.();
+      unregisterPresentType?.();
       if (queue) {
         await queue.close();
         queue = null;

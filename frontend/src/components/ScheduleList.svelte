@@ -7,6 +7,7 @@ import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { t } from "$lib/i18n.svelte";
+import { formatRepeat } from "$lib/scheduleRepeat";
 import { formatTimestamp } from "$lib/utils";
 import type { ScheduleEntry } from "../../../shared/schedules";
 import DeleteButton from "./DeleteButton.svelte";
@@ -71,19 +72,6 @@ async function triggerSchedule(id: string) {
   } finally {
     triggeringId = null;
   }
-}
-
-function formatRepeat(schedule: ScheduleEntry): string {
-  if (schedule.pattern) return t("schedules.cron", { pattern: schedule.pattern });
-  if (schedule.every) {
-    const seconds = schedule.every / 1000;
-    if (seconds < 60) return t("schedules.everySeconds", { n: seconds });
-    const minutes = seconds / 60;
-    if (minutes < 60) return t("schedules.everyMinutes", { n: minutes });
-    const hours = minutes / 60;
-    return t("schedules.everyHours", { n: hours });
-  }
-  return t("schedules.unknown");
 }
 
 $effect(() => {

@@ -3,7 +3,14 @@ import type { PresentEntry } from "@shared/present";
 import { buildPresentCommand } from "@src/present";
 import type { CommandContext } from "just-bash";
 import type { DagWorkflowRun } from "./dagRunStore";
-import { registerWorkflowPresentTypes, runIdOfRef, summarizeRun, summarizeWorkflow } from "./presentTypes";
+import {
+  payloadFields,
+  registerWorkflowPresentTypes,
+  runFormProblem,
+  runIdOfRef,
+  summarizeRun,
+  summarizeWorkflow,
+} from "./presentTypes";
 import type { DagWorkflowDefinition } from "./schemas";
 
 const ctx = {} as CommandContext;
@@ -17,6 +24,13 @@ const daily: DagWorkflowDefinition = {
   edges: [{ from: "fetch", to: "send" }],
 } as DagWorkflowDefinition;
 
+const invoice: DagWorkflowDefinition = {
+  name: "invoice",
+  trigger: { type: "manual", outputSchema: { customer: "string", amount: "number" } },
+  steps: { book: { type: "agent", prompt: "x" } },
+  edges: [],
+} as unknown as DagWorkflowDefinition;
+
 const run = {
   id: "0123456789abcdef",
   workflowName: "daily-report",
@@ -28,7 +42,7 @@ let unregister: () => void;
 
 beforeEach(() => {
   unregister = registerWorkflowPresentTypes({
-    getWorkflow: (name) => (name === daily.name ? daily : undefined),
+    getWorkflow: (name) => [daily, invoice].find((wf) => wf.name === name),
     loadErrorFor: (name) => (name === "broken" ? { file: "broken.json5", error: "bad edge", name } : undefined),
     getRun: (id) => (id === run.id ? run : null),
   });
@@ -81,5 +95,32 @@ describe("run card type", () => {
   test("refuses an unknown run", async () => {
     const result = await buildPresentCommand([])(["run", "nope"], ctx);
     expect(result).toEqual({ exitCode: 1, stdout: "", stderr: "present: Workflow run not found: nope\n" });
+  });
+});
+
+describe("run-form card type", () => {
+  test("reads the trigger's payload fields", () => {
+    expect(payloadFields(invoice)).toEqual(["customer", "amount"]);
+    expect(payloadFields(daily)).toBeUndefined();
+  });
+
+  test("refuses proposed fields the trigger does not declare", () => {
+    expect(runFormProblem(invoice, { customer: "ACME", total: 3 })).toBe(
+      "unknown payload field total for workflow invoice (fields: customer, amount)",
+    );
+    expect(runFormProblem(invoice, { customer: "ACME" })).toBeUndefined();
+    expect(runFormProblem(daily, { anything: 1 })).toBeUndefined();
+  });
+
+  test("present records the proposed payload; the summary names only the fields", async () => {
+    const buffer: PresentEntry[] = [];
+    const present = buildPresentCommand(buffer);
+    const result = await present(["run-form", "invoice", "--data", '{"customer":"ACME","amount":12}'], ctx);
+    expect(result.exitCode).toBe(0);
+    expect(buffer[0]).toMatchObject({ type: "run-form", ref: "invoice", data: { customer: "ACME", amount: 12 } });
+    expect(buffer[0]?.summary).toBe(
+      "Run form for workflow invoice with proposed customer, amount: the user checks the payload and starts the run in the card",
+    );
+    expect((await present(["run-form", "nope"], ctx)).stderr).toContain("Workflow not found: nope");
   });
 });

@@ -41,6 +41,10 @@ List all schedules with their configuration and execution state.
 
 Create a new schedule.
 
+### GET /ext/scheduler/preview
+
+Lists the next runs of a schedule that does not exist yet, without creating it. Query: `pattern` and optional `tz`, or `every` (ms); optional `count` (at most 10). Returns `{ "next": [<ms epoch>, ...] }`, or `400` with the reason for an invalid pattern, time zone, or interval. Only five-field cron patterns are accepted here. The schedule card in chat uses it.
+
 ### POST /ext/scheduler/schedules/:id/trigger
 
 Manually fire a schedule. Emits the event directly without counting as a scheduler execution.
@@ -61,6 +65,10 @@ To trigger a workflow on a schedule, set the workflow's trigger to:
   }
 }
 ```
+
+## Card in Chat
+
+In chat, the agent can show a schedule as a card (`present schedule <id>`). An existing schedule shows its repeat, next run and run count; **Run now** fires it once after a confirmation. For a schedule that does not exist yet, the agent passes a proposal (`--data '{"name":"Weekday mornings","pattern":"0 9 * * 1-5","tz":"Europe/Berlin"}'`, or `"every"` in ms). The card shows it as a form with the next three runs, and you create it with **Create**. The time zone defaults to the browser's.
 
 ## Agent Skill
 

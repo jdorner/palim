@@ -197,6 +197,43 @@
       "variable": {
         "notSet": "Not set yet.",
         "proposed": "Suggested value:"
+      },
+      "schedule": {
+        "proposed": "Suggested schedule. Check when it runs and create it.",
+        "repeat": "Repeat",
+        "modeCron": "Cron",
+        "modeInterval": "Interval",
+        "pattern": "Cron pattern",
+        "every": "Every",
+        "unit": "Unit",
+        "unitSeconds": "seconds",
+        "unitMinutes": "minutes",
+        "unitHours": "hours",
+        "timezone": "Time zone",
+        "nextRuns": "Next runs:",
+        "limit": "Stops after {count} runs.",
+        "nameRequired": "Name is required.",
+        "repeatRequired": "Enter a cron pattern or an interval.",
+        "created": "Schedule “{name}” created",
+        "runs": "Runs: {runs}",
+        "runNow": "Run now",
+        "runNowConfirmTitle": "Run “{name}” now?",
+        "runNowConfirmMessage": "Workflows started by this schedule run now, with the permissions of its owner. This run does not count toward its limit.",
+        "triggered": "“{name}” fired",
+        "triggerFailed": "Could not run the schedule: {error}"
+      },
+      "webhook": {
+        "proposed": "Suggested webhook. Set the secret and create it; the secret never goes into the chat.",
+        "generate": "Generate",
+        "copySecret": "Copy secret",
+        "copySecretHint": "Copy it into the sender now. It is not shown again.",
+        "urlAfterCreate": "Senders post to:",
+        "created": "Webhook “{name}” created",
+        "disabled": "Disabled",
+        "header": "The sender signs requests in the header {header}."
+      },
+      "runForm": {
+        "started": "Started:"
       }
     },
     "regenerate": "Regenerate",

@@ -42,6 +42,7 @@ Describe a process that does not exist yet ("I need an approval process for expe
 In chat, the agent can show a workflow or a run as a card (`present workflow <name>`, `present run <run-id>`). A card loads its object live with your permissions, so an older card shows the current state, and a deleted object shows as no longer available.
 
 - A **workflow** card shows the description, the graph with its warnings, and the last run. A draft can be activated from the card. **Run** asks for confirmation first, or opens the payload field when the trigger declares an `outputSchema`; the new run then shows up as the last run.
+- A **run form** card (`present run-form <name> --data '{"customer":"ACME"}'`) starts a workflow with a payload. Its form is built from the trigger's `outputSchema` and prefilled with the values the agent proposes; without a declared schema it is a JSON field. You check the values and click **Run**; each run you start is linked in the card. `present` refuses proposed fields the trigger does not declare.
 - A **run** card shows the run's status on the graph, why it failed, and, once it is finished, the results of its last steps (to the user who started it and to admins). A step waiting for a signal shows the signal form, a human task its task. A running run can be cancelled, a finished one run again.
 
 ## Trigger Types
