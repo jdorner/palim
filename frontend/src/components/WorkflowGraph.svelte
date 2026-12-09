@@ -606,7 +606,7 @@ function handleNodeClick(ev: { event: MouseEvent | TouchEvent; node: Node }) {
     {isValidConnection}
     onconnect={editMode ? handleConnect : undefined}
     ondelete={editMode ? handleDelete : undefined}
-    deleteKey={editMode ? undefined : null}
+    deleteKey={editMode ? undefined : []}
     onbeforereconnect={editMode ? handleBeforeReconnect : undefined}
     onreconnect={editMode ? handleReconnect : undefined}
     onnodedragstop={editMode ? handleNodeDragStop : undefined}
