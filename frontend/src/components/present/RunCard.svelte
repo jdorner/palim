@@ -95,19 +95,23 @@ const results = $derived(
 );
 
 let request = 0;
+/** Set once the card is destroyed: a load still in flight must not start another. */
+let destroyed = false;
 /**
  * Loads the run (with results once it finished) and its workflow.
  *
  * @param silent - Refresh in place without the loading state
+ * @param withResults - Ask for the results; by default when the run is known to have finished
  */
-async function load(silent = false) {
+async function load(silent = false, withResults = isFinished(runState?.run.status ?? "")) {
+  if (destroyed) return;
   const runId = ref.runId;
   const id = ++request;
   if (!silent) loading = true;
   pending = [];
   inFlight = true;
-  const result = await loadRun(authFetch, runId, isFinished(run?.status ?? ""), loaded?.definition);
-  if (id !== request) return;
+  const result = await loadRun(authFetch, runId, withResults, loaded?.definition);
+  if (destroyed || id !== request) return;
   inFlight = false;
   loading = false;
   if (result.kind === "gone") {
@@ -126,8 +130,8 @@ async function load(silent = false) {
   runState = state;
   gone = false;
   loadError = null;
-  // A run that finished between its snapshot and now gets its results on the next load.
-  if (isFinished(state.run.status) && !result.run.results && !result.run.resultsHidden) load(true);
+  // A run that finished between its snapshot and now gets its results on one more load.
+  if (!withResults && isFinished(state.run.status) && !result.run.resultsHidden) load(true, true);
 }
 
 $effect(() => {
@@ -152,6 +156,7 @@ const unsubscribe = workflowStore.subscribe((msg) => {
 // Events sent while the WebSocket was down are lost: reload once it is back.
 const unsubReconnect = onReconnect(() => load(true));
 onDestroy(() => {
+  destroyed = true;
   unsubscribe();
   unsubReconnect();
 });
