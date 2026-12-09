@@ -26,9 +26,9 @@ import {
   requiredFieldKeys,
   sensitiveFieldKeys,
 } from "@shared/connections";
+import { isValidConsumerPattern, matchesPattern } from "@shared/consumers";
 import { type TSchema, Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
-import { isValidConsumerPattern, matchesPattern } from "@src/secrets/acl";
 import { SecretVault } from "@src/secrets/vault";
 import { formatValidationErrors } from "@src/utils/validation";
 import { eq } from "drizzle-orm";

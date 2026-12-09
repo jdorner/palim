@@ -26,11 +26,11 @@ export {
   POP3_CAPABILITY,
   SMTP_CAPABILITY,
 } from "../../shared/connections";
+export { matchesPattern as consumerMatches } from "../../shared/consumers";
 export type { OutputSchema, OutputSchemaShorthand, OutputSchemaShorthandValue } from "../../shared/workflows";
 export { connectionUrl } from "../connections/httpUrl";
 export type { ConnectionFieldOptions } from "../connections/stepField";
 export { connectionField } from "../connections/stepField";
-export { matchesPattern as consumerMatches } from "../secrets/acl";
 export { parseSkillMd } from "../skills/frontmatter";
 export { getSkillsForContext } from "../skills/skills";
 export type { CreateShellOptions } from "../tools/sandbox";

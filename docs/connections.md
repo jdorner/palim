@@ -65,6 +65,10 @@ A step names a connection in a **connection field**: a config field whose schema
 
 With the [Web Fetch extension](./extensions/web-fetch.md#apis-with-a-connection), the agent calls an HTTP API with a connection: `curl --connection <name> <path>`. The host adds the access data, so the agent never sees a token, and the request may only go to the connection's base URL. A connection is open to the agent when its consumers match `agent:sandbox` (`agent:sandbox`, `agent:*`, or `*`); `connections list` shows the agent which ones are.
 
+## Setting Up a Connection from the Chat
+
+When a workflow needs a connection, the agent can show it as a card in the chat (`present connection <name>`). If the connection does not exist yet, the agent passes a proposal (type, sign-in method, plain settings such as the base URL, consumers such as `workflow:<name>`) and the card shows the connection form prefilled from it. You enter the secret values in the card and create the connection; the agent cannot pass secret values, so tokens never go into the chat. For an existing connection the card shows its status and consumers, lets you edit it or sign it in, and offers **Allow** when the proposal names consumers the connection does not allow yet.
+
 ## Permissions
 
 Connections follow the rules of [secrets](./secrets.md):

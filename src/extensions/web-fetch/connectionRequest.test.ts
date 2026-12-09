@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { AGENT_CONNECTION_CONSUMER } from "@ext/sdk";
 import type { ConnectionInfo, ResolvedConnection } from "@ext/types";
-import { isValidConsumerPattern } from "@src/secrets/acl";
+import { isValidConsumerPattern } from "@shared/consumers";
 import {
   agentConnections,
   agentMayUse,

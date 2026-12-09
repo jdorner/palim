@@ -177,6 +177,26 @@
         "result": "Ergebnis von {step}",
         "rerunStarted": "Neuer Lauf gestartet",
         "openNewRun": "Neuen Lauf öffnen"
+      },
+      "setup": {
+        "noPermission": "Du darfst das nicht ändern. Frag eine Administratorin oder einen Administrator.",
+        "missingAccess": "Noch nicht erlaubt für: {patterns}",
+        "allow": "Erlauben",
+        "allowConfirmTitle": "Zugriff erlauben?",
+        "allowConfirmMessage": "{patterns} darf dann „{name}“ benutzen.",
+        "saveFailed": "Speichern fehlgeschlagen: {error}"
+      },
+      "connection": {
+        "proposed": "Vorgeschlagene Verbindung. Trag die geheimen Werte ein und leg sie an."
+      },
+      "secret": {
+        "set": "Gesetzt",
+        "notSet": "Noch nicht gesetzt. Der Wert wird verschlüsselt gespeichert und nie im Chat gezeigt.",
+        "change": "Wert ändern"
+      },
+      "variable": {
+        "notSet": "Noch nicht gesetzt.",
+        "proposed": "Vorgeschlagener Wert:"
       }
     },
     "regenerate": "Neu generieren",

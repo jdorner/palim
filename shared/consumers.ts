@@ -1,5 +1,5 @@
 /**
- * ACL pattern matching for secrets.
+ * Consumer patterns of the secret vault ACL (also used for connections).
  *
  * Provides wildcard-based consumer identity matching used by the
  * SecretVault's per-row ACL checks.
@@ -46,4 +46,22 @@ const CONSUMER_PATTERN_RE = /^(\*|[a-z][a-z0-9-]*:[a-z0-9_-]+|[a-z][a-z0-9-]*:\*
  */
 export function isValidConsumerPattern(pattern: string): boolean {
   return CONSUMER_PATTERN_RE.test(pattern);
+}
+
+/**
+ * The patterns of a proposal that an ACL does not grant yet: those no
+ * existing pattern matches (`workflow:*` covers `workflow:daily`, `*` covers
+ * everything). Invalid and duplicate patterns are dropped.
+ *
+ * @param existing - The ACL's current consumer patterns
+ * @param proposed - The patterns that should be granted
+ * @returns The proposed patterns not covered yet, in proposal order
+ */
+export function missingConsumerPatterns(existing: readonly string[], proposed: readonly string[]): string[] {
+  const missing: string[] = [];
+  for (const pattern of proposed) {
+    if (!isValidConsumerPattern(pattern) || missing.includes(pattern)) continue;
+    if (!existing.some((granted) => matchesPattern(pattern, granted))) missing.push(pattern);
+  }
+  return missing;
 }

@@ -177,6 +177,26 @@
         "result": "Result of {step}",
         "rerunStarted": "New run started",
         "openNewRun": "Open new run"
+      },
+      "setup": {
+        "noPermission": "You may not change this. Ask an administrator.",
+        "missingAccess": "Not yet allowed for: {patterns}",
+        "allow": "Allow",
+        "allowConfirmTitle": "Allow access?",
+        "allowConfirmMessage": "{patterns} may then use “{name}”.",
+        "saveFailed": "Could not save: {error}"
+      },
+      "connection": {
+        "proposed": "Suggested connection. Enter the secret values and create it."
+      },
+      "secret": {
+        "set": "Set",
+        "notSet": "Not set yet. The value is stored encrypted and never shown in the chat.",
+        "change": "Change value"
+      },
+      "variable": {
+        "notSet": "Not set yet.",
+        "proposed": "Suggested value:"
       }
     },
     "regenerate": "Regenerate",

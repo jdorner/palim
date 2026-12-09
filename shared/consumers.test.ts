@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { matchesPattern } from "./acl";
+import { matchesPattern, missingConsumerPatterns } from "./consumers";
 
 describe("matchesPattern", () => {
   test("exact match returns true", () => {
@@ -27,5 +27,24 @@ describe("matchesPattern", () => {
 
   test("partial name is not a match without wildcard", () => {
     expect(matchesPattern("ext:telegram-bot", "ext:telegram")).toBe(false);
+  });
+});
+
+describe("missingConsumerPatterns", () => {
+  test("returns proposed patterns no existing pattern covers", () => {
+    expect(missingConsumerPatterns(["workflow:a"], ["workflow:a", "workflow:b"])).toEqual(["workflow:b"]);
+  });
+
+  test("wildcards cover narrower patterns", () => {
+    expect(missingConsumerPatterns(["workflow:*"], ["workflow:daily", "workflow:*"])).toEqual([]);
+    expect(missingConsumerPatterns(["*"], ["agent:sandbox", "*"])).toEqual([]);
+  });
+
+  test("a narrower pattern does not cover a wider one", () => {
+    expect(missingConsumerPatterns(["workflow:daily"], ["workflow:*", "*"])).toEqual(["workflow:*", "*"]);
+  });
+
+  test("drops invalid and duplicate patterns", () => {
+    expect(missingConsumerPatterns([], ["Bad Pattern", "workflow:x", "workflow:x"])).toEqual(["workflow:x"]);
   });
 });
