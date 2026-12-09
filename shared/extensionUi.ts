@@ -199,6 +199,16 @@ export interface PalimCard {
    * stored summary muted with "No longer available" instead of the body.
    */
   gone(): void;
+  /**
+   * Tells the agent, with the user's next chat message, what the user did on
+   * the card, e.g. `card.note("import")`. The sentence comes from the
+   * `notes` templates of the type's `ctx.present.register` definition; an
+   * action without one is dropped. Call it after the action succeeded; never
+   * pass form values. Names are lowercase letters, digits and dashes.
+   *
+   * @param action - What the user did
+   */
+  note(action: string): void;
 }
 
 /**

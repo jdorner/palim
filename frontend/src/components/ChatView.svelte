@@ -5,6 +5,7 @@ import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import { onDestroy, onMount } from "svelte";
 import { MediaQuery } from "svelte/reactivity";
 import { connected } from "$lib/appStore";
+import { setCardNoteSink } from "$lib/cardNotes";
 import { chatStream } from "$lib/chatStreamStore.svelte";
 import { Button } from "$lib/components/ui/button";
 import { t } from "$lib/i18n.svelte";
@@ -22,6 +23,9 @@ interface Props {
 let { conversationId = null }: Props = $props();
 
 let chatInputRef = $state<ChatInput | undefined>(undefined);
+
+// Actions on chat cards reach the agent with the next message.
+setCardNoteSink((note) => chatStream.recordCardNote(note));
 
 /**
  * Below `lg` the conversation list leaves the layout so the messages keep

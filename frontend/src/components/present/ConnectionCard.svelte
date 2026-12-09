@@ -4,6 +4,7 @@ import SignInIcon from "phosphor-svelte/lib/SignInIcon";
 import { onDestroy, untrack } from "svelte";
 import { onReconnect } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
+import { cardNoter } from "$lib/cardNotes";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
@@ -28,6 +29,7 @@ import PresentCard from "./PresentCard.svelte";
  * prefilled from the proposal (secret fields empty) with "Create".
  */
 let { entry }: PresenterProps = $props();
+const note = cardNoter(() => entry);
 
 const name = $derived(entry.ref);
 const proposedConsumers = $derived(proposalConsumers(entry.data));
@@ -115,6 +117,7 @@ onDestroy(() => {
  */
 function handleSaved(saved: ConnectionInfo) {
   toast.success(t("connections.saved", { name: saved.name }));
+  note(missing ? "create" : "update");
   editing = false;
   connection = saved;
   missing = false;
@@ -133,6 +136,7 @@ function handleSignedIn(result: SignInResult) {
   else if (result.account)
     toast.success(t("connections.signIn.doneAs", { name: result.name, account: result.account }));
   else toast.success(t("connections.signIn.done", { name: result.name }));
+  note("sign-in");
   load(true);
 }
 
@@ -156,6 +160,7 @@ async function allowAccess() {
     if (!res.ok) throw new Error(await responseError(res));
     connection = (await res.json()) as ConnectionInfo;
     toast.success(t("connections.saved", { name: current.name }));
+    note("allow");
   } catch (err) {
     toast.error(t("chat.present.setup.saveFailed", { error: err instanceof Error ? err.message : String(err) }));
   } finally {

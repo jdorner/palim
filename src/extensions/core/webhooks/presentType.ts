@@ -83,5 +83,9 @@ export function registerWebhookPresentType(deps: WebhookPresentDeps): () => void
       const authType = (data as Static<typeof WebhookProposal> | undefined)?.authType ?? "hmac-sha256";
       return `Proposed webhook ${ref} (${authType}): the user sets the secret and creates it in the card; senders will POST to ${url}`;
     },
+    notes: {
+      create: "The user created webhook {ref}.",
+      enable: "The user enabled webhook {ref}.",
+    },
   });
 }

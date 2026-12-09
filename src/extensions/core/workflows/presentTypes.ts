@@ -136,6 +136,10 @@ export function registerWorkflowPresentTypes(deps: WorkflowPresentDeps): () => v
       const wf = deps.getWorkflow(ref);
       return wf ? summarizeWorkflow(wf) : `Workflow ${ref}`;
     },
+    notes: {
+      activate: "The user activated workflow {ref}.",
+      run: "The user started a run of workflow {ref}.",
+    },
   });
   const offRun = registerPresentType("run", {
     description: "A workflow run with live status and results; the user can answer a waiting step, cancel or rerun.",
@@ -144,6 +148,12 @@ export function registerWorkflowPresentTypes(deps: WorkflowPresentDeps): () => v
     summarize: (ref) => {
       const run = deps.getRun(runIdOfRef(ref));
       return run ? summarizeRun(run) : `Run ${ref}`;
+    },
+    notes: {
+      signal: "The user answered a waiting step of workflow run {ref}.",
+      "cancel-task": "The user cancelled the human task of workflow run {ref}.",
+      cancel: "The user cancelled workflow run {ref}.",
+      rerun: "The user ran workflow run {ref} again (as a new run).",
     },
     canonicalRef: (ref) => {
       const run = deps.getRun(runIdOfRef(ref));
@@ -166,6 +176,7 @@ export function registerWorkflowPresentTypes(deps: WorkflowPresentDeps): () => v
       const values = proposed.length > 0 ? ` with proposed ${proposed.join(", ")}` : "";
       return `Run form for workflow ${ref}${values}: the user checks the payload and starts the run in the card`;
     },
+    notes: { run: "The user started a run of workflow {ref} from the run form." },
   });
   return () => {
     offWorkflow();

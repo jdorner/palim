@@ -4,6 +4,7 @@ import PlayIcon from "phosphor-svelte/lib/PlayIcon";
 import { onDestroy, untrack } from "svelte";
 import { onReconnect, schedules } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
+import { cardNoter } from "$lib/cardNotes";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
@@ -27,6 +28,7 @@ import PresentCard from "./PresentCard.svelte";
  * timezone, or an interval) with a preview of the next runs, and "Create".
  */
 let { entry }: PresenterProps = $props();
+const note = cardNoter(() => entry);
 
 /** Runs listed in the preview. */
 const PREVIEW_COUNT = 3;
@@ -189,6 +191,7 @@ async function create() {
     });
     if (!res.ok) throw new Error(await responseError(res));
     toast.success(t("chat.present.schedule.created", { name }));
+    note("create");
     await load(true);
   } catch (err) {
     formError = err instanceof Error ? err.message : String(err);
@@ -205,6 +208,7 @@ async function triggerNow() {
     const res = await authFetch(`/ext/scheduler/schedules/${encodeURIComponent(id)}/trigger`, { method: "POST" });
     if (!res.ok) throw new Error(await responseError(res));
     toast.success(t("chat.present.schedule.triggered", { name: schedule?.name ?? id }));
+    note("trigger");
   } catch (err) {
     toast.error(t("chat.present.schedule.triggerFailed", { error: err instanceof Error ? err.message : String(err) }));
   } finally {

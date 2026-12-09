@@ -172,6 +172,12 @@ export function registerSetupPresentTypes(deps: SetupPresentDeps): () => void {
       const status = existing.status.replace("_", " ");
       return `Connection ${ref} (${existing.type}, ${existing.authMode}): ${status}${missingAccessNote(existing.consumers, proposal?.consumers)}`;
     },
+    notes: {
+      create: "The user created connection {ref}.",
+      update: "The user changed connection {ref}.",
+      "sign-in": "The user signed in to connection {ref}.",
+      allow: "The user allowed the proposed consumers to use connection {ref}.",
+    },
   });
 
   const offSecret = registerPresentType("secret", {
@@ -191,6 +197,11 @@ export function registerSetupPresentTypes(deps: SetupPresentDeps): () => void {
       if (!existing) return `Secret ${ref}: not set; the user can enter its value in the card`;
       return `Secret ${ref}: set${missingAccessNote(existing.consumers, proposal?.consumers)}`;
     },
+    notes: {
+      create: "The user set secret {ref}.",
+      update: "The user changed secret {ref}.",
+      allow: "The user allowed the proposed consumers to use secret {ref}.",
+    },
   });
 
   const offVariable = registerPresentType("variable", {
@@ -205,6 +216,10 @@ export function registerSetupPresentTypes(deps: SetupPresentDeps): () => void {
       deps.hasVariable(ref)
         ? `Variable ${ref}: set; the user can change it in the card`
         : `Variable ${ref}: not set; the user can set it in the card`,
+    notes: {
+      create: "The user set variable {ref}.",
+      update: "The user changed variable {ref}.",
+    },
   });
 
   return () => {

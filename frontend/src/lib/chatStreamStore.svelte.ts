@@ -8,21 +8,24 @@
 
 import type { ChatWebSocketEvent } from "../../../shared/chat";
 import { summarizeToolCall, type TranscriptMessage } from "../../../shared/chatTranscript";
-import type { PresentEntry } from "../../../shared/present";
+import type { CardNote, PresentEntry } from "../../../shared/present";
 import type { ApprovalRequestEvent, SessionChangedEvent } from "../../../shared/websocket";
 import { authFetch } from "./auth";
 import { chatSendSync, conflictCode, truncateQuery } from "./chatSessionSync";
 import {
   addMessage,
+  addPendingCardNote,
   type Conversation,
   createConversation,
   deleteConversation,
   deleteMessage,
   deleteMessagesFrom,
+  dropPendingCardNotes,
   ensureMirrorConversation,
   generateTitle,
   getConversations,
   getMessages,
+  getPendingCardNotes,
   type Message,
   type MessageSegment,
   patchConversation,
@@ -952,6 +955,17 @@ class ChatStreamStore {
     await this.startStream(lastUserMsg);
   }
 
+  /**
+   * Records an action on a card of the open conversation; the note goes to
+   * the agent with the conversation's next message (see `cardNotes.ts`).
+   * @param note - What the user did on the card.
+   */
+  recordCardNote(note: CardNote): void {
+    const convId = this.activeConversationId;
+    if (!convId) return;
+    addPendingCardNote(convId, note).catch((err) => console.error("Failed to record card note:", err));
+  }
+
   // -------------------------------------------------------------------------
   // Internal helpers
   // -------------------------------------------------------------------------
@@ -987,12 +1001,15 @@ class ChatStreamStore {
     this.activeStreamSegments = [];
 
     try {
-      const payload: Record<string, string | number | null> = {
+      // Card actions since the last message, so the agent hears about them.
+      const notes = await getPendingCardNotes(convId).catch(() => []);
+      const payload: Record<string, unknown> = {
         message: userMsg.content,
         chatId,
         // Names a new session, so every client mirrors it under this conversation's ID.
         conversationId: convId,
         ...chatSendSync(this.messages, userMsg),
+        ...(notes.length > 0 ? { notes } : {}),
       };
       if (this.currentSessionId) {
         payload.sessionId = this.currentSessionId;
@@ -1005,6 +1022,7 @@ class ChatStreamStore {
       });
 
       if (res.ok) {
+        dropPendingCardNotes(convId, notes).catch((err) => console.error("Failed to clear card notes:", err));
         const body = await res.json().catch(() => ({}));
         stream.jobId = body.jobId ?? null;
         // Store the session ID returned by the server

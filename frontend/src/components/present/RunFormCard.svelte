@@ -4,6 +4,7 @@ import RocketLaunchIcon from "phosphor-svelte/lib/RocketLaunchIcon";
 import { onDestroy, untrack } from "svelte";
 import { onReconnect } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
+import { cardNoter } from "$lib/cardNotes";
 import { Button } from "$lib/components/ui/button";
 import { Textarea } from "$lib/components/ui/textarea";
 import { t } from "$lib/i18n.svelte";
@@ -28,6 +29,7 @@ import PresentCard from "./PresentCard.svelte";
  * checks the values and starts the run, which is then linked in the card.
  */
 let { entry }: PresenterProps = $props();
+const note = cardNoter(() => entry);
 
 const name = $derived(entry.ref);
 
@@ -123,8 +125,10 @@ async function run() {
   starting = true;
   try {
     const result = await startWorkflowRun(authFetch, workflowName, payload);
-    if (result.ok) startedRunIds = [result.runId, ...startedRunIds];
-    else toast.error(t("workflows.runStartFailed", { name: workflowName, error: result.error }));
+    if (result.ok) {
+      startedRunIds = [result.runId, ...startedRunIds];
+      note("run");
+    } else toast.error(t("workflows.runStartFailed", { name: workflowName, error: result.error }));
   } finally {
     starting = false;
   }

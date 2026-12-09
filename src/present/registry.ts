@@ -63,6 +63,13 @@ export interface PresentTypeDefinition {
     data: Record<string, unknown> | undefined,
     context: PresentCallContext,
   ) => string | Promise<string>;
+  /**
+   * What the agent is told after the user acted on the card, one sentence per
+   * action the card offers, with `{ref}` for the card's ref (e.g.
+   * `{ activate: "The user activated workflow {ref}." }`). A note for an
+   * action without a template is dropped. See `src/present/notes.ts`.
+   */
+  notes?: Record<string, string>;
 }
 
 /** Registered types, in registration order. */

@@ -161,5 +161,9 @@ export function registerSchedulePresentType(deps: SchedulePresentDeps): () => vo
       const nextText = next ? `, first run ${new Date(next).toISOString()}` : "";
       return `Proposed schedule ${ref}: ${describeRepeat(proposal)}${nextText}; the user can check it and create it in the card`;
     },
+    notes: {
+      create: "The user created schedule {ref}.",
+      trigger: "The user ran schedule {ref} once now.",
+    },
   });
 }

@@ -6,6 +6,7 @@
 
 export { buildPresentCommand, presentHelp } from "./command";
 export { registerFilePresentType } from "./fileType";
+export { convertToLlm, renderCardNotes, UI_NOTE_ROLE, type UiNoteMessage, uiNoteMessage } from "./notes";
 export {
   getPresentType,
   listPresentTypes,

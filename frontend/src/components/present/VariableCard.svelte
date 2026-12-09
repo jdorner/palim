@@ -3,6 +3,7 @@ import BracketsCurlyIcon from "phosphor-svelte/lib/BracketsCurlyIcon";
 import { onDestroy, untrack } from "svelte";
 import { onReconnect } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
+import { cardNoter } from "$lib/cardNotes";
 import { Button } from "$lib/components/ui/button";
 import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
@@ -20,6 +21,7 @@ import PresentCard from "./PresentCard.svelte";
  * (and the proposed value when it differs) and can be changed in place.
  */
 let { entry }: PresenterProps = $props();
+const note = cardNoter(() => entry);
 
 /** Longest value the API accepts. */
 const MAX_VALUE_LEN = 65536;
@@ -109,6 +111,7 @@ async function save() {
     if (!res.ok) throw new Error(await responseError(res));
     changing = false;
     toast.success(t(creating ? "variables.added" : "variables.updated", { key }));
+    note(creating ? "create" : "update");
     await load(true);
   } catch (err) {
     formError = err instanceof Error ? err.message : String(err);

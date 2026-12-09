@@ -20,6 +20,8 @@ interface Props {
   runId: string;
   /** Slug of the waiting humanTask step. */
   stepSlug: string;
+  /** Called once the task was cancelled. */
+  onCancelled?: () => void;
 }
 
 /** The waiting task as returned in the run detail. */
@@ -32,7 +34,7 @@ interface WaitingTask {
   assignees: { users: string[]; roles: string[] };
 }
 
-let { runId, stepSlug }: Props = $props();
+let { runId, stepSlug, onCancelled }: Props = $props();
 
 let task = $state<WaitingTask | null>(null);
 let loaded = $state(false);
@@ -68,6 +70,7 @@ async function cancelTask() {
     });
     if (res.ok) {
       cancelled = true;
+      onCancelled?.();
     } else {
       const data = await res.json().catch(() => null);
       error = data?.error ?? t("humanTask.cancelFailed");

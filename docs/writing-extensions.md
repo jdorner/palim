@@ -1861,14 +1861,15 @@ ctx.present.register("table", {
 // The agent runs: present datatables:table leads
 ```
 
-| Field          | Description                                                                                                                                     |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `description`  | One line for `present --help`: what the card shows and offers                                                                                   |
-| `refHint`      | What the ref names, for `present --help` (e.g. `<table-name>`)                                                                                  |
-| `dataSchema`   | Optional TypeBox schema of a proposal (`--data '<json>'`) for an object that does not exist yet. Capped at 8 KB; never put a secret value in it |
-| `validate`     | Optional check of ref and proposal; return an error message for the agent, or `undefined`                                                       |
-| `canonicalRef` | Optional: the ref to store, when the agent's form differs from the one the card links                                                           |
-| `summarize`    | One line describing the object. The agent gets it as the command's output; the card shows it when it cannot render or load the object           |
+| Field          | Description                                                                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `description`  | One line for `present --help`: what the card shows and offers                                                                                                             |
+| `refHint`      | What the ref names, for `present --help` (e.g. `<table-name>`)                                                                                                            |
+| `dataSchema`   | Optional TypeBox schema of a proposal (`--data '<json>'`) for an object that does not exist yet. Capped at 8 KB; never put a secret value in it                           |
+| `validate`     | Optional check of ref and proposal; return an error message for the agent, or `undefined`                                                                                 |
+| `canonicalRef` | Optional: the ref to store, when the agent's form differs from the one the card links                                                                                     |
+| `summarize`    | One line describing the object. The agent gets it as the command's output; the card shows it when it cannot render or load the object                                     |
+| `notes`        | Optional: what the agent is told after an action in the card, one sentence per action with `{ref}` for the ref (`{ import: "The user imported rows into table {ref}." }`) |
 
 The entry stores only `{ type, ref, data?, summary }`, never a copy of the object. The card loads it live with the viewer's session, so it is current and the viewer's permissions apply. The registration is removed when the extension is disabled.
 
@@ -1918,6 +1919,7 @@ The host draws the card frame (icon, ref, "Open" link) and mounts the body with 
 
 - `card.gone()` switches the card to the stored summary, muted, with "No longer available". Call it when the object answers 404.
 - Actions in the card call the extension's routes as the viewer. Confirm destructive or outward-facing ones with `palim.confirm`.
+- `card.note(action)` tells the agent about an action once it succeeded (`card.note("import")`). The note goes with the user's next chat message, rendered from the type's `notes` template; an action without a template is dropped. Action names are lowercase letters, digits and dashes. Never pass form values: the note names only the action.
 - A type without a declared body, a body that fails to build or mount, and clients that cannot render cards (Telegram) show the summary instead.
 
 See `src/extensions/datatables/presentType.ts` and `ui/TableCard.svelte` for a complete example.

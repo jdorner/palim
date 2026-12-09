@@ -3,6 +3,7 @@ import { PERMISSIONS, ROLE_USER } from "@shared/auth";
 import { AuthService, UserStore } from "@src/auth";
 import { createTestDb, type TestDb } from "@src/auth/testDb";
 import type { ChatJob } from "@src/jobs";
+import { registerPresentType } from "@src/present";
 import type { ManagedQueuePort } from "@src/queue";
 import { SessionStore, setSessionStoreForTests } from "@src/session";
 import { Elysia } from "elysia";
@@ -293,6 +294,97 @@ describe("chat route identity stamping", () => {
       } finally {
         activeJobs = [];
       }
+    });
+  });
+
+  describe("card notes", () => {
+    let unregister: () => void;
+    beforeAll(() => {
+      unregister = registerPresentType("note-test", {
+        description: "test",
+        refHint: "<name>",
+        summarize: (ref) => ref,
+        notes: { activate: "The user activated {ref}." },
+      });
+    });
+    afterAll(() => unregister());
+
+    /** Posts as alice and returns the response. */
+    async function post(body: Record<string, unknown>): Promise<Response> {
+      const token = await login("alice");
+      return app.handle(
+        new Request("http://localhost/api/chat", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+      );
+    }
+
+    const messages = (sessionId: string) => sessions.getMessages(sessionId).map((m) => [m.role, m.content]);
+
+    test("stores rendered notes before the user message and drops unknown ones", async () => {
+      const res = await post({
+        message: "go on",
+        chatId: "notes-1",
+        clientMessageId: "n1",
+        expectedLastClientId: null,
+        notes: [
+          { type: "note-test", ref: "daily\nreport", action: "activate" },
+          { type: "note-test", ref: "daily", action: "delete" },
+          { type: "unknown-type", ref: "daily", action: "activate" },
+        ],
+      });
+      expect(res.status).toBe(201);
+      const { sessionId } = (await res.json()) as { sessionId: string };
+      expect(messages(sessionId)).toEqual([
+        ["uiNote", "The user activated daily report."],
+        ["user", "go on"],
+      ]);
+      // The note is no user message: the client ID markers stay in step.
+      expect(sessions.getUserMessageMarkers(sessionId).map((m) => m.clientId)).toEqual(["n1"]);
+    });
+
+    test("stores no note message when no note renders", async () => {
+      const res = await post({
+        message: "hi",
+        chatId: "notes-2",
+        notes: [{ type: "note-test", ref: "x", action: "delete" }],
+      });
+      const { sessionId } = (await res.json()) as { sessionId: string };
+      expect(messages(sessionId).map(([role]) => role)).toEqual(["user"]);
+    });
+
+    test("a rerun puts the notes after the message being rerun", async () => {
+      const first = await post({
+        message: "first",
+        chatId: "notes-3",
+        clientMessageId: "r1",
+        expectedLastClientId: null,
+      });
+      const { sessionId } = (await first.json()) as { sessionId: string };
+      const res = await post({
+        message: "first",
+        chatId: "x",
+        sessionId,
+        clientMessageId: "r1",
+        expectedLastClientId: null,
+        notes: [{ type: "note-test", ref: "daily", action: "activate" }],
+      });
+      expect(res.status).toBe(201);
+      expect(messages(sessionId)).toEqual([
+        ["user", "first"],
+        ["uiNote", "The user activated daily."],
+      ]);
+    });
+
+    test("rejects malformed notes", async () => {
+      const res = await post({
+        message: "hi",
+        chatId: "notes-4",
+        notes: [{ type: "note-test", ref: "x", action: "Activate!" }],
+      });
+      expect(res.status).toBe(422);
     });
   });
 });

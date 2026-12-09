@@ -76,3 +76,23 @@ export function readPresentEntries(details: unknown): PresentEntry[] {
   const list = (details as { present?: unknown }).present;
   return Array.isArray(list) ? list.filter(isPresentEntry) : [];
 }
+
+/** Valid card action names: lowercase letters, digits and dashes (`activate`, `sign-in`). */
+export const CARD_NOTE_ACTION_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
+
+/** Most card notes one chat request may carry; older ones beyond it are dropped. */
+export const CARD_NOTES_MAX = 20;
+
+/**
+ * What the user did on a card: the client records one per action and sends the
+ * pending ones with the next chat message, so the agent hears about it (see
+ * ARCHITECTURE.md, "Chat cards"). Never carries form values.
+ */
+export interface CardNote {
+  /** The card's type, e.g. `workflow`. */
+  type: string;
+  /** The card's ref, as stored in its entry. */
+  ref: string;
+  /** What the user did, e.g. `activate`; the type's note templates name the valid ones. */
+  action: string;
+}

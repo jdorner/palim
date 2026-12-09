@@ -4,6 +4,7 @@ import PlayCircleIcon from "phosphor-svelte/lib/PlayCircleIcon";
 import { onDestroy, untrack } from "svelte";
 import { onReconnect } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
+import { cardNoter } from "$lib/cardNotes";
 import { Button } from "$lib/components/ui/button";
 import { extensions } from "$lib/extensionStore";
 import { t } from "$lib/i18n.svelte";
@@ -33,6 +34,7 @@ import PresentCard from "./PresentCard.svelte";
  * be cancelled, a finished one run again.
  */
 let { entry }: PresenterProps = $props();
+const note = cardNoter(() => entry);
 
 const ref = $derived(parseRunRef(entry.ref));
 
@@ -202,13 +204,14 @@ onDestroy(() => {
             </p>
           </div>
           {#if step.type === "humanTask"}
-            <HumanTaskCard runId={run.runId} stepSlug={step.slug} />
+            <HumanTaskCard runId={run.runId} stepSlug={step.slug} onCancelled={() => note("cancel-task")} />
           {:else if step.waitEvent}
             <SignalDeliveryForm
               runId={run.runId}
               stepSlug={step.slug}
               event={step.waitEvent}
               inputSchema={step.waitInputSchema}
+              onDelivered={() => note("signal")}
             />
           {/if}
         </div>
@@ -237,13 +240,17 @@ onDestroy(() => {
           </span>
         {/if}
         {#if isRunCancellable(run.status)}
-          <CancelButton url="/ext/workflows/runs/{encodeURIComponent(run.runId)}/cancel" />
+          <CancelButton
+            url="/ext/workflows/runs/{encodeURIComponent(run.runId)}/cancel"
+            onCancelled={() => note("cancel")}
+          />
         {/if}
         {#if isFinished(run.status)}
           <RerunButton
             runId={run.runId}
             onStarted={(newRunId) => {
               rerunId = newRunId;
+              note("rerun");
             }}
           />
         {/if}

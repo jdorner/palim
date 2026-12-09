@@ -4,6 +4,7 @@ import PlayIcon from "phosphor-svelte/lib/PlayIcon";
 import { onDestroy, untrack } from "svelte";
 import { onReconnect } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
+import { cardNoter } from "$lib/cardNotes";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Button } from "$lib/components/ui/button";
 import { extensions } from "$lib/extensionStore";
@@ -33,6 +34,7 @@ import PresentCard from "./PresentCard.svelte";
  * last run.
  */
 let { entry }: PresenterProps = $props();
+const note = cardNoter(() => entry);
 
 const name = $derived(entry.ref);
 
@@ -119,6 +121,7 @@ async function activate() {
       return;
     }
     workflow = { ...workflow, draft: false };
+    note("activate");
     await load(true);
   } finally {
     activating = false;
@@ -137,7 +140,8 @@ async function run(payload?: unknown) {
   starting = true;
   try {
     const result = await startWorkflowRun(authFetch, workflowName, payload);
-    if (!result.ok) toast.error(t("workflows.runStartFailed", { name: workflowName, error: result.error }));
+    if (result.ok) note("run");
+    else toast.error(t("workflows.runStartFailed", { name: workflowName, error: result.error }));
   } finally {
     starting = false;
   }

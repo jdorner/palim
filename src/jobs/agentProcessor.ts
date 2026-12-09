@@ -16,6 +16,7 @@ import type {
   BeforeAgentStartEvent,
   CoreQueueName,
 } from "@src/extensions/types";
+import { convertToLlm } from "@src/present/notes";
 import type { QueueJob } from "@src/queue";
 import { getSessionStore } from "@src/session";
 import { createSandboxTools, SANDBOX_TOOL_NAMES } from "@src/tools/file";
@@ -152,6 +153,8 @@ export async function runAgent(
         thinkingLevel: config.thinkingLevel,
         systemPrompt: systemPrompt,
       },
+      // Folds card notes (`uiNote`) into the user message they came with.
+      convertToLlm,
       getApiKey: () => config.apiKey,
     });
 

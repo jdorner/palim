@@ -4,6 +4,7 @@ import KeyIcon from "phosphor-svelte/lib/KeyIcon";
 import { onDestroy, untrack } from "svelte";
 import { onReconnect } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
+import { cardNoter } from "$lib/cardNotes";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
@@ -25,6 +26,7 @@ import PresentCard from "./PresentCard.svelte";
  * user change the value or allow the proposed consumers.
  */
 let { entry }: PresenterProps = $props();
+const note = cardNoter(() => entry);
 
 /** A global secret's metadata, as `GET /api/secrets` lists it. */
 interface SecretMeta {
@@ -148,6 +150,7 @@ async function save() {
     formValue = "";
     changing = false;
     toast.success(t(creating ? "globalSecrets.added" : "globalSecrets.updated", { key }));
+    note(creating ? "create" : "update");
     await load(true);
   } catch (err) {
     formError = err instanceof Error ? err.message : String(err);
@@ -168,6 +171,7 @@ async function allowAccess() {
       description: secret.description ?? null,
     });
     toast.success(t("globalSecrets.updated", { key }));
+    note("allow");
     await load(true);
   } catch (err) {
     toast.error(t("chat.present.setup.saveFailed", { error: err instanceof Error ? err.message : String(err) }));

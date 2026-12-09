@@ -3,6 +3,7 @@ import LinkIcon from "phosphor-svelte/lib/LinkIcon";
 import { onDestroy, untrack } from "svelte";
 import { onReconnect } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
+import { cardNoter } from "$lib/cardNotes";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { Input } from "$lib/components/ui/input";
@@ -26,6 +27,7 @@ import PresentCard from "./PresentCard.svelte";
  * so it can be copied into the sender.
  */
 let { entry }: PresenterProps = $props();
+const note = cardNoter(() => entry);
 
 /** A webhook as `GET /ext/webhooks/:slug` returns it (never its secret). */
 interface WebhookInfo {
@@ -139,6 +141,7 @@ async function create() {
     });
     if (!res.ok) throw new Error(await responseError(res));
     toast.success(t("chat.present.webhook.created", { name }));
+    note("create");
     await load(true);
   } catch (err) {
     formError = err instanceof Error ? err.message : String(err);
@@ -158,6 +161,7 @@ async function enable() {
       body: JSON.stringify({ enabled: true }),
     });
     if (!res.ok) throw new Error(await responseError(res));
+    note("enable");
     await load(true);
   } catch (err) {
     toast.error(t("chat.present.setup.saveFailed", { error: err instanceof Error ? err.message : String(err) }));

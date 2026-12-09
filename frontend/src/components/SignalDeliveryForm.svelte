@@ -24,9 +24,11 @@ interface Props {
   event: string;
   /** Optional JSON Schema for structured payload input. */
   inputSchema?: Record<string, unknown> | null;
+  /** Called once the signal was delivered. */
+  onDelivered?: () => void;
 }
 
-let { runId, stepSlug, event, inputSchema }: Props = $props();
+let { runId, stepSlug, event, inputSchema, onDelivered }: Props = $props();
 
 /** Whether the schema has actual properties (use structured form). */
 let hasSchemaFields = $derived(
@@ -94,6 +96,7 @@ async function handleSubmit() {
 
     if (res.ok) {
       submitted = true;
+      onDelivered?.();
     } else {
       const data = await res.json().catch(() => null);
       errorMessage = data?.error ?? t("signal.failed", { status: res.status });

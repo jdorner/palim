@@ -1,5 +1,6 @@
 <script lang="ts">
 import { untrack } from "svelte";
+import { cardNoter } from "$lib/cardNotes";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { createPalimHost, loadExtensionStylesheet } from "$lib/extensionHost";
 import { t } from "$lib/i18n.svelte";
@@ -13,7 +14,8 @@ import PresentCard from "./PresentCard.svelte";
  * A chat card whose body an extension compiled (`manifest.ui.presenters`).
  * Draws the frame (icon, ref, "Open"), imports the module, and mounts the
  * body with a host object and the entry. The body can switch the card to
- * "No longer available" via `card.gone()`. A module that fails to load or
+ * "No longer available" via `card.gone()` and tell the agent about an action
+ * via `card.note(action)`. A module that fails to load or
  * mount leaves the summary, as a card without a renderer does.
  */
 interface Props {
@@ -23,6 +25,7 @@ interface Props {
 }
 
 let { entry, presenter }: Props = $props();
+const note = cardNoter(() => entry);
 
 let target: HTMLDivElement | undefined = $state();
 let loading = $state(true);
@@ -68,6 +71,7 @@ $effect(() => {
     gone: () => {
       gone = true;
     },
+    note: (action) => note(String(action)),
   };
 
   let cancelled = false;
