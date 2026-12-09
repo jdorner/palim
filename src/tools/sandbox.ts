@@ -16,6 +16,7 @@ import { WORK_DIR } from "../config";
 import { buildPresentCommand } from "../present";
 import { parseSkillMd } from "../skills/frontmatter";
 import { createCommand } from "../utils/command";
+import { SANDBOX_HOME_DIR, SANDBOX_WORK_DIR } from "./sandboxPaths";
 import type { SkillEntry } from "./skillEntry";
 
 export type { SkillEntry } from "./skillEntry";
@@ -27,7 +28,6 @@ export type { SkillEntry } from "./skillEntry";
  */
 export const WORK_DIR_MAX_FILE_READ_BYTES = 100 * 1024 * 1024;
 
-const SANDBOX_HOME_DIR = "/home/user" as const;
 const SANDBOX_SKILLS_DIR = "/skills" as const;
 
 /** Pending or settled result of {@link primeFileHandles}, shared by all shells. */
@@ -265,7 +265,7 @@ export interface CreateShellOptions {
  * @returns A fresh, ready-to-use Bash instance
  */
 export async function createShell(options: CreateShellOptions): Promise<Bash> {
-  const agentWorkDir = join(SANDBOX_HOME_DIR, "work");
+  const agentWorkDir = SANDBOX_WORK_DIR;
 
   const hostWorkDir = options.workDir ?? WORK_DIR;
 

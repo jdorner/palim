@@ -234,6 +234,14 @@
       },
       "runForm": {
         "started": "Started:"
+      },
+      "file": {
+        "download": "Download",
+        "downloadFailed": "Could not download: {error}",
+        "tooLarge": "Too large to preview here.",
+        "cut": "Only the beginning is shown. Download the file to see all of it.",
+        "empty": "The file is empty.",
+        "rowsShown": "First {shown} of {count} rows"
       }
     },
     "regenerate": "Regenerate",

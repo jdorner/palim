@@ -54,6 +54,7 @@ import { portalRoutes } from "./routes/portal";
 import { secretRoutes } from "./routes/secrets";
 import { sessionRoutes } from "./routes/sessions";
 import { userRoutes } from "./routes/users";
+import { workFileRoutes } from "./routes/workFiles";
 import { securityHeaders } from "./securityHeaders";
 
 /**
@@ -298,6 +299,7 @@ export function apiRoutes(d: ApiRouteDeps) {
     .use(secretRoutes(d.getRegistry, () => d.secretVault))
     .use(globalSecretRoutes(() => d.secretVault))
     .use(globalVariableRoutes(() => d.variableStore))
+    .use(workFileRoutes())
     .use(
       connectionRoutes(
         () => d.connectionService,

@@ -234,6 +234,14 @@
       },
       "runForm": {
         "started": "Gestartet:"
+      },
+      "file": {
+        "download": "Herunterladen",
+        "downloadFailed": "Herunterladen fehlgeschlagen: {error}",
+        "tooLarge": "Zu groß für eine Vorschau.",
+        "cut": "Nur der Anfang wird angezeigt. Lade die Datei herunter, um alles zu sehen.",
+        "empty": "Die Datei ist leer.",
+        "rowsShown": "Erste {shown} von {count} Zeilen"
       }
     },
     "regenerate": "Neu generieren",

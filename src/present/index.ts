@@ -5,5 +5,12 @@
  */
 
 export { buildPresentCommand, presentHelp } from "./command";
-export { getPresentType, listPresentTypes, type PresentTypeDefinition, registerPresentType } from "./registry";
+export { registerFilePresentType } from "./fileType";
+export {
+  getPresentType,
+  listPresentTypes,
+  type PresentCallContext,
+  type PresentTypeDefinition,
+  registerPresentType,
+} from "./registry";
 export { registerSetupPresentTypes } from "./setupTypes";

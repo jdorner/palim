@@ -52,7 +52,7 @@ import type { AgentJob, AgentProcessorConfig, AgentProcessorResult, ChatJob } fr
 import { runAgent as coreRunAgent } from "@src/jobs";
 import { detectAndSetProvider, fetchAvailableModels, getModelForIntent, type ResolvedModel } from "@src/models";
 import { createPortalLauncherRegistry, describeRunAsUser } from "@src/portal";
-import { registerSetupPresentTypes } from "@src/present";
+import { registerFilePresentType, registerSetupPresentTypes } from "@src/present";
 import type { ManagedQueuePort, QueueJob } from "@src/queue";
 import { closeLogStore, startLogPurgeTimer } from "@src/queue";
 import { SecretVault, VaultKeyMismatchError } from "@src/secrets/vault";
@@ -250,6 +250,8 @@ export class AppBootstrap {
       globalSecrets: () => secretVault?.listGlobal(),
       hasVariable: (key) => variableStore.has(key),
     });
+    // Chat cards for files of the work directory.
+    registerFilePresentType(WORK_DIR);
 
     // ---------------------------------------------------------------------------
     // Initialize user management (users, roles, RBAC) and seed the admin.

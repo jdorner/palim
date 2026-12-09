@@ -23,7 +23,8 @@ import {
   PRESENT_SUMMARY_MAX_LENGTH,
   type PresentEntry,
 } from "../../shared/present";
-import { getPresentType, listPresentTypes } from "./registry";
+import { SANDBOX_WORK_DIR } from "../tools/sandboxPaths";
+import { getPresentType, listPresentTypes, type PresentCallContext } from "./registry";
 
 const USAGE = "Usage: present <type> <ref> [--data '<json>']";
 
@@ -95,7 +96,7 @@ function parseData(raw: string): { data: Record<string, unknown> } | { error: st
 export function buildPresentCommand(
   buffer: PresentEntry[],
 ): (args: string[], ctx: CommandContext) => Promise<ExecResult> {
-  return async (args) => {
+  return async (args, ctx) => {
     if (args.length === 0 || args.includes("--help") || args.includes("-h")) {
       return { exitCode: 0, stdout: presentHelp(), stderr: "" };
     }
@@ -138,11 +139,12 @@ export function buildPresentCommand(
       data = parsed.data;
     }
 
-    const problem = await definition.validate?.(ref, data);
+    const context: PresentCallContext = { cwd: ctx?.cwd || SANDBOX_WORK_DIR };
+    const problem = await definition.validate?.(ref, data, context);
     if (problem) return fail(problem);
 
-    const summary = (await definition.summarize(ref, data)).slice(0, PRESENT_SUMMARY_MAX_LENGTH);
-    const storedRef = definition.canonicalRef ? await definition.canonicalRef(ref) : ref;
+    const summary = (await definition.summarize(ref, data, context)).slice(0, PRESENT_SUMMARY_MAX_LENGTH);
+    const storedRef = definition.canonicalRef ? await definition.canonicalRef(ref, context) : ref;
     buffer.push({ v: PRESENT_ENTRY_VERSION, type, ref: storedRef, ...(data ? { data } : {}), summary });
     return { exitCode: 0, stdout: `Shown to the user: ${summary}\n`, stderr: "" };
   };

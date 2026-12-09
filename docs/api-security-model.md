@@ -148,7 +148,7 @@ A route that returns a `Response` with its own `Content-Security-Policy` header 
 
 ### Roles and permissions
 
-Every signed-in user may read everything without any permission: workflow definitions and runs, jobs and their logs, triggers, secret metadata and audit logs, variables, models, extensions and data tables. There are three exceptions:
+Every signed-in user may read everything without any permission: workflow definitions and runs, jobs and their logs, triggers, secret metadata and audit logs, variables, models, extensions, data tables, and the files in the agent's work directory (`GET /api/files`, which the file card in chat uses; the agent, which any user can ask, reads them anyway). There are three exceptions:
 
 - **Chat sessions** are private to their owner.
 - **Chat jobs** are private to the user who started them, admins included. They are left out of the job feed (see [WebSocket](#websocket)), and the per-job routes (`GET /api/jobs/:id/logs`, `POST /api/jobs/:id/cancel`, `POST /api/jobs/:id/retry`, `DELETE /api/jobs/:id`) answer `404` to anyone else. Bulk cleanup (`POST /api/queues/clean`) still removes finished jobs of every user by state.

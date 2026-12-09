@@ -11,6 +11,12 @@
 import type { TSchema } from "@sinclair/typebox";
 import { PRESENT_TYPE_PATTERN } from "../../shared/present";
 
+/** Where a `present` call runs. */
+export interface PresentCallContext {
+  /** The shell's working directory, as the sandbox sees it (e.g. `/home/user/work/reports`). */
+  cwd: string;
+}
+
 /** A chat card type, as the backend knows it. */
 export interface PresentTypeDefinition {
   /** One line for `present --help`: what the card shows and offers. */
@@ -24,11 +30,13 @@ export interface PresentTypeDefinition {
    *
    * @param ref - The referenced object
    * @param data - The proposal, already checked against {@link dataSchema}
+   * @param context - Where the call runs
    * @returns An error message for the agent, or `undefined` when the call is fine
    */
   validate?: (
     ref: string,
     data: Record<string, unknown> | undefined,
+    context: PresentCallContext,
   ) => string | undefined | Promise<string | undefined>;
   /**
    * Turns a valid ref into the form stored in the entry, e.g. a run ID into
@@ -37,18 +45,24 @@ export interface PresentTypeDefinition {
    * stored as given.
    *
    * @param ref - The referenced object, as the agent gave it
+   * @param context - Where the call runs
    * @returns The ref to store
    */
-  canonicalRef?: (ref: string) => string | Promise<string>;
+  canonicalRef?: (ref: string, context: PresentCallContext) => string | Promise<string>;
   /**
    * Describes the object in one line. The agent gets it as the command's
    * output, and the card shows it when it cannot load the object.
    *
    * @param ref - The referenced object
    * @param data - The proposal, if any
+   * @param context - Where the call runs
    * @returns The summary
    */
-  summarize: (ref: string, data: Record<string, unknown> | undefined) => string | Promise<string>;
+  summarize: (
+    ref: string,
+    data: Record<string, unknown> | undefined,
+    context: PresentCallContext,
+  ) => string | Promise<string>;
 }
 
 /** Registered types, in registration order. */

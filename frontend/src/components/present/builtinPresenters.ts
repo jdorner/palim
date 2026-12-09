@@ -1,6 +1,7 @@
 /**
  * Renderers of the built-in chat card types (the backend registers them in
- * `src/extensions/core/workflows/presentTypes.ts`, `src/present/setupTypes.ts` and the scheduler and
+ * `src/extensions/core/workflows/presentTypes.ts`, `src/present/setupTypes.ts`,
+ * `src/present/fileType.ts` and the scheduler and
  * webhooks extensions' `presentType.ts`). Imported for its side
  * effect by `PresentSegment.svelte`.
  *
@@ -9,6 +10,7 @@
 
 import BracketsCurlyIcon from "phosphor-svelte/lib/BracketsCurlyIcon";
 import ClockIcon from "phosphor-svelte/lib/ClockIcon";
+import FileIcon from "phosphor-svelte/lib/FileIcon";
 import FlowArrowIcon from "phosphor-svelte/lib/FlowArrowIcon";
 import KeyIcon from "phosphor-svelte/lib/KeyIcon";
 import LinkIcon from "phosphor-svelte/lib/LinkIcon";
@@ -18,6 +20,7 @@ import RocketLaunchIcon from "phosphor-svelte/lib/RocketLaunchIcon";
 import { registerPresenter } from "$lib/presenters";
 import { parseRunRef, runHref, workflowHref } from "$lib/presentLinks";
 import ConnectionCard from "./ConnectionCard.svelte";
+import FileCard from "./FileCard.svelte";
 import RunCard from "./RunCard.svelte";
 import RunFormCard from "./RunFormCard.svelte";
 import ScheduleCard from "./ScheduleCard.svelte";
@@ -63,3 +66,6 @@ registerPresenter("connection", {
 registerPresenter("secret", { component: SecretCard, icon: KeyIcon });
 
 registerPresenter("variable", { component: VariableCard, icon: BracketsCurlyIcon });
+
+// Files of the work directory have no page of their own; the card offers a download instead.
+registerPresenter("file", { component: FileCard, icon: FileIcon });
