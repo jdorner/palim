@@ -239,6 +239,19 @@ Order from top to bottom:
 - Which indicator to use: see [Status](#43-status). Color is never the only signal.
 - Live data (job lists, runs) updates in place without resetting scroll position or selection.
 
+### 5.11 Card in chat
+
+A card in chat shows one Palim object, or a proposal for one, inside the conversation so the user can check it and act on it without leaving the chat. Implementation: [ARCHITECTURE.md, Chat cards](ARCHITECTURE.md#chat-cards-present).
+
+- The card spans the message width and uses `Card` with a header: the object type's icon, the object's name (identifiers in mono), and an "Open" `IconAction` that goes to the object's page.
+- The body is a compact view of the object, not its full page. It shows the current state (loaded live, like a list row), the facts the user needs to decide on it, and at most one primary action plus a few secondary ones.
+- Cards use the same states as a page: `LoadingIndicator`, then data. If the object is gone or not visible to the user, the card shows the stored summary in `text-sm text-muted-foreground` with "No longer available". It is not an error. The card has no "Open" action then, only a link to the parent object where there is one (a run's workflow).
+- A proposal (schedule, connection, secret to set up) is a form inside the card, prefilled from the proposal and following [Forms](#55-forms). Its submit button says "Create". Nothing is created until the user submits.
+- Secret fields in a card start empty and are never prefilled. Users enter secrets here, never as chat messages.
+- Destructive or outward-facing actions are confirmed in the card with `AlertDialog`, like everywhere else.
+- After an action the card shows the result in place (status changes, a "Created" state with a link) and does not disappear. Errors go to `toast.error()` and the card stays usable.
+- Old cards stay live: scrolling up shows the object's current state, not the state when the agent showed it.
+
 ## 6. Core user workflows
 
 | Workflow                      | Path                                                                                                                                                                                          | Pattern                                     |
