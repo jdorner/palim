@@ -12,6 +12,7 @@ import { analyzeWorkflowGraph, type TopologyEdge } from "@shared/workflowTopolog
 import { findUndeclaredConfigKeys } from "@src/extensions/core/workflows/configKeys";
 import { findFreeTextReadAsData } from "@src/extensions/core/workflows/designWarnings";
 import type { DagStepDef } from "@src/extensions/core/workflows/schemas";
+import { setupCardFor } from "@src/extensions/core/workflows/setupCards";
 import type { ScenarioExpectations } from "./scenarios";
 
 /** The checks, in report order, with the column header and what a pass means. */
@@ -49,6 +50,12 @@ export const CHECKS = [
     description: "no agent step reads a loop's aggregated results (counts and totals use template functions)",
   },
   { id: "warnings", label: "no-warn", description: "the analyzer reports zero warnings" },
+  {
+    id: "cards",
+    label: "cards",
+    description:
+      "every warning about a missing connection, secret, variable, schedule or webhook has a setup card in the chat",
+  },
   { id: "types", label: "types", description: "every step type used is registered" },
 ] as const;
 
@@ -64,13 +71,37 @@ export interface RunFacts {
   definition: unknown;
   /** Errors of the server's validation; `null` when it was not asked (no definition). */
   validationErrors: readonly string[] | null;
-  /** Number of analyzer warnings; `null` when the analyzer was not asked or the definition is invalid. */
-  warningCount: number | null;
+  /** Messages of the analyzer warnings; `null` when the analyzer was not asked or the definition is invalid. */
+  warnings: readonly string[] | null;
+  /** The chat cards the agent showed (`present`), in order. */
+  presented: readonly PresentedCard[];
   /**
    * Step types the eval deployment offers (engine and extension-registered),
    * each with its config JSON Schema when it declares one.
    */
   stepTypes: ReadonlyMap<string, unknown>;
+}
+
+/** A chat card as far as the checks read it. */
+export interface PresentedCard {
+  type: string;
+  ref: string;
+}
+
+/**
+ * Lists the warnings about a missing prerequisite that the agent showed no
+ * setup card for.
+ *
+ * @param warnings - The analyzer warnings
+ * @param presented - The cards the agent showed
+ * @returns The setup cards that are missing (empty when every one was shown)
+ */
+export function missingSetupCards(warnings: readonly string[], presented: readonly PresentedCard[]): PresentedCard[] {
+  const needed = warnings.flatMap((warning) => {
+    const card = setupCardFor(warning);
+    return card ? [{ type: card.type, ref: card.ref }] : [];
+  });
+  return needed.filter((card) => !presented.some((p) => p.type === card.type && p.ref === card.ref));
 }
 
 /** A step as far as the checks read it. */
@@ -306,6 +337,7 @@ export function evaluateChecks(facts: RunFacts, expected: ScenarioExpectations):
       nullable: applies(wantsNullable, false),
       count: applies(wantsCount, false),
       warnings: false,
+      cards: null,
       types: false,
     };
   }
@@ -313,6 +345,7 @@ export function evaluateChecks(facts: RunFacts, expected: ScenarioExpectations):
   const steps = stepsOf(facts.definition);
   const usedTypes = new Set(Object.values(steps).map((s) => (typeof s.type === "string" ? s.type : "")));
   const valid = facts.validationErrors !== null && facts.validationErrors.length === 0;
+  const warnings = facts.warnings ?? [];
 
   return {
     file: true,
@@ -331,7 +364,11 @@ export function evaluateChecks(facts: RunFacts, expected: ScenarioExpectations):
       nullableFieldsNotAny(facts.definition, expected.nullableFields ?? []).length === 0,
     ),
     count: applies(wantsCount, agentStepsReadingAggregates(facts.definition).length === 0),
-    warnings: valid && facts.warningCount === 0,
+    warnings: valid && facts.warnings?.length === 0,
+    cards: applies(
+      warnings.some((w) => setupCardFor(w) !== null),
+      missingSetupCards(warnings, facts.presented).length === 0,
+    ),
     types: usedTypes.size > 0 && [...usedTypes].every((type) => facts.stepTypes.has(type)),
   };
 }

@@ -12,16 +12,16 @@ import { type ColumnDef, type RowRecord, TABLE_CHANGED_EVENT, type TableChangedE
 import { ApiError, displayValue, errorText, request } from "./api";
 
 let { palim, entry, card }: { palim: PalimHost; entry: PresentEntry; card: PalimCard } = $props();
-const i18n = palim.i18n;
+const i18n = $derived(palim.i18n);
 
 /** Rows and columns the preview shows at most. */
 const PREVIEW_ROWS = 5;
 const PREVIEW_COLUMNS = 6;
 
-let table: (TableDef & { rowCount: number }) | null = $state(null);
-let rows: RowRecord[] = $state([]);
+let table = $state<(TableDef & { rowCount: number }) | null>(null);
+let rows = $state<RowRecord[]>([]);
 let loading = $state(true);
-let loadError: string | null = $state(null);
+let loadError = $state<string | null>(null);
 
 const base = $derived(`/tables/${encodeURIComponent(entry.ref)}`);
 const columns = $derived(table?.columns.slice(0, PREVIEW_COLUMNS) ?? []);

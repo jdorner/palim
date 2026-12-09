@@ -29,6 +29,15 @@ import { getPresentType, listPresentTypes, type PresentCallContext } from "./reg
 const USAGE = "Usage: present <type> <ref> [--data '<json>']";
 
 /**
+ * Printed after each card: the agent sees only the summary, so it would
+ * otherwise repeat what the card already shows (all rows of a table, every
+ * step of a workflow) in its answer.
+ */
+export const CARD_NOTE =
+  "The user sees the card with its current content: do not repeat it (rows, fields, steps) in your answer. " +
+  "Refer to the card and add only what it does not show.";
+
+/**
  * Builds the help text: usage plus the registered types.
  *
  * @returns The help text, ending with a newline
@@ -39,7 +48,7 @@ export function presentHelp(): string {
     "",
     "Shows the user an interactive card for a Palim object in the chat.",
     "The card loads the object live, so show objects after creating or changing them.",
-    "You only get the card's one-line summary back.",
+    "You only get the card's one-line summary back. Do not repeat what the card shows in your answer.",
     "",
   ];
   const list = listPresentTypes();
@@ -146,6 +155,6 @@ export function buildPresentCommand(
     const summary = (await definition.summarize(ref, data, context)).slice(0, PRESENT_SUMMARY_MAX_LENGTH);
     const storedRef = definition.canonicalRef ? await definition.canonicalRef(ref, context) : ref;
     buffer.push({ v: PRESENT_ENTRY_VERSION, type, ref: storedRef, ...(data ? { data } : {}), summary });
-    return { exitCode: 0, stdout: `Shown to the user: ${summary}\n`, stderr: "" };
+    return { exitCode: 0, stdout: `Shown to the user: ${summary}\n${CARD_NOTE}\n`, stderr: "" };
   };
 }

@@ -19,10 +19,10 @@ Follow these steps in order when you create or change a workflow.
 3. **Missing capability.** If no step type can do an action the user asked for, say so and ask how to proceed. The same holds for a filter: if no step's config field can select what the user asked for (for example only mails with a certain label), say so instead of dropping the filter or leaving it to an `agent` prompt. Never write an `agent` step that is told to use a tool, API or CLI you have not seen in `workflow step-types` or in a skill.
 4. **One item at a time.** If a step returns a list and each item needs its own work, write the steps for one item, then wrap them in a loop with `workflow add-loop` (see "Loops" below). Do not put the whole list into one `agent` prompt, unless the step must see all items at once (for example one summary of all).
 5. **Structured hand-offs.** Every `agent` step whose result another step uses gets an `outputSchema`. The engine tells the agent the answer shape from it, so the prompt states only the task (what to decide or extract). Never ask for JSON, list the result keys, or show an example answer in the prompt: a second description can contradict the schema. A field that may be empty (no category, no invoice number) gets the hint `"any"`, and the prompt does not say how to write "empty".
-6. **Trigger ref first.** A `webhook`, `schedule` or `filewatcher` trigger needs its webhook, schedule or watcher to exist before the workflow: `webhook create ...`, `schedule create "<id>" "<name>" -p "0 9 * * *" --tz "Europe/Berlin"`, or the `filewatcher` skill. For an event an extension reports (a new extension version, ...), check `workflow trigger-types` for a matching trigger type before building a schedule that polls for it.
+6. **Trigger ref first.** A `webhook`, `schedule` or `filewatcher` trigger needs its webhook, schedule or watcher to exist before the workflow: `webhook create ...`, `schedule create "<id>" "<name>" -p "0 9 * * *" --tz "Europe/Berlin"`, or the `filewatcher` skill. For an event an extension reports (a new extension version, ...), check `workflow trigger-types` for a matching trigger type before building a schedule that polls for it. In a chat, a webhook that needs a secret is set up with a card (`present webhook`, see "Chat cards" in the `workflows` skill), so the user enters the secret there.
 7. **Approval.** Ask for permission before you change the system. Show the plan first.
 8. **Write as a draft.** A new workflow is always written with `--draft`: `workflow write --draft "<name>" '<json5>'`. If validation fails, fix the reported problem and write again.
-9. **Validate.** Run `workflow validate "<name>"` and resolve every warning.
+9. **Validate.** Run `workflow validate "<name>"` and resolve every warning. A warning about a missing connection, secret, variable, schedule or webhook is resolved by the user: in a chat, show a setup card for it (`workflows` skill, "Chat cards").
 10. **Do not trigger a run without explicit user approval.**
 
 ## Design principle: prefer determinism
@@ -224,11 +224,11 @@ Inside a `"..."` value, write the function arguments in single quotes, as above;
 
 ### Accessing secrets
 
-Use `{{secret.<KEY>}}` to inject credentials without hardcoding them (see the prompt example above). The secret is decrypted only at run time, checked against its ACL, and every access is logged. The workflow's identity (`workflow:<name>`) must be listed in the secret's ACL consumers (set in the web UI). If access is denied, the template resolves to an empty string and a warning is logged.
+Use `{{secret.<KEY>}}` to inject credentials without hardcoding them (see the prompt example above). The secret is decrypted only at run time, checked against its ACL, and every access is logged. The workflow's identity (`workflow:<name>`) must be listed in the secret's ACL consumers. If access is denied, the template resolves to an empty string and a warning is logged. When the secret is missing or does not allow the workflow, show `present secret "<KEY>" --data '{"consumers":["workflow:<name>"]}'`: the user enters the value or allows the workflow in the card. Never ask for a secret value in the chat.
 
 ### Using connections
 
-A **connection** is a sign-in to an outside service (an API base URL with its token, password, or key) that the user sets up once on the Connections page. Prefer it over `{{secret.X}}` headers: a step with a connection field (e.g. `http-request`'s `connection`) names the connection, and the connection adds the access data itself. `workflow connections` lists the connections with their capabilities; `workflow step-types <type>` shows which connections fit a step's field. The workflow's identity (`workflow:<name>`) must be among the connection's consumers; the validator warns when it is not, or when the connection does not exist. Never invent a connection name: when none fits, tell the user to set one up.
+A **connection** is a sign-in to an outside service (an API base URL with its token, password, or key) that the user sets up once on the Connections page. Prefer it over `{{secret.X}}` headers: a step with a connection field (e.g. `http-request`'s `connection`) names the connection, and the connection adds the access data itself. `workflow connections` lists the connections with their capabilities; `workflow step-types <type>` shows which connections fit a step's field. The workflow's identity (`workflow:<name>`) must be among the connection's consumers; the validator warns when it is not, or when the connection does not exist. Never invent a connection name: when none fits, propose one with `present connection "<name>" --data '{...,"consumers":["workflow:<workflow>"]}'` (`workflows` skill, "Chat cards"); the user fills in the access data and creates it in the card.
 
 ## Trigger types
 
@@ -555,7 +555,7 @@ One pass per ticket: classify it, label it, then report the count per category.
 ## Notes
 
 - Step slugs (the `steps` map keys) must match `^[a-z][a-z0-9-]*$` and are at most 64 characters long; workflow names must be unique.
-- Drafts (`draft: true`) run only by hand until the user activates them in the editor. Disabled workflows (`enabled: false`) are not loaded.
+- Drafts (`draft: true`) run only by hand until the user activates them in the workflow card or the editor. Disabled workflows (`enabled: false`) are not loaded.
 - With no `tools` and no `skills`, the agent runs LLM-only.
 - JSON5 allows comments and trailing commas.
 - If an `if`/`case` branch has no matching edge, that branch is simply skipped (dead); use a `fail` step to abort with a meaningful error instead.

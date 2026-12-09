@@ -7,7 +7,7 @@ import { Type } from "@sinclair/typebox";
 import { createSandboxTools } from "@src/tools/file";
 import { createShell } from "@src/tools/sandbox";
 import type { CommandContext } from "just-bash";
-import { buildPresentCommand, presentHelp } from "./command";
+import { buildPresentCommand, CARD_NOTE, presentHelp } from "./command";
 import { registerPresentType } from "./registry";
 
 const ctx = {} as CommandContext;
@@ -38,7 +38,7 @@ describe("present", () => {
   test("records an entry and prints only the summary", async () => {
     const buffer: PresentEntry[] = [];
     const result = await buildPresentCommand(buffer)(["thing", "alpha"], ctx);
-    expect(result).toEqual({ exitCode: 0, stdout: "Shown to the user: Thing alpha\n", stderr: "" });
+    expect(result).toEqual({ exitCode: 0, stdout: `Shown to the user: Thing alpha\n${CARD_NOTE}\n`, stderr: "" });
     expect(buffer).toEqual([{ v: 1, type: "thing", ref: "alpha", summary: "Thing alpha" }]);
   });
 
@@ -52,7 +52,7 @@ describe("present", () => {
     try {
       const buffer: PresentEntry[] = [];
       const result = await buildPresentCommand(buffer)(["job", "42"], ctx);
-      expect(result.stdout).toBe("Shown to the user: Job 42\n");
+      expect(result.stdout).toBe(`Shown to the user: Job 42\n${CARD_NOTE}\n`);
       expect(buffer).toEqual([{ v: 1, type: "job", ref: "queue/42", summary: "Job 42" }]);
     } finally {
       off();
@@ -117,7 +117,7 @@ describe("present", () => {
         { v: 1, type: "thing", ref: "b", summary: "Thing b" },
       ]);
       expect(first.content).toEqual([
-        { type: "text", text: "Shown to the user: Thing a\nShown to the user: Thing b\n" },
+        { type: "text", text: `Shown to the user: Thing a\n${CARD_NOTE}\nShown to the user: Thing b\n${CARD_NOTE}\n` },
       ]);
 
       const second = await exec.execute("call-2", { command: "echo hi" });

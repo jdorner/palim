@@ -30,7 +30,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { isReasoningLevel, type ReasoningLevel } from "@shared/models";
 import { DATA_DIR, EXTERNAL_EXTENSIONS_DIR } from "@src/config";
-import { CHECKS, type CheckId, type CheckResults, evaluateChecks } from "./checks";
+import { CHECKS, type CheckId, type CheckResults, evaluateChecks, type PresentedCard } from "./checks";
 import { type AnalyzerWarning, type ChatOutcome, type EvalDeployment, startEvalDeployment } from "./deployment";
 import { EVAL_EXTENSIONS, SCENARIOS, type Scenario } from "./scenarios";
 
@@ -49,6 +49,8 @@ interface RunRecord {
   finalText: string;
   /** True when the agent asked for permission instead of writing and got one "go ahead". */
   confirmed: boolean;
+  /** The chat cards the agent showed. */
+  presented: PresentedCard[];
 }
 
 /**
@@ -128,7 +130,8 @@ async function runOnce(
   const noFacts = {
     definition: null,
     validationErrors: null,
-    warningCount: null,
+    warnings: null,
+    presented: [],
     stepTypes: new Map<string, unknown>(),
   };
   const record: RunRecord = {
@@ -142,6 +145,7 @@ async function runOnce(
     warnings: null,
     finalText: "",
     confirmed: false,
+    presented: [],
   };
 
   let deployment: EvalDeployment | undefined;
@@ -170,6 +174,7 @@ async function runOnce(
     }
     record.outcome = chat.outcome;
     record.finalText = chat.text;
+    record.presented = (await deployment.presented(chat.sessionId)).map(({ type, ref }) => ({ type, ref }));
 
     record.file = written?.file ?? null;
     const definition = written?.definition ?? null;
@@ -181,7 +186,8 @@ async function runOnce(
       {
         definition,
         validationErrors: record.validationErrors,
-        warningCount: record.warnings?.length ?? null,
+        warnings: record.warnings?.map((w) => w.message) ?? null,
+        presented: record.presented,
         stepTypes: await deployment.stepTypes(),
       },
       scenario.checks,

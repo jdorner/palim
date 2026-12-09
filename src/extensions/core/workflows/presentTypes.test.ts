@@ -75,6 +75,29 @@ describe("workflow card type", () => {
   });
 });
 
+describe("workflow reload before a card", () => {
+  test("loads the workflow from disk first, but only for a valid name", async () => {
+    unregister();
+    const reloaded: string[] = [];
+    let loaded = false;
+    unregister = registerWorkflowPresentTypes({
+      getWorkflow: (name) => (loaded && name === daily.name ? daily : undefined),
+      loadErrorFor: () => undefined,
+      getRun: () => null,
+      reloadWorkflow: async (name) => {
+        reloaded.push(name);
+        loaded = true;
+      },
+    });
+    const buffer: PresentEntry[] = [];
+    const present = buildPresentCommand(buffer);
+    expect((await present(["workflow", "daily-report"], ctx)).exitCode).toBe(0);
+    expect((await present(["run-form", "daily-report"], ctx)).exitCode).toBe(0);
+    expect((await present(["workflow", "../secrets"], ctx)).exitCode).toBe(1);
+    expect(reloaded).toEqual(["daily-report", "daily-report"]);
+  });
+});
+
 describe("run card type", () => {
   test("summarizes a failed run with its reason on one line", () => {
     expect(summarizeRun(run)).toBe("Run 01234567 of workflow daily-report: failed (Step send failed: SMTP refused)");

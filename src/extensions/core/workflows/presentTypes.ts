@@ -7,7 +7,7 @@
  * @module
  */
 
-import type { WorkflowLoadError } from "@shared/workflows";
+import { SLUG_PATTERN, type WorkflowLoadError } from "@shared/workflows";
 import { Type } from "@sinclair/typebox";
 import { registerPresentType } from "@src/present";
 import type { DagWorkflowRun } from "./dagRunStore";
@@ -22,6 +22,12 @@ export interface WorkflowPresentDeps {
   loadErrorFor: (name: string) => WorkflowLoadError | undefined;
   /** A run by ID. */
   getRun: (runId: string) => DagWorkflowRun | null;
+  /**
+   * Loads the workflow's file now instead of waiting for the file watcher, so
+   * a card shown right after `workflow write` finds it and its summary is
+   * current. Only called with a valid workflow name.
+   */
+  reloadWorkflow?: (name: string) => Promise<void>;
 }
 
 /** Longest failure reason quoted in a run's summary. */
@@ -114,10 +120,18 @@ export function runFormProblem(
  * @throws {Error} If a type of the same name is already registered
  */
 export function registerWorkflowPresentTypes(deps: WorkflowPresentDeps): () => void {
+  const slugRe = new RegExp(SLUG_PATTERN);
+  /** Loads the workflow fresh from disk, if its name could be a file name. */
+  const reload = async (name: string) => {
+    if (slugRe.test(name)) await deps.reloadWorkflow?.(name);
+  };
   const offWorkflow = registerPresentType("workflow", {
     description: "A workflow: its graph, warnings and last run; the user can activate a draft and run it.",
     refHint: "<workflow-name>",
-    validate: (ref) => (deps.getWorkflow(ref) ? undefined : missingWorkflowMessage(ref, deps.loadErrorFor(ref))),
+    validate: async (ref) => {
+      await reload(ref);
+      return deps.getWorkflow(ref) ? undefined : missingWorkflowMessage(ref, deps.loadErrorFor(ref));
+    },
     summarize: (ref) => {
       const wf = deps.getWorkflow(ref);
       return wf ? summarizeWorkflow(wf) : `Workflow ${ref}`;
@@ -142,7 +156,8 @@ export function registerWorkflowPresentTypes(deps: WorkflowPresentDeps): () => v
       '(--data \'{"field":"value"}\'; never secrets): the user checks them and starts the run in the card.',
     refHint: "<workflow-name>",
     dataSchema: RunFormProposal,
-    validate: (ref, data) => {
+    validate: async (ref, data) => {
+      await reload(ref);
       const wf = deps.getWorkflow(ref);
       return wf ? runFormProblem(wf, data) : missingWorkflowMessage(ref, deps.loadErrorFor(ref));
     },

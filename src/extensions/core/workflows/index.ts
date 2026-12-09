@@ -239,6 +239,7 @@ export function createExtension(): Extension {
         getWorkflow: (name) => store.get(name),
         loadErrorFor: (name) => fileIndex.loadErrorFor(name),
         getRun: getDagRun,
+        reloadWorkflow: (name) => reloadFile(`${name}.json5`),
       });
 
       // Expose the loaded workflow names so other extensions (e.g. core-wf-steps)
