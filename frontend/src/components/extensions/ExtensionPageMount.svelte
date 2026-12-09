@@ -2,7 +2,7 @@
 import { untrack } from "svelte";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
-import { createPalimHost } from "$lib/extensionHost";
+import { createPalimHost, loadExtensionStylesheet } from "$lib/extensionHost";
 import { t, tx } from "$lib/i18n.svelte";
 import { toast } from "$lib/toast.svelte";
 /**
@@ -33,25 +33,6 @@ let loading = $state(true);
 let mountError: string | null = $state(null);
 
 let confirmRequest: { options: PalimConfirmOptions; resolve: (ok: boolean) => void } | null = $state(null);
-
-/**
- * Loads the extension's stylesheet for the lifetime of the mounted page. It
- * loads after the host's into the same cascade layers, so it must not outlive
- * the page: another extension's page would see its rules out of order.
- *
- * @param extensionName - Owning extension
- * @param href - Stylesheet URL, if the build produced one
- * @returns Removes the stylesheet again
- */
-function loadStylesheet(extensionName: string, href: string | undefined): () => void {
-  if (!href) return () => {};
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = href;
-  link.dataset.extUi = extensionName;
-  document.head.append(link);
-  return () => link.remove();
-}
 
 function requestConfirm(options: PalimConfirmOptions): Promise<boolean> {
   // A newer request supersedes (cancels) a pending one.
@@ -87,7 +68,8 @@ $effect(() => {
       confirm: requestConfirm,
     }),
   );
-  const unloadStylesheet = loadStylesheet(ext.name, current.css);
+  // Loaded only while the page is mounted: another extension's page would see its rules out of order.
+  const unloadStylesheet = loadExtensionStylesheet(ext.name, current.css);
 
   let cancelled = false;
   let unmount: (() => void) | null = null;

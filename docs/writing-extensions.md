@@ -502,6 +502,12 @@ Secret descriptions from `secretsSchema` are translated through `secrets.<KEY>.d
 | `ctx.triggerTypes.get(type)`                     | Look up a registered trigger type by name (any extension's)                                                     |
 | `ctx.triggerTypes.list()`                        | Serialized metadata of all registered trigger types (payload schemas as JSON Schema)                            |
 
+### Chat Cards (`ctx.present`)
+
+| Method                                   | Description                                                                                                                               |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `ctx.present.register(name, definition)` | Register the chat card type `<extension>:<name>` for the sandbox program `present`; returns the full type (see [Chat Cards](#chat-cards)) |
+
 ### Connections (`ctx.connectionTypes`, `ctx.connections`)
 
 | Method                                           | Description                                                                                                    |
@@ -1839,11 +1845,88 @@ Manifest and schema metadata stays English in the code. The host translates it t
 
 See `src/extensions/datatables/locales/` for a complete example.
 
+### Chat Cards
+
+The chat agent shows Palim objects as cards in the conversation with the sandbox program `present` (`present workflow daily-report`). An extension adds a card type of its own in two parts: the backend type, which decides what the agent may present, and a Svelte component, which renders the card's body. See "Chat cards" in `ARCHITECTURE.md` for the model behind it.
+
+**Backend:** register the type in `initialize()`. Its full name is `<extension>:<name>`, so an extension can never replace a built-in type or another extension's:
+
+```ts
+ctx.present.register("table", {
+  description: "A data table: its columns, row count and first rows.", // one line in `present --help`
+  refHint: "<table-name>",
+  validate: (ref) => (store.getTable(ref) ? undefined : `no data table "${ref}"`), // message for the agent
+  summarize: (ref) => `Data table ${ref}: ${store.rowCount(ref)} rows`, // the agent's output and the card's fallback
+});
+// The agent runs: present datatables:table leads
+```
+
+| Field          | Description                                                                                                                                     |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `description`  | One line for `present --help`: what the card shows and offers                                                                                   |
+| `refHint`      | What the ref names, for `present --help` (e.g. `<table-name>`)                                                                                  |
+| `dataSchema`   | Optional TypeBox schema of a proposal (`--data '<json>'`) for an object that does not exist yet. Capped at 8 KB; never put a secret value in it |
+| `validate`     | Optional check of ref and proposal; return an error message for the agent, or `undefined`                                                       |
+| `canonicalRef` | Optional: the ref to store, when the agent's form differs from the one the card links                                                           |
+| `summarize`    | One line describing the object. The agent gets it as the command's output; the card shows it when it cannot render or load the object           |
+
+The entry stores only `{ type, ref, data?, summary }`, never a copy of the object. The card loads it live with the viewer's session, so it is current and the viewer's permissions apply. The registration is removed when the extension is disabled.
+
+**Frontend:** declare the card body in `manifest.ui.presenters` (at most 10). It is compiled with the pages, into the same stylesheet:
+
+```ts
+ui: {
+  pages: [{ id: "tables", title: "Data Tables", entry: "ui/DataTablesPage.svelte" }],
+  presenters: [
+    { type: "table", entry: "ui/TableCard.svelte", icon: "TableIcon", link: { page: "tables", path: "t/{ref}" } },
+  ],
+  navigation: [/* ... */],
+},
+```
+
+| Field   | Description                                                                                                                         |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `type`  | The name given to `ctx.present.register` (without the extension prefix; type names are unique within the extension)                 |
+| `entry` | The card body component, a `.svelte` file under `ui/`                                                                               |
+| `icon`  | Optional header icon from the icon registry, as in `navigation[].icon`                                                              |
+| `link`  | Optional "Open" link: one of the extension's own `page`s, and a `path` below it in which `{ref}` is replaced by the URL-encoded ref |
+
+The host draws the card frame (icon, ref, "Open" link) and mounts the body with three props: `palim` (the [host API](#the-palim-host-api); `palim.page` has the id `""` and an empty path, since a card is not a page), `entry` (`{ type, ref, data?, summary }`), and `card`:
+
+```svelte
+<script lang="ts">
+  import type { PalimCard, PalimHost, PresentEntry } from "@ext/ui";
+  import { LoadingIndicator } from "@palim/ui";
+  import { onMount } from "svelte";
+
+  let { palim, entry, card }: { palim: PalimHost; entry: PresentEntry; card: PalimCard } = $props();
+  let table: { label: string; rowCount: number } | null = $state(null);
+
+  onMount(async () => {
+    const res = await palim.fetch(`/tables/${encodeURIComponent(entry.ref)}`);
+    if (res.status === 404) return card.gone(); // deleted, renamed, or not visible to the viewer
+    table = (await res.json()).table;
+  });
+</script>
+
+{#if table}
+  {table.label}: {table.rowCount} rows
+{:else}
+  <LoadingIndicator />
+{/if}
+```
+
+- `card.gone()` switches the card to the stored summary, muted, with "No longer available". Call it when the object answers 404.
+- Actions in the card call the extension's routes as the viewer. Confirm destructive or outward-facing ones with `palim.confirm`.
+- A type without a declared body, a body that fails to build or mount, and clients that cannot render cards (Telegram) show the summary instead.
+
+See `src/extensions/datatables/presentType.ts` and `ui/TableCard.svelte` for a complete example.
+
 ### Build, Caching, and Hot Reload
 
-- Pages are compiled when the extension activates (boot, enable, hot load) with `Bun.build`, the Svelte compiler, and Tailwind. Output goes to `<DATA_DIR>/ext-ui/<extension>/<hash>/` and is served publicly from `/ext-ui/...` with immutable caching.
-- The hash covers the extension's `ui/` sources, its page declarations, and Palim's UI kit and build pipeline. Unchanged extensions are not rebuilt across restarts; older builds are removed.
-- For external extensions, saving a file under `ui/` rebuilds the pages and remounts open pages within about a second, without reloading the extension. Built-in extensions rebuild on restart.
+- Pages and card bodies are compiled when the extension activates (boot, enable, hot load) with `Bun.build`, the Svelte compiler, and Tailwind. Output goes to `<DATA_DIR>/ext-ui/<extension>/<hash>/` and is served publicly from `/ext-ui/...` with immutable caching.
+- The hash covers the extension's `ui/` sources, its page and card declarations, and Palim's UI kit and build pipeline. Unchanged extensions are not rebuilt across restarts; older builds are removed.
+- For external extensions, saving a file under `ui/` rebuilds the pages and cards and remounts open pages and cards within about a second, without reloading the extension. Built-in extensions rebuild on restart.
 - Build errors do not fail activation: the page shows the error with file, line, and column, and the server logs it.
 
 ### Page Rules

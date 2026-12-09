@@ -6,6 +6,7 @@ import { describe, expect, test } from "bun:test";
 import type { WorkflowDispatchResult } from "@ext/types";
 import { buildAbility } from "@src/auth";
 import { schema } from "@src/db";
+import { getPresentType } from "@src/present";
 import { SecretVault } from "@src/secrets/vault";
 import { createTestDb } from "@src/test/db";
 import { setPrincipal } from "@src/web/auth";
@@ -320,5 +321,31 @@ describe("ctx.config in a settings:changed handler", () => {
     }
 
     expect(seen).toEqual(["from-env"]);
+  });
+});
+
+describe("ctx.present.register", () => {
+  const definition = { description: "A thing", refHint: "<thing>", summarize: (ref: string) => `Thing ${ref}` };
+
+  test("registers the type under the extension's name and records it for cleanup", () => {
+    const { context, loaded } = createExtensionContext(createMinimalDeps());
+    expect(context.present.register("thing", definition)).toBe("test-extension:thing");
+    expect(getPresentType("test-extension:thing")).toBe(definition);
+    expect(loaded.presentTypes.map((pt) => pt.type)).toEqual(["test-extension:thing"]);
+
+    loaded.presentTypes[0]!.unregister();
+    expect(getPresentType("test-extension:thing")).toBeUndefined();
+  });
+
+  test.each(["Thing", "a:b", "-x", "", "x".repeat(64)])("rejects the name %p", (name) => {
+    const { context } = createExtensionContext(createMinimalDeps());
+    expect(() => context.present.register(name, definition)).toThrow("is not a valid name");
+  });
+
+  test("rejects a type the extension registered already", () => {
+    const { context, loaded } = createExtensionContext(createMinimalDeps());
+    context.present.register("twice", definition);
+    expect(() => context.present.register("twice", definition)).toThrow("already registered");
+    for (const pt of loaded.presentTypes) pt.unregister();
   });
 });

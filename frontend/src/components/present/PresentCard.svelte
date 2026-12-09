@@ -31,9 +31,24 @@ interface Props {
   parent?: PresentLink;
   /** The card body. */
   children?: Snippet;
+  /**
+   * Keeps the body in the DOM (hidden) while loading or gone, for bodies
+   * mounted into an element of their own (extension cards).
+   */
+  keepBody?: boolean;
 }
 
-let { title, summary, icon: Icon = CardsIcon, href, loading = false, gone = false, parent, children }: Props = $props();
+let {
+  title,
+  summary,
+  icon: Icon = CardsIcon,
+  href,
+  loading = false,
+  gone = false,
+  parent,
+  children,
+  keepBody = false,
+}: Props = $props();
 </script>
 
 <Card class="w-full overflow-hidden">
@@ -63,9 +78,14 @@ let { title, summary, icon: Icon = CardsIcon, href, loading = false, gone = fals
         {/if}
       </p>
     {:else if children}
-      {@render children()}
+      {#if !keepBody}
+        {@render children()}
+      {/if}
     {:else}
       <p class="text-muted-foreground">{summary}</p>
+    {/if}
+    {#if keepBody && children}
+      <div class:hidden={loading || gone}>{@render children()}</div>
     {/if}
   </div>
 </Card>

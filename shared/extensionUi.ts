@@ -12,6 +12,7 @@
 
 import type { AppAction, AppSubject } from "./auth";
 import type { I18n } from "./i18n";
+import type { PresentEntry } from "./present";
 
 /** Severity of a host notification. */
 export type PalimNotifyKind = "info" | "success" | "error";
@@ -184,6 +185,29 @@ export interface PalimHost {
  * compiled without the DOM lib) and returns a function that unmounts it.
  */
 export type MountExtensionPage = (target: object, palim: PalimHost) => () => void;
+
+/**
+ * What an extension's chat card body gets from the card around it, as its
+ * `card` prop (next to `palim` and `entry`). The host draws the frame: header
+ * with icon, ref, and "Open" link.
+ */
+export interface PalimCard {
+  /** The entry the agent presented: type, ref, proposal `data`, summary. */
+  readonly entry: PresentEntry;
+  /**
+   * Marks the object as gone (the API answered 404): the card shows the
+   * stored summary muted with "No longer available" instead of the body.
+   */
+  gone(): void;
+}
+
+/**
+ * Default export of a compiled extension card module (`manifest.ui.presenters`):
+ * mounts the card body into `target` with the props `palim`, `entry`, and
+ * `card`, and returns a function that unmounts it. In a card, `palim.page` has
+ * the id `""` and an empty path.
+ */
+export type MountExtensionPresenter = (target: object, palim: PalimHost, card: PalimCard) => () => void;
 
 /** WebSocket event carrying an extension's `ctx.ui.emit()` payload. */
 export interface ExtensionUiEvent {

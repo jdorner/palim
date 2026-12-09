@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { WebSocketMessage } from "@shared/websocket";
 import { DATA_DIR } from "@src/config";
 import { closeDb, getDb, schema } from "@src/db";
+import { getPresentType } from "@src/present";
 import type { RegistryInitDeps } from "./registry";
 import { ExtensionRegistry } from "./registry";
 
@@ -25,7 +26,7 @@ afterAll(() => {
 async function createTempExtension(
   baseDir: string,
   name: string,
-  opts?: { throwOnInit?: boolean; core?: boolean },
+  opts?: { throwOnInit?: boolean; core?: boolean; cardType?: boolean },
 ): Promise<string> {
   const extDir = join(baseDir, name);
   mkdirSync(extDir, { recursive: true });
@@ -53,6 +54,7 @@ export default {
       execute: async () => ({ content: [{ type: "text", text: "ok" }], details: {} }),
     });
     ctx.triggerTypes.register("${name}-fired", { label: "${name} fired" });
+    ${opts?.cardType ? `ctx.present.register("thing", { description: "A thing", refHint: "<thing>", summarize: (ref) => "Thing " + ref });` : ""}
   },
   async shutdown() {},
 };
@@ -233,6 +235,33 @@ describe("Extension Lifecycle", () => {
       // The name was released, so registering it again does not conflict.
       await registry.activate("test-ext");
       expect(triggerTypes()).toEqual(["test-ext-fired"]);
+    });
+
+    test("deactivate removes the card types, activate registers them again", async () => {
+      // Card types live in a process-wide registry, so this test shuts its registry down.
+      const builtinDir = join(tempDir, "cards");
+      mkdirSync(builtinDir, { recursive: true });
+      await createTempExtension(builtinDir, "card-ext", { cardType: true });
+      enableExtension("card-ext");
+      const cards = new ExtensionRegistry({
+        extensionDirs: [builtinDir],
+        workDir: join(tempDir, "work"),
+        dataDir: join(tempDir, "data"),
+      });
+      await cards.initializeAll(createFakeDeps().deps);
+      try {
+        expect(getPresentType("card-ext:thing")?.description).toBe("A thing");
+
+        await cards.deactivate("card-ext");
+        expect(getPresentType("card-ext:thing")).toBeUndefined();
+
+        // The name was released, so registering it again does not conflict.
+        await cards.activate("card-ext");
+        expect(getPresentType("card-ext:thing")?.description).toBe("A thing");
+      } finally {
+        await cards.shutdownAll();
+      }
+      expect(getPresentType("card-ext:thing")).toBeUndefined();
     });
 
     test("deactivate broadcasts lifecycle event", async () => {

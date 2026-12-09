@@ -81,14 +81,36 @@ function createSignal<T>(initial: T, equals: (a: T, b: T) => boolean = Object.is
   };
 }
 
+/**
+ * Loads an extension's stylesheet while one of its pages or cards is mounted.
+ * It loads after the host's into the same cascade layers, so it must not
+ * outlive what uses it.
+ *
+ * @param extensionName - Owning extension
+ * @param href - Stylesheet URL, if the build produced one
+ * @returns Removes the stylesheet again
+ */
+export function loadExtensionStylesheet(extensionName: string, href: string | undefined): () => void {
+  if (!href) return () => {};
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = href;
+  link.dataset.extUi = extensionName;
+  document.head.append(link);
+  return () => link.remove();
+}
+
 /** Inputs for {@link createPalimHost}. */
 export interface PalimHostOptions {
   /** Owning extension. */
   extension: { name: string; version: string };
-  /** Page id. */
+  /** Page id (`""` for a chat card). */
   pageId: string;
-  /** Page base route (`/ext-page/<ext>/<page>`), used to derive the sub-path. */
-  pageRoute: string;
+  /**
+   * Page base route (`/ext-page/<ext>/<page>`), used to derive the sub-path.
+   * `null` for a chat card, which is not a page: its path stays empty.
+   */
+  pageRoute: string | null;
   /** Shows a notification in the page shell. */
   notify: (message: string, kind: PalimNotifyKind) => void;
   /** Opens the host confirm dialog. */
@@ -115,10 +137,12 @@ export function createPalimHost(options: PalimHostOptions): { host: PalimHost; d
 
   // Route: sub-path and query below the page route.
   const route = createSignal<PalimPageRoute>(
-    parsePageRoute(get(pathname), pageRoute),
+    pageRoute === null ? { path: "", query: new URLSearchParams() } : parsePageRoute(get(pathname), pageRoute),
     (a, b) => a.path === b.path && a.query.toString() === b.query.toString(),
   );
-  cleanups.push(pathname.subscribe((appPath) => route.set(parsePageRoute(appPath, pageRoute))));
+  if (pageRoute !== null) {
+    cleanups.push(pathname.subscribe((appPath) => route.set(parsePageRoute(appPath, pageRoute))));
+  }
 
   // Translations: the extension's catalog over the core catalog, for the active locale.
   const i18nStore = i18n.store(extension.name);

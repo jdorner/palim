@@ -22,6 +22,7 @@ datatable upsert <table> '<json>' [--key col]   # insert or update by key column
 datatable update <table> --where ... --set col=value [--set ...]
 datatable delete <table> --where ... | --id <id>
 datatable truncate <table>                      # delete ALL rows (confirm with the user first)
+present datatables:table <table>                # show the table to the user as a card in the chat
 ```
 
 ### Creating a table
@@ -67,6 +68,7 @@ datatable create '{"name":"leads","label":"Leads","keyColumn":"email","columns":
 
 - Run `datatable list` before `create`. Reuse an existing table that fits instead of creating a near-duplicate.
 - Create a table only when the user asked for it or the task needs one. Say which table you created.
+- After you create a table or change its rows for the user, show it with `present datatables:table <table>`.
 - Choose the columns carefully. You cannot change them afterwards; only the user can, in the UI.
 - Run `datatable schema <table>` before writing, so you use the right column keys and types.
 - Prefer `upsert` over `insert` when a table has a key column and the record may already exist.

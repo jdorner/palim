@@ -1,5 +1,16 @@
 {
   "back": "Zurück",
+  "card": {
+    "columns_one": "{count} Spalte",
+    "columns_other": "{count} Spalten",
+    "empty": "Noch keine Zeilen.",
+    "moreColumns_one": "+{count} Spalte nicht angezeigt.",
+    "moreColumns_other": "+{count} Spalten nicht angezeigt.",
+    "moreRows_one": "+{count} weitere Zeile.",
+    "moreRows_other": "+{count} weitere Zeilen.",
+    "rows_one": "{count} Zeile",
+    "rows_other": "{count} Zeilen"
+  },
   "cell": {
     "false": "✗ falsch",
     "true": "✓ wahr"

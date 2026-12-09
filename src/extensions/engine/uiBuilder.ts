@@ -1,10 +1,12 @@
 /**
  * Extension UI builder.
  *
- * Compiles the Svelte pages an extension declares in `manifest.ui.pages` into
- * browser ES modules, one per page, plus a stylesheet holding the Tailwind
- * utilities the extension's sources use. The frontend imports a page module and
- * calls its default export, `(target, palim) => unmount`, to mount it.
+ * Compiles the Svelte pages an extension declares in `manifest.ui.pages`, and
+ * the chat card bodies it declares in `manifest.ui.presenters`, into browser ES
+ * modules, one per page or card, plus a stylesheet holding the Tailwind
+ * utilities the extension's sources use. The frontend imports a module and
+ * calls its default export to mount it: `(target, palim) => unmount` for a
+ * page, `(target, palim, card) => unmount` for a card body.
  *
  * Every bundle carries its own Svelte runtime, pinned to Palim's copy so all
  * extensions compile against the same version. `@palim/ui` resolves to the
@@ -13,7 +15,7 @@
  * importable from extension code.
  *
  * Results are cached on disk under `EXT_UI_DIR/<extension>/<hash>/`, keyed by a
- * hash of the extension's `ui/` sources, its page declarations, and the core UI
+ * hash of the extension's `ui/` sources, its page and card declarations, and the core UI
  * kit sources, so unchanged extensions are not rebuilt across restarts.
  *
  * @module
@@ -23,7 +25,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import path from "node:path";
-import type { ExtensionUiPage } from "@shared/extensions";
+import type { ExtensionUiPage, ExtensionUiPresenter } from "@shared/extensions";
 import { EXT_UI_DIR, FRONTEND_SRC_DIR, PROJECT_DIR } from "@src/config";
 import { compile as compileTailwind, optimize } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
@@ -70,6 +72,18 @@ export interface UiPageDeclaration {
   entry: string;
 }
 
+/** A chat card renderer declaration from an extension manifest. */
+export interface UiPresenterDeclaration {
+  /** Type name within the extension (the card type is `<extension>:<type>`). */
+  type: string;
+  /** Card body component, relative to the extension directory (e.g. `ui/TableCard.svelte`). */
+  entry: string;
+  /** Header icon name. */
+  icon?: string;
+  /** The card's "Open" link. */
+  link?: { page: string; path?: string };
+}
+
 /** Input for {@link buildExtensionUi}. */
 export interface UiBuildOptions {
   /** Extension name (used for the output path and URLs). */
@@ -78,6 +92,8 @@ export interface UiBuildOptions {
   dir: string;
   /** Declared pages. */
   pages: UiPageDeclaration[];
+  /** Declared chat card renderers. */
+  presenters?: UiPresenterDeclaration[];
   /** Output root; defaults to {@link EXT_UI_DIR}. */
   outRoot?: string;
 }
@@ -88,14 +104,27 @@ export interface UiBuildResult {
   hash: string;
   /** Page descriptors for the frontend (with `module`/`css` URLs, or `error`). */
   pages: ExtensionUiPage[];
+  /** Card renderer descriptors for the frontend (with `module`/`css` URLs, or `error`). */
+  presenters: ExtensionUiPresenter[];
   /** Whether the result was served from the on-disk cache. */
   cached: boolean;
 }
 
+/** Compiled files of one page or card. */
+interface BuiltFiles {
+  module: string;
+  css?: string;
+}
+
 /** Metadata persisted with a successful build. */
 interface BuildManifest {
-  pages: Record<string, { module: string; css?: string }>;
+  pages: Record<string, BuiltFiles>;
+  presenters?: Record<string, BuiltFiles>;
 }
+
+/** Wrapper module name prefixes; page ids and card types contain no dots. */
+const PAGE_WRAPPER_PREFIX = "page.";
+const PRESENTER_WRAPPER_PREFIX = "card.";
 
 /**
  * Picks the target of a package `exports` entry for the given conditions.
@@ -226,12 +255,18 @@ function getCoreFingerprint(): Promise<string> {
  *
  * @param dir - Extension directory
  * @param pages - Declared pages
+ * @param presenters - Declared card renderers
  * @returns Short hex hash
  */
-async function computeUiHash(dir: string, pages: UiPageDeclaration[]): Promise<string> {
+async function computeUiHash(
+  dir: string,
+  pages: UiPageDeclaration[],
+  presenters: UiPresenterDeclaration[],
+): Promise<string> {
   const hash = createHash("sha256");
   hash.update(await getCoreFingerprint());
   hash.update(JSON.stringify(pages));
+  hash.update(JSON.stringify(presenters));
   await hashFiles(hash, path.join(dir, "ui"), "**/*");
   return hash.digest("hex").slice(0, 16);
 }
@@ -425,61 +460,114 @@ function errorMessage(err: unknown, dir: string): string {
 }
 
 /**
- * Validates a page declaration's entry path.
+ * Validates a page or card declaration's entry path.
  *
  * @param dir - Extension directory
  * @param entry - Declared entry
+ * @param kind - What declares it, for the error message ("Page" or "Card")
  * @returns The absolute entry path
  * @throws {Error} When the entry escapes `ui/`, is not a .svelte file, or does not exist
  */
-async function resolveEntry(dir: string, entry: string): Promise<string> {
+async function resolveEntry(dir: string, entry: string, kind = "Page"): Promise<string> {
   const abs = path.resolve(dir, entry);
   if (!isInside(abs, path.join(dir, "ui")) || !abs.endsWith(".svelte")) {
-    throw new Error(`Page entry "${entry}" must be a .svelte file inside the extension's ui/ directory`);
+    throw new Error(`${kind} entry "${entry}" must be a .svelte file inside the extension's ui/ directory`);
   }
-  if (!(await Bun.file(abs).exists())) throw new Error(`Page entry "${entry}" does not exist`);
+  if (!(await Bun.file(abs).exists())) throw new Error(`${kind} entry "${entry}" does not exist`);
   return abs;
 }
 
 /**
- * Builds (or loads from cache) an extension's UI pages.
+ * Source of a page's wrapper module: mounts the component with the bundle's
+ * own Svelte runtime.
  *
- * @param options - Extension name, directory, declared pages, and output root
- * @returns Page descriptors with module/CSS URLs, or per-page errors
+ * @param entry - Absolute path of the page component
+ * @returns The module source
+ */
+function pageWrapper(entry: string): string {
+  return [
+    `import Page from ${JSON.stringify(entry)};`,
+    `import { mount, unmount } from "svelte";`,
+    `export default function mountPage(target, palim) {`,
+    // Kit components read translations from this context (see frontend/src/lib/kitI18n.ts).
+    `  const context = new Map([[Symbol.for("palim.i18n"), palim.i18n]]);`,
+    `  const instance = mount(Page, { target, props: { palim }, context });`,
+    `  return () => unmount(instance);`,
+    `}`,
+  ].join("\n");
+}
+
+/**
+ * Source of a card body's wrapper module (see `MountExtensionPresenter`).
+ *
+ * @param entry - Absolute path of the card component
+ * @returns The module source
+ */
+function presenterWrapper(entry: string): string {
+  return [
+    `import Card from ${JSON.stringify(entry)};`,
+    `import { mount, unmount } from "svelte";`,
+    `export default function mountCard(target, palim, card) {`,
+    `  const context = new Map([[Symbol.for("palim.i18n"), palim.i18n]]);`,
+    `  const instance = mount(Card, { target, props: { palim, entry: card.entry, card }, context });`,
+    `  return () => unmount(instance);`,
+    `}`,
+  ].join("\n");
+}
+
+/**
+ * Builds (or loads from cache) an extension's UI pages and card renderers.
+ *
+ * @param options - Extension name, directory, declared pages and cards, and output root
+ * @returns Page and card descriptors with module/CSS URLs, or per-item errors
  */
 export async function buildExtensionUi(options: UiBuildOptions): Promise<UiBuildResult> {
   const { name, dir, pages } = options;
+  const presenters = options.presenters ?? [];
   const outRoot = options.outRoot ?? EXT_UI_DIR;
   const extOut = path.join(outRoot, name);
+  const describePresenter = (p: UiPresenterDeclaration): ExtensionUiPresenter => ({
+    type: `${name}:${p.type}`,
+    ...(p.icon ? { icon: p.icon } : {}),
+    ...(p.link ? { link: p.link } : {}),
+  });
   const failed = (hash: string, message: string): UiBuildResult => ({
     hash,
     cached: false,
     pages: pages.map((p) => ({ id: p.id, title: p.title, error: message })),
+    presenters: presenters.map((p) => ({ ...describePresenter(p), error: message })),
   });
 
   let hash: string;
   try {
-    hash = await computeUiHash(dir, pages);
+    hash = await computeUiHash(dir, pages, presenters);
   } catch (err) {
     return failed("", errorMessage(err, dir));
   }
 
-  const toResult = (manifest: BuildManifest, cached: boolean): UiBuildResult => ({
-    hash,
-    cached,
-    pages: pages.map((p) => {
-      const files = manifest.pages[p.id];
-      const base = `${EXT_UI_URL_PREFIX}/${name}/${hash}`;
-      return files
-        ? {
-            id: p.id,
-            title: p.title,
-            module: `${base}/${files.module}`,
-            ...(files.css ? { css: `${base}/${files.css}` } : {}),
-          }
-        : { id: p.id, title: p.title, error: "Page missing from build output" };
-    }),
-  });
+  const toResult = (manifest: BuildManifest, cached: boolean): UiBuildResult => {
+    const base = `${EXT_UI_URL_PREFIX}/${name}/${hash}`;
+    const urls = (files: BuiltFiles) => ({
+      module: `${base}/${files.module}`,
+      ...(files.css ? { css: `${base}/${files.css}` } : {}),
+    });
+    return {
+      hash,
+      cached,
+      pages: pages.map((p) => {
+        const files = manifest.pages[p.id];
+        return files
+          ? { id: p.id, title: p.title, ...urls(files) }
+          : { id: p.id, title: p.title, error: "Page missing from build output" };
+      }),
+      presenters: presenters.map((p) => {
+        const files = manifest.presenters?.[p.type];
+        return files
+          ? { ...describePresenter(p), ...urls(files) }
+          : { ...describePresenter(p), error: "Card missing from build output" };
+      }),
+    };
+  };
 
   const finalDir = path.join(extOut, hash);
   const manifestFile = Bun.file(path.join(finalDir, BUILD_MANIFEST));
@@ -493,24 +581,16 @@ export async function buildExtensionUi(options: UiBuildOptions): Promise<UiBuild
     const outDir = path.join(tmpDir, "out");
     await mkdir(entriesDir, { recursive: true });
 
-    // One wrapper per page: mounts the component with the page's own runtime.
+    // One wrapper per page and card: mounts the component with the bundle's own runtime.
     const entrypoints: string[] = [];
     for (const page of pages) {
-      const entry = await resolveEntry(dir, page.entry);
-      const wrapper = path.join(entriesDir, `${page.id}.js`);
-      await Bun.write(
-        wrapper,
-        [
-          `import Page from ${JSON.stringify(entry)};`,
-          `import { mount, unmount } from "svelte";`,
-          `export default function mountPage(target, palim) {`,
-          // Kit components read translations from this context (see frontend/src/lib/kitI18n.ts).
-          `  const context = new Map([[Symbol.for("palim.i18n"), palim.i18n]]);`,
-          `  const instance = mount(Page, { target, props: { palim }, context });`,
-          `  return () => unmount(instance);`,
-          `}`,
-        ].join("\n"),
-      );
+      const wrapper = path.join(entriesDir, `${PAGE_WRAPPER_PREFIX}${page.id}.js`);
+      await Bun.write(wrapper, pageWrapper(await resolveEntry(dir, page.entry)));
+      entrypoints.push(wrapper);
+    }
+    for (const presenter of presenters) {
+      const wrapper = path.join(entriesDir, `${PRESENTER_WRAPPER_PREFIX}${presenter.type}.js`);
+      await Bun.write(wrapper, presenterWrapper(await resolveEntry(dir, presenter.entry, "Card")));
       entrypoints.push(wrapper);
     }
 
@@ -531,12 +611,16 @@ export async function buildExtensionUi(options: UiBuildOptions): Promise<UiBuild
 
     // Stylesheet: Tailwind utilities plus any CSS files the sources imported.
     const cssParts: string[] = [await buildTailwindCss(path.join(dir, "ui"))];
-    const manifest: BuildManifest = { pages: {} };
+    const manifest: BuildManifest = { pages: {}, presenters: {} };
     for (const output of result.outputs) {
       const file = path.relative(outDir, output.path);
       if (output.kind === "entry-point" && file.endsWith(".js")) {
-        const id = path.basename(file).replace(/-[^-]+\.js$/, "");
-        manifest.pages[id] = { module: file };
+        const wrapperName = path.basename(file).replace(/-[^-]+\.js$/, "");
+        if (wrapperName.startsWith(PAGE_WRAPPER_PREFIX)) {
+          manifest.pages[wrapperName.slice(PAGE_WRAPPER_PREFIX.length)] = { module: file };
+        } else if (wrapperName.startsWith(PRESENTER_WRAPPER_PREFIX)) {
+          manifest.presenters![wrapperName.slice(PRESENTER_WRAPPER_PREFIX.length)] = { module: file };
+        }
       } else if (file.endsWith(".css")) {
         cssParts.push(await output.text());
         await rm(output.path);
@@ -546,7 +630,9 @@ export async function buildExtensionUi(options: UiBuildOptions): Promise<UiBuild
     if (css) {
       const cssName = `styles-${createHash("sha256").update(css).digest("hex").slice(0, 8)}.css`;
       await Bun.write(path.join(outDir, cssName), css);
-      for (const files of Object.values(manifest.pages)) files.css = cssName;
+      for (const files of [...Object.values(manifest.pages), ...Object.values(manifest.presenters ?? {})]) {
+        files.css = cssName;
+      }
     }
     await Bun.write(path.join(outDir, BUILD_MANIFEST), JSON.stringify(manifest));
 

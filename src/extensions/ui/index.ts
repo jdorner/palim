@@ -28,6 +28,8 @@ import type { PalimHost } from "../../../shared/extensionUi";
 export type {
   ExtensionUiEvent,
   MountExtensionPage,
+  MountExtensionPresenter,
+  PalimCard,
   PalimConfirmOptions,
   PalimHost,
   PalimJsonInit,
@@ -35,6 +37,7 @@ export type {
   PalimPageRoute,
 } from "../../../shared/extensionUi";
 export type { Formatters, I18n, Locale, Messages, Translate, TranslateParams } from "../../../shared/i18n";
+export type { PresentEntry } from "../../../shared/present";
 
 /**
  * Returns the page's i18n store (the same object as `palim.i18n`) from Svelte

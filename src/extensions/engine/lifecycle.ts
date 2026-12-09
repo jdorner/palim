@@ -9,7 +9,7 @@
  * @module
  */
 
-import type { ExtensionUiPage } from "@shared/extensions";
+import type { ExtensionUiPage, ExtensionUiPresenter } from "@shared/extensions";
 import type { WebSocketMessage } from "@shared/websocket";
 import type { ManagedQueuePort } from "@src/queue";
 import createLogger from "logging";
@@ -27,6 +27,12 @@ const logger = createLogger("ExtensionRegistry");
 
 /** Mutable entry in the registry's loaded list (passed by reference). */
 export type LoadedEntry = { name: string } & LoadedExtension;
+
+/** An extension's compiled UI: pages and card renderers (undefined when none are declared). */
+export interface BuiltExtensionUi {
+  pages?: ExtensionUiPage[];
+  presenters?: ExtensionUiPresenter[];
+}
 
 /** Subset of registry state needed by lifecycle operations. */
 export interface LifecycleState {
@@ -55,10 +61,10 @@ export interface ActivationDeps {
   /** Callback invoked when an extension creates a queue during loading. */
   onQueueCreated?: (queue: ManagedQueuePort) => void;
   /**
-   * Compiles the extension's declared UI pages (if any). Must not throw: build
-   * failures are reported on the returned pages.
+   * Compiles the extension's declared UI pages and card renderers (if any).
+   * Must not throw: build failures are reported on the returned items.
    */
-  buildUiFn?: (entry: LoadedEntry) => Promise<ExtensionUiPage[] | undefined>;
+  buildUiFn?: (entry: LoadedEntry) => Promise<BuiltExtensionUi>;
   /** Loads the extension's UI translation catalogs. Must not throw. */
   loadLocalesFn?: (entry: LoadedEntry) => Promise<LoadedEntry["locales"]>;
 }
@@ -89,6 +95,9 @@ export async function cleanupRegistrations(entry: LoadedEntry, state: LifecycleS
   }
   for (const ct of entry.connectionTypes) {
     state.connectionTypeNameSet.delete(ct.type);
+  }
+  for (const pt of entry.presentTypes) {
+    pt.unregister();
   }
   for (const route of entry.routes) {
     state.routeKeySet.delete(`${route.method}:${route.fullPath}`);
@@ -153,13 +162,16 @@ export async function activateExtension(
   entry.triggerTypes = loaded.triggerTypes;
   entry.connectionTypes = loaded.connectionTypes;
   entry.connectionUsageProviders = loaded.connectionUsageProviders;
+  entry.presentTypes = loaded.presentTypes;
   entry.state = "active";
   entry.error = null;
 
   // Compile UI pages before announcing activation, so clients that refetch
   // the extension list on the broadcast get the page module URLs.
   if (deps.buildUiFn) {
-    entry.uiPages = await deps.buildUiFn(entry);
+    const ui = await deps.buildUiFn(entry);
+    entry.uiPages = ui.pages;
+    entry.uiPresenters = ui.presenters;
   }
   if (deps.loadLocalesFn) {
     entry.locales = await deps.loadLocalesFn(entry);
@@ -227,6 +239,7 @@ export async function deactivateExtension(
   entry.triggerTypes = [];
   entry.connectionTypes = [];
   entry.connectionUsageProviders = [];
+  entry.presentTypes = [];
   entry.state = "suspended";
   entry.warnings = [];
 
@@ -267,6 +280,9 @@ async function cleanupPartialRegistrations(
   }
   for (const ct of loaded.connectionTypes) {
     state.connectionTypeNameSet.delete(ct.type);
+  }
+  for (const pt of loaded.presentTypes) {
+    pt.unregister();
   }
   for (const route of loaded.routes) {
     state.routeKeySet.delete(`${route.method}:${route.fullPath}`);

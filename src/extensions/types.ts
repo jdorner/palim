@@ -29,6 +29,7 @@ import type {
   ManagedQueuePort,
   ModelIntent,
   PortalApi,
+  PresentTypeDefinition,
   QueueJob,
   QueueJobLogs,
   ResolvedConnection,
@@ -97,10 +98,35 @@ export const UiPageSchema = Type.Object({
   entry: Type.String({ minLength: 1, maxLength: 256, pattern: "^ui/.+\\.svelte$" }),
 });
 
+/**
+ * Schema for a chat card renderer declared by an extension. The component is
+ * compiled like a page and renders the body of cards of the type
+ * `<extension>:<type>`, which the extension registers with `ctx.present.register`.
+ */
+export const UiPresenterSchema = Type.Object({
+  /** Type name within the extension (the card type is `<extension>:<type>`). */
+  type: Type.String({ minLength: 1, maxLength: 63, pattern: "^[a-z][a-z0-9-]*$" }),
+  /** The card body component, e.g. `ui/TableCard.svelte`. */
+  entry: Type.String({ minLength: 1, maxLength: 256, pattern: "^ui/.+\\.svelte$" }),
+  /** Header icon, a name from the icon registry (as in `navigation[].icon`). */
+  icon: Type.Optional(Type.String({ minLength: 1, maxLength: 64 })),
+  /**
+   * The card's "Open" link: one of the extension's pages and a sub-path in
+   * which `{ref}` stands for the URL-encoded ref (e.g. `{ page: "tables", path: "t/{ref}" }`).
+   */
+  link: Type.Optional(
+    Type.Object({
+      page: Type.String({ minLength: 1, maxLength: 64, pattern: "^[a-z0-9][a-z0-9-]*$" }),
+      path: Type.Optional(Type.String({ maxLength: 256 })),
+    }),
+  ),
+});
+
 /** Schema for the ui field in an extension manifest. */
 export const ExtensionUiSchema = Type.Object({
   navigation: Type.Array(NavigationEntrySchema, { maxItems: 10 }),
   pages: Type.Optional(Type.Array(UiPageSchema, { maxItems: 10 })),
+  presenters: Type.Optional(Type.Array(UiPresenterSchema, { maxItems: 10 })),
 });
 
 /** TypeBox schema for runtime validation of extension manifests. */
@@ -123,7 +149,7 @@ export type ExtensionManifest = Static<typeof ExtensionManifestSchema> & {
   secretsSchema?: SecretSchemaEntry[];
   /** When true, the extension is considered core infrastructure and cannot be disabled. */
   core?: boolean;
-  /** Optional UI contributions: sidebar navigation entries and Svelte pages. */
+  /** Optional UI contributions: sidebar navigation entries, Svelte pages, and chat card renderers. */
   ui?: Static<typeof ExtensionUiSchema>;
 };
 
@@ -1253,6 +1279,30 @@ export interface ExtensionContext {
   };
 
   // -------------------------------------------------------------------------
+  // Chat cards
+  // -------------------------------------------------------------------------
+
+  /**
+   * Chat card types for the sandbox program `present` (see "Chat cards" in
+   * docs/writing-extensions.md). The card is rendered by the component the
+   * manifest declares in `ui.presenters`; without one the chat shows the
+   * summary.
+   */
+  readonly present: {
+    /**
+     * Register a chat card type. Its full name is `<extension>:<name>`
+     * (e.g. `datatables:table`), which the agent passes to `present`. The
+     * registration is removed when the extension is disabled.
+     *
+     * @param name - The type name within the extension (lowercase letters, digits, dashes; e.g. "table")
+     * @param definition - Description, ref hint, optional proposal schema, validation, and summary
+     * @returns The full card type
+     * @throws If the name is invalid or the type is already registered
+     */
+    register(name: string, definition: PresentTypeDefinition): string;
+  };
+
+  // -------------------------------------------------------------------------
   // Connections
   // -------------------------------------------------------------------------
 
@@ -1563,6 +1613,8 @@ export type {
   PortalApi,
   PortalLauncherDef,
   PortalLauncherProvider,
+  PresentCallContext,
+  PresentTypeDefinition,
 } from "./publicTypes";
 export type {
   ConnectionInfo,
