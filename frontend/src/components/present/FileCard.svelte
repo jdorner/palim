@@ -37,7 +37,8 @@ const kind = $derived(workFileKind(path));
 /** What the card shows once loaded. */
 type Preview =
   | { kind: "image"; url: string }
-  | { kind: "markdown"; markdown: string; cut: boolean }
+  /** `code`: the whole file is one code block, which scrolls by itself. */
+  | { kind: "markdown"; markdown: string; cut: boolean; code: boolean }
   | { kind: "csv"; table: CsvPreview }
   | { kind: "none" };
 
@@ -78,11 +79,11 @@ async function buildPreview(blob: Blob): Promise<Preview> {
   }
   if (kind === "markdown") {
     const { text: shown, cut } = truncateText(text);
-    return { kind: "markdown", markdown: shown, cut };
+    return { kind: "markdown", markdown: shown, cut, code: false };
   }
   const { text: shown, cut } = truncateText(kind === "json" ? prettyJson(text) : text);
   const language = kind === "json" ? "json" : workFileExtension(path);
-  return { kind: "markdown", markdown: codeFence(shown, language), cut };
+  return { kind: "markdown", markdown: codeFence(shown, language), cut, code: true };
 }
 
 let request = 0;
@@ -168,7 +169,8 @@ const sizeLabel = $derived(
       {#if preview.kind === "image"}
         <img src={preview.url} alt={name} class="max-h-96 max-w-full rounded-md border object-contain">
       {:else if preview.kind === "markdown"}
-        <div class="max-h-96 overflow-auto">
+        <!-- A code block scrolls by itself: a scrolling wrapper would add a second scrollbar. -->
+        <div class={preview.code ? "file-code" : "max-h-96 overflow-auto"}>
           <ChatMarkdown content={preview.markdown} />
         </div>
         {#if preview.cut}
@@ -220,3 +222,10 @@ const sizeLabel = $derived(
     </div>
   {/if}
 </PresentCard>
+
+<style>
+/* The code block's own scroll body, capped like the other previews (max-h-96). */
+.file-code :global(.code-block__body) {
+  max-height: 24rem;
+}
+</style>
