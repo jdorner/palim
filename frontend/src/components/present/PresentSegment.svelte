@@ -2,6 +2,7 @@
 import { getPresenter } from "$lib/presenters";
 import type { PresentEntry } from "$shared/present";
 import PresentCard from "./PresentCard.svelte";
+import "./builtinPresenters";
 
 /**
  * A card the agent presented in the chat. Renders the type's card component,

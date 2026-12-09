@@ -163,7 +163,21 @@
     "hideConversations": "Hide conversations",
     "present": {
       "gone": "No longer available",
-      "open": "Open"
+      "open": "Open",
+      "loadFailed": "Could not load: {error}",
+      "workflow": {
+        "lastRun": "Last run",
+        "noRuns": "Not run yet",
+        "openRun": "Open run",
+        "runConfirmTitle": "Run “{name}” now?",
+        "runConfirmMessage": "It runs with your permissions. Its steps may change data or send messages."
+      },
+      "run": {
+        "waitingAt": "Step {step} is waiting",
+        "result": "Result of {step}",
+        "rerunStarted": "New run started",
+        "openNewRun": "Open new run"
+      }
     },
     "regenerate": "Regenerate",
     "regenerateResponse": "Regenerate response",
@@ -1505,7 +1519,7 @@
   },
   "workflows": {
     "activate": "Activate",
-    "activateFailed": "Activation failed",
+    "activateFailed": "Could not activate “{name}”: {error}",
     "activateMessage": "From now on its trigger starts runs, and other workflows and the portal can start it.",
     "activateTitle": "Activate this workflow?",
     "activating": "Activating…",

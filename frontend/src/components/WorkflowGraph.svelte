@@ -60,6 +60,12 @@ interface Props {
   edges?: DagEdge[];
   trigger?: TriggerInfo;
   editMode?: boolean;
+  /**
+   * Compact read-only view embedded in other content (a chat card): no
+   * controls or minimap, and scrolling or dragging over it moves the page
+   * instead of panning or zooming the graph.
+   */
+  preview?: boolean;
   /** Synthetic node id of the currently selected step (for highlight). */
   selectedStepId?: string;
   /** Whether the trigger node is currently selected (shows orange highlight). */
@@ -142,6 +148,7 @@ let {
   edges: dagEdges = [],
   trigger,
   editMode,
+  preview = false,
   selectedStepId,
   triggerSelected = false,
   nodePanel,
@@ -612,17 +619,25 @@ function handleNodeClick(ev: { event: MouseEvent | TouchEvent; node: Node }) {
     onnodedragstop={editMode ? handleNodeDragStop : undefined}
     onnodeclick={handleNodeClick}
     onpaneclick={() => onPaneClick?.()}
+    panOnDrag={!preview}
+    zoomOnScroll={!preview}
+    zoomOnPinch={!preview}
+    zoomOnDoubleClick={!preview}
+    preventScrolling={!preview}
+    minZoom={preview ? 0.1 : undefined}
   >
     <FitViewOnInit onInitialFit={() => (initialFitDone = true)} />
     <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} patternColor="hsl(var(--border))" />
-    <Controls class="shadow-md! rounded-lg! border! border-border! overflow-hidden!" />
-    <MiniMap
-      class="rounded-lg! border! border-border! bg-card!"
-      pannable
-      zoomable
-      nodeColor={miniMapNodeColor}
-      nodeStrokeWidth={0}
-    />
+    {#if !preview}
+      <Controls class="shadow-md! rounded-lg! border! border-border! overflow-hidden!" />
+      <MiniMap
+        class="rounded-lg! border! border-border! bg-card!"
+        pannable
+        zoomable
+        nodeColor={miniMapNodeColor}
+        nodeStrokeWidth={0}
+      />
+    {/if}
     {#if nodePanel && panelNodeId}
       <!-- nowheel/nodrag/nopan keep scrolling and text selection inside the
            panel from panning or zooming the canvas. select-text re-enables

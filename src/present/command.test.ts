@@ -42,6 +42,23 @@ describe("present", () => {
     expect(buffer).toEqual([{ v: 1, type: "thing", ref: "alpha", summary: "Thing alpha" }]);
   });
 
+  test("stores the type's canonical ref", async () => {
+    const off = registerPresentType("job", {
+      description: "A job.",
+      refHint: "<id>",
+      summarize: (ref) => `Job ${ref}`,
+      canonicalRef: (ref) => `queue/${ref}`,
+    });
+    try {
+      const buffer: PresentEntry[] = [];
+      const result = await buildPresentCommand(buffer)(["job", "42"], ctx);
+      expect(result.stdout).toBe("Shown to the user: Job 42\n");
+      expect(buffer).toEqual([{ v: 1, type: "job", ref: "queue/42", summary: "Job 42" }]);
+    } finally {
+      off();
+    }
+  });
+
   test("lists the registered types in the help", async () => {
     const result = await buildPresentCommand([])(["--help"], ctx);
     expect(result.exitCode).toBe(0);

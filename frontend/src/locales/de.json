@@ -163,7 +163,21 @@
     "hideConversations": "Unterhaltungen ausblenden",
     "present": {
       "gone": "Nicht mehr vorhanden",
-      "open": "Öffnen"
+      "open": "Öffnen",
+      "loadFailed": "Konnte nicht geladen werden: {error}",
+      "workflow": {
+        "lastRun": "Letzter Lauf",
+        "noRuns": "Noch nicht ausgeführt",
+        "openRun": "Lauf öffnen",
+        "runConfirmTitle": "„{name}“ jetzt ausführen?",
+        "runConfirmMessage": "Er läuft mit deinen Rechten. Seine Schritte können Daten ändern oder Nachrichten senden."
+      },
+      "run": {
+        "waitingAt": "Schritt {step} wartet",
+        "result": "Ergebnis von {step}",
+        "rerunStarted": "Neuer Lauf gestartet",
+        "openNewRun": "Neuen Lauf öffnen"
+      }
     },
     "regenerate": "Neu generieren",
     "regenerateResponse": "Antwort neu generieren",
@@ -1505,7 +1519,7 @@
   },
   "workflows": {
     "activate": "Aktivieren",
-    "activateFailed": "Aktivierung fehlgeschlagen",
+    "activateFailed": "„{name}“ konnte nicht aktiviert werden: {error}",
     "activateMessage": "Ab jetzt startet sein Auslöser Läufe, und andere Workflows sowie das Portal können ihn starten.",
     "activateTitle": "Workflow aktivieren?",
     "activating": "Wird aktiviert…",

@@ -31,6 +31,16 @@ export interface PresentTypeDefinition {
     data: Record<string, unknown> | undefined,
   ) => string | undefined | Promise<string | undefined>;
   /**
+   * Turns a valid ref into the form stored in the entry, e.g. a run ID into
+   * `<workflow>/<runId>`, so the frontend can link the object and its parent
+   * without loading it. Called after {@link validate}; without it the ref is
+   * stored as given.
+   *
+   * @param ref - The referenced object, as the agent gave it
+   * @returns The ref to store
+   */
+  canonicalRef?: (ref: string) => string | Promise<string>;
+  /**
    * Describes the object in one line. The agent gets it as the command's
    * output, and the card shows it when it cannot load the object.
    *

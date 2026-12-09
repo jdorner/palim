@@ -31,7 +31,7 @@ export interface Presenter {
   /** Icon shown in the card header. */
   icon: Component<IconComponentProps>;
   /** The object's page, built from the ref; never a URL the agent wrote. */
-  href?: (entry: PresentEntry) => string;
+  href?: (entry: PresentEntry) => string | undefined;
   /** The parent object's page, linked when the object is gone (a run's workflow). */
   parent?: (entry: PresentEntry) => PresentLink | undefined;
 }

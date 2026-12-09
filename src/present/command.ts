@@ -142,7 +142,8 @@ export function buildPresentCommand(
     if (problem) return fail(problem);
 
     const summary = (await definition.summarize(ref, data)).slice(0, PRESENT_SUMMARY_MAX_LENGTH);
-    buffer.push({ v: PRESENT_ENTRY_VERSION, type, ref, ...(data ? { data } : {}), summary });
+    const storedRef = definition.canonicalRef ? await definition.canonicalRef(ref) : ref;
+    buffer.push({ v: PRESENT_ENTRY_VERSION, type, ref: storedRef, ...(data ? { data } : {}), summary });
     return { exitCode: 0, stdout: `Shown to the user: ${summary}\n`, stderr: "" };
   };
 }
