@@ -8,7 +8,8 @@
 
 import type { ChatWebSocketEvent } from "../../../shared/chat";
 import { summarizeToolCall, type TranscriptMessage } from "../../../shared/chatTranscript";
-import type { ApprovalRequestEvent, PushMessageEvent, SessionChangedEvent } from "../../../shared/websocket";
+import type { PresentEntry } from "../../../shared/present";
+import type { ApprovalRequestEvent, SessionChangedEvent } from "../../../shared/websocket";
 import { authFetch } from "./auth";
 import { chatSendSync, conflictCode, truncateQuery } from "./chatSessionSync";
 import {
@@ -35,12 +36,12 @@ import { translateCore as t } from "./i18nCore";
 import { readState } from "./readState.svelte";
 import { uuid } from "./utils";
 
-/** A segment of streaming content: either a block of text, a thinking block, or a group of tool calls. */
+/** A segment of streaming content: a block of text, a thinking block, a group of tool calls, or a chat card. */
 export type StreamSegment =
   | { type: "text"; content: string }
   | { type: "thinking"; content: string }
   | { type: "tools"; tools: { name: string; summary: string; running: boolean }[] }
-  | { type: "push"; content: string; contentType: "text/markdown" | "text/plain" };
+  | { type: "present"; entry: PresentEntry };
 
 /** State for a single in-flight stream, keyed by chatId. */
 interface InFlightStream {
@@ -691,6 +692,13 @@ class ChatStreamStore {
           const updated = seg.tools.map((tc) => (tc.name === endName && tc.running ? { ...tc, running: false } : tc));
           return { ...seg, tools: updated };
         });
+        // Cards the command showed follow its tool group, as in the stored transcript.
+        if (event.present?.length) {
+          stream.segments = [
+            ...stream.segments,
+            ...event.present.map((entry) => ({ type: "present" as const, entry })),
+          ];
+        }
         if (isActive) {
           this.activeStreamTool = null;
           this.activeStreamSegments = stream.segments;
@@ -774,32 +782,6 @@ class ChatStreamStore {
       await this.loadConversations();
     } catch (err) {
       console.error("Failed to create approval conversation:", err);
-    }
-  }
-
-  /**
-   * Handles a push_message WebSocket event by appending a push segment to the
-   * active stream, or logging a warning if no stream is active (the message is
-   * already persisted server-side).
-   * @param event - The push message event from the backend.
-   */
-  handlePushMessage(event: PushMessageEvent): void {
-    const stream = this.streams.get(event.chatId);
-
-    if (stream) {
-      // Append push segment to the active stream
-      const pushSeg: StreamSegment = { type: "push", content: event.content, contentType: event.contentType };
-      stream.segments = [...stream.segments, pushSeg];
-
-      // Update active stream fields if this is the active conversation
-      if (stream.conversationId === this.activeConversationId) {
-        this.activeStreamSegments = stream.segments;
-      }
-    } else {
-      // No active stream - the message was already persisted server-side in the
-      // session store and will appear when the user reloads messages. Log a
-      // warning for observability but don't lose the event silently.
-      console.warn("push_message received for chatId with no active stream:", event.chatId);
     }
   }
 
@@ -1134,7 +1116,7 @@ class ChatStreamStore {
     return segments.map((seg) => {
       if (seg.type === "text") return { type: "text" as const, content: seg.content };
       if (seg.type === "thinking") return { type: "thinking" as const, content: seg.content };
-      if (seg.type === "push") return { type: "push" as const, content: seg.content, contentType: seg.contentType };
+      if (seg.type === "present") return { type: "present" as const, entry: seg.entry };
       return {
         type: "tools" as const,
         tools: seg.tools.map((tc) => ({ name: tc.name, summary: tc.summary })),

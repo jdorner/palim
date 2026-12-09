@@ -101,9 +101,6 @@ function handleMessage(message: WebSocketMessage) {
     case "approval_request":
       chatStream.handleApprovalRequest(message);
       break;
-    case "push_message":
-      chatStream.handlePushMessage(message);
-      break;
     case "session_changed":
       void chatStream.handleSessionChanged(message);
       break;

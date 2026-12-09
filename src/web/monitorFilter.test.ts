@@ -112,16 +112,6 @@ describe("QueueMonitor chat stream scoping", () => {
     expect(admin.messages.length).toBe(1);
   });
 
-  test("push_message is delivered only to the chat owner", () => {
-    const { monitor, alice, bob, admin } = setup();
-    monitor.registerChatOwner("chat-1", "alice");
-
-    monitor.broadcast({ type: "push_message", chatId: "chat-1", content: "hi", contentType: "text/plain" });
-    expect(alice.messages.length).toBe(1);
-    expect(bob.messages.length).toBe(0);
-    expect(admin.messages.length).toBe(0);
-  });
-
   test("session_changed is delivered only to the session owner, not to admins", () => {
     const { monitor, alice, bob, admin } = setup();
     monitor.broadcast({

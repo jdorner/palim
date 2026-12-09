@@ -29,8 +29,6 @@ import type {
   ManagedQueuePort,
   ModelIntent,
   PortalApi,
-  PushMessageOptions,
-  PushMessageResult,
   QueueJob,
   QueueJobLogs,
   ResolvedConnection,
@@ -1043,21 +1041,8 @@ export interface ExtensionContext {
   // Messaging
   // -------------------------------------------------------------------------
 
-  /** Push messaging and WebSocket broadcasting. */
+  /** WebSocket broadcasting. */
   readonly messaging: {
-    /**
-     * Send a push message to a session. The message is appended to session
-     * history and, if an active chat job exists for the session, broadcast
-     * to the frontend via WebSocket.
-     *
-     * @param sessionId - Target session ID
-     * @param content - Message content (text or markdown)
-     * @param options - Optional configuration (contentType defaults to "text/markdown")
-     * @returns Result indicating whether the message was broadcast or stored
-     * @throws {Error} If the session does not exist
-     */
-    push(sessionId: string, content: string, options?: PushMessageOptions): PushMessageResult;
-
     /** Broadcast a WebSocket message to all connected frontend clients. */
     broadcast(message: WebSocketMessage): void;
   };

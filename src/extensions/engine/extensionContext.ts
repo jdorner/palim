@@ -22,7 +22,6 @@ import {
 import type { ConnectionTypeDefinition } from "@src/connections/types";
 import type { HitlService } from "@src/hitl";
 import type { PortalLauncherRegistry } from "@src/portal";
-import type { PushMessageFn } from "@src/push";
 import type { JobInfo, JobProcessor, ManagedQueueOptions, ManagedQueuePort, QueueJob, QueueJobLogs } from "@src/queue";
 import { ManagedQueue } from "@src/queue";
 import type { SetSecretOptions } from "@src/secrets/types";
@@ -196,8 +195,6 @@ export interface ExtContextData {
   database: BunSQLiteDatabase<Record<string, unknown>>;
   /** The shared session store instance. */
   sessionStore: SessionStorePort;
-  /** Programmatic push message function. */
-  pushMessageFn?: PushMessageFn;
 }
 
 /** Skill resolution and management. */
@@ -284,7 +281,6 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
     getExtensionQueuesFn,
     runAgentFn,
     sessionStore,
-    pushMessageFn,
     isExtensionEnabledFn,
     secretVault,
     variableStore,
@@ -860,11 +856,6 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
       enqueue: enqueueAgent,
     },
     messaging: {
-      push: pushMessageFn
-        ? pushMessageFn
-        : () => {
-            throw new Error(`Extension "${extensionName}": pushMessage is not available`);
-          },
       broadcast,
     },
     ui: {

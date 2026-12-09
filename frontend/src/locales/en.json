@@ -161,7 +161,10 @@
     "noMessages": "No messages yet. Start a conversation below.",
     "showConversations": "Show conversations",
     "hideConversations": "Hide conversations",
-    "push": "Push",
+    "present": {
+      "gone": "No longer available",
+      "open": "Open"
+    },
     "regenerate": "Regenerate",
     "regenerateResponse": "Regenerate response",
     "reject": "Reject",

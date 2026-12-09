@@ -39,13 +39,10 @@ export interface InternalFetchOptions {
   prefix?: string;
   /**
    * Additional local path prefixes allowed regardless of {@link prefix} (e.g.
-   * `/api/push` for skill programs). Defaults to `["/api/push"]`.
+   * a trigger source's routes). Defaults to none.
    */
   allowExtraPrefixes?: string[];
 }
-
-/** Default local paths a confined fetch may reach beyond its own extension prefix. */
-const DEFAULT_EXTRA_PREFIXES = ["/api/push"];
 
 /** How a request input relates to the local server origin. */
 type LocalTarget =
@@ -120,7 +117,7 @@ function isWithinPrefix(pathname: string, prefix: string, extra: string[]): bool
  */
 export function createInternalFetch(opts: InternalFetchOptions): typeof globalThis.fetch {
   const origin = new URL(serverOrigin()).origin;
-  const extra = opts.allowExtraPrefixes ?? DEFAULT_EXTRA_PREFIXES;
+  const extra = opts.allowExtraPrefixes ?? [];
 
   const wrapper = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const target = classifyTarget(input, origin);

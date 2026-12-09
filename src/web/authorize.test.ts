@@ -38,7 +38,6 @@ describe("authorizeRequest", () => {
       ["PATCH", "/api/sessions/s1"],
       ["DELETE", "/api/sessions/s1"],
       ["DELETE", "/api/sessions/s1/messages"],
-      ["POST", "/api/push"],
     ] as const) {
       expect(authorizeRequest(method, path, noPermissionAbility)).toEqual({ allowed: true, source: "selfService" });
     }

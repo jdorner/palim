@@ -109,10 +109,10 @@ describe("createInternalFetch", () => {
       expect(captured).toBeNull(); // global fetch was never reached
     });
 
-    test("allows the push endpoint by default even when confined", async () => {
+    test("allows no other local path by default", async () => {
       const f = createInternalFetch({ tokenProvider: () => "t", prefix: "/ext/telegram" });
       const res = await f(`${origin}/api/push`);
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(403);
     });
 
     test("refuses another extension's prefix", async () => {

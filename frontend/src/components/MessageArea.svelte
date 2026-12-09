@@ -21,7 +21,7 @@ import { t } from "$lib/i18n.svelte";
 import { settings } from "$lib/settingsStore.svelte";
 import ChatMarkdown from "./ChatMarkdown.svelte";
 import ContextGauge from "./ContextGauge.svelte";
-import PushSegment from "./PushSegment.svelte";
+import PresentSegment from "./present/PresentSegment.svelte";
 
 interface Props {
   messages?: Message[];
@@ -123,7 +123,7 @@ let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
 /**
  * Returns the markdown source of an assistant response: its text segments
- * joined by blank lines (thinking, tools, and pushes are excluded).
+ * joined by blank lines (thinking, tools, and cards are excluded).
  * @param msg - Assistant message
  * @returns Markdown text of the response
  */
@@ -460,8 +460,8 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
                 {/each}
               </div>
             </div>
-          {:else if seg.type === "push"}
-            <PushSegment content={seg.content} contentType={seg.contentType} />
+          {:else if seg.type === "present"}
+            <PresentSegment entry={seg.entry} />
           {/if}
         {/each}
       {/if}
@@ -583,13 +583,14 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
             </div>
           </div>
         </div>
-      {:else if seg.type === "push"}
-        <PushSegment content={seg.content} contentType={seg.contentType} />
+      {:else if seg.type === "present"}
+        <PresentSegment entry={seg.entry} />
       {/if}
     {/each}
     <!-- Typing indicator: show whenever the agent isn't actively producing text or thinking
-         (no segments yet, or the last segment is a tool-call group) -->
-    {#if streamSegments.length === 0 || streamSegments[streamSegments.length - 1]?.type === "tools"}
+         (no segments yet, or the last segment is a tool-call group or a card) -->
+    {#if streamSegments.length === 0 ||
+      ["tools", "present"].includes(streamSegments[streamSegments.length - 1]?.type ?? "")}
       <div class="flex justify-start">
         <div class="max-w-[80%] rounded-lg px-4 py-2 text-sm bg-muted text-foreground">
           <div class="flex items-center gap-2 text-xs text-muted-foreground">

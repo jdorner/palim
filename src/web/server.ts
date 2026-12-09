@@ -23,7 +23,6 @@ import type { ExtensionRegistry } from "@src/extensions";
 import type { HitlService } from "@src/hitl";
 import type { AgentJob, ChatJob } from "@src/jobs";
 import type { PortalLauncherRegistry } from "@src/portal";
-import { createPushService, type PushMessageFn } from "@src/push";
 import type { ManagedQueuePort } from "@src/queue";
 import type { SecretVault } from "@src/secrets/vault";
 import { getSessionStore } from "@src/session";
@@ -52,7 +51,6 @@ import { i18nRoutes } from "./routes/i18n";
 import { jobRoutes } from "./routes/jobs";
 import { modelRoutes } from "./routes/models";
 import { portalRoutes } from "./routes/portal";
-import { pushRoutes } from "./routes/push";
 import { secretRoutes } from "./routes/secrets";
 import { sessionRoutes } from "./routes/sessions";
 import { userRoutes } from "./routes/users";
@@ -106,8 +104,6 @@ export interface ApiRouteDeps extends WebServerDeps {
   chatSessionGuard: ChatSessionGuard;
   /** Announces session changes to the owner's other tabs and devices. */
   notifySessionChanged: NotifySessionChanged;
-  /** Delivers out-of-band messages into a chat session. */
-  pushMessage: PushMessageFn;
   /** Re-checks open WebSockets after credentials change. */
   revalidateSockets: () => void;
   /** Getter for the portal event hub (absent when HITL is disabled). */
@@ -133,7 +129,7 @@ interface WebServerListenOptions {
  * @param deps.agentQueue - Queue for general agent prompt jobs
  * @param deps.chatQueue - Queue for conversational chat jobs
  * @param deps.getRegistry - Getter for the extension registry
- * @returns Object containing the Elysia app instance, QueueMonitor, push function, and extension router
+ * @returns Object containing the Elysia app instance, QueueMonitor, and extension router
  */
 export async function createWebServer(deps: WebServerDeps) {
   const { agentQueue, chatQueue, authService } = deps;
@@ -150,9 +146,7 @@ export async function createWebServer(deps: WebServerDeps) {
   if (authService) monitor.setAuthResolver(authService);
   const revalidateSockets = () => monitor.revalidateClients();
 
-  // Create the push service with broadcast wired to the monitor
   const notifySessionChanged = createSessionChangeNotifier((event) => monitor.broadcast(event));
-  const pushService = createPushService({ broadcastFn: (msg) => monitor.broadcast(msg), notifySessionChanged });
   // Live task updates for the portal (portal accounts cannot use the WebSocket).
   const portalEventHub =
     deps.hitlService && authService ? new PortalEventHub(deps.hitlService, authService) : undefined;
@@ -198,7 +192,6 @@ export async function createWebServer(deps: WebServerDeps) {
         monitor,
         chatSessionGuard,
         notifySessionChanged,
-        pushMessage: pushService.pushMessage,
         revalidateSockets,
         getPortalEventHub: () => portalEventHub,
       }),
@@ -235,7 +228,7 @@ export async function createWebServer(deps: WebServerDeps) {
       },
     });
 
-  return { app, monitor, pushMessage: pushService.pushMessage, extensionRouter, portalEventHub };
+  return { app, monitor, extensionRouter, portalEventHub };
 }
 
 /**
@@ -302,7 +295,6 @@ export function apiRoutes(d: ApiRouteDeps) {
       ),
     )
     .use(sessionRoutes(d.chatSessionGuard, d.notifySessionChanged))
-    .use(pushRoutes(d.pushMessage))
     .use(secretRoutes(d.getRegistry, () => d.secretVault))
     .use(globalSecretRoutes(() => d.secretVault))
     .use(globalVariableRoutes(() => d.variableStore))

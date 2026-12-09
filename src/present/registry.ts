@@ -1,0 +1,81 @@
+/**
+ * Backend registry of chat card types for the sandbox program `present`.
+ *
+ * A type says what its `ref` names, which proposal `data` it accepts, how to
+ * check that the object exists, and how to summarize it in one line. The
+ * frontend registers how to render each type (`frontend/src/lib/presenters.ts`).
+ *
+ * @module
+ */
+
+import type { TSchema } from "@sinclair/typebox";
+import { PRESENT_TYPE_PATTERN } from "../../shared/present";
+
+/** A chat card type, as the backend knows it. */
+export interface PresentTypeDefinition {
+  /** One line for `present --help`: what the card shows and offers. */
+  description: string;
+  /** What `ref` names, for `present --help` (e.g. `<workflow-name>`). */
+  refHint: string;
+  /** Schema of the proposal `data`. A type without one takes no `--data`. */
+  dataSchema?: TSchema;
+  /**
+   * Checks that the referenced object exists (or that a proposal makes sense).
+   *
+   * @param ref - The referenced object
+   * @param data - The proposal, already checked against {@link dataSchema}
+   * @returns An error message for the agent, or `undefined` when the call is fine
+   */
+  validate?: (
+    ref: string,
+    data: Record<string, unknown> | undefined,
+  ) => string | undefined | Promise<string | undefined>;
+  /**
+   * Describes the object in one line. The agent gets it as the command's
+   * output, and the card shows it when it cannot load the object.
+   *
+   * @param ref - The referenced object
+   * @param data - The proposal, if any
+   * @returns The summary
+   */
+  summarize: (ref: string, data: Record<string, unknown> | undefined) => string | Promise<string>;
+}
+
+/** Registered types, in registration order. */
+const types = new Map<string, PresentTypeDefinition>();
+
+/**
+ * Registers a chat card type.
+ *
+ * @param type - The type name (see `PRESENT_TYPE_PATTERN`)
+ * @param definition - How the type is checked and summarized
+ * @returns A function that unregisters the type again
+ * @throws {Error} If the name is invalid or already registered
+ */
+export function registerPresentType(type: string, definition: PresentTypeDefinition): () => void {
+  if (!PRESENT_TYPE_PATTERN.test(type)) throw new Error(`Invalid card type name: "${type}"`);
+  if (types.has(type)) throw new Error(`Card type "${type}" is already registered`);
+  types.set(type, definition);
+  return () => {
+    if (types.get(type) === definition) types.delete(type);
+  };
+}
+
+/**
+ * Looks up a registered chat card type.
+ *
+ * @param type - The type name
+ * @returns The definition, or `undefined` when the type is not registered
+ */
+export function getPresentType(type: string): PresentTypeDefinition | undefined {
+  return types.get(type);
+}
+
+/**
+ * Lists the registered chat card types.
+ *
+ * @returns `[name, definition]` pairs, in registration order
+ */
+export function listPresentTypes(): [string, PresentTypeDefinition][] {
+  return [...types.entries()];
+}

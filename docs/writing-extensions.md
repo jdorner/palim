@@ -314,7 +314,7 @@ Every extension receives a scoped `ExtensionContext` during `initialize()`. The 
 | `ctx.urls.public`      | `string`            | Base URL users open the UI at (`WEB_PUBLIC_URL`, else the origin), for links in notifications                                               |
 | `ctx.sessions`         | `SessionStorePort`  | Shared session store for conversation persistence                                                                                           |
 
-Use `ctx.fetch` instead of the global `fetch()` when calling your extension's own routes. It authenticates as the user who started the current job (or the built-in `system` account for background work) without exposing a token. Local requests are confined to `/ext/<name>/*` plus `/api/push`; any other local path returns `403`.
+Use `ctx.fetch` instead of the global `fetch()` when calling your extension's own routes. It authenticates as the user who started the current job (or the built-in `system` account for background work) without exposing a token. Local requests are confined to `/ext/<name>/*`; any other local path returns `403`.
 
 ```typescript
 async initialize(ctx) {
@@ -401,10 +401,9 @@ ctx.routes.register("POST", "/items", async (reqCtx) => {
 
 ### Messaging (`ctx.messaging`)
 
-| Method                                          | Description                                      |
-| ----------------------------------------------- | ------------------------------------------------ |
-| `ctx.messaging.broadcast(message)`              | Push a WebSocket message to all frontend clients |
-| `ctx.messaging.push(sessionId, content, opts?)` | Send a push message to a session                 |
+| Method                             | Description                                      |
+| ---------------------------------- | ------------------------------------------------ |
+| `ctx.messaging.broadcast(message)` | Push a WebSocket message to all frontend clients |
 
 ### UI Events (`ctx.ui`)
 
@@ -911,13 +910,13 @@ export async function registerSkill(skillName: string, ctx: SkillScriptContext) 
 
 The `SkillScriptContext` provides:
 
-| Property              | Type                                  | Description                                                                                                              |
-| --------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `ctx.baseUrl`         | `string`                              | Extension route prefix (e.g. `http://localhost:3000/ext/my-extension`)                                                   |
-| `ctx.serverUrl`       | `string`                              | Server origin without trailing slash                                                                                     |
-| `ctx.extensionsDir`   | `string`                              | Absolute path to the built-in extensions directory                                                                       |
-| `ctx.fetch`           | `typeof fetch`                        | Identity-bound fetch confined to the owning extension's routes plus `/api/push` (same rules as `ExtensionContext.fetch`) |
-| `ctx.registerProgram` | `(name, callback, skillName) => void` | Registers a shell program in the agent sandbox                                                                           |
+| Property              | Type                                  | Description                                                                                             |
+| --------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `ctx.baseUrl`         | `string`                              | Extension route prefix (e.g. `http://localhost:3000/ext/my-extension`)                                  |
+| `ctx.serverUrl`       | `string`                              | Server origin without trailing slash                                                                    |
+| `ctx.extensionsDir`   | `string`                              | Absolute path to the built-in extensions directory                                                      |
+| `ctx.fetch`           | `typeof fetch`                        | Identity-bound fetch confined to the owning extension's routes (same rules as `ExtensionContext.fetch`) |
+| `ctx.registerProgram` | `(name, callback, skillName) => void` | Registers a shell program in the agent sandbox                                                          |
 
 ### Using `ctx.registerProgram`
 

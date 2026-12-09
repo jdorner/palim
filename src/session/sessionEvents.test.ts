@@ -37,7 +37,7 @@ describe("createSessionChangeNotifier", () => {
   test("reports null for a session without user messages and leaves out a missing origin", () => {
     sent.length = 0;
     const session = store.create({ source: "chat", sourceId: "ev-2", userId: "alice" });
-    notify(session.id, "push");
+    notify(session.id, "rename");
     expect(sent).toEqual([
       {
         type: "session_changed",
@@ -45,7 +45,7 @@ describe("createSessionChangeNotifier", () => {
         sessionId: session.id,
         lastUserClientId: null,
         title: "",
-        reason: "push",
+        reason: "rename",
       },
     ]);
   });

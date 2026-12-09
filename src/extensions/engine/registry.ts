@@ -18,7 +18,6 @@ import type { RegisteredConnectionType } from "@src/connections/typeRegistry";
 import { getDb, schema } from "@src/db";
 import type { HitlService } from "@src/hitl";
 import type { PortalLauncherRegistry } from "@src/portal";
-import type { PushMessageFn } from "@src/push";
 import type { ManagedQueuePort, QueueJob } from "@src/queue";
 import type { SecretVault } from "@src/secrets/vault";
 import type { SessionStorePort } from "@src/session";
@@ -86,8 +85,6 @@ export interface RegistryInitDeps {
   runAgentFn: (job: QueueJob<unknown>, opts: RunAgentOptions) => Promise<AgentProcessorResult>;
   /** The shared session store instance. */
   sessionStore: SessionStorePort;
-  /** Programmatic push message function. */
-  pushMessageFn?: PushMessageFn;
   /** The SQLite-backed encrypted secret vault (optional - disabled when no master key is configured). */
   secretVault?: SecretVault;
   /** The SQLite-backed plaintext variable store (optional - always available in practice, no master key needed). */
@@ -1033,7 +1030,6 @@ export class ExtensionRegistry {
         getExtensionQueuesFn: () => this.getRegisteredQueues(),
         runAgentFn: deps.runAgentFn,
         sessionStore: deps.sessionStore,
-        pushMessageFn: deps.pushMessageFn,
         isExtensionEnabledFn: (n) => this.isExtensionEnabled(n),
         secretVault: deps.secretVault,
         variableStore: deps.variableStore,

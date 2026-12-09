@@ -319,7 +319,7 @@ export class QueueMonitor {
   }
 
   /**
-   * Records the owner of a chat stream so `chat_event` and `push_message`
+   * Records the owner of a chat stream so its `chat_event`
    * broadcasts for it reach only that user (and admins).
    *
    * The first claim for a chatId wins; later claims are ignored. Callers that
@@ -595,7 +595,7 @@ export class QueueMonitor {
   /**
    * Scopes a broadcast message to what a specific client is permitted to see.
    *
-   * Chat streams (`chat_event`/`push_message`) and chat jobs are delivered only
+   * Chat streams (`chat_event`) and chat jobs are delivered only
    * to the chat's owner, admins included; chats with no recorded or unknown
    * owner reach no one. For job events this means:
    * - `initial_state` has its `jobs` array filtered to the visible jobs.
@@ -620,8 +620,7 @@ export class QueueMonitor {
       // Chat streams go to the chat's owner only - admins included. Clients only
       // render streams they started (and surface unknown-chat errors as their own),
       // so delivering other users' streams would leak content and show bogus errors.
-      case "chat_event":
-      case "push_message": {
+      case "chat_event": {
         const owner = this.chatOwners.get(message.chatId);
         return owner != null && owner === principal?.user.id ? message : null;
       }

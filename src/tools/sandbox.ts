@@ -11,10 +11,11 @@ import {
   OverlayFs,
   ReadWriteFs,
 } from "just-bash";
-import { serverOrigin, WORK_DIR } from "../config";
+import type { PresentEntry } from "../../shared/present";
+import { WORK_DIR } from "../config";
+import { buildPresentCommand } from "../present";
 import { parseSkillMd } from "../skills/frontmatter";
-import { createCommand, formatHttpError } from "../utils/command";
-import { resolveAmbientToken } from "../utils/fetch";
+import { createCommand } from "../utils/command";
 import type { SkillEntry } from "./skillEntry";
 
 export type { SkillEntry } from "./skillEntry";
@@ -222,82 +223,21 @@ function registerCorePrograms(sh: Bash): void {
   );
 }
 
-/** Where the `push` program sends its messages, fixed at shell creation. */
-export interface PushTarget {
-  /** Absolute URL of the push endpoint on this server. */
-  pushUrl: string;
-  /** The session the pushed messages are appended to. */
-  sessionId: string;
-}
+/** Each shell's buffer of cards shown by `present` and not yet returned by `exec`. */
+const presentBuffers = new WeakMap<Bash, PresentEntry[]>();
 
 /**
- * Builds the `push` program handler for sending content to the chat UI
- * via the push endpoint.
+ * Takes the cards a shell's `present` program recorded since the last call,
+ * emptying the buffer. The `exec` tool calls it after every command, so the
+ * cards land in that command's tool result.
  *
- * Usage:
- * ```
- * push "Hello from the script"
- * push --type text/plain "Raw output"
- * ```
- *
- * The push URL and session ID are bound when the shell is created and never
- * read from the shell environment: the agent controls that environment, and
- * the request carries an `Authorization: Bearer` header with the ambient
- * per-job identity token (falling back to the system token). Reading the URL
- * from the environment would let the agent send that token anywhere.
- *
- * @param target - The push endpoint and the session the shell belongs to
- * @returns A command handler suitable for `defineCommand()`
+ * @param shell - A shell created by {@link createShell}
+ * @returns The recorded entries, oldest first (`[]` for other shells)
  */
-export function buildPushCommand(target: PushTarget): (args: string[], ctx: CommandContext) => Promise<ExecResult> {
-  const { pushUrl, sessionId } = target;
-  return async (args: string[], _ctx: CommandContext): Promise<ExecResult> => {
-    // Parse args: optional --type <contentType>, then content string
-    let contentType = "text/markdown";
-    let content: string | undefined;
-    let i = 0;
-
-    while (i < args.length) {
-      const token = args[i]!;
-      if (token === "--type" || token === "-t") {
-        const typeVal = args[i + 1];
-        if (!typeVal) {
-          return { exitCode: 1, stdout: "", stderr: "Error: --type requires a value" };
-        }
-        contentType = typeVal;
-        i += 2;
-      } else {
-        content = token;
-        i++;
-      }
-    }
-
-    if (!content) {
-      return { exitCode: 1, stdout: "", stderr: "Error: missing content argument" };
-    }
-
-    const body = JSON.stringify({ sessionId, content, contentType });
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
-
-    // Attach the ambient per-job identity token (falls back to the system token).
-    const token = resolveAmbientToken();
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
-
-    try {
-      const resp = await fetch(pushUrl, { method: "POST", headers, body });
-
-      if (resp.ok) {
-        return { exitCode: 0, stdout: "", stderr: "" };
-      }
-
-      return await formatHttpError(resp);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      return { exitCode: 1, stdout: "", stderr: `Error: ${message}` };
-    }
-  };
+export function takePresentedEntries(shell: Bash): PresentEntry[] {
+  const buffer = presentBuffers.get(shell);
+  if (!buffer || buffer.length === 0) return [];
+  return buffer.splice(0, buffer.length);
 }
 
 /** Options for creating a scoped shell instance. */
@@ -312,8 +252,6 @@ export interface CreateShellOptions {
    * Useful for tests and REPL sessions that need isolated workspaces.
    */
   workDir?: string;
-  /** Optional session ID to set in the shell's environment. */
-  sessionId?: string;
 }
 
 /**
@@ -361,21 +299,16 @@ export async function createShell(options: CreateShellOptions): Promise<Bash> {
 
   registerCorePrograms(sh);
 
-  // Register the `push` built-in program when a session ID is configured
-  if (options.sessionId) {
-    const target = { pushUrl: `${serverOrigin()}/api/push`, sessionId: options.sessionId };
-    sh.registerCommand(defineCommand("push", buildPushCommand(target)));
-  }
+  const presentBuffer: PresentEntry[] = [];
+  presentBuffers.set(sh, presentBuffer);
+  sh.registerCommand(defineCommand("present", buildPresentCommand(presentBuffer)));
 
   // Register programs belonging to the requested skills
-  const customCommands = new Set<string>(["skill"]); // core built-in, always available
-  if (options.sessionId) customCommands.add("push");
   for (const { name } of resolvedSkills) {
     const entries = programRegistry.get(name);
     if (entries) {
       for (const entry of entries) {
         sh.registerCommand(defineCommand(entry.name, entry.callback));
-        customCommands.add(entry.name);
       }
     }
   }

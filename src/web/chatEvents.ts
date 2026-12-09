@@ -7,6 +7,7 @@
 
 import type { AgentMessage } from "@mariozechner/pi-agent-core";
 import type { ChatWebSocketEvent, TokenUsage } from "@shared/chat";
+import { readPresentEntries } from "@shared/present";
 import type { AgentEventContext, EventParam } from "@src/extensions";
 
 // ---------------------------------------------------------------------------
@@ -88,14 +89,17 @@ export function mapAgentEventToChatEvent(event: EventParam): ChatWebSocketEvent 
         toolArgs: event.args,
       };
 
-    case "tool_execution_end":
+    case "tool_execution_end": {
+      const present = readPresentEntries((event.result as { details?: unknown } | undefined)?.details);
       return {
         type: "chat_event",
         chatId,
         event: "tool_end",
         toolName: event.toolName,
         toolResult: extractToolResultText(event.result),
+        ...(present.length > 0 ? { present } : {}),
       };
+    }
 
     case "message_end":
       // Don't emit done here - message_end fires for every assistant turn,

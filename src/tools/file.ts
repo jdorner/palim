@@ -1,7 +1,9 @@
 import type { AgentTool, AgentToolResult, AgentToolUpdateCallback } from "@mariozechner/pi-agent-core";
+import type { PresentEntry } from "@shared/present";
 import { type Static, Type } from "@sinclair/typebox";
 import { shellLogger as shellLog } from "@src/utils/logger";
 import type { Bash } from "just-bash";
+import { takePresentedEntries } from "./sandbox";
 
 // ---------------------------------------------------------------------------
 // Param schemas
@@ -88,6 +90,18 @@ export const SANDBOX_TOOL_NAMES = new Set([
 // ---------------------------------------------------------------------------
 
 /**
+ * Takes the cards `present` recorded during a command, as the `details`
+ * member that carries them (see ARCHITECTURE.md, "Chat cards").
+ *
+ * @param shell - The shell the command ran in
+ * @returns `{ present }` when the command showed cards, otherwise `{}`
+ */
+function presentedDetails(shell: Bash): { present?: PresentEntry[] } {
+  const present = takePresentedEntries(shell);
+  return present.length > 0 ? { present } : {};
+}
+
+/**
  * Creates the full set of sandbox-bound agent tools from a {@link Bash}
  * instance: the `exec` shell tool plus all file-manipulation tools.
  *
@@ -139,6 +153,7 @@ export function createSandboxTools(shell: Bash): AgentTool[] {
         const stdout = result.stdout ? result.stdout : "";
         const stderr = result.stderr ? result.stderr : "";
         const exitCode = result.exitCode;
+        const present = presentedDetails(shell);
 
         if (exitCode !== 0) {
           const output = [`Exit code: ${exitCode}`, stdout && `Output:\n${stdout}`, stderr && `Error:\n${stderr}`]
@@ -149,7 +164,7 @@ export function createSandboxTools(shell: Bash): AgentTool[] {
 
           return {
             content: [{ type: "text", text: output }],
-            details: { exitCode, stdout, stderr },
+            details: { exitCode, stdout, stderr, ...present },
           };
         }
 
@@ -157,7 +172,7 @@ export function createSandboxTools(shell: Bash): AgentTool[] {
 
         return {
           content: [{ type: "text", text: stdout || "(no output)" }],
-          details: { exitCode, stdout },
+          details: { exitCode, stdout, ...present },
         };
       } catch (error) {
         const errorMessage = error instanceof Error ? error.message : String(error);
@@ -165,7 +180,7 @@ export function createSandboxTools(shell: Bash): AgentTool[] {
 
         return {
           content: [{ type: "text", text: `Error: ${errorMessage}` }],
-          details: { error: errorMessage },
+          details: { error: errorMessage, ...presentedDetails(shell) },
         };
       }
     },

@@ -49,7 +49,7 @@ export interface CoreQueues {
   /** Returns all extension-registered tools (live reference). */
   getExtensionTools: () => AgentTool[];
   /** Creates a shell scoped to the given skills and session. */
-  shellFactory: (skills: string[], sessionId: string) => Promise<Bash>;
+  shellFactory: (skills: string[]) => Promise<Bash>;
 }
 
 /**
@@ -65,7 +65,7 @@ export function createCoreQueues(deps: CoreQueueDeps): CoreQueues {
   const { registry, openaiApiKey, getSelectedModel, mintIdentityToken } = deps;
 
   const resolveSkill = (name: string) => registry.resolveSkill(name);
-  const shellFactory = (skills: string[], sessionId: string) => createShell({ skills, resolveSkill, sessionId });
+  const shellFactory = (skills: string[]) => createShell({ skills, resolveSkill });
   const getExtensionTools = (): AgentTool[] => registry.getRegisteredTools();
   const resolveExtensionTool = (name: string): AgentTool | undefined =>
     getExtensionTools().find((t) => t.name === name);

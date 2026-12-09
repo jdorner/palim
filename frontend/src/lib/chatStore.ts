@@ -4,6 +4,7 @@
  * Object stores: "conversations" (idx_updatedAt), "messages" (idx_conversationId).
  */
 
+import type { PresentEntry } from "$shared/present";
 import { uuid } from "./utils";
 
 /** A chat conversation. */
@@ -18,7 +19,7 @@ export interface Conversation {
   syncedAt?: number;
 }
 
-/** A persisted segment of an assistant response: either text, thinking, or a group of tool calls. */
+/** A persisted segment of an assistant response: text, thinking, a group of tool calls, actions, or a chat card. */
 export type MessageSegment =
   | { type: "text"; content: string }
   | { type: "thinking"; content: string }
@@ -33,7 +34,7 @@ export type MessageSegment =
         body?: Record<string, unknown>;
       }[];
     }
-  | { type: "push"; content: string; contentType: "text/markdown" | "text/plain" };
+  | { type: "present"; entry: PresentEntry };
 
 /** A single message within a conversation. */
 export interface Message {

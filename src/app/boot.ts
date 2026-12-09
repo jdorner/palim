@@ -128,9 +128,7 @@ function createExtensionRunAgent(
       systemPrompt: opts.systemPrompt,
       thinkingLevel: opts.thinkingLevel ?? resolved.thinkingLevel,
       sessionId: opts.sessionId,
-      shellFactory: needsShell
-        ? (skills) => createShell({ skills, resolveSkill, sessionId: opts.sessionId })
-        : undefined,
+      shellFactory: needsShell ? (skills) => createShell({ skills, resolveSkill }) : undefined,
       skills: opts.skills,
       eventBus: getEventBus(),
     };
@@ -388,7 +386,6 @@ export class AppBootstrap {
     const {
       app: elysiaApp,
       monitor: monitoring,
-      pushMessage,
       extensionRouter,
     } = await createWebServer({
       agentQueue,
@@ -431,7 +428,6 @@ export class AppBootstrap {
         () => registry.getEventBus(),
       ),
       sessionStore: getSessionStore(getDb()),
-      pushMessageFn: pushMessage,
       secretVault,
       variableStore,
       connectionService,

@@ -161,7 +161,10 @@
     "noMessages": "Noch keine Nachrichten. Starte unten eine Unterhaltung.",
     "showConversations": "Unterhaltungen anzeigen",
     "hideConversations": "Unterhaltungen ausblenden",
-    "push": "Push",
+    "present": {
+      "gone": "Nicht mehr vorhanden",
+      "open": "Öffnen"
+    },
     "regenerate": "Neu generieren",
     "regenerateResponse": "Antwort neu generieren",
     "reject": "Ablehnen",

@@ -139,6 +139,11 @@ export const sessionMessages = sqliteTable(
     usage: text("usage"),
     /** Client-generated message ID (chat user messages only); null for all other messages. */
     clientId: text("client_id"),
+    /**
+     * JSON-encoded chat cards the tool call showed (`PresentEntry[]`, from the
+     * tool result's `details.present`); null for all other messages.
+     */
+    present: text("present"),
   },
   (table) => [
     index("idx_session_messages_session_seq").on(table.sessionId, table.seq),
