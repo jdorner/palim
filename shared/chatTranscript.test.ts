@@ -116,7 +116,7 @@ describe("sessionToChatMessages", () => {
     const out = sessionToChatMessages("s1", [
       row("user", "run it", { clientId: "u1" }),
       row("assistant", [{ type: "toolCall", name: "exec", arguments: { command: "workflow run daily" } }]),
-      row("toolResult", [{ type: "text", text: "Shown to the user: Run r1" }], { present: [card] }),
+      row("toolResult", [{ type: "text", text: "Card shown: Run r1" }], { present: [card] }),
       row("assistant", [{ type: "text", text: "Started." }]),
     ]);
     expect(out[1]!.segments).toEqual([

@@ -125,7 +125,7 @@ workflow set-step "my-pipeline" "step-three" '{ "type": "agent", "prompt": "Coun
 
 In a chat, show Palim objects as cards with the program `present` (`present --help` lists the types). A card loads the object live, so the user sees its current state and can act on it in the card. You get back one line: what the card shows. Cards only appear in a chat; in a workflow step, skip them.
 
-- `workflow write` shows the workflow card and `workflow trigger` the run card by themselves. Their output says `Shown to the user: ...`; do not present the same object again.
+- `workflow write` shows the workflow card and `workflow trigger` the run card by themselves. Their output says `Card shown: ...`; do not present the same object again.
 - After a series of edit commands (`set-step`, `add-edge`, `set-meta`, ...), run `present workflow "<name>"` once at the end, not after every command.
 - **Missing prerequisites become setup cards.** When a warning or an error says something the workflow needs does not exist or does not allow the workflow, show a card for it instead of telling the user to go to another page. The workflow commands print the `present` call under such warnings ("Missing prerequisites"): fill in its `<...>` parts and run it. Put the workflow's identity into `consumers`:
 

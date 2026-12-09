@@ -325,7 +325,7 @@ describe("SessionStore", () => {
       const session = store.create({ source: "chat" });
       const card = { v: 1 as const, type: "workflow", ref: "daily", summary: "Workflow daily" };
       const toolResult = {
-        ...makeToolResultMessage("call_1", "exec", "Shown to the user: Workflow daily"),
+        ...makeToolResultMessage("call_1", "exec", "Card shown: Workflow daily"),
         details: { exitCode: 0, stdout: "lots of output", present: [card, { bogus: true }] },
       } as unknown as AgentMessage;
       store.append(session.id, toolResult);

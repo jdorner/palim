@@ -896,13 +896,13 @@ describe("workflow command", () => {
     test("shows the written workflow as a chat card", async () => {
       const { ctx, ran } = makeCtxWithExec({
         exitCode: 0,
-        stdout: "Shown to the user: Workflow deploy-app (draft, manual trigger, 1 step)\n",
+        stdout: "Card shown: Workflow deploy-app (draft, manual trigger, 1 step)\n",
         stderr: "",
       });
       const result = await command(["write", "--draft", "deploy-app", VALID_WORKFLOW], ctx);
       expect(result.exitCode).toBe(0);
       expect(ran).toEqual(["present 'workflow' 'deploy-app'"]);
-      expect(result.stdout).toContain("Shown to the user: Workflow deploy-app");
+      expect(result.stdout).toContain("Card shown: Workflow deploy-app");
     });
 
     test("a card that cannot be shown does not fail the write", async () => {
@@ -1483,11 +1483,11 @@ describe("workflow command", () => {
     });
 
     test("shows the new run as a chat card", async () => {
-      const { ctx, ran } = makeCtxWithExec({ exitCode: 0, stdout: "Shown to the user: Run run-abc-\n", stderr: "" });
+      const { ctx, ran } = makeCtxWithExec({ exitCode: 0, stdout: "Card shown: Run run-abc-\n", stderr: "" });
       const result = await command(["trigger", "deploy-app"], ctx);
       expect(result.exitCode).toBe(0);
       expect(ran).toEqual(["present 'run' 'run-abc-123'"]);
-      expect(result.stdout).toContain("Shown to the user: Run run-abc-");
+      expect(result.stdout).toContain("Card shown: Run run-abc-");
     });
 
     test("triggers with a JSON payload", async () => {

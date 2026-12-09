@@ -29,13 +29,15 @@ import { getPresentType, listPresentTypes, type PresentCallContext } from "./reg
 const USAGE = "Usage: present <type> <ref> [--data '<json>']";
 
 /**
- * Printed after each card: the agent sees only the summary, so it would
+ * Printed after each card. The agent sees only the summary, so it would
  * otherwise repeat what the card already shows (all rows of a table, every
- * step of a workflow) in its answer.
+ * step of a workflow) in its answer. It also says that showing the card is
+ * done: small local models took the bare output for a new user message and
+ * carried out an earlier request again.
  */
-export const CARD_NOTE =
-  "The user sees the card with its current content: do not repeat it (rows, fields, steps) in your answer. " +
-  "Refer to the card and add only what it does not show.";
+export const CARD_SHOWN_HINT =
+  "The card is in the chat now and needs nothing more from you; do not repeat its content (rows, fields, steps). " +
+  "Go on with the user's latest message only, adding just what the card does not show.";
 
 /**
  * Builds the help text: usage plus the registered types.
@@ -175,6 +177,6 @@ export function buildPresentCommand(
     const summary = (await definition.summarize(ref, data, context)).slice(0, PRESENT_SUMMARY_MAX_LENGTH);
     const storedRef = definition.canonicalRef ? await definition.canonicalRef(ref, context) : ref;
     buffer.push({ v: PRESENT_ENTRY_VERSION, type, ref: storedRef, ...(data ? { data } : {}), summary });
-    return { exitCode: 0, stdout: `Shown to the user: ${summary}\n${CARD_NOTE}\n`, stderr: "" };
+    return { exitCode: 0, stdout: `Card shown: ${summary}\n${CARD_SHOWN_HINT}\n`, stderr: "" };
   };
 }
