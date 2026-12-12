@@ -2,10 +2,10 @@
  * Converts a chat session as the server stores it into the messages the chat
  * UI keeps in IndexedDB, and summarizes tool calls the way the UI shows them.
  *
- * The server stores one row per agent message (user, assistant, tool result,
- * push). The UI shows one assistant message per turn: everything between two
- * user messages becomes a single assistant message whose segments keep the
- * order of text, thinking, tool calls, and push messages.
+ * The server stores one row per agent message (user, assistant, tool result).
+ * The UI shows one assistant message per turn: everything between two user
+ * messages becomes a single assistant message whose segments keep the order
+ * of text, thinking, tool calls, and chat cards.
  *
  * Shared by the backend (which converts sessions for `GET /api/sessions/:id/chat`)
  * and the frontend (which summarizes tool calls while streaming).
@@ -14,6 +14,7 @@
  */
 
 import type { TokenUsage } from "./chat";
+import type { PresentEntry } from "./present";
 
 /** Longest tool summary the UI shows before truncating it. */
 const TOOL_SUMMARY_LIMIT = 80;
@@ -24,7 +25,7 @@ export interface TranscriptSourceMessage {
   seq: number;
   /** The client-generated ID (chat user messages), or `null`. */
   clientId: string | null;
-  /** The agent message role ("user", "assistant", "toolResult", "push", ...). */
+  /** The agent message role ("user", "assistant", "toolResult", ...). */
   role: string;
   /** The message content: a string or an array of content blocks. */
   content: unknown;
@@ -32,6 +33,8 @@ export interface TranscriptSourceMessage {
   timestamp: number;
   /** Token usage (assistant messages only). */
   usage?: unknown;
+  /** Chat cards the tool call showed (tool results only). */
+  present?: PresentEntry[];
 }
 
 /** A segment of a converted assistant message. */
@@ -39,7 +42,7 @@ export type TranscriptSegment =
   | { type: "text"; content: string }
   | { type: "thinking"; content: string }
   | { type: "tools"; tools: { name: string; summary: string }[] }
-  | { type: "push"; content: string; contentType: "text/markdown" | "text/plain" };
+  | { type: "present"; entry: PresentEntry };
 
 /** A converted chat message, ready to store in the UI. */
 export interface TranscriptMessage {
@@ -129,7 +132,7 @@ export function sessionTitle(stored: string | null, firstUserContent: unknown): 
 }
 
 /**
- * Reads the text of a user or push message.
+ * Reads the text of a user message.
  *
  * @param content - A string, or an array of content blocks
  * @returns The string, or the text blocks joined by newlines
@@ -235,7 +238,8 @@ function addAssistantContent(turn: TurnBuilder, content: unknown): void {
  * - Everything up to the next user message becomes one assistant message.
  *   Its text is the turn's final text block (as the `done` event reports it),
  *   its usage that of the last assistant message with usage. Tool results are
- *   dropped; push messages become push segments. A turn with nothing to show
+ *   dropped, except for the chat cards they carry, which become `present`
+ *   segments after the tool call. Rows of other roles are ignored. A turn with nothing to show
  *   yields no assistant message.
  * - `createdAt` follows the stored timestamps but is forced to increase, since
  *   the UI orders and truncates messages by it.
@@ -287,9 +291,8 @@ export function sessionToChatMessages(sessionId: string, rows: TranscriptSourceM
     if (row.role === "assistant") {
       addAssistantContent(current, row.content);
       current.usage = toTokenUsage(row.usage) ?? current.usage;
-    } else if (row.role === "push") {
-      const text = messageText(row.content);
-      if (text) pushSegment(current.segments, { type: "push", content: text, contentType: "text/markdown" });
+    } else if (row.role === "toolResult") {
+      for (const entry of row.present ?? []) current.segments.push({ type: "present", entry });
     }
   }
   flush();

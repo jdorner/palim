@@ -219,7 +219,7 @@ src/
 ├── session/       # Conversation session persistence
 ├── jobs/          # Job queue definitions (agent, chat) and job logs
 ├── queue/         # ManagedQueue abstraction over bunqueue
-├── push/          # Out-of-band chat push
+├── present/       # Chat cards: card type registry and the sandbox program `present`
 ├── web/           # Elysia HTTP server, WebSocket, REST routes, extension router
 ├── extensions/    # Plugin system (15 built-in extensions: 10 optional, 5 core)
 │   ├── engine/    # Registry, discovery, lifecycle, UI builder, watcher

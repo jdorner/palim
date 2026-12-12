@@ -7,7 +7,7 @@ import type { FSWatcher } from "node:fs";
 import { existsSync, watch as fsWatch } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { AgentTool } from "@mariozechner/pi-agent-core";
-import type { ExtensionInfo, ExtensionUiPage, StepTypeInfo } from "@shared/extensions";
+import type { ExtensionInfo, StepTypeInfo } from "@shared/extensions";
 import { FALLBACK_LOCALE, type Locale } from "@shared/i18n";
 import type { WebSocketMessage } from "@shared/websocket";
 import type { AuthResolver, UserStore } from "@src/auth";
@@ -18,7 +18,6 @@ import type { RegisteredConnectionType } from "@src/connections/typeRegistry";
 import { getDb, schema } from "@src/db";
 import type { HitlService } from "@src/hitl";
 import type { PortalLauncherRegistry } from "@src/portal";
-import type { PushMessageFn } from "@src/push";
 import type { ManagedQueuePort, QueueJob } from "@src/queue";
 import type { SecretVault } from "@src/secrets/vault";
 import type { SessionStorePort } from "@src/session";
@@ -56,6 +55,7 @@ import { ExternalDependencyResolver } from "./externalDependencyResolver";
 import {
   type ActivationDeps,
   activateExtension,
+  type BuiltExtensionUi,
   cleanupRegistrations,
   deactivateExtension,
   type LifecycleState,
@@ -86,8 +86,6 @@ export interface RegistryInitDeps {
   runAgentFn: (job: QueueJob<unknown>, opts: RunAgentOptions) => Promise<AgentProcessorResult>;
   /** The shared session store instance. */
   sessionStore: SessionStorePort;
-  /** Programmatic push message function. */
-  pushMessageFn?: PushMessageFn;
   /** The SQLite-backed encrypted secret vault (optional - disabled when no master key is configured). */
   secretVault?: SecretVault;
   /** The SQLite-backed plaintext variable store (optional - always available in practice, no master key needed). */
@@ -443,6 +441,7 @@ export class ExtensionRegistry {
           triggerTypes: [],
           connectionTypes: [],
           connectionUsageProviders: [],
+          presentTypes: [],
           state: "suspended",
         });
         logger.debug(`Extension "${name}" is disabled - loaded as suspended`);
@@ -529,6 +528,7 @@ export class ExtensionRegistry {
       triggerTypes: [],
       connectionTypes: [],
       connectionUsageProviders: [],
+      presentTypes: [],
       state: "suspended",
     };
     this.loaded.push(entry);
@@ -709,9 +709,12 @@ export class ExtensionRegistry {
           if (!manifestUi && registeredStepTypes.length === 0 && registeredTriggerTypes.length === 0) return null;
           // Before the first build (suspended extensions) pages are listed without modules.
           const pages = l.uiPages ?? manifestUi?.pages?.map((p) => ({ id: p.id, title: p.title }));
+          // Card renderers are listed only while active: their types exist only then.
+          const presenters = l.state === "active" ? l.uiPresenters : undefined;
           return {
             navigation: manifestUi?.navigation ?? [],
             ...(pages && pages.length > 0 ? { pages } : {}),
+            ...(presenters && presenters.length > 0 ? { presenters } : {}),
             stepTypes: registeredStepTypes.length > 0 ? registeredStepTypes : undefined,
             triggerTypes: registeredTriggerTypes.length > 0 ? registeredTriggerTypes : undefined,
           };
@@ -807,6 +810,7 @@ export class ExtensionRegistry {
       triggerTypes: [],
       connectionTypes: [],
       connectionUsageProviders: [],
+      presentTypes: [],
       state: "suspended",
     });
 
@@ -911,7 +915,7 @@ export class ExtensionRegistry {
 
     // Remove from loaded list and drop its compiled UI bundles
     this.loaded.splice(idx, 1);
-    if (entry.extension.manifest.ui?.pages?.length) {
+    if (entry.extension.manifest.ui?.pages?.length || entry.extension.manifest.ui?.presenters?.length) {
       await removeExtensionUi(name).catch((err) => logger.warn(`Failed to remove UI bundles of "${name}":`, err));
     }
 
@@ -1033,7 +1037,6 @@ export class ExtensionRegistry {
         getExtensionQueuesFn: () => this.getRegisteredQueues(),
         runAgentFn: deps.runAgentFn,
         sessionStore: deps.sessionStore,
-        pushMessageFn: deps.pushMessageFn,
         isExtensionEnabledFn: (n) => this.isExtensionEnabled(n),
         secretVault: deps.secretVault,
         variableStore: deps.variableStore,
@@ -1062,27 +1065,40 @@ export class ExtensionRegistry {
   }
 
   /**
-   * Compiles an extension's declared UI pages. Never throws: build failures
-   * are logged and reported on the returned pages.
+   * Compiles an extension's declared UI pages and card renderers. Never
+   * throws: build failures are logged and reported on the returned items.
    *
    * @param entry - The loaded extension entry
-   * @returns Compiled page descriptors, or undefined when the extension declares no pages
+   * @returns Compiled page and card descriptors (each undefined when none is declared)
    */
-  private async buildUi(entry: LoadedEntry): Promise<ExtensionUiPage[] | undefined> {
-    const pages = entry.extension.manifest.ui?.pages;
-    if (!pages || pages.length === 0) return undefined;
+  private async buildUi(entry: LoadedEntry): Promise<BuiltExtensionUi> {
+    const declaredPages = entry.extension.manifest.ui?.pages ?? [];
+    const declaredPresenters = entry.extension.manifest.ui?.presenters ?? [];
+    if (declaredPages.length === 0 && declaredPresenters.length === 0) return {};
+    const nonEmpty = <T>(items: T[]): T[] | undefined => (items.length > 0 ? items : undefined);
     if (!entry.modulePath) {
       logger.warn(`Extension "${entry.name}" declares UI pages but its directory is unknown - skipping UI build`);
-      return pages.map((p) => ({ id: p.id, title: p.title, error: "Extension directory unknown" }));
+      const error = "Extension directory unknown";
+      return {
+        pages: nonEmpty(declaredPages.map((p) => ({ id: p.id, title: p.title, error }))),
+        presenters: nonEmpty(declaredPresenters.map((p) => ({ type: `${entry.name}:${p.type}`, error }))),
+      };
     }
-    const result = await buildExtensionUi({ name: entry.name, dir: dirname(entry.modulePath), pages });
-    const failed = result.pages.filter((p) => p.error);
+    const result = await buildExtensionUi({
+      name: entry.name,
+      dir: dirname(entry.modulePath),
+      pages: declaredPages,
+      presenters: declaredPresenters,
+    });
+    const failed = [...result.pages, ...result.presenters].filter((p) => p.error);
     if (failed.length > 0) {
       logger.error(`UI build failed for extension "${entry.name}":\n${failed[0]?.error}`);
     } else if (!result.cached) {
-      logger.info(`Built UI for extension "${entry.name}" (${result.pages.length} page(s))`);
+      logger.info(
+        `Built UI for extension "${entry.name}" (${result.pages.length} page(s), ${result.presenters.length} card(s))`,
+      );
     }
-    return result.pages;
+    return { pages: nonEmpty(result.pages), presenters: nonEmpty(result.presenters) };
   }
 
   /**
@@ -1148,7 +1164,9 @@ export class ExtensionRegistry {
   async rebuildUi(name: string): Promise<boolean> {
     const entry = this.loaded.find((l) => l.name === name);
     if (entry?.state !== "active") return false;
-    entry.uiPages = await this.buildUi(entry);
+    const ui = await this.buildUi(entry);
+    entry.uiPages = ui.pages;
+    entry.uiPresenters = ui.presenters;
     this.initDeps?.broadcastFn({
       type: "extension_lifecycle",
       action: "ui_updated",

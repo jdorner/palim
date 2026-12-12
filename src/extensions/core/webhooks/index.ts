@@ -24,6 +24,7 @@ import { Value } from "@sinclair/typebox/value";
 import { IS_DEV, MAX_REQUEST_BODY_BYTES } from "@src/config";
 import { registerTriggerOwnerCounter } from "@src/web/triggerOwnership";
 import { verifyAuth } from "./auth";
+import { registerWebhookPresentType } from "./presentType";
 import { CreateWebhookPayload, UpdateWebhookPayload } from "./schemas";
 import { deleteWebhook, findWebhook, initStore, insertWebhook, loadAll, updateWebhookRecord } from "./store";
 import type { WebhookAuthType, WebhookRegistration } from "./types";
@@ -34,7 +35,7 @@ import type { WebhookAuthType, WebhookRegistration } from "./types";
 
 const manifest = {
   name: "webhooks",
-  version: "1.1.3",
+  version: "1.2.0",
   description: "Authenticated HTTP endpoints for receiving external service events",
   dependencies: [],
   core: true,
@@ -69,6 +70,7 @@ const manifest = {
 export function createExtension(): Extension {
   let logger: Logger;
   let unregisterOwnerCounter: (() => void) | undefined;
+  let unregisterPresentType: (() => void) | undefined;
   let maxPayloadSize = 1024 * 1024; // 1 MB default
 
   return {
@@ -94,6 +96,10 @@ export function createExtension(): Extension {
         "webhook",
         (userId) => loadAll().filter((w) => w.createdByUserId === userId).length,
       );
+
+      // The chat card `webhook` (sandbox program `present`). Senders reach the
+      // public URL, not the internal origin.
+      unregisterPresentType = registerWebhookPresentType({ findWebhook, origin: () => ctx.urls.public });
 
       // ---------------------------------------------------------------
       // Receiver route: POST /ext/webhooks/receive/:slug
@@ -332,6 +338,7 @@ export function createExtension(): Extension {
         const updated = updateWebhookRecord(slug, mergeUpdates);
         if (!updated) return Response.json({ error: "Not found" }, { status: 404 });
 
+        ctx.messaging.broadcast({ type: "webhooks_reload" });
         logger.info(`Updated webhook "${slug}"`);
         const { secret: _s, ...safe } = updated;
         return Response.json(safe);
@@ -340,6 +347,7 @@ export function createExtension(): Extension {
 
     async shutdown() {
       unregisterOwnerCounter?.();
+      unregisterPresentType?.();
     },
   };
 }

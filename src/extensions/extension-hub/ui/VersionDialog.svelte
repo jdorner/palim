@@ -22,7 +22,7 @@ let {
   onSubmit: (choice: VersionChoice) => void;
   onClose: () => void;
 } = $props();
-const i18n = palim.i18n;
+const i18n = $derived(palim.i18n);
 
 const releases = $derived(entry.releases.filter((r) => r.installable));
 const head = $derived(entry.head?.installable ? entry.head : null);

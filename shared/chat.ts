@@ -4,6 +4,8 @@
  * @module
  */
 
+import type { PresentEntry } from "./present";
+
 /** WebSocket message for chat streaming events. */
 export interface ChatWebSocketEvent {
   type: "chat_event";
@@ -17,6 +19,8 @@ export interface ChatWebSocketEvent {
   toolArgs?: Record<string, unknown>;
   /** Tool result text for tool_end events. */
   toolResult?: string;
+  /** Chat cards the tool call showed (tool_end events of `exec`, see ARCHITECTURE.md "Chat cards"). */
+  present?: PresentEntry[];
   /** Error message for error events. */
   error?: string;
   /** Queue job ID that produced this response (included in done events). */

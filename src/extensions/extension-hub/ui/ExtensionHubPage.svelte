@@ -17,8 +17,10 @@ import SourceDialog from "./SourceDialog.svelte";
 import SourcesTab from "./SourcesTab.svelte";
 
 let { palim }: { palim: PalimHost } = $props();
-const i18n = palim.i18n;
+const i18n = $derived(palim.i18n);
 
+// Starting value; the subscription below keeps it current.
+// svelte-ignore state_referenced_locally
 let path = $state(palim.page.path);
 $effect(() =>
   palim.page.subscribe((route) => {

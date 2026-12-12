@@ -4,6 +4,8 @@
  * Object stores: "conversations" (idx_updatedAt), "messages" (idx_conversationId).
  */
 
+import type { CardNote, PresentEntry } from "$shared/present";
+import { appendCardNote, withoutSentNotes } from "./cardNotes";
 import { uuid } from "./utils";
 
 /** A chat conversation. */
@@ -16,9 +18,11 @@ export interface Conversation {
   sessionId?: string;
   /** The server session's `updatedAt` when the messages were last replaced from it (resync). */
   syncedAt?: number;
+  /** Card actions not yet sent to the agent; they go with the next chat message (see `cardNotes.ts`). */
+  pendingCardNotes?: CardNote[];
 }
 
-/** A persisted segment of an assistant response: either text, thinking, or a group of tool calls. */
+/** A persisted segment of an assistant response: text, thinking, a group of tool calls, actions, or a chat card. */
 export type MessageSegment =
   | { type: "text"; content: string }
   | { type: "thinking"; content: string }
@@ -33,7 +37,7 @@ export type MessageSegment =
         body?: Record<string, unknown>;
       }[];
     }
-  | { type: "push"; content: string; contentType: "text/markdown" | "text/plain" };
+  | { type: "present"; entry: PresentEntry };
 
 /** A single message within a conversation. */
 export interface Message {
@@ -509,6 +513,69 @@ export async function updateMessageContent(id: string, content: string, segments
       store.put(msg);
     };
 
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/**
+ * Records a card action for a conversation, to be sent with its next
+ * message. Does not bump `updatedAt`. A missing conversation is ignored.
+ * @param conversationId - The conversation ID.
+ * @param note - What the user did on the card.
+ */
+export async function addPendingCardNote(conversationId: string, note: CardNote): Promise<void> {
+  const db = await initDB();
+
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("conversations", "readwrite");
+    const store = tx.objectStore("conversations");
+    const getReq = store.get(conversationId);
+    getReq.onsuccess = () => {
+      const conv = getReq.result as Conversation | undefined;
+      if (conv) store.put({ ...conv, pendingCardNotes: appendCardNote(conv.pendingCardNotes ?? [], note) });
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/**
+ * Reads the card notes a conversation has not sent yet.
+ * @param conversationId - The conversation ID.
+ * @returns The notes, oldest first.
+ */
+export async function getPendingCardNotes(conversationId: string): Promise<CardNote[]> {
+  const db = await initDB();
+
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("conversations", "readonly");
+    const getReq = tx.objectStore("conversations").get(conversationId);
+    getReq.onsuccess = () => resolve((getReq.result as Conversation | undefined)?.pendingCardNotes ?? []);
+    getReq.onerror = () => reject(getReq.error);
+  });
+}
+
+/**
+ * Removes card notes once the server has them. Only the given notes go, so
+ * notes recorded while the request was in flight stay for the next message.
+ * @param conversationId - The conversation ID.
+ * @param sent - The notes that were sent (as read by `getPendingCardNotes`).
+ */
+export async function dropPendingCardNotes(conversationId: string, sent: CardNote[]): Promise<void> {
+  if (sent.length === 0) return;
+  const db = await initDB();
+
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("conversations", "readwrite");
+    const store = tx.objectStore("conversations");
+    const getReq = store.get(conversationId);
+    getReq.onsuccess = () => {
+      const conv = getReq.result as Conversation | undefined;
+      if (!conv?.pendingCardNotes) return;
+      const rest = withoutSentNotes(conv.pendingCardNotes, sent);
+      store.put({ ...conv, pendingCardNotes: rest.length > 0 ? rest : undefined });
+    };
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });

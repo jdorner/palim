@@ -30,6 +30,22 @@ function makeCtx(): CommandContext {
 }
 
 /**
+ * Creates a context whose shell records the commands the program runs and
+ * answers them with `reply`.
+ */
+function makeCtxWithExec(reply: ExecResult): { ctx: CommandContext; ran: string[] } {
+  const ran: string[] = [];
+  const ctx: CommandContext = {
+    ...makeCtx(),
+    exec: async (command) => {
+      ran.push(command);
+      return reply;
+    },
+  };
+  return { ctx, ran };
+}
+
+/**
  * Creates a context with pre-populated workflow files.
  */
 async function makeCtxWithFiles(files: Record<string, string>): Promise<CommandContext> {
@@ -191,7 +207,9 @@ describe("workflow command", () => {
           const warnings =
             def?.name === "server-warned"
               ? [{ stepSlug: "build", field: "prompt", message: `analyzed ${Object.keys(def.steps ?? {}).join(",")}` }]
-              : [];
+              : def?.name === "needs-mail"
+                ? [{ stepSlug: "build", field: "connection", message: 'Connection "gmail" does not exist' }]
+                : [];
           return Response.json({ valid: true, warnings, errors: [] });
         }
 
@@ -875,6 +893,25 @@ describe("workflow command", () => {
       expect(Bun.JSON5.parse(content)).toStrictEqual(Bun.JSON5.parse(VALID_WORKFLOW));
     });
 
+    test("shows the written workflow as a chat card", async () => {
+      const { ctx, ran } = makeCtxWithExec({
+        exitCode: 0,
+        stdout: "Card shown: Workflow deploy-app (draft, manual trigger, 1 step)\n",
+        stderr: "",
+      });
+      const result = await command(["write", "--draft", "deploy-app", VALID_WORKFLOW], ctx);
+      expect(result.exitCode).toBe(0);
+      expect(ran).toEqual(["present 'workflow' 'deploy-app'"]);
+      expect(result.stdout).toContain("Card shown: Workflow deploy-app");
+    });
+
+    test("a card that cannot be shown does not fail the write", async () => {
+      const { ctx } = makeCtxWithExec({ exitCode: 1, stdout: "", stderr: "present: Workflow not found: deploy-app\n" });
+      const result = await command(["write", "deploy-app", VALID_WORKFLOW], ctx);
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toContain("present: Workflow not found: deploy-app");
+    });
+
     test("--draft marks the written workflow as a draft", async () => {
       const ctx = makeCtx();
       const result = await command(["write", "--draft", "deploy-app", VALID_WORKFLOW], ctx);
@@ -984,6 +1021,22 @@ describe("workflow command", () => {
       expect(result.stdout).toContain("Warnings:\n  [build.prompt] analyzed build");
       expect(received.some((r) => r.method === "POST" && r.path === "/meta/analyze")).toBe(true);
       expect(received.some((r) => r.method === "GET" && r.path === "/server-warned")).toBe(false);
+    });
+
+    test("names the setup card for a missing prerequisite", async () => {
+      const ctx = await makeCtxWithFiles({
+        "needs-mail.json5": VALID_WORKFLOW.replace('"deploy-app"', '"needs-mail"'),
+      });
+      for (const args of [
+        ["validate", "needs-mail"],
+        ["outline", "needs-mail"],
+      ]) {
+        const result = await command(args, ctx);
+        expect(result.exitCode).toBe(0);
+        expect(result.stdout).toContain(
+          `present connection 'gmail' --data '{"type":"<type>","consumers":["workflow:needs-mail"]}'`,
+        );
+      }
     });
 
     test("reports outcome coverage locally when the server is unavailable", async () => {
@@ -1427,6 +1480,14 @@ describe("workflow command", () => {
       const req = received.find((r) => r.path === "/run/deploy-app");
       expect(req).toBeDefined();
       expect(req!.method).toBe("POST");
+    });
+
+    test("shows the new run as a chat card", async () => {
+      const { ctx, ran } = makeCtxWithExec({ exitCode: 0, stdout: "Card shown: Run run-abc-\n", stderr: "" });
+      const result = await command(["trigger", "deploy-app"], ctx);
+      expect(result.exitCode).toBe(0);
+      expect(ran).toEqual(["present 'run' 'run-abc-123'"]);
+      expect(result.stdout).toContain("Card shown: Run run-abc-");
     });
 
     test("triggers with a JSON payload", async () => {

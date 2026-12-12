@@ -207,8 +207,6 @@ const SELF_SERVICE_WRITES: readonly Pick<AuthorizationRule, "methods" | "pattern
   { methods: ["POST"], pattern: /^\/api\/chat$/ },
   { methods: ["PATCH", "DELETE"], pattern: /^\/api\/sessions\/[^/]+$/ },
   { methods: ["DELETE"], pattern: /^\/api\/sessions\/[^/]+\/messages$/ },
-  // Out-of-band messages: the handler allows only the session's owner (or the system role).
-  { methods: ["POST"], pattern: /^\/api\/push$/ },
 ];
 
 /**

@@ -8,7 +8,8 @@
  * - Workflow step types: `datatable-insert`, `datatable-update`,
  *   `datatable-delete`, `datatable-truncate`, `datatable-upsert`,
  *   `datatable-query`.
- * - The agent reads and writes rows with the `datatable` sandbox program.
+ * - The agent reads and writes rows with the `datatable` sandbox program and
+ *   shows a table in the chat with `present datatables:table <name>`.
  *
  * Rows are stored as JSON in the shared database (`ext_datatables_rows`), so
  * schema edits never need runtime DDL. Writes over HTTP require the
@@ -16,6 +17,7 @@
  */
 
 import type { Extension, ExtensionContext, ExtensionManifest } from "@ext/types";
+import { registerTablePresentType } from "./presentType";
 import { registerRoutes } from "./routes";
 import { createStepHandlers, TABLE_NAMES_PROVIDER } from "./steps";
 import { DataTableStore } from "./store";
@@ -26,11 +28,14 @@ const EMIT_THROTTLE_MS = 500;
 
 const manifest = {
   name: "datatables",
-  version: "1.7.1",
+  version: "1.8.0",
   description: "Typed data tables with CSV/Excel import and export, workflow steps, and an agent command",
   dependencies: ["workflows"],
   ui: {
     pages: [{ id: "tables", title: "Data Tables", entry: "ui/DataTablesPage.svelte" }],
+    presenters: [
+      { type: "table", entry: "ui/TableCard.svelte", icon: "TableIcon", link: { page: "tables", path: "t/{ref}" } },
+    ],
     navigation: [
       {
         label: "Data Tables",
@@ -105,6 +110,8 @@ export function createExtension(): Extension {
       for (const [type, handler] of Object.entries(createStepHandlers(store))) {
         ctx.stepTypes.register(type, handler);
       }
+      // The chat card `datatables:table` (sandbox program `present`).
+      registerTablePresentType(ctx, store);
       ctx.log.info(`[datatables] Ready (${store.tableNames().length} table(s))`);
     },
 

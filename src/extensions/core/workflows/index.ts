@@ -39,10 +39,11 @@ import { resolveDispatchTarget, workflowsForTrigger } from "./autoStart";
 import { createDagEmitHandler } from "./dagEmitHandler";
 import type { DagStepJobData } from "./dagEngine";
 import { loadDagWorkflowFiles, loadSingleWorkflow } from "./dagLoader";
-import { initDagRunStore } from "./dagRunStore";
+import { get as getDagRun, initDagRunStore } from "./dagRunStore";
 import { createDagStepProcessor } from "./dagWorker";
 import { readStepDocs } from "./engineStepTypes";
 import { countPortalWorkflowsRunAs, createPortalLauncherProvider } from "./portalLaunchers";
+import { registerWorkflowPresentTypes } from "./presentTypes";
 import { createReloadScheduler, type ReloadScheduler } from "./reloadScheduler";
 import { registerWorkflowRoutes } from "./routes";
 import type { DagWorkflowDefinition } from "./schemas";
@@ -59,7 +60,7 @@ import { createWorkflowRuns, type WorkflowRuns } from "./workflowRuns";
 
 const manifest = {
   name: "workflows",
-  version: "4.3.1",
+  version: "4.4.0",
   description: "DAG job pipelines defined in JSON5",
   dependencies: [],
   core: true,
@@ -98,6 +99,7 @@ export function createExtension(): Extension {
     runs: WorkflowRuns | null;
     uninstallRunHooks: (() => void) | null;
     uninstallPortal: (() => void) | null;
+    uninstallPresentTypes: (() => void) | null;
   } = {
     watcher: null,
     reloads: null,
@@ -105,6 +107,7 @@ export function createExtension(): Extension {
     runs: null,
     uninstallRunHooks: null,
     uninstallPortal: null,
+    uninstallPresentTypes: null,
   };
 
   /** Reloads one workflow file into the store, or removes its workflow when the file is gone, invalid, or disabled. */
@@ -231,6 +234,14 @@ export function createExtension(): Extension {
         };
       }
 
+      // Chat cards for workflows and runs (the sandbox program `present`).
+      state.uninstallPresentTypes = registerWorkflowPresentTypes({
+        getWorkflow: (name) => store.get(name),
+        loadErrorFor: (name) => fileIndex.loadErrorFor(name),
+        getRun: getDagRun,
+        reloadWorkflow: (name) => reloadFile(`${name}.json5`),
+      });
+
       // Expose the loaded workflow names so other extensions (e.g. core-wf-steps)
       // can populate editor dropdowns and validate workflow references. Reads the
       // live in-memory store, so it stays current across hot-reloads.
@@ -355,6 +366,8 @@ export function createExtension(): Extension {
       state.runs = null;
       state.uninstallPortal?.();
       state.uninstallPortal = null;
+      state.uninstallPresentTypes?.();
+      state.uninstallPresentTypes = null;
       store.clear();
     },
   };

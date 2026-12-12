@@ -14,7 +14,9 @@ import { randomBytes } from "node:crypto";
 import { cp, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { ChatWebSocketEvent } from "@shared/chat";
+import type { TranscriptMessage } from "@shared/chatTranscript";
 import type { ReasoningLevel } from "@shared/models";
+import type { PresentEntry } from "@shared/present";
 import { PROJECT_DIR } from "@src/config";
 
 /** How one chat turn ended. */
@@ -73,6 +75,14 @@ export interface EvalDeployment {
    * @returns The log entries, or `null` when they cannot be fetched
    */
   jobLogs(jobId: string): Promise<unknown>;
+  /**
+   * Lists the chat cards the agent showed in a session.
+   *
+   * @param sessionId - The chat session
+   * @returns The card entries, in order
+   * @throws When the request fails
+   */
+  presented(sessionId: string): Promise<PresentEntry[]>;
   /**
    * Lists the step types the deployment offers (engine and extension-registered).
    *
@@ -283,6 +293,11 @@ export async function startEvalDeployment(options: EvalDeploymentOptions): Promi
         api(`/api/jobs/${jobId}/logs`)
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null),
+      presented: async (sessionId) =>
+        (await apiJson<{ messages: TranscriptMessage[] }>(`/api/sessions/${sessionId}/chat`)).messages.flatMap(
+          (message) =>
+            (message.segments ?? []).flatMap((segment) => (segment.type === "present" ? [segment.entry] : [])),
+        ),
       stepTypes: async () =>
         new Map(
           (await apiJson<{ type: string; configSchema?: unknown }[]>("/ext/workflows/meta/step-types")).map((t) => [

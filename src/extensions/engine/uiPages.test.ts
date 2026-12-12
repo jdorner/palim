@@ -5,7 +5,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { Value } from "@sinclair/typebox/value";
-import { UiPageSchema } from "../types";
+import { UiPageSchema, UiPresenterSchema } from "../types";
 import { validateUiPages } from "./discovery";
 
 const nav = (route: string) => ({ label: "Page", route, icon: "EnvelopeIcon", order: 1 });
@@ -26,6 +26,29 @@ describe("UiPageSchema", () => {
     ["empty title", { id: "a", title: "", entry: "ui/A.svelte" }],
   ])("rejects %s", (_label, page) => {
     expect(Value.Check(UiPageSchema, page)).toBe(false);
+  });
+});
+
+describe("UiPresenterSchema", () => {
+  test("accepts a card under ui/ with an optional icon and link", () => {
+    expect(Value.Check(UiPresenterSchema, { type: "table", entry: "ui/TableCard.svelte" })).toBe(true);
+    expect(
+      Value.Check(UiPresenterSchema, {
+        type: "table",
+        entry: "ui/cards/TableCard.svelte",
+        icon: "TableIcon",
+        link: { page: "tables", path: "t/{ref}" },
+      }),
+    ).toBe(true);
+  });
+
+  test.each([
+    ["a type with the extension prefix", { type: "datatables:table", entry: "ui/A.svelte" }],
+    ["an uppercase type", { type: "Table", entry: "ui/A.svelte" }],
+    ["an entry outside ui/", { type: "table", entry: "A.svelte" }],
+    ["a link without page", { type: "table", entry: "ui/A.svelte", link: { path: "t/{ref}" } }],
+  ])("rejects %s", (_label, presenter) => {
+    expect(Value.Check(UiPresenterSchema, presenter)).toBe(false);
   });
 });
 
@@ -62,5 +85,19 @@ describe("validateUiPages", () => {
 
   test("rejects /ext-page navigation when no pages are declared", () => {
     expect(validateUiPages("mail", { navigation: [nav("/ext-page/mail")] }, "mail/index.ts")).toBe(false);
+  });
+
+  test("accepts cards linking own declared pages", () => {
+    const ui = { pages, presenters: [{ type: "account", link: { page: "accounts" } }, { type: "folder" }] };
+    expect(validateUiPages("mail", ui, "mail/index.ts")).toBe(true);
+  });
+
+  test("rejects duplicate card types", () => {
+    expect(validateUiPages("mail", { presenters: [{ type: "a" }, { type: "a" }] }, "mail/index.ts")).toBe(false);
+  });
+
+  test("rejects a card linking an undeclared page", () => {
+    const ui = { pages, presenters: [{ type: "account", link: { page: "missing" } }] };
+    expect(validateUiPages("mail", ui, "mail/index.ts")).toBe(false);
   });
 });

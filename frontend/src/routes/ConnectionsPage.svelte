@@ -15,7 +15,6 @@ import SignInIcon from "phosphor-svelte/lib/SignInIcon";
 import { untrack } from "svelte";
 import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
-import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { connectionTypeLabel } from "$lib/connectionText";
@@ -24,9 +23,10 @@ import { resolveIcon } from "$lib/iconRegistry";
 import { identity } from "$lib/identity.svelte";
 import { toast } from "$lib/toast.svelte";
 import { formatTimestamp } from "$lib/utils";
-import type { ConnectionInfo, ConnectionStatus, ConnectionTypeInfo } from "../../../shared/connections";
+import { type ConnectionInfo, type ConnectionTypeInfo, signsInUser } from "../../../shared/connections";
 import ConnectionForm from "../components/ConnectionForm.svelte";
 import ConnectionSignIn, { type SignInResult } from "../components/ConnectionSignIn.svelte";
+import ConnectionStatusBadge from "../components/ConnectionStatusBadge.svelte";
 import DeleteButton from "../components/DeleteButton.svelte";
 import IconAction from "../components/IconAction.svelte";
 
@@ -47,25 +47,7 @@ let editedConnection = $derived(
   editing && editing !== "new" ? (connections.find((c) => c.name === editing) ?? null) : null,
 );
 
-const STATUS_VARIANT: Record<ConnectionStatus, "success" | "destructive" | "outline" | "warning-outline"> = {
-  ok: "success",
-  error: "destructive",
-  untested: "outline",
-  needs_reauth: "warning-outline",
-  missing_scopes: "warning-outline",
-};
-
 let signingInConnection = $derived(signingIn ? (connections.find((c) => c.name === signingIn?.name) ?? null) : null);
-
-/**
- * Whether a connection signs in a user with OAuth2 (and so can be signed in here).
- *
- * @param connection - The connection
- * @returns True for an OAuth2 sign-in with a user
- */
-function canSignIn(connection: ConnectionInfo): boolean {
-  return connection.oauth !== undefined && connection.oauth.grant !== "clientCredentials" && connection.typeAvailable;
-}
 
 /** Loads the connections and the available types. */
 async function load() {
@@ -132,7 +114,7 @@ async function handleSaved(saved: ConnectionInfo) {
   editing = null;
   await load();
   // A new or changed OAuth2 connection without tokens goes straight to the sign-in.
-  if (canSignIn(saved) && !saved.oauth?.signedIn) signingIn = { name: saved.name, extend: false };
+  if (signsInUser(saved) && !saved.oauth?.signedIn) signingIn = { name: saved.name, extend: false };
 }
 
 /**
@@ -209,17 +191,6 @@ $effect(() => {
   </span>
 {/snippet}
 
-{#snippet statusBadge(connection: ConnectionInfo)}
-  {@const missing = connection.oauth?.missingScopes ?? []}
-  <Badge
-    variant={STATUS_VARIANT[connection.status]}
-    title={connection.lastError ??
-      (missing.length > 0 ? t("connections.missingScopes", { scopes: missing.join(" ") }) : undefined)}
-  >
-    {t(`connections.status.${connection.status}`)}
-  </Badge>
-{/snippet}
-
 {#snippet details(connection: ConnectionInfo)}
   {#if connection.description}
     <p class="text-xs text-muted-foreground mt-0.5">{connection.description}</p>
@@ -238,7 +209,7 @@ $effect(() => {
 
 {#snippet actions(connection: ConnectionInfo)}
   {#if canWrite}
-    {#if canSignIn(connection)}
+    {#if signsInUser(connection)}
       <IconAction
         label={connection.oauth?.signedIn ? t("connections.signIn.again") : t("connections.signIn.action")}
         icon={SignInIcon}
@@ -332,7 +303,7 @@ $effect(() => {
                 </p>
               {/if}
             </div>
-            {@render statusBadge(connection)}
+            <ConnectionStatusBadge {connection} />
           </div>
           <div class="text-sm text-muted-foreground">{@render typeCell(connection)}</div>
           <div class="text-sm text-muted-foreground">
@@ -373,7 +344,7 @@ $effect(() => {
                 {/if}
               </TableCell>
               <TableCell class="text-sm">{@render typeCell(connection)}</TableCell>
-              <TableCell>{@render statusBadge(connection)}</TableCell>
+              <TableCell><ConnectionStatusBadge {connection} /></TableCell>
               <TableCell class="text-sm text-muted-foreground">{formatTimestamp(connection.lastTestedAt)}</TableCell>
               {#if canWrite}
                 <TableCell class="text-right w-1">

@@ -32,7 +32,7 @@ import { oauthClientMetadataUrl } from "@src/connections/oauth/clientMetadata";
 import { defaultOAuthHttp } from "@src/connections/oauth/protocol";
 import { OAuthSignIn } from "@src/connections/oauth/signIn";
 import { ConnectionService } from "@src/connections/service";
-import { ConnectionTypeRegistry } from "@src/connections/typeRegistry";
+import { ConnectionTypeRegistry, serializeConnectionType } from "@src/connections/typeRegistry";
 import { closeDb, getDb } from "@src/db";
 import type {
   CoreQueueName,
@@ -52,6 +52,7 @@ import type { AgentJob, AgentProcessorConfig, AgentProcessorResult, ChatJob } fr
 import { runAgent as coreRunAgent } from "@src/jobs";
 import { detectAndSetProvider, fetchAvailableModels, getModelForIntent, type ResolvedModel } from "@src/models";
 import { createPortalLauncherRegistry, describeRunAsUser } from "@src/portal";
+import { registerFilePresentType, registerSetupPresentTypes } from "@src/present";
 import type { ManagedQueuePort, QueueJob } from "@src/queue";
 import { closeLogStore, startLogPurgeTimer } from "@src/queue";
 import { SecretVault, VaultKeyMismatchError } from "@src/secrets/vault";
@@ -128,9 +129,7 @@ function createExtensionRunAgent(
       systemPrompt: opts.systemPrompt,
       thinkingLevel: opts.thinkingLevel ?? resolved.thinkingLevel,
       sessionId: opts.sessionId,
-      shellFactory: needsShell
-        ? (skills) => createShell({ skills, resolveSkill, sessionId: opts.sessionId })
-        : undefined,
+      shellFactory: needsShell ? (skills) => createShell({ skills, resolveSkill }) : undefined,
       skills: opts.skills,
       eventBus: getEventBus(),
     };
@@ -243,6 +242,16 @@ export class AppBootstrap {
       clientMetadataUrl: () => oauthClientMetadataUrl(configuredPublicUrl()),
     });
     setConnectionLister(() => connectionService.list());
+
+    // Chat cards for setting up connections, secrets and variables (the sandbox program `present`).
+    registerSetupPresentTypes({
+      getConnection: (name) => connectionService.get(name),
+      connectionTypes: () => connectionTypes.list().map(serializeConnectionType),
+      globalSecrets: () => secretVault?.listGlobal(),
+      hasVariable: (key) => variableStore.has(key),
+    });
+    // Chat cards for files of the work directory.
+    registerFilePresentType(WORK_DIR);
 
     // ---------------------------------------------------------------------------
     // Initialize user management (users, roles, RBAC) and seed the admin.
@@ -388,7 +397,6 @@ export class AppBootstrap {
     const {
       app: elysiaApp,
       monitor: monitoring,
-      pushMessage,
       extensionRouter,
     } = await createWebServer({
       agentQueue,
@@ -431,7 +439,6 @@ export class AppBootstrap {
         () => registry.getEventBus(),
       ),
       sessionStore: getSessionStore(getDb()),
-      pushMessageFn: pushMessage,
       secretVault,
       variableStore,
       connectionService,

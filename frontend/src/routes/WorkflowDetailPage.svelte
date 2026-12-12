@@ -16,6 +16,7 @@ import { toast } from "$lib/toast.svelte";
 import { extensionTriggerTypes } from "$lib/triggerTypes";
 import { UndoHistory } from "$lib/undoHistory";
 import { responseError } from "$lib/utils";
+import { activateWorkflow } from "$lib/workflowActivate";
 import {
   applyWorkflowEvent,
   normalizeWorkflow,
@@ -811,24 +812,15 @@ let payloadDialogOpen = $state(false);
 let activating = $state(false);
 let activateError = $state<string | null>(null);
 
-/**
- * Activates a draft. The server removes only the `draft` member of the file as
- * it is on disk, so a definition changed since this page loaded (e.g. by the
- * agent) is activated as it is, not overwritten with the copy shown here.
- */
-async function activateWorkflow() {
+/** Activates a draft (see {@link activateWorkflow}) and shows it as active in place. */
+async function activateDraft() {
   if (!workflow || editMode) return;
   activating = true;
   activateError = null;
   try {
-    const res = await authFetch(`/ext/workflows/${encodeURIComponent(workflow.name)}/draft`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ draft: false }),
-    });
-    if (!res.ok) {
-      const data = (await res.json().catch(() => null)) as { error?: string } | null;
-      activateError = data?.error ?? `HTTP ${res.status}`;
+    const result = await activateWorkflow(authFetch, workflow.name);
+    if (!result.ok) {
+      activateError = result.error;
       return;
     }
     // Flip the flag in place rather than reloading the page (which would drop
@@ -836,8 +828,6 @@ async function activateWorkflow() {
     // activated in case it changed on disk since this page loaded.
     workflow = { ...workflow, draft: false };
     await refreshDefinition();
-  } catch (err) {
-    activateError = err instanceof Error ? err.message : t("workflows.activateFailed");
   } finally {
     activating = false;
   }
@@ -1027,7 +1017,7 @@ onDestroy(() => {
     />
 
     {#if workflow.draft}
-      <WorkflowDraftBanner canActivate={!editMode} {activating} onActivate={activateWorkflow} />
+      <WorkflowDraftBanner canActivate={!editMode} {activating} onActivate={activateDraft} />
     {/if}
     {#if activateError}
       <WorkflowSaveError error={activateError} details={[]} />

@@ -35,6 +35,8 @@ import { resolveIcon } from "$lib/iconRegistry";
 import { identity } from "$lib/identity.svelte";
 import { provideI18n } from "$lib/kitI18n";
 import { readState } from "$lib/readState.svelte";
+import { notifyConnectionsChanged } from "$lib/setupCards";
+import { notifyWebhooksChanged } from "$lib/triggerCards";
 import { automationStyle } from "$lib/utils";
 import { workflowStore } from "$lib/workflowRunStore.svelte";
 import type { ExtensionLifecycleEvent } from "$shared/extensions";
@@ -101,14 +103,12 @@ function handleMessage(message: WebSocketMessage) {
     case "approval_request":
       chatStream.handleApprovalRequest(message);
       break;
-    case "push_message":
-      chatStream.handlePushMessage(message);
-      break;
     case "session_changed":
       void chatStream.handleSessionChanged(message);
       break;
     case "webhooks_reload":
       fetchWebhookCount();
+      notifyWebhooksChanged();
       break;
     case "filewatcher_reload":
       fetchFileWatcherCount();
@@ -139,6 +139,7 @@ function handleMessage(message: WebSocketMessage) {
       break;
     case "extension_schemas_changed":
       fetchExtensions();
+      if (message.name === "connections") notifyConnectionsChanged();
       break;
     case "extension_lifecycle":
       queueLifecycleRefresh(message);

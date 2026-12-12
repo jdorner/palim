@@ -186,6 +186,17 @@ export interface ConnectionInfo {
   updatedAt: number;
 }
 
+/**
+ * Whether a connection signs in a user with OAuth2, so a user can sign it in
+ * (or sign in again) in the browser.
+ *
+ * @param connection - The connection
+ * @returns True for an OAuth2 sign-in with a user whose type is available
+ */
+export function signsInUser(connection: ConnectionInfo): boolean {
+  return connection.oauth !== undefined && connection.oauth.grant !== "clientCredentials" && connection.typeAvailable;
+}
+
 /** Result of testing a connection. */
 export interface ConnectionTestResult {
   /** Whether the connection works. */

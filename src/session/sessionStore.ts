@@ -11,6 +11,7 @@
 
 import type { AgentMessage } from "@mariozechner/pi-agent-core";
 import type { TranscriptSourceMessage } from "@shared/chatTranscript";
+import { type PresentEntry, readPresentEntries } from "@shared/present";
 import * as schema from "@src/db/schema";
 import { and, asc, desc, eq, gte, inArray, lt, notInArray, sql } from "drizzle-orm";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
@@ -43,7 +44,6 @@ const logger = createLogger("SessionStore");
  */
 function deriveTypeTag(msg: AgentMessage): string {
   if (msg.role === "toolResult") return "tool_result";
-  if (msg.role === "push") return "push";
 
   const content = msg.content;
   if (typeof content === "string") return "text";
@@ -113,12 +113,14 @@ function rowToAgentMessage(row: typeof schema.sessionMessages.$inferSelect): Age
 
   // Restore toolResult-specific fields from dedicated columns
   if (row.role === "toolResult" && row.toolCallId) {
+    const present = parsePresent(row.present);
     return {
       role: row.role,
       toolCallId: row.toolCallId,
       toolName: row.toolName ?? "",
       content,
       timestamp: row.timestamp,
+      ...(present.length > 0 ? { details: { present } } : {}),
     } as unknown as AgentMessage;
   }
 
@@ -146,6 +148,21 @@ function rowToAgentMessage(row: typeof schema.sessionMessages.$inferSelect): Age
     content,
     timestamp: row.timestamp,
   } as unknown as AgentMessage;
+}
+
+/**
+ * Reads the stored chat cards of a tool result row.
+ *
+ * @param json - The `present` column
+ * @returns The well-formed entries (`[]` for null or malformed JSON)
+ */
+function parsePresent(json: string | null): PresentEntry[] {
+  if (!json) return [];
+  try {
+    return readPresentEntries({ present: JSON.parse(json) });
+  } catch {
+    return [];
+  }
 }
 
 /** Strips internal `_`-prefixed metadata fields from the usage object. */
@@ -502,8 +519,8 @@ export class SessionStore implements SessionStorePort {
    *
    * Automatically assigns the next `seq` value and derives the `type`
    * tag from the message content. Updates the session's `updated_at`.
-   * For toolResult messages, persists `toolCallId` and `toolName` in
-   * dedicated columns.
+   * For toolResult messages, persists `toolCallId`, `toolName`, and the chat
+   * cards of `details.present` in dedicated columns.
    * For assistant messages, persists `usage` as JSON and updates the
    * session's running token totals.
    *
@@ -526,6 +543,8 @@ export class SessionStore implements SessionStorePort {
       // Extract toolCallId and toolName for toolResult messages
       const toolCallId = msg.role === "toolResult" ? (msg as unknown as { toolCallId: string }).toolCallId : null;
       const toolName = msg.role === "toolResult" ? (msg as unknown as { toolName: string }).toolName : null;
+      // Keep only the chat cards of a tool result's details (see ARCHITECTURE.md, "Chat cards")
+      const present = msg.role === "toolResult" ? readPresentEntries((msg as { details?: unknown }).details) : [];
 
       // Extract usage for assistant messages
       const usage = msg.role === "assistant" ? ((msg as unknown as { usage?: unknown }).usage ?? null) : null;
@@ -544,6 +563,7 @@ export class SessionStore implements SessionStorePort {
           toolName,
           usage: usageJson,
           clientId: opts?.clientId ?? null,
+          present: present.length > 0 ? JSON.stringify(present) : null,
         })
         .run();
 
@@ -672,6 +692,7 @@ export class SessionStore implements SessionStorePort {
       .all()
       .map((row) => {
         const msg = rowToAgentMessage(row) as unknown as { content: unknown; usage?: unknown };
+        const present = parsePresent(row.present);
         return {
           seq: row.seq,
           clientId: row.clientId,
@@ -679,6 +700,7 @@ export class SessionStore implements SessionStorePort {
           content: msg.content,
           timestamp: row.timestamp,
           ...(msg.usage !== undefined ? { usage: msg.usage } : {}),
+          ...(present.length > 0 ? { present } : {}),
         };
       });
   }

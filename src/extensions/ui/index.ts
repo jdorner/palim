@@ -9,8 +9,8 @@
  *   import { Button, Card } from "@palim/ui";
  *
  *   let { palim }: { palim: PalimHost } = $props();
- *   const theme = palim.theme; // a Svelte store: `$theme` is true in dark mode
- *   const i18n = palim.i18n; // a Svelte store: `$i18n.t("accounts.title")`
+ *   const theme = $derived(palim.theme); // a Svelte store: `$theme` is true in dark mode
+ *   const i18n = $derived(palim.i18n); // a Svelte store: `$i18n.t("accounts.title")`
  *   const accounts = palim.json<{ accounts: string[] }>("/accounts");
  * </script>
  * ```
@@ -28,6 +28,8 @@ import type { PalimHost } from "../../../shared/extensionUi";
 export type {
   ExtensionUiEvent,
   MountExtensionPage,
+  MountExtensionPresenter,
+  PalimCard,
   PalimConfirmOptions,
   PalimHost,
   PalimJsonInit,
@@ -35,6 +37,7 @@ export type {
   PalimPageRoute,
 } from "../../../shared/extensionUi";
 export type { Formatters, I18n, Locale, Messages, Translate, TranslateParams } from "../../../shared/i18n";
+export type { PresentEntry } from "../../../shared/present";
 
 /**
  * Returns the page's i18n store (the same object as `palim.i18n`) from Svelte

@@ -100,21 +100,30 @@ describe("sessionToChatMessages", () => {
     expect(out).toEqual([{ id: "u1", role: "user", content: "hi", createdAt: out[0]!.createdAt }]);
   });
 
-  test("push messages become push segments, also when no job ran", () => {
+  test("ignores rows of other roles, such as the former push messages", () => {
     const out = sessionToChatMessages("s1", [
       row("push", "before anything"),
       row("user", "hi", { clientId: "u1" }),
       row("assistant", [{ type: "text", text: "hello" }]),
       row("push", "**later**"),
     ]);
-    expect(out.map((m) => m.role)).toEqual(["assistant", "user", "assistant"]);
-    expect(out.map((m) => m.id)).toEqual(["s1:start", "u1", "u1:reply"]);
-    expect(out[0]!.segments).toEqual([{ type: "push", content: "before anything", contentType: "text/markdown" }]);
-    expect(out[2]!.segments).toEqual([
-      { type: "text", content: "hello" },
-      { type: "push", content: "**later**", contentType: "text/markdown" },
+    expect(out.map((m) => m.id)).toEqual(["u1", "u1:reply"]);
+    expect(out[1]!.segments).toEqual([{ type: "text", content: "hello" }]);
+  });
+
+  test("chat cards of tool results become present segments after their tool call", () => {
+    const card = { v: 1 as const, type: "run", ref: "r1", summary: "Run r1" };
+    const out = sessionToChatMessages("s1", [
+      row("user", "run it", { clientId: "u1" }),
+      row("assistant", [{ type: "toolCall", name: "exec", arguments: { command: "workflow run daily" } }]),
+      row("toolResult", [{ type: "text", text: "Card shown: Run r1" }], { present: [card] }),
+      row("assistant", [{ type: "text", text: "Started." }]),
     ]);
-    expect(out[2]!.content).toBe("hello");
+    expect(out[1]!.segments).toEqual([
+      { type: "tools", tools: [{ name: "exec", summary: "workflow run daily" }] },
+      { type: "present", entry: card },
+      { type: "text", content: "Started." },
+    ]);
   });
 
   test("user messages without a client ID get a seq-based ID", () => {

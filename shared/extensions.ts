@@ -42,12 +42,34 @@ export interface ExtensionUiPage {
   error?: string;
 }
 
+/**
+ * A chat card renderer contributed by an extension (`manifest.ui.presenters`).
+ * It renders the body of cards of type `type`; like a page, it is compiled when
+ * the extension activates.
+ */
+export interface ExtensionUiPresenter {
+  /** The full card type, `<extension>:<name>` (e.g. `datatables:table`). */
+  type: string;
+  /** Header icon name from the icon registry, if declared. */
+  icon?: string;
+  /** The card's "Open" link: a page of the extension and a sub-path with `{ref}`. */
+  link?: { page: string; path?: string };
+  /** URL of the compiled ES module; its default export mounts the card body. Absent when the build failed. */
+  module?: string;
+  /** URL of the compiled stylesheet, if any. */
+  css?: string;
+  /** Build error message when the renderer could not be compiled. */
+  error?: string;
+}
+
 /** UI contribution data from an extension manifest. */
 export interface ExtensionUiContribution {
   /** Navigation entries to render in the sidebar. */
   navigation: NavigationEntry[];
   /** Svelte pages contributed by this extension. */
   pages?: ExtensionUiPage[];
+  /** Chat card renderers contributed by this extension. */
+  presenters?: ExtensionUiPresenter[];
   /** Custom workflow step types registered by this extension. */
   stepTypes?: StepTypeInfo[];
   /** Workflow trigger types registered by this extension. */

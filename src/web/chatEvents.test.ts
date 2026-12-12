@@ -105,6 +105,15 @@ describe("mapAgentEventToChatEvent", () => {
       });
     });
 
+    test("carries the chat cards of the tool result", () => {
+      const card = { v: 1 as const, type: "workflow", ref: "daily", summary: "Workflow daily" };
+      const event = chatEvent("tool_execution_end", {
+        toolName: "exec",
+        result: { content: [{ type: "text", text: "ok" }], details: { exitCode: 0, present: [card, "junk"] } },
+      });
+      expect(mapAgentEventToChatEvent(event)?.present).toEqual([card]);
+    });
+
     test("returns undefined toolResult when result has no text content", () => {
       const event = chatEvent("tool_execution_end", {
         toolName: "exec",

@@ -321,6 +321,25 @@ describe("SessionStore", () => {
       expect(restored.content[0]!.text).toBe("file1.ts\nfile2.ts");
     });
 
+    test("keeps only the chat cards of a tool result's details and restores them", () => {
+      const session = store.create({ source: "chat" });
+      const card = { v: 1 as const, type: "workflow", ref: "daily", summary: "Workflow daily" };
+      const toolResult = {
+        ...makeToolResultMessage("call_1", "exec", "Card shown: Workflow daily"),
+        details: { exitCode: 0, stdout: "lots of output", present: [card, { bogus: true }] },
+      } as unknown as AgentMessage;
+      store.append(session.id, toolResult);
+      store.append(session.id, makeToolResultMessage("call_2", "exec", "plain"));
+
+      const [withCards, plain] = store.getMessages(session.id) as unknown as { details?: unknown }[];
+      expect(withCards!.details).toEqual({ present: [card] });
+      expect(plain!.details).toBeUndefined();
+
+      const rows = store.getTranscriptRows(session.id);
+      expect(rows[0]!.present).toEqual([card]);
+      expect(rows[1]!.present).toBeUndefined();
+    });
+
     test("non-toolResult messages do not get toolCallId", () => {
       const session = store.create({ source: "chat" });
       store.append(session.id, makeTextMessage("user", "hello"));

@@ -69,7 +69,7 @@ describe("buildExtensionUi", () => {
     expect(result.cached).toBe(false);
     const [page] = result.pages;
     expect(page?.error).toBeUndefined();
-    expect(page?.module).toMatch(new RegExp(`^/ext-ui/valid/${result.hash}/main-[^/]+\\.js$`));
+    expect(page?.module).toMatch(new RegExp(`^/ext-ui/valid/${result.hash}/page\\.main-[^/]+\\.js$`));
     expect(page?.css).toMatch(new RegExp(`^/ext-ui/valid/${result.hash}/styles-[^/]+\\.css$`));
 
     const outDir = path.join(outRoot, "valid", result.hash);
@@ -92,6 +92,74 @@ describe("buildExtensionUi", () => {
     // Parsing it checks the syntax and the exports without running it.
     const { exports } = new Bun.Transpiler({ loader: "js" }).scan(await Bun.file(file).text());
     expect(exports).toContain("default");
+  }, 60_000);
+
+  test("compiles a chat card body next to a page, with the full type, icon, link and shared stylesheet", async () => {
+    const dir = await fixture("cards", {
+      "ui/Page.svelte": VALID_PAGE,
+      "ui/counter.svelte.ts": COUNTER,
+      "ui/ThingCard.svelte": `<script lang="ts">
+  import type { PalimCard, PalimHost, PresentEntry } from "@ext/ui";
+  let { palim, entry, card }: { palim: PalimHost; entry: PresentEntry; card: PalimCard } = $props();
+</script>
+<p class="text-sky-700">{entry.ref} {palim.extension.name}</p>
+<button onclick={() => card.gone()}>gone</button>
+`,
+    });
+
+    const result = await buildExtensionUi({
+      name: "cards",
+      dir,
+      pages: [PAGE],
+      presenters: [
+        { type: "thing", entry: "ui/ThingCard.svelte", icon: "TableIcon", link: { page: "main", path: "t/{ref}" } },
+      ],
+      outRoot,
+    });
+
+    expect(result.pages[0]?.error).toBeUndefined();
+    const [presenter] = result.presenters;
+    expect(presenter).toMatchObject({
+      type: "cards:thing",
+      icon: "TableIcon",
+      link: { page: "main", path: "t/{ref}" },
+    });
+    expect(presenter?.error).toBeUndefined();
+    expect(presenter?.module).toMatch(new RegExp(`^/ext-ui/cards/${result.hash}/card\\.thing-[^/]+\\.js$`));
+    expect(presenter?.css).toBe(result.pages[0]?.css);
+
+    const outDir = path.join(outRoot, "cards", result.hash);
+    const js = await Bun.file(path.join(outDir, path.basename(presenter!.module!))).text();
+    const { exports } = new Bun.Transpiler({ loader: "js" }).scan(js);
+    expect(exports).toContain("default");
+    const css = await Bun.file(path.join(outDir, path.basename(presenter!.css!))).text();
+    expect(css).toContain(".text-sky-700");
+
+    // The cache returns the same card descriptors.
+    const cached = await buildExtensionUi({
+      name: "cards",
+      dir,
+      pages: [PAGE],
+      presenters: [
+        { type: "thing", entry: "ui/ThingCard.svelte", icon: "TableIcon", link: { page: "main", path: "t/{ref}" } },
+      ],
+      outRoot,
+    });
+    expect(cached.cached).toBe(true);
+    expect(cached.presenters).toEqual(result.presenters);
+  }, 60_000);
+
+  test("reports a missing card entry on the card", async () => {
+    const dir = await fixture("cards-missing", { "ui/Page.svelte": "<p>x</p>" });
+    const result = await buildExtensionUi({
+      name: "cards-missing",
+      dir,
+      pages: [],
+      presenters: [{ type: "thing", entry: "ui/Missing.svelte" }],
+      outRoot,
+    });
+    expect(result.presenters[0]).toMatchObject({ type: "cards-missing:thing" });
+    expect(result.presenters[0]?.error).toContain('Card entry "ui/Missing.svelte" does not exist');
   }, 60_000);
 
   test("serves an unchanged extension from the cache and rebuilds on change", async () => {

@@ -193,6 +193,8 @@ export function validateExtension(ext: unknown, modulePath: string): ext is Exte
  * - A navigation route under `/ext-page/` must name this extension, and the
  *   extension must declare pages. When the route also names a page
  *   (`/ext-page/<name>/<page>`), that page must be declared.
+ * - Card types in `ui.presenters` must be unique, and a card's link must name
+ *   a declared page.
  *
  * @param name - Extension name from the manifest
  * @param ui - The manifest's `ui` field
@@ -201,7 +203,13 @@ export function validateExtension(ext: unknown, modulePath: string): ext is Exte
  */
 export function validateUiPages(
   name: string,
-  ui: { navigation?: Array<{ route: string }>; pages?: Array<{ id: string }> } | undefined,
+  ui:
+    | {
+        navigation?: Array<{ route: string }>;
+        pages?: Array<{ id: string }>;
+        presenters?: Array<{ type: string; link?: { page: string } }>;
+      }
+    | undefined,
   modulePath: string,
 ): boolean {
   const pageIds = new Set<string>();
@@ -229,6 +237,21 @@ export function validateUiPages(
     }
     if (pageId && !pageIds.has(pageId)) {
       logger.error(`Extension at ${modulePath}: navigation route "${entry.route}" names undeclared page "${pageId}"`);
+      return false;
+    }
+  }
+
+  const cardTypes = new Set<string>();
+  for (const presenter of ui?.presenters ?? []) {
+    if (cardTypes.has(presenter.type)) {
+      logger.error(`Extension at ${modulePath}: duplicate card type "${presenter.type}" in ui.presenters`);
+      return false;
+    }
+    cardTypes.add(presenter.type);
+    if (presenter.link && !pageIds.has(presenter.link.page)) {
+      logger.error(
+        `Extension at ${modulePath}: card type "${presenter.type}" links undeclared page "${presenter.link.page}"`,
+      );
       return false;
     }
   }

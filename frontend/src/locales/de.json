@@ -161,7 +161,89 @@
     "noMessages": "Noch keine Nachrichten. Starte unten eine Unterhaltung.",
     "showConversations": "Unterhaltungen anzeigen",
     "hideConversations": "Unterhaltungen ausblenden",
-    "push": "Push",
+    "present": {
+      "gone": "Nicht mehr vorhanden",
+      "open": "Öffnen",
+      "loadFailed": "Konnte nicht geladen werden: {error}",
+      "workflow": {
+        "lastRun": "Letzter Lauf",
+        "noRuns": "Noch nicht ausgeführt",
+        "openRun": "Lauf öffnen",
+        "runConfirmTitle": "„{name}“ jetzt ausführen?",
+        "runConfirmMessage": "Er läuft mit deinen Rechten. Seine Schritte können Daten ändern oder Nachrichten senden."
+      },
+      "run": {
+        "waitingAt": "Schritt {step} wartet",
+        "result": "Ergebnis von {step}",
+        "rerunStarted": "Neuer Lauf gestartet",
+        "openNewRun": "Neuen Lauf öffnen"
+      },
+      "setup": {
+        "noPermission": "Du darfst das nicht ändern. Frag eine Administratorin oder einen Administrator.",
+        "missingAccess": "Noch nicht erlaubt für: {patterns}",
+        "allow": "Erlauben",
+        "allowConfirmTitle": "Zugriff erlauben?",
+        "allowConfirmMessage": "{patterns} darf dann „{name}“ benutzen.",
+        "saveFailed": "Speichern fehlgeschlagen: {error}"
+      },
+      "connection": {
+        "proposed": "Vorgeschlagene Verbindung. Trag die geheimen Werte ein und leg sie an."
+      },
+      "secret": {
+        "set": "Gesetzt",
+        "notSet": "Noch nicht gesetzt. Der Wert wird verschlüsselt gespeichert und nie im Chat gezeigt.",
+        "change": "Wert ändern"
+      },
+      "variable": {
+        "notSet": "Noch nicht gesetzt.",
+        "proposed": "Vorgeschlagener Wert:"
+      },
+      "schedule": {
+        "proposed": "Vorgeschlagener Zeitplan. Prüfe, wann er läuft, und lege ihn an.",
+        "repeat": "Wiederholung",
+        "modeCron": "Cron",
+        "modeInterval": "Intervall",
+        "pattern": "Cron-Ausdruck",
+        "every": "Alle",
+        "unit": "Einheit",
+        "unitSeconds": "Sekunden",
+        "unitMinutes": "Minuten",
+        "unitHours": "Stunden",
+        "timezone": "Zeitzone",
+        "nextRuns": "Nächste Läufe:",
+        "limit": "Endet nach {count} Läufen.",
+        "nameRequired": "Name ist erforderlich.",
+        "repeatRequired": "Gib einen Cron-Ausdruck oder ein Intervall ein.",
+        "created": "Zeitplan „{name}“ angelegt",
+        "runs": "Läufe: {runs}",
+        "runNow": "Jetzt ausführen",
+        "runNowConfirmTitle": "„{name}“ jetzt ausführen?",
+        "runNowConfirmMessage": "Workflows, die dieser Zeitplan startet, laufen jetzt mit den Rechten seines Besitzers. Dieser Lauf zählt nicht zum Limit.",
+        "triggered": "„{name}“ ausgelöst",
+        "triggerFailed": "Zeitplan konnte nicht ausgeführt werden: {error}"
+      },
+      "webhook": {
+        "proposed": "Vorgeschlagener Webhook. Lege das Secret fest und erstelle ihn; das Secret gelangt nie in den Chat.",
+        "generate": "Erzeugen",
+        "copySecret": "Secret kopieren",
+        "copySecretHint": "Jetzt in den Absender kopieren. Es wird nicht wieder angezeigt.",
+        "urlAfterCreate": "Absender senden an:",
+        "created": "Webhook „{name}“ angelegt",
+        "disabled": "Deaktiviert",
+        "header": "Der Absender signiert Anfragen im Header {header}."
+      },
+      "runForm": {
+        "started": "Gestartet:"
+      },
+      "file": {
+        "download": "Herunterladen",
+        "downloadFailed": "Herunterladen fehlgeschlagen: {error}",
+        "tooLarge": "Zu groß für eine Vorschau.",
+        "cut": "Nur der Anfang wird angezeigt. Lade die Datei herunter, um alles zu sehen.",
+        "empty": "Die Datei ist leer.",
+        "rowsShown": "Erste {shown} von {count} Zeilen"
+      }
+    },
     "regenerate": "Neu generieren",
     "regenerateResponse": "Antwort neu generieren",
     "reject": "Ablehnen",
@@ -1502,7 +1584,7 @@
   },
   "workflows": {
     "activate": "Aktivieren",
-    "activateFailed": "Aktivierung fehlgeschlagen",
+    "activateFailed": "„{name}“ konnte nicht aktiviert werden: {error}",
     "activateMessage": "Ab jetzt startet sein Auslöser Läufe, und andere Workflows sowie das Portal können ihn starten.",
     "activateTitle": "Workflow aktivieren?",
     "activating": "Wird aktiviert…",

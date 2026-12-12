@@ -9,6 +9,7 @@ import type { RouteRegistry } from "@ext/types";
 import type { AgentTool } from "@mariozechner/pi-agent-core";
 import type { StepTypeInfo, TriggerTypeInfo } from "@shared/extensions";
 import type { ModelIntent } from "@shared/models";
+import { PRESENT_TYPE_PATTERN } from "@shared/present";
 import type { WebSocketMessage } from "@shared/websocket";
 import { type BuiltinStepType, isBuiltinStepType, isBuiltinTriggerType, TRIGGER_TYPE_PATTERN } from "@shared/workflows";
 import type { IdentityApi } from "@src/auth/identityTypes";
@@ -22,7 +23,7 @@ import {
 import type { ConnectionTypeDefinition } from "@src/connections/types";
 import type { HitlService } from "@src/hitl";
 import type { PortalLauncherRegistry } from "@src/portal";
-import type { PushMessageFn } from "@src/push";
+import { type PresentTypeDefinition, registerPresentType } from "@src/present/registry";
 import type { JobInfo, JobProcessor, ManagedQueueOptions, ManagedQueuePort, QueueJob, QueueJobLogs } from "@src/queue";
 import { ManagedQueue } from "@src/queue";
 import type { SetSecretOptions } from "@src/secrets/types";
@@ -39,7 +40,13 @@ import { requestIsAdmin, requestUserId, requestUsername } from "@src/web/trigger
 import type { FlowProducer } from "bunqueue/client";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
 import createLogger from "logging";
-import type { LoadedExtension, RegisteredRoute, RegisteredStepType, RegisteredTriggerType } from "../internalTypes";
+import type {
+  LoadedExtension,
+  RegisteredPresentType,
+  RegisteredRoute,
+  RegisteredStepType,
+  RegisteredTriggerType,
+} from "../internalTypes";
 import type {
   AgentEventContext,
   AgentProcessorResult,
@@ -196,8 +203,6 @@ export interface ExtContextData {
   database: BunSQLiteDatabase<Record<string, unknown>>;
   /** The shared session store instance. */
   sessionStore: SessionStorePort;
-  /** Programmatic push message function. */
-  pushMessageFn?: PushMessageFn;
 }
 
 /** Skill resolution and management. */
@@ -284,7 +289,6 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
     getExtensionQueuesFn,
     runAgentFn,
     sessionStore,
-    pushMessageFn,
     isExtensionEnabledFn,
     secretVault,
     variableStore,
@@ -314,6 +318,7 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
   const triggerTypes: RegisteredTriggerType[] = [];
   const connectionTypes: RegisteredConnectionType[] = [];
   const connectionUsageProviders: ConnectionUsageProvider[] = [];
+  const presentTypes: RegisteredPresentType[] = [];
 
   // -------------------------------------------------------------------------
   // Config resolution - delegated to the focused configResolver module.
@@ -507,6 +512,34 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
     connectionTypeNameSet.add(type);
     connectionTypes.push({ type, definition, extensionName });
     logger.debug(`Extension "${extensionName}" registered connection type "${type}"`);
+  }
+
+  /**
+   * Register a chat card type under this extension's name (`<extension>:<name>`).
+   *
+   * @param name The type name within the extension (e.g. "table")
+   * @param definition How the type is checked and summarized
+   * @returns The full card type (e.g. "datatables:table")
+   * @throws If the name is invalid or the type is already registered
+   */
+  function registerOwnPresentType(name: string, definition: PresentTypeDefinition): string {
+    const type = `${extensionName}:${name}`;
+    if (!/^[a-z][a-z0-9-]*$/.test(name) || !PRESENT_TYPE_PATTERN.test(type)) {
+      const msg = `Extension "${extensionName}": card type "${name}" is not a valid name (lowercase letters, digits, and dashes, starting with a letter; at most 63 characters, as is the extension name)`;
+      logger.error(msg);
+      throw new Error(msg);
+    }
+    let unregister: () => void;
+    try {
+      unregister = registerPresentType(type, definition);
+    } catch (err) {
+      const msg = `Extension "${extensionName}": ${err instanceof Error ? err.message : String(err)}`;
+      logger.error(msg);
+      throw new Error(msg);
+    }
+    presentTypes.push({ type, unregister });
+    logger.debug(`Extension "${extensionName}" registered card type "${type}"`);
+    return type;
   }
 
   /**
@@ -860,11 +893,6 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
       enqueue: enqueueAgent,
     },
     messaging: {
-      push: pushMessageFn
-        ? pushMessageFn
-        : () => {
-            throw new Error(`Extension "${extensionName}": pushMessage is not available`);
-          },
       broadcast,
     },
     ui: {
@@ -902,6 +930,9 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
       get: (type) => getTriggerTypeFn?.(type),
       list: () => listTriggerTypesFn?.() ?? [],
       fire: fireTriggerType,
+    },
+    present: {
+      register: registerOwnPresentType,
     },
     connectionTypes: {
       register: registerConnectionType,
@@ -969,6 +1000,7 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
       triggerTypes,
       connectionTypes,
       connectionUsageProviders,
+      presentTypes,
       state: "active" as const,
     },
   };

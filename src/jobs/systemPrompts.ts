@@ -26,8 +26,12 @@ export function buildAgentSystemPrompt(skillsContext: string): string {
 
 /**
  * Conversational system prompt template.
+ *
+ * @param skillsContext - The available skills
+ * @param cardsContext - The section on chat cards (`presentPromptSection`), empty for none
+ * @returns The system prompt
  */
-export function buildChatSystemPrompt(skillsContext: string): string {
+export function buildChatSystemPrompt(skillsContext: string, cardsContext = ""): string {
   return [
     "You are a helpful, friendly AI assistant engaged in conversation.",
     "",
@@ -46,10 +50,11 @@ export function buildChatSystemPrompt(skillsContext: string): string {
     "Use the exec tool to read a skill's documentation in full detail.",
     "Example:\n```sh\nskill read <skill-name>\n```",
     "",
-    "You may only perform actions that correspond to available tools or skills. If a requested action has no matching tool or skill, state clearly that it cannot be done and explain what's actually possible.",
+    ...(cardsContext ? [cardsContext, ""] : []),
+    "You may only perform actions that correspond to available tools, skills or built-in programs (`skill`, `present`). If a requested action has no matching tool, skill or program, state clearly that it cannot be done and explain what's actually possible.",
     "BEFORE attempting any multi-step operation:",
     "1. List the tools you'll need",
-    "2. Verify each one is in your available_skills list",
+    "2. Verify each one is in your available_skills list or is a built-in program",
     "3. Only proceed if ALL required capabilities exist",
   ].join("\n");
 }

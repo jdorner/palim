@@ -205,6 +205,8 @@ The Settings page exposes two secret management interfaces:
 - **Secrets tab** (global secrets): Full CRUD for shared secrets with key, value, description, and consumer patterns.
 - **Extension settings** (per-extension): Schema-driven forms for secrets declared in an extension's `secretsSchema` manifest field.
 
+In chat, the agent can show a global secret as a card (`present secret <KEY>`, optionally with a proposed description and consumers). The card says whether the secret is set, never its value. You type the value into the card, so it never goes into the chat or to the LLM. A set secret's value can be changed there, and consumers the agent proposed can be allowed after a confirmation. Global variables have the same kind of card (`present variable <KEY>`), which may also carry a proposed value.
+
 ## API Endpoints
 
 ### Global secrets

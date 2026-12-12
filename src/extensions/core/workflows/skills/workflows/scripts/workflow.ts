@@ -32,6 +32,7 @@ import {
   DagWorkflowDefinitionSchema,
   formatWorkflowDefinitionErrors,
 } from "../../../schemas";
+import { formatSetupCards, shellQuote } from "../../../setupCards";
 
 /** Relative path to the workflows directory within the agent's working directory. */
 const WORKFLOWS_DIR = "workflows";
@@ -424,10 +425,24 @@ async function checkDefinition(
 /**
  * Formats advisory warnings into a human-readable block for shell output.
  */
-function formatWarnings(warnings: ApiTemplateWarning[]): string {
+function formatWarnings(warnings: ApiTemplateWarning[], workflowName: string): string {
   if (warnings.length === 0) return "";
   const lines = warnings.map((w) => `  [${w.stepSlug}.${w.field}] ${w.message}`);
-  return `\nWarnings:\n${lines.join("\n")}`;
+  return `\nWarnings:\n${lines.join("\n")}${setupCardsFor(warnings, workflowName)}`;
+}
+
+/**
+ * Lists the setup cards that resolve a workflow's warnings, for the output.
+ *
+ * @param warnings - The warnings
+ * @param workflowName - The workflow
+ * @returns The block, or `""` when no warning needs a card
+ */
+function setupCardsFor(warnings: readonly { message: string }[], workflowName: string): string {
+  return formatSetupCards(
+    warnings.map((w) => w.message),
+    workflowName,
+  );
 }
 
 /**
@@ -527,6 +542,27 @@ async function isDraftOnDisk(fs: IFileSystem, filePath: string): Promise<boolean
   }
 }
 
+/**
+ * Shows a chat card by running the sandbox program `present` in the same
+ * shell, so the card is part of the command's flow and does not depend on the
+ * agent remembering it. A card that cannot be shown never fails the command.
+ *
+ * @param ctx - Command context
+ * @param type - The card type
+ * @param ref - The object to show
+ * @returns A line for the command's output: what was shown, or why nothing was
+ */
+async function presentCard(ctx: CommandContext, type: string, ref: string): Promise<string> {
+  if (!ctx.exec) return "";
+  try {
+    const result = await ctx.exec(`present ${shellQuote(type)} ${shellQuote(ref)}`, { cwd: ctx.cwd });
+    const text = (result.exitCode === 0 ? result.stdout : result.stderr).trim();
+    return text ? `\n${text}` : "";
+  } catch {
+    return "";
+  }
+}
+
 function buildWriteHandler(scriptCtx: SkillScriptContext) {
   return async (ctx: CommandContext, args: ParsedArgs): Promise<ExecResult> => {
     const { fs, cwd } = ctx;
@@ -564,12 +600,14 @@ function buildWriteHandler(scriptCtx: SkillScriptContext) {
     // Advisory warnings for the definition just written (server-side when
     // available, which adds secret and trigger-ref checks)
     const warnings = await collectWarnings(scriptCtx, definition);
-    const warningOutput = formatWarnings(warnings);
+    const warningOutput = formatWarnings(warnings, definition.name);
     const draftNote = keptDraft ? "\nIt was a draft and stays one; the user activates it in the workflow editor." : "";
+
+    const card = await presentCard(ctx, "workflow", definition.name);
 
     return {
       exitCode: 0,
-      stdout: `Workflow "${name}" written to ${filePath}${draftNote}${warningOutput}`,
+      stdout: `Workflow "${name}" written to ${filePath}${draftNote}${warningOutput}${card}`,
       stderr: "",
     };
   };
@@ -608,7 +646,7 @@ function buildValidateHandler(scriptCtx: SkillScriptContext) {
     const warnings = await collectWarnings(scriptCtx, definition);
 
     const stepCount = Object.keys(definition.steps).length;
-    const warningOutput = formatWarnings(warnings);
+    const warningOutput = formatWarnings(warnings, definition.name);
     if (warningOutput) {
       return {
         exitCode: 0,
@@ -761,7 +799,7 @@ async function runEdit(
   const noteText = notes.map((n) => `\n${n}`).join("");
   return {
     exitCode: 0,
-    stdout: `Workflow "${name}" updated.${noteText}\n\n${renderOutline(checked.definition, warnings)}${
+    stdout: `Workflow "${name}" updated.${noteText}\n\n${renderOutline(checked.definition, warnings)}${setupCardsFor(warnings, checked.definition.name)}${
       edited.after?.length ? `\n\n${edited.after.join("\n")}` : ""
     }`,
     stderr: "",
@@ -776,7 +814,11 @@ function buildOutlineHandler(scriptCtx: SkillScriptContext) {
     const checked = await checkDefinition(scriptCtx, loaded.parsed, "Schema validation failed");
     if (!checked.ok) return { exitCode: 1, stdout: "", stderr: checked.stderr };
     const warnings = await collectWarnings(scriptCtx, checked.definition);
-    return { exitCode: 0, stdout: renderOutline(checked.definition, warnings), stderr: "" };
+    return {
+      exitCode: 0,
+      stdout: `${renderOutline(checked.definition, warnings)}${setupCardsFor(warnings, checked.definition.name)}`,
+      stderr: "",
+    };
   };
 }
 
@@ -1463,7 +1505,7 @@ function buildConnectionsHandler(scriptCtx: SkillScriptContext) {
 }
 
 function buildTriggerHandler(scriptCtx: SkillScriptContext) {
-  return async (_ctx: CommandContext, args: ParsedArgs): Promise<ExecResult> => {
+  return async (ctx: CommandContext, args: ParsedArgs): Promise<ExecResult> => {
     const name = args.get("name");
     const payloadRaw = args.get("payload");
 
@@ -1487,7 +1529,8 @@ function buildTriggerHandler(scriptCtx: SkillScriptContext) {
       const result = (await resp.json()) as { ok?: boolean; workflowRunId?: string; error?: string };
 
       if (resp.ok && result.ok) {
-        return { exitCode: 0, stdout: `Workflow "${name}" triggered - run ${result.workflowRunId}`, stderr: "" };
+        const card = result.workflowRunId ? await presentCard(ctx, "run", result.workflowRunId) : "";
+        return { exitCode: 0, stdout: `Workflow "${name}" triggered - run ${result.workflowRunId}${card}`, stderr: "" };
       }
 
       return { exitCode: 1, stdout: "", stderr: `Error: ${result.error || `HTTP ${resp.status}`}` };

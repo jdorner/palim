@@ -26,7 +26,7 @@ Follow these steps in order.
    - Each such value becomes `{{trigger.payload.<field>}}`. Declare every field in the trigger's `outputSchema`, e.g. `"outputSchema": { "city": "string", "days": "number" }`.
    - Fixed configuration (a URL, a channel, a folder) becomes `{{var.KEY}}`.
    - Credentials become `{{secret.KEY}}`.
-   - **Never copy a credential (token, password, API key) from the conversation into the workflow.** If no secret exists for it, tell the user which secret to create.
+   - **Never copy a credential (token, password, API key) from the conversation into the workflow.** If no secret exists for it, show `present secret "<KEY>" --data '{"consumers":["workflow:<name>"]}'` so the user enters it in the card.
 
 5. **Map each kept call to a step.** Find the most deterministic step type: `workflow step-types --search "<terms>"`, then `workflow step-types <type>`. Use the exact command, URL, or arguments that worked, with inputs replaced by templates. Use an `agent` step only for judgement, summarizing, or free-form extraction. Give it the narrowest prompt, the fewest tools, and an `outputSchema`.
 
@@ -45,4 +45,4 @@ Follow these steps in order.
 
 8. **Offer one test run.** Propose `workflow trigger "<name>" '<json>'` with this conversation's values as the payload. Warn that side effects (messages sent, files written) happen again. Run it only after the user agrees. Wait for the result with `workflow wait "<run-id>"` and compare it with what the conversation produced. Fix and re-test if it differs.
 
-9. **Let the user activate it.** Tell the user the workflow is a draft: it runs only by hand until they open it in the workflow editor and click **Activate**. Never remove `draft` yourself.
+9. **Let the user activate it.** Tell the user the workflow is a draft: it runs only by hand until they click **Activate** in its workflow card or in the workflow editor. Never remove `draft` yourself.

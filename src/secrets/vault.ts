@@ -7,12 +7,12 @@
  * @module
  */
 
+import { matchesPattern } from "@shared/consumers";
 import type { SecretSchemaEntry } from "@shared/extensions";
 import { appConfig } from "@src/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
 import createLogger from "logging";
-import { matchesPattern } from "./acl";
 import { SecretAuditLogger, secretAuditLog } from "./audit";
 import type { SecretAuditRecord, SecretResolution } from "./types";
 import { secretsVault } from "./vaultSchema";

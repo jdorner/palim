@@ -30,9 +30,6 @@ const SKILL_HOST_EXTRA_PREFIXES: Readonly<Record<string, readonly string[]>> = {
   "mcp-skills": ["/ext/mcp"],
 };
 
-/** Default local paths every skill script may reach beyond its own extension prefix. */
-const SKILL_DEFAULT_EXTRA_PREFIXES = ["/api/push"];
-
 /**
  * Scans extension directories for co-located skills (SKILL.md files)
  * and returns a populated skill map.
@@ -209,17 +206,14 @@ export async function loadSkillScripts(
       baseUrl: extensionBaseUrl(entry.extensionName),
       serverUrl: serverOrigin(),
       extensionsDir: primaryExtensionsDir,
-      // Confined to this skill's owning extension prefix (plus /api/push and any
-      // host-specific grants from SKILL_HOST_EXTRA_PREFIXES), and
+      // Confined to this skill's owning extension prefix (plus any host-specific
+      // grants from SKILL_HOST_EXTRA_PREFIXES), and
       // bound to the ambient per-job identity so internal calls authorize as the
       // initiating user rather than a shared privileged token.
       fetch: createInternalFetch({
         tokenProvider: resolveAmbientToken,
         prefix: `/ext/${entry.extensionName}`,
-        allowExtraPrefixes: [
-          ...SKILL_DEFAULT_EXTRA_PREFIXES,
-          ...(SKILL_HOST_EXTRA_PREFIXES[entry.extensionName] ?? []),
-        ],
+        allowExtraPrefixes: [...(SKILL_HOST_EXTRA_PREFIXES[entry.extensionName] ?? [])],
       }),
       registerProgram,
     };

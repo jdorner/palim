@@ -30,7 +30,6 @@ describe("authorization table coverage", () => {
       monitor: new QueueMonitor([]),
       chatSessionGuard: {} as ChatSessionGuard,
       notifySessionChanged: unused,
-      pushMessage: unused,
       revalidateSockets: unused,
       getPortalEventHub: () => undefined,
     });

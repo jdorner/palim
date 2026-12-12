@@ -8,12 +8,23 @@
  * ID (see `src/session/chatSync.ts`): resending the session's last user
  * message reruns it, and a UI that disagrees with the session gets a 409.
  *
+ * Card notes (`notes`) tell the agent what the user did on chat cards since
+ * the last message; they are rendered from fixed templates and stored before
+ * the user message (see `src/present/notes.ts`).
+ *
  * Handles `POST /api/chat`.
  */
 
+import {
+  CARD_NOTE_ACTION_PATTERN,
+  CARD_NOTES_MAX,
+  PRESENT_REF_MAX_LENGTH,
+  PRESENT_TYPE_PATTERN,
+} from "@shared/present";
 import { Type } from "@sinclair/typebox";
 import { ownedSubject } from "@src/auth";
 import type { ChatJob } from "@src/jobs";
+import { renderCardNotes, uiNoteMessage } from "@src/present/notes";
 import type { ManagedQueuePort } from "@src/queue";
 import { getSessionStore } from "@src/session";
 import { planChatSend } from "@src/session/chatSync";
@@ -87,10 +98,14 @@ export function chatRoutes(
           if (plan.kind === "diverged") {
             return status(409, { error: "The conversation does not match the session", code: "session_diverged" });
           }
+          // Card notes go in front of the new message; on a rerun, after the message being rerun.
+          const notes = uiNoteMessage(renderCardNotes(body.notes ?? []));
           if (plan.kind === "rerun") {
             // The message already arrived (retry or regenerate): drop whatever followed it.
             sessionStore.truncateFrom(sessionId, plan.cutSeq);
+            if (notes) sessionStore.append(sessionId, notes);
           } else {
+            if (notes) sessionStore.append(sessionId, notes);
             sessionStore.append(
               sessionId,
               { role: "user", content: message, timestamp: Date.now() },
@@ -142,6 +157,20 @@ export function chatRoutes(
             description:
               "Client-generated ID of this user message. Resending the session's last user message reruns it instead of appending",
           }),
+        ),
+        notes: Type.Optional(
+          Type.Array(
+            Type.Object({
+              type: Type.String({ pattern: PRESENT_TYPE_PATTERN.source }),
+              ref: Type.String({ minLength: 1, maxLength: PRESENT_REF_MAX_LENGTH }),
+              action: Type.String({ pattern: CARD_NOTE_ACTION_PATTERN.source }),
+            }),
+            {
+              maxItems: CARD_NOTES_MAX,
+              description:
+                "What the user did on chat cards since the last message; the agent is told from fixed per-type templates",
+            },
+          ),
         ),
         expectedLastClientId: Type.Optional(
           Type.Union([Type.String({ minLength: 1 }), Type.Null()], {

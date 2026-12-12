@@ -89,6 +89,10 @@ Delete a webhook.
 
 The receiver endpoint that external services POST to.
 
+## Card in Chat
+
+In chat, the agent can show a webhook as a card (`present webhook <slug>`). An existing webhook shows its receive URL with a copy action, its authentication and the header the sender signs in; a disabled webhook can be enabled. For a webhook that does not exist yet, the agent passes a proposal (`--data '{"name":"GitHub pushes","authType":"hmac-sha256"}'`) but never the secret: you type the secret in the card or click **Generate**, copy it into the sender, and create the webhook. The secret never goes through the chat, and the proposal cannot use auth type `none`.
+
 ## Using with Workflows
 
 To trigger a workflow from a webhook, set the workflow's trigger to:

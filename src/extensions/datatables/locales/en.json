@@ -1,5 +1,16 @@
 {
   "back": "Back",
+  "card": {
+    "columns_one": "{count} column",
+    "columns_other": "{count} columns",
+    "empty": "No rows yet.",
+    "moreColumns_one": "+{count} column not shown.",
+    "moreColumns_other": "+{count} columns not shown.",
+    "moreRows_one": "+{count} more row.",
+    "moreRows_other": "+{count} more rows.",
+    "rows_one": "{count} row",
+    "rows_other": "{count} rows"
+  },
   "cell": {
     "false": "✗ false",
     "true": "✓ true"

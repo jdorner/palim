@@ -16,8 +16,8 @@ import {
   connectionFieldOf,
   missingCapabilities,
 } from "@shared/connections";
+import { matchesPattern } from "@shared/consumers";
 import type { TSchema } from "@sinclair/typebox";
-import { matchesPattern } from "@src/secrets/acl";
 import type { TemplateWarning } from "./dagTemplateValidation";
 import type { DagWorkflowDefinition } from "./schemas";
 

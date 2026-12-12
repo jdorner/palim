@@ -16,6 +16,7 @@ import type {
   BeforeAgentStartEvent,
   CoreQueueName,
 } from "@src/extensions/types";
+import { convertToLlm } from "@src/present/notes";
 import type { QueueJob } from "@src/queue";
 import { getSessionStore } from "@src/session";
 import { createSandboxTools, SANDBOX_TOOL_NAMES } from "@src/tools/file";
@@ -50,7 +51,7 @@ export interface AgentProcessorConfig {
   /** Session ID for conversation context. */
   sessionId: string;
   /** Factory to create an isolated shell instance scoped to the given skills. */
-  shellFactory?: (skills: string[], sessionId: string) => Promise<Bash>;
+  shellFactory?: (skills: string[]) => Promise<Bash>;
   /** Skill names to mount in the shell for this agent run. */
   skills?: string[];
   /** Event bus for dispatching the before_agent_start event. */
@@ -105,7 +106,7 @@ export async function runAgent(
 
     // Create sandbox tools from the shell (if available)
     if (config.shellFactory) {
-      shell = await config.shellFactory(config.skills ?? [], config.sessionId);
+      shell = await config.shellFactory(config.skills ?? []);
       for (const tool of createSandboxTools(shell)) {
         if (requestedNames.has(tool.name)) {
           resolvedTools.push(tool);
@@ -152,7 +153,8 @@ export async function runAgent(
         thinkingLevel: config.thinkingLevel,
         systemPrompt: systemPrompt,
       },
-      convertToLlm: (messages) => messages.filter((m) => m.role !== "push"),
+      // Folds card notes (`uiNote`) into the user message they came with.
+      convertToLlm,
       getApiKey: () => config.apiKey,
     });
 

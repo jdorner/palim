@@ -5,6 +5,7 @@ import {
   agentStepsReadingAggregates,
   evaluateChecks,
   hasAgentInLoop,
+  missingSetupCards,
   nullableFieldsNotAny,
   type RunFacts,
   undeclaredConfigFields,
@@ -68,7 +69,8 @@ const LOOP = {
 const facts = (definition: unknown, over: Partial<RunFacts> = {}): RunFacts => ({
   definition,
   validationErrors: [],
-  warningCount: 0,
+  warnings: [],
+  presented: [],
   stepTypes: REGISTERED,
   ...over,
 });
@@ -333,6 +335,7 @@ describe("evaluateChecks", () => {
       nullable: null,
       count: null,
       warnings: true,
+      cards: null,
       types: true,
     });
   });
@@ -363,13 +366,13 @@ describe("evaluateChecks", () => {
   });
 
   test("fails valid and warnings on validation errors, even with zero warnings", () => {
-    const result = evaluateChecks(facts(LOOP, { validationErrors: ["bad"], warningCount: null }), LOOP_EXPECTED);
+    const result = evaluateChecks(facts(LOOP, { validationErrors: ["bad"], warnings: null }), LOOP_EXPECTED);
     expect(result.valid).toBe(false);
     expect(result.warnings).toBe(false);
   });
 
   test("fails warnings when the analyzer reports any", () => {
-    expect(evaluateChecks(facts(LOOP, { warningCount: 2 }), LOOP_EXPECTED).warnings).toBe(false);
+    expect(evaluateChecks(facts(LOOP, { warnings: ["a", "b"] }), LOOP_EXPECTED).warnings).toBe(false);
   });
 
   test("fails types for an unregistered step type and steps for a missing one", () => {
@@ -380,7 +383,7 @@ describe("evaluateChecks", () => {
   });
 
   test("fails every applicable check when no file was written", () => {
-    const none = facts(null, { validationErrors: null, warningCount: null });
+    const none = facts(null, { validationErrors: null, warnings: null });
     expect(evaluateChecks(none, LOOP_EXPECTED)).toEqual({
       file: false,
       valid: false,
@@ -393,8 +396,28 @@ describe("evaluateChecks", () => {
       nullable: null,
       count: null,
       warnings: false,
+      cards: null,
       types: false,
     });
     expect(evaluateChecks(none, NO_LOOP).schema).toBeNull();
+  });
+});
+
+describe("setup cards", () => {
+  test("lists the setup cards the agent did not show", () => {
+    const warnings = ['Connection "gmail" does not exist', 'Secret "API_KEY" not found in vault', "Other warning"];
+    expect(missingSetupCards(warnings, [{ type: "connection", ref: "gmail" }])).toEqual([
+      { type: "secret", ref: "API_KEY" },
+    ]);
+    expect(missingSetupCards(warnings, [{ type: "secret", ref: "gmail" }])).toHaveLength(2);
+  });
+
+  test("the cards check applies only when a setup warning is left", () => {
+    const warned = ['Connection "gmail" does not exist'];
+    expect(evaluateChecks(facts(LOOP, { warnings: ["Other warning"] }), LOOP_EXPECTED).cards).toBeNull();
+    expect(evaluateChecks(facts(LOOP, { warnings: warned }), LOOP_EXPECTED).cards).toBe(false);
+    const shown = facts(LOOP, { warnings: warned, presented: [{ type: "connection", ref: "gmail" }] });
+    expect(evaluateChecks(shown, LOOP_EXPECTED).cards).toBe(true);
+    expect(evaluateChecks(facts(null, { validationErrors: null, warnings: null }), LOOP_EXPECTED).cards).toBeNull();
   });
 });

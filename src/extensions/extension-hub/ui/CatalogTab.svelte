@@ -43,7 +43,7 @@ import {
 import VersionDialog from "./VersionDialog.svelte";
 
 let { palim, canWrite }: { palim: PalimHost; canWrite: boolean } = $props();
-const i18n = palim.i18n;
+const i18n = $derived(palim.i18n);
 
 let view = $state<CatalogView | null>(null);
 let loading = $state(true);

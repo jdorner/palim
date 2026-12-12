@@ -4,7 +4,7 @@
  */
 
 import type { AgentTool } from "@mariozechner/pi-agent-core";
-import type { ExtensionUiPage } from "@shared/extensions";
+import type { ExtensionUiPage, ExtensionUiPresenter } from "@shared/extensions";
 import type { Locale, Messages } from "@shared/i18n";
 import type { RegisteredConnectionType } from "@src/connections/typeRegistry";
 import type { ManagedQueuePort } from "@src/queue";
@@ -48,6 +48,14 @@ export interface RegisteredTriggerType {
   extensionName: string;
 }
 
+/** A chat card type registered by an extension (`ctx.present.register`). */
+export interface RegisteredPresentType {
+  /** The full card type, `<extension>:<name>` (e.g. "datatables:table"). */
+  type: string;
+  /** Removes the type from the card type registry again. */
+  unregister: () => void;
+}
+
 /** Runtime lifecycle state of a loaded extension. */
 export type ExtensionState = "active" | "suspended";
 
@@ -65,6 +73,8 @@ export interface LoadedExtension {
   connectionTypes: RegisteredConnectionType[];
   /** Providers that report what of this extension uses a connection. */
   connectionUsageProviders: ConnectionUsageProvider[];
+  /** Chat card types registered by this extension. */
+  presentTypes: RegisteredPresentType[];
   /** Absolute path to the extension's index.ts module (used for reload). */
   modulePath?: string;
   /** Current lifecycle state. Active extensions have live registrations; suspended ones do not. */
@@ -75,6 +85,8 @@ export interface LoadedExtension {
   warnings?: string[];
   /** Compiled UI pages (module URLs or build errors), set on activation when the manifest declares pages. */
   uiPages?: ExtensionUiPage[];
+  /** Compiled chat card renderers (module URLs or build errors), set on activation when the manifest declares presenters. */
+  uiPresenters?: ExtensionUiPresenter[];
   /** UI translation catalogs from the extension's `locales/` directory, loaded on activation. */
   locales?: Partial<Record<Locale, Messages>>;
 }

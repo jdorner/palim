@@ -13,8 +13,8 @@
  * - `GET /api/secrets/audit` - Audit log for global scope
  */
 
+import { isValidConsumerPattern } from "@shared/consumers";
 import { type Static, Type } from "@sinclair/typebox";
-import { isValidConsumerPattern } from "@src/secrets/acl";
 import { SecretVault } from "@src/secrets/vault";
 import { Elysia } from "elysia";
 

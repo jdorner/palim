@@ -150,6 +150,8 @@ datatable truncate <table>
 
 `create` takes the same definition as `POST /tables`: `{ name, label?, description?, columns, keyColumn? }`. A column's `label` may be left out; it defaults to the key. The agent can't change columns or delete tables.
 
+To show a table in the chat, the agent runs `present datatables:table <table>`. The card shows the table's label, row and column count, and its first five rows (at most six columns), and updates when the table changes. Its "Open" link leads to the table on the Data Tables page. A deleted table leaves the card as "No longer available".
+
 ## HTTP API
 
 Routes are mounted under `/ext/datatables/`.

@@ -121,8 +121,30 @@ workflow set-step "my-pipeline" "step-three" '{ "type": "agent", "prompt": "Coun
 - `draft` and every field the command does not address are kept. On an active workflow the change is live at once, so ask first.
 - For a change to the whole file, use `workflow read` and `workflow write` as before.
 
+## Chat cards
+
+In a chat, show Palim objects as cards with the program `present` (`present --help` lists the types). A card loads the object live, so the user sees its current state and can act on it in the card. You get back one line: what the card shows. Cards only appear in a chat; in a workflow step, skip them.
+
+- `workflow write` shows the workflow card and `workflow trigger` the run card by themselves. Their output says `Card shown: ...`; do not present the same object again.
+- After a series of edit commands (`set-step`, `add-edge`, `set-meta`, ...), run `present workflow "<name>"` once at the end, not after every command.
+- **Missing prerequisites become setup cards.** When a warning or an error says something the workflow needs does not exist or does not allow the workflow, show a card for it instead of telling the user to go to another page. The workflow commands print the `present` call under such warnings ("Missing prerequisites"): fill in its `<...>` parts and run it. Put the workflow's identity into `consumers`:
+
+  | Warning                                                | Card                                                                                                                                              |
+  | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `Connection "<name>" does not exist`                   | `present connection "<name>" --data '{"type":"http","authMode":"bearer","config":{"baseUrl":"https://..."},"consumers":["workflow:<workflow>"]}'` |
+  | `Connection "<name>" does not allow this workflow`     | `present connection "<name>" --data '{"consumers":["workflow:<workflow>"]}'`                                                                      |
+  | `Secret "<KEY>" not found in vault` or `access denied` | `present secret "<KEY>" --data '{"consumers":["workflow:<workflow>"]}'`                                                                           |
+  | `Variable "<KEY>" not found`                           | `present variable "<KEY>"`                                                                                                                        |
+  | `Schedule "<id>" does not exist`                       | `present schedule "<id>" --data '{"name":"...","pattern":"0 9 * * 1-5","tz":"Europe/Berlin"}'`                                                    |
+  | `Webhook "<slug>" does not exist`                      | `present webhook "<slug>" --data '{"name":"...","authType":"hmac-sha256"}'`                                                                       |
+
+  One card per missing object. The user creates it in the card; nothing exists before they do. Never put a secret value, token or password into `--data`, and never ask for one in the chat: the user types it into the card.
+- **Starting a run with values:** instead of asking for the payload in the chat, show `present run-form "<name>" --data '{"<field>":"<proposed value>"}'` (fields from the trigger's `outputSchema`). The user checks the values and starts the run in the card.
+- **Results in files:** show a file the run or you wrote (a report, a CSV, an image) with `present file "<path>"` instead of pasting its content into your answer.
+- The user may act in a card (activate the draft, start a run, create a connection). Do not assume they did: check (`workflow outline`, `workflow runs`, `workflow connections`) or ask before you rely on it.
+
 ## Notes
 
-- Drafts (`draft: true`, set by `workflow write --draft`) are loaded and can be run with `workflow trigger`, but their trigger, other workflows, and the portal do not start them. Rewriting a draft with `workflow write` keeps it a draft, with or without `--draft`. The user activates a draft in the workflow editor; never remove `draft` yourself.
-- Always ask for approval before triggering a workflow run!
+- Drafts (`draft: true`, set by `workflow write --draft`) are loaded and can be run with `workflow trigger`, but their trigger, other workflows, and the portal do not start them. Rewriting a draft with `workflow write` keeps it a draft, with or without `--draft`. The user activates a draft in its workflow card or in the workflow editor; never remove `draft` yourself.
+- Always ask for approval before triggering a workflow run! In a chat, a run form (`present run-form`) lets the user start it themselves.
 - After `workflow trigger`, run `workflow wait "<run-id>"` once instead of calling `workflow runs` or `workflow logs` repeatedly. It returns when the run completes or fails (with the logs), or when it waits for a signal or a human task (with what it waits for). After the timeout (default 300 seconds) it prints the step statuses; run it again to keep waiting.

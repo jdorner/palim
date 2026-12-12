@@ -59,8 +59,9 @@ Follow these steps in order.
    - A workflow with a `portal` trigger must be saved once in the workflow editor by the user before the portal can start it. Tell the user.
 
 7. **Test each branch.** One run covers one branch.
-   - Propose `workflow trigger "<name>" '<json>'` and run it only after the user agrees. Warn about side effects (messages sent, files written).
+   - Propose `workflow trigger "<name>" '<json>'` and run it only after the user agrees, or show `present run-form "<name>" --data '<json>'` so the user starts it. Warn about side effects (messages sent, files written).
+   - Before the first test, resolve the warnings about missing connections, secrets, variables, schedules or webhooks with setup cards (`workflows` skill, "Chat cards").
    - Wait for the run with `workflow wait "<run-id>"`. When it stops at a human task, tell the user where the task appears (the portal) and which answer to give. Once they say it is done, run `workflow wait "<run-id>"` again.
    - Repeat for each outcome, or name the branches left untested and get the user's agreement.
 
-8. **Let the user activate it.** Tell the user the workflow is a draft: it runs only by hand until they open it in the workflow editor and click **Activate**. Never remove `draft` yourself.
+8. **Let the user activate it.** Tell the user the workflow is a draft: it runs only by hand until they click **Activate** in its workflow card or in the workflow editor. Never remove `draft` yourself.

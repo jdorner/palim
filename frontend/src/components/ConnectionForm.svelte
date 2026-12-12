@@ -6,7 +6,8 @@
   lists what uses the connection: workflow steps and what extensions report
   (e.g. MCP servers). For an OAuth2 sign-in in the
   browser it shows the redirect address to register with the provider. Escape
-  cancels, Ctrl/Cmd+S or Ctrl/Cmd+Enter saves.
+  cancels, Ctrl/Cmd+S or Ctrl/Cmd+Enter saves. `inline` renders the same form
+  without the dialog (a chat card), and `initial` prefills it from a proposal.
 -->
 <script lang="ts">
 import { untrack } from "svelte";
@@ -23,6 +24,7 @@ import {
   connectionTypeLabel,
 } from "$lib/connectionText";
 import { t } from "$lib/i18n.svelte";
+import { mergeConsumers, parseConsumerList } from "$lib/setupCards";
 import {
   CONNECTION_NAME_PATTERN,
   type ConnectionInfo,
@@ -40,11 +42,33 @@ interface Props {
   connection: ConnectionInfo | null;
   /** Called with the saved connection. */
   onSaved: (connection: ConnectionInfo) => void;
-  /** Called when the form is closed without saving. */
-  onCancel: () => void;
+  /** Called when the form is closed without saving. Inline forms without it show no cancel button. */
+  onCancel?: () => void;
+  /**
+   * Prefill from a proposal. For a new connection it sets every field; for an
+   * existing one only its consumers are added to the stored ones.
+   */
+  initial?: ConnectionProposalInit;
+  /** Keeps the name of a new connection fixed (the chat card's ref). */
+  nameLocked?: boolean;
+  /** Renders the form in place instead of in a dialog. */
+  inline?: boolean;
 }
 
-let { types, connection, onSaved, onCancel }: Props = $props();
+/** Prefill of the form from a proposal (never secret values). */
+export interface ConnectionProposalInit {
+  name?: string;
+  type?: string;
+  authMode?: string;
+  description?: string;
+  config?: Record<string, unknown>;
+  consumers?: string[];
+}
+
+let { types, connection, onSaved, onCancel, initial, nameLocked = false, inline = false }: Props = $props();
+
+/** Prefix of element IDs, unique per form (several cards can be on one page). */
+const uid = $props.id();
 
 /** A workflow step that uses the connection. */
 interface Usage {
@@ -52,13 +76,19 @@ interface Usage {
   step: string;
 }
 
-let name = $state(untrack(() => connection?.name ?? ""));
-let typeId = $state(untrack(() => connection?.type ?? types[0]?.type ?? ""));
-let authMode = $state(untrack(() => connection?.authMode ?? ""));
-let description = $state(untrack(() => connection?.description ?? ""));
-let consumers = $state(untrack(() => connection?.consumers.join(", ") ?? ""));
-/** Field values (plain and secret) as edited in the form. */
-let values = $state<Record<string, unknown>>(untrack(() => ({ ...(connection?.config ?? {}) })));
+let name = $state(untrack(() => connection?.name ?? initial?.name ?? ""));
+let typeId = $state(untrack(() => connection?.type ?? initial?.type ?? types[0]?.type ?? ""));
+let authMode = $state(untrack(() => connection?.authMode ?? initial?.authMode ?? ""));
+let description = $state(untrack(() => connection?.description ?? initial?.description ?? ""));
+let consumers = $state(
+  untrack(() =>
+    (connection ? mergeConsumers(connection.consumers, initial?.consumers ?? []) : (initial?.consumers ?? [])).join(
+      ", ",
+    ),
+  ),
+);
+/** Field values (plain and secret) as edited in the form; a proposal never carries secret ones. */
+let values = $state<Record<string, unknown>>(untrack(() => ({ ...(connection?.config ?? initial?.config ?? {}) })));
 let error = $state<string | null>(null);
 let saving = $state(false);
 let usages = $state<Usage[] | null>(null);
@@ -157,10 +187,7 @@ async function save() {
     description: description.trim() || null,
     config,
     secrets,
-    consumers: consumers
-      .split(",")
-      .map((pattern) => pattern.trim())
-      .filter((pattern) => pattern !== ""),
+    consumers: parseConsumerList(consumers),
   };
 
   saving = true;
@@ -194,20 +221,14 @@ function saveShortcut() {
 }
 </script>
 
-<Dialog
-  open
-  title={connection ? t("connections.editTitle", { name: connection.name }) : t("connections.addTitle")}
-  class="max-w-xl"
-  onClose={onCancel}
-  onSave={saveShortcut}
->
+{#snippet fields()}
   <div class="space-y-3">
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div class="space-y-1">
-        <label for="connection-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
+        <label for="{uid}-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
         <Input
           autocomplete="off"
-          id="connection-name"
+          id="{uid}-name"
           type="text"
           bind:value={name}
           placeholder="github-api"
@@ -215,8 +236,8 @@ function saveShortcut() {
         />
       </div>
       <div class="space-y-1">
-        <label for="connection-type" class="text-xs font-medium text-muted-foreground">{t("connections.type")}</label>
-        <NativeSelect id="connection-type" bind:value={typeId} disabled={connection !== null}>
+        <label for="{uid}-type" class="text-xs font-medium text-muted-foreground">{t("connections.type")}</label>
+        <NativeSelect id="{uid}-type" bind:value={typeId} disabled={connection !== null}>
           {#each types as candidate (candidate.type)}
             <option value={candidate.type}>{connectionTypeLabel(candidate)}</option>
           {/each}
@@ -233,10 +254,8 @@ function saveShortcut() {
       {/if}
 
       <div class="space-y-1">
-        <label for="connection-auth" class="text-xs font-medium text-muted-foreground"
-          >{t("connections.authMode")}</label
-        >
-        <NativeSelect id="connection-auth" bind:value={authMode}>
+        <label for="{uid}-auth" class="text-xs font-medium text-muted-foreground">{t("connections.authMode")}</label>
+        <NativeSelect id="{uid}-auth" bind:value={authMode}>
           {#each type.authModes as candidate (candidate.id)}
             <option value={candidate.id}>{authModeLabel(type, candidate)}</option>
           {/each}
@@ -252,7 +271,7 @@ function saveShortcut() {
             {schema}
             {values}
             onchange={(next) => (values = next)}
-            idPrefix="connection-field-"
+            idPrefix="{uid}-field-"
             i18nScope={connectionFieldScope(type)}
           />
         {/key}
@@ -279,19 +298,19 @@ function saveShortcut() {
     {/if}
 
     <div class="space-y-1">
-      <label for="connection-description" class="text-xs font-medium text-muted-foreground">
+      <label for="{uid}-description" class="text-xs font-medium text-muted-foreground">
         {t("connections.description")}
       </label>
-      <Input autocomplete="off" id="connection-description" type="text" bind:value={description} />
+      <Input autocomplete="off" id="{uid}-description" type="text" bind:value={description} />
     </div>
 
     <div class="space-y-1">
-      <label for="connection-consumers" class="text-xs font-medium text-muted-foreground">
+      <label for="{uid}-consumers" class="text-xs font-medium text-muted-foreground">
         {t("connections.consumers")}
       </label>
       <Input
         autocomplete="off"
-        id="connection-consumers"
+        id="{uid}-consumers"
         type="text"
         bind:value={consumers}
         placeholder="workflow:daily-report, workflow:*"
@@ -333,10 +352,33 @@ function saveShortcut() {
       <p class="text-sm text-destructive" role="alert">{error}</p>
     {/if}
   </div>
-  {#snippet footer()}
+{/snippet}
+
+{#snippet actions()}
+  {#if onCancel}
     <Button size="sm" variant="outline" onclick={onCancel}>{t("common.cancel")}</Button>
-    <Button size="sm" disabled={saving || !type} onclick={save}>
-      {saving ? t("common.saving") : connection ? t("common.save") : t("common.add")}
-    </Button>
-  {/snippet}
-</Dialog>
+  {/if}
+  <Button size="sm" disabled={saving || !type} onclick={save}>
+    {saving ? t("common.saving") : connection ? t("common.save") : inline ? t("common.create") : t("common.add")}
+  </Button>
+{/snippet}
+
+{#if inline}
+  <div class="space-y-3">
+    {@render fields()}
+    <div class="flex justify-end gap-2">{@render actions()}</div>
+  </div>
+{:else}
+  <Dialog
+    open
+    title={connection ? t("connections.editTitle", { name: connection.name }) : t("connections.addTitle")}
+    class="max-w-xl"
+    onClose={() => onCancel?.()}
+    onSave={saveShortcut}
+  >
+    {@render fields()}
+    {#snippet footer()}
+      {@render actions()}
+    {/snippet}
+  </Dialog>
+{/if}

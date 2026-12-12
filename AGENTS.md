@@ -25,7 +25,8 @@ src/
 ├── config.ts         # Centralized env-based config
 ├── models.ts         # LLM model discovery
 ├── db/ session/      # Drizzle connection + schema, chat session persistence
-├── jobs/ queue/ push/  # Agent/chat queues on bunqueue (ManagedQueue), job logs, out-of-band chat push
+├── jobs/ queue/      # Agent/chat queues on bunqueue (ManagedQueue), job logs
+├── present/          # Chat cards: card type registry, sandbox program `present`
 ├── web/              # Elysia server, auth, /api routes (routes/), ExtensionRouter for /ext/*
 ├── extensions/
 │   ├── engine/       # Registry, discovery, lifecycle, UI builder, watcher (not extension code)

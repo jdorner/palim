@@ -28,20 +28,8 @@ export interface ApprovalRequestEvent {
   approvalToken: string;
 }
 
-/** WebSocket event broadcast when a push message is injected into a chat session. */
-export interface PushMessageEvent {
-  /** Discriminator for the WebSocket message union. */
-  type: "push_message";
-  /** The chat conversation ID to deliver the message to. */
-  chatId: string;
-  /** Message body content. */
-  content: string;
-  /** MIME type governing how the content should be rendered. */
-  contentType: "text/markdown" | "text/plain";
-}
-
 /** Why a chat session changed (see {@link SessionChangedEvent}). */
-export type SessionChangeReason = "message" | "response" | "truncate" | "push" | "rename" | "deleted";
+export type SessionChangeReason = "message" | "response" | "truncate" | "rename" | "deleted";
 
 /**
  * A chat session changed on the server. Sent to the session's owner only, so
@@ -63,7 +51,7 @@ export interface SessionChangedEvent {
   /**
    * ID the client chose for the request that caused the change (the chat ID of
    * a message or response, or the truncation request's ID), so the tab that made
-   * the change can skip it. Absent for changes no client asked for (push).
+   * the change can skip it. Absent for changes no client asked for.
    */
   origin?: string;
 }
@@ -84,5 +72,4 @@ export type WebSocketMessage =
   | ExtensionLifecycleEvent
   | ExtensionSchemasChangedEvent
   | ExtensionUiEvent
-  | PushMessageEvent
   | SessionChangedEvent;

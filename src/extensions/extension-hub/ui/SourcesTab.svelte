@@ -15,7 +15,7 @@ import { errorText, request, type SourceInfo } from "./api";
 import SourceDialog from "./SourceDialog.svelte";
 
 let { palim, canWrite }: { palim: PalimHost; canWrite: boolean } = $props();
-const i18n = palim.i18n;
+const i18n = $derived(palim.i18n);
 
 let sources: SourceInfo[] = $state([]);
 let loading = $state(true);

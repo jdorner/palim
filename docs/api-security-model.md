@@ -32,7 +32,6 @@ Extensions, skill scripts and workflows also call the API internally. They never
 │  │                                  │         │                      │
 │  │  extension ctx.fetch ────────────┼─────────┘                      │
 │  │  skill script ctx.fetch          │  confined to /ext/<name>/*     │
-│  │                                  │  (+ /api/push)                 │
 │  └──────────────────────────────────┘                                │
 └──────────────────────────────────────────────────────────────────────┘
           ▲                                       ▲
@@ -149,7 +148,7 @@ A route that returns a `Response` with its own `Content-Security-Policy` header 
 
 ### Roles and permissions
 
-Every signed-in user may read everything without any permission: workflow definitions and runs, jobs and their logs, triggers, secret metadata and audit logs, variables, models, extensions and data tables. There are three exceptions:
+Every signed-in user may read everything without any permission: workflow definitions and runs, jobs and their logs, triggers, secret metadata and audit logs, variables, models, extensions, data tables, and the files in the agent's work directory (`GET /api/files`, which the file card in chat uses; the agent, which any user can ask, reads them anyway). There are three exceptions:
 
 - **Chat sessions** are private to their owner.
 - **Chat jobs** are private to the user who started them, admins included. They are left out of the job feed (see [WebSocket](#websocket)), and the per-job routes (`GET /api/jobs/:id/logs`, `POST /api/jobs/:id/cancel`, `POST /api/jobs/:id/retry`, `DELETE /api/jobs/:id`) answer `404` to anyone else. Bulk cleanup (`POST /api/queues/clean`) still removes finished jobs of every user by state.
@@ -190,8 +189,8 @@ Built-in role permissions are defined in code and re-applied on every boot, so t
 ### How a request is checked
 
 1. **Authentication**: the token must resolve to an enabled user (otherwise `401`).
-2. **Route rules**: a central table (`src/web/authorize.ts`) maps write routes to required permissions, for example user and role administration, secret and variable writes, job control, model selection, and extension settings (otherwise `403`). `GET` and `HEAD` requests are allowed unless a rule says otherwise (only user and role administration does). All writes fail closed. A few `/api` writes need no permission because callers act only on their own account or sessions: signing out, changing their own language, chatting, renaming or truncating or deleting their own sessions, and pushing into them (step 3 checks ownership). Any other `/api` write not in the table is admin-only. For extension writes (`/ext/*`), each first-party route is listed explicitly (for example, MCP server changes need `extensions:write`, workflow definition edits need `workflows:manage`, data table writes need `datatables:write`), and any `/ext/*` write not in the table needs `extensions:write`, which only admins have by default. A write route meant for regular users has to be added to the table; a test fails for any `/api` write route that is neither in the table nor a self-service write. Paths are matched without trailing slashes, so `POST /api/queues/clean/` is checked like `POST /api/queues/clean`.
-3. **Chat ownership**: chat sessions belong to the user who created them. Non-admins can read and post only in their own sessions. The same holds for push messages (`/api/push`): a sandbox script can push only into a session of the user its job runs as, and sessions without an owner (Telegram chats, workflow runs nobody started) accept pushes only from the `system` account. A non-owner gets `404`, so the response doesn't reveal that the session exists.
+2. **Route rules**: a central table (`src/web/authorize.ts`) maps write routes to required permissions, for example user and role administration, secret and variable writes, job control, model selection, and extension settings (otherwise `403`). `GET` and `HEAD` requests are allowed unless a rule says otherwise (only user and role administration does). All writes fail closed. A few `/api` writes need no permission because callers act only on their own account or sessions: signing out, changing their own language, chatting, and renaming or truncating or deleting their own sessions (step 3 checks ownership). Any other `/api` write not in the table is admin-only. For extension writes (`/ext/*`), each first-party route is listed explicitly (for example, MCP server changes need `extensions:write`, workflow definition edits need `workflows:manage`, data table writes need `datatables:write`), and any `/ext/*` write not in the table needs `extensions:write`, which only admins have by default. A write route meant for regular users has to be added to the table; a test fails for any `/api` write route that is neither in the table nor a self-service write. Paths are matched without trailing slashes, so `POST /api/queues/clean/` is checked like `POST /api/queues/clean`.
+3. **Chat ownership**: chat sessions belong to the user who created them. Non-admins can read and post only in their own sessions. A non-owner gets `404`, so the response doesn't reveal that the session exists.
 
 ### Portal accounts
 
@@ -235,7 +234,7 @@ It re-enables the account (creating it if missing), makes it an operator account
 Extensions (`ctx.fetch`) and skill scripts (`SkillScriptContext.fetch`) get a fetch wrapper instead of a token. For each request, the wrapper does the following:
 
 - **Local server URLs** get an `Authorization` header with the **identity of the current job**. That is the user who started the chat, agent job or workflow run. Workflow steps get a short-lived token minted for the run's creator.
-- **Confinement**: local requests are limited to the extension's own routes (`/ext/<name>/*`) plus `/api/push`. Anything else returns a `403` without reaching the network, so an extension can't call admin or secret endpoints on the user's behalf.
+- **Confinement**: local requests are limited to the extension's own routes (`/ext/<name>/*`). Anything else returns a `403` without reaching the network, so an extension can't call admin or secret endpoints on the user's behalf.
 - **External URLs** pass through unchanged and never carry a token.
 
 When no user is involved (boot-time or other genuinely background work), calls run as the `system` account. Its tokens are short-lived and renewed automatically.
