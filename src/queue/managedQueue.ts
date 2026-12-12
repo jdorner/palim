@@ -13,7 +13,8 @@ import createLogger from "logging";
 // The public client API (getJobSchedulers) strips the `data` field from
 // scheduler entries; going through the manager preserves it.
 // bunqueue's exports map doesn't expose the manager module, so it is
-// imported by its file path inside node_modules.
+// imported by its file path inside node_modules. bunqueue is pinned to
+// 2.9.26 because 2.9.28 bundles the client and no longer ships manager.js.
 import { getSharedManager } from "../../node_modules/bunqueue/dist/client/manager.js";
 // The manager takes branded job IDs; its own helper brands them.
 import { jobId as toJobId } from "../../node_modules/bunqueue/dist/domain/job/ids.js";
