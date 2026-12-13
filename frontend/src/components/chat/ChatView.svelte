@@ -72,12 +72,13 @@ $effect(() => {
 
 // Sync route param changes to the store. Reacts to the route only: a select
 // that runs before its navigation lands (`onSelect`) must not see the old
-// param and switch back to the previous conversation.
+// param and switch back to the previous conversation. `selectConversation`
+// reads store state synchronously, so the whole call is untracked.
 $effect(() => {
   const id = conversationId;
-  if (id && id !== untrack(() => chatStream.activeConversationId)) {
-    chatStream.selectConversation(id);
-  }
+  untrack(() => {
+    if (id && id !== chatStream.activeConversationId) chatStream.selectConversation(id);
+  });
 });
 
 async function onCreate() {
