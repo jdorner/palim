@@ -7,9 +7,9 @@
   as a misspelled `workflow:daly-report`.
 -->
 <script lang="ts">
-import { consumerPatternDescriptionKey, NO_KNOWN_CONSUMERS } from "$lib/consumerPatterns";
+import { consumerPatternDescriptionKey, NO_KNOWN_CONSUMERS } from "$lib/connections/consumerPatterns";
+import { loadKnownConsumers } from "$lib/connections/knownConsumers";
 import { t } from "$lib/i18n.svelte";
-import { loadKnownConsumers } from "$lib/knownConsumers";
 import {
   type ConsumerTarget,
   consumerPatternSuggestions,

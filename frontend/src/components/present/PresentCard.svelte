@@ -7,7 +7,7 @@ import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { buttonVariants } from "$lib/components/ui/button/button.svelte";
 import { Card } from "$lib/components/ui/card";
 import { t } from "$lib/i18n.svelte";
-import type { PresentLink } from "$lib/presenters";
+import type { PresentLink } from "$lib/present/presenters";
 
 /**
  * Frame of a card in the chat (DESIGN.md §5.11): header with icon, object

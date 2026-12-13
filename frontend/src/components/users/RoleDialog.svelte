@@ -6,9 +6,9 @@ import { Dialog } from "$lib/components/ui/dialog";
 import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
 import { ROLE_ADMIN } from "$shared/auth";
-import { createRole, deleteRole, updateRole } from "./api";
+import { createRole, deleteRole, updateRole } from "../../lib/users/api";
+import { type RoleRow, roleDeleteLockReason } from "../../lib/users/userAdmin";
 import PermissionMatrix from "./PermissionMatrix.svelte";
-import { type RoleRow, roleDeleteLockReason } from "./userAdmin";
 
 interface Props {
   /** The role being viewed/edited, or null to create a new one. */

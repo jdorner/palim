@@ -14,7 +14,7 @@ import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { t } from "$lib/i18n.svelte";
-import type { OutputSchemas, SlugEdge } from "$lib/templateScope";
+import type { OutputSchemas, SlugEdge } from "$lib/templates/templateScope";
 import TemplateAutocomplete from "./TemplateAutocomplete.svelte";
 
 /** The comparison operator keys a condition may carry. */

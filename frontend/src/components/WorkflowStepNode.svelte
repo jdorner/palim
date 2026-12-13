@@ -1,12 +1,12 @@
 <script lang="ts">
 import { Handle, Position } from "@xyflow/svelte";
 import WarningCircleIcon from "phosphor-svelte/lib/WarningCircleIcon";
-import { extensions } from "$lib/extensionStore";
+import { extensions } from "$lib/extensions/extensionStore";
 import { t } from "$lib/i18n.svelte";
 import { statusLabel } from "$lib/i18nCore";
-import { type NodeStatus, statusVisual, visualForStepType } from "$lib/nodeVisuals";
-import { labelForStepType } from "$lib/stepTypes";
-import { extensionTriggerType } from "$lib/triggerTypes";
+import { type NodeStatus, statusVisual, visualForStepType } from "$lib/workflows/graph/nodeVisuals";
+import { labelForStepType } from "$lib/workflows/stepTypes";
+import { extensionTriggerType } from "$lib/workflows/triggerTypes";
 
 interface Props {
   data: {

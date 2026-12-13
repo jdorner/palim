@@ -2,8 +2,8 @@
 import { Handle, Position } from "@xyflow/svelte";
 import { t } from "$lib/i18n.svelte";
 import { statusLabel } from "$lib/i18nCore";
-import { type NodeStatus, statusVisual, visualForStepType } from "$lib/nodeVisuals";
-import { labelForStepType } from "$lib/stepTypes";
+import { type NodeStatus, statusVisual, visualForStepType } from "$lib/workflows/graph/nodeVisuals";
+import { labelForStepType } from "$lib/workflows/stepTypes";
 
 interface Props {
   data: {

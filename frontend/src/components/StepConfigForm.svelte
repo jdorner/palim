@@ -40,8 +40,8 @@ import {
   moveItem,
   parseTagList,
   type SchemaProperty,
-} from "$lib/schemaForm";
-import type { OutputSchemas, SlugEdge } from "$lib/templateScope";
+} from "$lib/schema/schemaForm";
+import type { OutputSchemas, SlugEdge } from "$lib/templates/templateScope";
 import { connectionFieldOf } from "$shared/connections";
 import ConnectionSelect from "./ConnectionSelect.svelte";
 import ExpandButton from "./ExpandButton.svelte";

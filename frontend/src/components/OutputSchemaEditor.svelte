@@ -17,8 +17,8 @@ import { Button } from "$lib/components/ui/button";
  * built-in one and warns about fields that contradict it.
  */
 import { i18n, t } from "$lib/i18n.svelte";
-import type { InferSource } from "$lib/outputSchemaShorthand";
-import { fetchInferredSchema } from "$lib/workflowEditorMeta";
+import type { InferSource } from "$lib/schema/outputSchemaShorthand";
+import { fetchInferredSchema } from "$lib/workflows/workflowEditorMeta";
 import { jsonSchemaToShorthand, shorthandConflicts } from "$shared/schemaShorthand";
 import type { OutputSchema, OutputSchemaShorthand } from "$shared/workflows";
 import FieldListEditor from "./FieldListEditor.svelte";

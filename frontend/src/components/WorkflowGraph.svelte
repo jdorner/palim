@@ -14,10 +14,10 @@ import {
 } from "@xyflow/svelte";
 import "@xyflow/svelte/dist/style.css";
 import { type Snippet, untrack } from "svelte";
-import { visualForStepType } from "$lib/nodeVisuals";
-import { buildDagGraph, type DagEdge, type StepData } from "$lib/workflowGraph";
-import { computeLayout } from "$lib/workflowLayout";
-import { type GraphStepStatus, isEdgeAnimated } from "$lib/workflowRunStatus";
+import { visualForStepType } from "$lib/workflows/graph/nodeVisuals";
+import { buildDagGraph, type DagEdge, type StepData } from "$lib/workflows/graph/workflowGraph";
+import { computeLayout } from "$lib/workflows/graph/workflowLayout";
+import { type GraphStepStatus, isEdgeAnimated } from "$lib/workflows/runs/workflowRunStatus";
 import AddStepNode from "./AddStepNode.svelte";
 import AggregatorNode from "./AggregatorNode.svelte";
 import ControlFlowNode from "./ControlFlowNode.svelte";

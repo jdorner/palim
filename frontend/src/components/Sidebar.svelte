@@ -8,12 +8,12 @@ import TrayIcon from "phosphor-svelte/lib/TrayIcon";
 import UsersIcon from "phosphor-svelte/lib/UsersIcon";
 import { MediaQuery } from "svelte/reactivity";
 import { derived } from "svelte/store";
-import { resolveBadge } from "$lib/badgeRegistry";
-import { extensionNavItems } from "$lib/extensionStore";
+import { extensionNavItems } from "$lib/extensions/extensionStore";
 import { t, tx } from "$lib/i18n.svelte";
-import { resolveIcon } from "$lib/iconRegistry";
 import { identity } from "$lib/identity.svelte";
 import { settings } from "$lib/settingsStore.svelte";
+import { resolveBadge } from "$lib/ui/badgeRegistry";
+import { resolveIcon } from "$lib/ui/iconRegistry";
 import { automationStyle } from "$lib/utils";
 import { navigate, pathname } from "../router";
 

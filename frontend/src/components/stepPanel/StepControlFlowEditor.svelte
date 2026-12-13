@@ -1,5 +1,4 @@
 <script lang="ts">
-import { genericFormSchema } from "$lib/builtinStepSchemas";
 /**
  * Edit form of a built-in control-flow step: the condition form for `if`, a
  * schema-driven form for the others, or the raw JSON config.
@@ -7,6 +6,7 @@ import { genericFormSchema } from "$lib/builtinStepSchemas";
 import { Input } from "$lib/components/ui/input";
 import { Textarea } from "$lib/components/ui/textarea";
 import { t } from "$lib/i18n.svelte";
+import { genericFormSchema } from "$lib/workflows/builtinStepSchemas";
 import {
   applyCfValues,
   cfStepConfig,
@@ -14,8 +14,8 @@ import {
   type StepTemplateContext,
   stepFieldErrors,
   withoutError,
-} from "$lib/stepConfig";
-import type { StepDraft } from "$lib/workflowValidation";
+} from "$lib/workflows/stepConfig";
+import type { StepDraft } from "$lib/workflows/workflowValidation";
 import ConditionForm from "../ConditionForm.svelte";
 import ExpandButton from "../ExpandButton.svelte";
 import ExpandedTextEditor from "../ExpandedTextEditor.svelte";

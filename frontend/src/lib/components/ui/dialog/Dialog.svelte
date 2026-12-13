@@ -2,14 +2,14 @@
 import XIcon from "phosphor-svelte/lib/XIcon";
 import type { Component, Snippet } from "svelte";
 import { tick } from "svelte";
+import { useI18n } from "$lib/kitI18n";
 import {
   DEFAULT_DIALOG_TONE,
   DIALOG_TONE_VAR,
   dialogBandBackground,
   dialogBandSeparator,
   dialogToneColor,
-} from "$lib/dialogTone";
-import { useI18n } from "$lib/kitI18n";
+} from "$lib/ui/dialogTone";
 import { cn } from "$lib/utils";
 
 interface Props {

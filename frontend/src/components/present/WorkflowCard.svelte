@@ -4,21 +4,26 @@ import PlayIcon from "phosphor-svelte/lib/PlayIcon";
 import { onDestroy, untrack } from "svelte";
 import { onReconnect } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
-import { cardNoter } from "$lib/cardNotes";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Button } from "$lib/components/ui/button";
-import { extensions } from "$lib/extensionStore";
+import { extensions } from "$lib/extensions/extensionStore";
 import { t } from "$lib/i18n.svelte";
 import { statusLabel } from "$lib/i18nCore";
-import type { PresenterProps } from "$lib/presenters";
-import { runHref, workflowHref } from "$lib/presentLinks";
-import { localizeStepType } from "$lib/stepTypes";
+import { cardNoter } from "$lib/present/cardNotes";
+import type { PresenterProps } from "$lib/present/presenters";
+import { runHref, workflowHref } from "$lib/present/presentLinks";
 import { toast } from "$lib/toast.svelte";
 import { formatTimestamp, responseError, runDisplayStatus } from "$lib/utils";
-import { activateWorkflow } from "$lib/workflowActivate";
-import { applyWorkflowEvent, normalizeWorkflow, type WorkflowDetail, warningsBySlug } from "$lib/workflowDetail";
-import { startWorkflowRun } from "$lib/workflowRunStart";
-import { workflowStore } from "$lib/workflowRunStore.svelte";
+import { startWorkflowRun } from "$lib/workflows/runs/workflowRunStart";
+import { workflowStore } from "$lib/workflows/runs/workflowRunStore.svelte";
+import { localizeStepType } from "$lib/workflows/stepTypes";
+import { activateWorkflow } from "$lib/workflows/workflowActivate";
+import {
+  applyWorkflowEvent,
+  normalizeWorkflow,
+  type WorkflowDetail,
+  warningsBySlug,
+} from "$lib/workflows/workflowDetail";
 import RunWithPayloadDialog from "../RunWithPayloadDialog.svelte";
 import StatusDot from "../StatusDot.svelte";
 import WorkflowDraftBanner from "../WorkflowDraftBanner.svelte";

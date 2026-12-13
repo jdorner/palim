@@ -4,7 +4,6 @@ import PlayIcon from "phosphor-svelte/lib/PlayIcon";
 import { onDestroy, untrack } from "svelte";
 import { onReconnect, schedules } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
-import { cardNoter } from "$lib/cardNotes";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
@@ -12,12 +11,19 @@ import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { t } from "$lib/i18n.svelte";
 import { identity } from "$lib/identity.svelte";
-import type { PresenterProps } from "$lib/presenters";
-import { formatRepeat } from "$lib/scheduleRepeat";
-import { proposalString } from "$lib/setupCards";
+import { cardNoter } from "$lib/present/cardNotes";
+import type { PresenterProps } from "$lib/present/presenters";
+import { proposalString } from "$lib/present/setupCards";
+import {
+  type IntervalUnit,
+  joinInterval,
+  previewQuery,
+  proposalNumber,
+  splitInterval,
+} from "$lib/present/triggerCards";
 import { toast } from "$lib/toast.svelte";
-import { type IntervalUnit, joinInterval, previewQuery, proposalNumber, splitInterval } from "$lib/triggerCards";
 import { formatTimestamp, responseError } from "$lib/utils";
+import { formatRepeat } from "$lib/workflows/scheduleRepeat";
 import type { ScheduleEntry } from "$shared/schedules";
 import PresentCard from "./PresentCard.svelte";
 

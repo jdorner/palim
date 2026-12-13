@@ -11,7 +11,7 @@ import InfoIcon from "phosphor-svelte/lib/InfoIcon";
 import LockSimpleIcon from "phosphor-svelte/lib/LockSimpleIcon";
 import { Button } from "$lib/components/ui/button";
 import { i18n, t } from "$lib/i18n.svelte";
-import { describeRunValue, fencedCode, truncateText } from "$lib/runValue";
+import { describeRunValue, fencedCode, truncateText } from "$lib/workflows/runs/runValue";
 import ChatMarkdown from "./ChatMarkdown.svelte";
 import CopyAction from "./CopyAction.svelte";
 

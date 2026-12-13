@@ -2,7 +2,7 @@
 import { onMount } from "svelte";
 import { get } from "svelte/store";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
-import { extensions, fetchExtensions } from "$lib/extensionStore";
+import { extensions, fetchExtensions } from "$lib/extensions/extensionStore";
 /**
  * Generic extension page.
  *

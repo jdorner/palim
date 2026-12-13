@@ -11,8 +11,8 @@ import {
   type StepTemplateContext,
   stepFieldErrors,
   withoutError,
-} from "$lib/stepConfig";
-import type { StepDraft } from "$lib/workflowValidation";
+} from "$lib/workflows/stepConfig";
+import type { StepDraft } from "$lib/workflows/workflowValidation";
 import ExpandButton from "../ExpandButton.svelte";
 import ExpandedTextEditor from "../ExpandedTextEditor.svelte";
 import StepConfigForm from "../StepConfigForm.svelte";

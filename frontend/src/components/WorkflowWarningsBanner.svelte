@@ -10,7 +10,7 @@ import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import { slide } from "svelte/transition";
 import { t } from "$lib/i18n.svelte";
-import { type WorkflowWarning, warningLocation } from "$lib/workflowDetail";
+import { type WorkflowWarning, warningLocation } from "$lib/workflows/workflowDetail";
 
 interface Props {
   /** Warnings to list; the banner is hidden when empty. */

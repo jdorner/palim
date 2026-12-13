@@ -22,9 +22,9 @@ import {
   connectionFieldScope,
   connectionTypeDescription,
   connectionTypeLabel,
-} from "$lib/connectionText";
+} from "$lib/connections/connectionText";
 import { t } from "$lib/i18n.svelte";
-import { mergeConsumers } from "$lib/setupCards";
+import { mergeConsumers } from "$lib/present/setupCards";
 import {
   CONNECTION_NAME_PATTERN,
   type ConnectionInfo,

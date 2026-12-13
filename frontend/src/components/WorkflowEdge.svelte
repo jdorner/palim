@@ -13,8 +13,8 @@ import PlusIcon from "phosphor-svelte/lib/PlusIcon";
  * keeps the button alive while the pointer moves from the edge onto the button.
  */
 import { onDestroy } from "svelte";
-import { type EdgeRoute, routedEdgePath } from "$lib/edgeRoute";
 import { t } from "$lib/i18n.svelte";
+import { type EdgeRoute, routedEdgePath } from "$lib/workflows/graph/edgeRoute";
 
 interface Props {
   id: string;

@@ -1,8 +1,8 @@
 <script lang="ts">
 import CardsIcon from "phosphor-svelte/lib/CardsIcon";
 import SidebarSimpleIcon from "phosphor-svelte/lib/SidebarSimpleIcon";
-import { detailPanelMode } from "$lib/detailPanelMode.svelte";
 import { t } from "$lib/i18n.svelte";
+import { detailPanelMode } from "$lib/ui/detailPanelMode.svelte";
 
 interface Props {
   class?: string;

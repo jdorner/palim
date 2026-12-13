@@ -22,9 +22,9 @@ Each rule says what to do, which component to use, and why.
   - Error: `.error-card`, `.error-card-message`, `.error-card-detail`
   - Success: `.success-text` (green, for icons and short text: set, copied, completed)
 - Raw palette colors (`text-red-500`, `bg-amber-400`, ...) are allowed only in:
-  - status visuals with a fixed meaning (`StatusDot`, `Badge` variants, workflow graph nodes in `lib/nodeVisuals.ts`)
+  - status visuals with a fixed meaning (`StatusDot`, `Badge` variants, workflow graph nodes in `lib/workflows/graph/nodeVisuals.ts`)
   - extension nav icon colors (manifest `iconColor`)
-- Dialog header bands are tinted with a tone, never colored by hand: by default the page's section color (the shell sets `--dialog-tone` from the sidebar/page header icon color), the `tone` prop for a dialog about a typed object (e.g. job logs use the job's automation color), red for destructive `AlertDialog` confirmations. The band is a light tint of the tone; the separator below it uses the same tone with more color (`lib/dialogTone.ts`).
+- Dialog header bands are tinted with a tone, never colored by hand: by default the page's section color (the shell sets `--dialog-tone` from the sidebar/page header icon color), the `tone` prop for a dialog about a typed object (e.g. job logs use the job's automation color), red for destructive `AlertDialog` confirmations. The band is a light tint of the tone; the separator below it uses the same tone with more color (`lib/ui/dialogTone.ts`).
 - Every color needs a dark variant. Check both themes.
 - Status color meaning: grey = waiting/unknown, blue (pulsing) = active, amber = waiting for a signal/warning, green = completed/success, red = failed/destructive.
 
@@ -175,7 +175,7 @@ Order from top to bottom:
    - Data: `.responsive-cards` plus `.responsive-table`
 4. Rows: the name in `font-medium`, the secondary line (description, slug, path) in `text-xs text-muted-foreground`, ids in `font-mono`. Actions come last in a column `text-center w-1`: `IconAction`s, then the `DeleteButton iconOnly`.
 5. A row currently being edited or selected is highlighted with `bg-accent`.
-6. A link to one object of the list (e.g. a workflow's trigger ref) is the page route plus its id, `/<page>/:ref` (`triggerRefHref` in `$lib/triggerRefLinks`). The list marks that row with `.linked-row` (a light yellow background) and scrolls to it, both via `revealLinked` (`$lib/revealLinked`).
+6. A link to one object of the list (e.g. a workflow's trigger ref) is the page route plus its id, `/<page>/:ref` (`triggerRefHref` in `$lib/workflows/triggerRefLinks`). The list marks that row with `.linked-row` (a light yellow background) and scrolls to it, both via `revealLinked` (`$lib/workflows/graph/revealLinked`).
 
 ### 5.2 Create and edit
 
@@ -216,7 +216,7 @@ Order from top to bottom:
 ### 5.6 Tabs within a page
 
 - Use `Tabs` (underlined style: muted text, primary underline on the active tab).
-- The selected tab is kept in `sessionStorage` through `PersistedTab` (`$lib/persistedTab.svelte`), so returning to the page (Back, browser back, reload) restores it. A page that shows one of several objects keeps one key per object (e.g. per workflow).
+- The selected tab is kept in `sessionStorage` through `PersistedTab` (`$lib/ui/persistedTab.svelte`), so returning to the page (Back, browser back, reload) restores it. A page that shows one of several objects keeps one key per object (e.g. per workflow).
 - Actions for the active tab (e.g. "Add user") sit right of the tab row, never inside `TabsList`: wrap both in a bar with `border-b` and give the list `-mb-px`.
 
 ### 5.7 Detail and editor pages
