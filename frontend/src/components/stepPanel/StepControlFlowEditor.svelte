@@ -91,18 +91,20 @@ function setBranchLabel(branch: "then" | "else", value: string) {
 <div class="flex flex-col flex-1 min-h-0 gap-4">
   {#if !editAsJson && step.type === "if"}
     <!-- `if`: dedicated condition form (nested ref + operator) -->
-    <ConditionForm
-      condition={(step.condition as Record<string, unknown>) ?? { ref: "" }}
-      refError={validationErrors.get(`steps[${index}].condition`)}
-      {...template}
-      onchange={(cond) => {
-        onUpdateDraftStep(index, (s) => {
-          s.condition = cond;
-        });
-        const next = withoutError(validationErrors, `steps[${index}].condition`);
-        if (next !== validationErrors) onValidationErrorsChange(next);
-      }}
-    />
+    <div data-field="condition">
+      <ConditionForm
+        condition={(step.condition as Record<string, unknown>) ?? { ref: "" }}
+        refError={validationErrors.get(`steps[${index}].condition`)}
+        {...template}
+        onchange={(cond) => {
+          onUpdateDraftStep(index, (s) => {
+            s.condition = cond;
+          });
+          const next = withoutError(validationErrors, `steps[${index}].condition`);
+          if (next !== validationErrors) onValidationErrorsChange(next);
+        }}
+      />
+    </div>
 
     <!-- Optional branch edge label overrides. Display-only: the branch
          routing keys stay "then"/"else"; these just relabel the edges. -->

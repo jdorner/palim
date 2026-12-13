@@ -64,7 +64,7 @@ function setPrompt(value: string) {
      not added on top); the prompt textarea takes the remaining space and never
      shrinks below its minimum. -->
 <div class="flex flex-col gap-4 flex-1">
-  <div class="flex flex-col gap-1.5 shrink-0">
+  <div class="flex flex-col gap-1.5 shrink-0" data-field="tools">
     <span class="text-xs font-medium text-muted-foreground">{t("stepSidebar.tools")}</span>
     <MultiSelect
       size="xs"
@@ -79,7 +79,7 @@ function setPrompt(value: string) {
     />
   </div>
 
-  <div class="flex flex-col gap-1.5 shrink-0">
+  <div class="flex flex-col gap-1.5 shrink-0" data-field="skills">
     <span class="text-xs font-medium text-muted-foreground">{t("stepSidebar.skills")}</span>
     <MultiSelect
       size="xs"
@@ -94,7 +94,7 @@ function setPrompt(value: string) {
     />
   </div>
 
-  <div class="flex flex-col gap-1.5 flex-1">
+  <div class="flex flex-col gap-1.5 flex-1" data-field="prompt">
     <div class="flex items-center justify-between shrink-0">
       <label for="step-prompt" class="text-xs font-medium text-muted-foreground">{t("stepSidebar.prompt")}</label>
       <div class="flex items-center gap-1.5">

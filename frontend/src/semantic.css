@@ -40,6 +40,14 @@
     @apply text-green-700 dark:text-green-400;
   }
 
+  /*
+   * The list entry a page was linked to (e.g. from a workflow's trigger ref):
+   * a very light yellow background.
+   */
+  .linked-row {
+    @apply bg-amber-500/20 dark:bg-yellow-400/20;
+  }
+
   /* Info banner: a one-line neutral hint box with a leading icon, for standing notes on a page */
   .info-banner {
     @apply flex items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground;

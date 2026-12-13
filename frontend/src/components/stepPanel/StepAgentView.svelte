@@ -13,7 +13,7 @@ let { step }: Props = $props();
 </script>
 
 <div class="space-y-3">
-  <div class="flex items-center gap-1.5 flex-wrap">
+  <div class="flex items-center gap-1.5 flex-wrap" data-field="tools">
     <span class="text-xs font-medium text-muted-foreground">{t("stepSidebar.toolsLabel")}</span>
     {#if step.tools?.length}
       {#each step.tools as tool}
@@ -24,7 +24,7 @@ let { step }: Props = $props();
     {/if}
   </div>
 
-  <div class="flex items-center gap-1.5 flex-wrap">
+  <div class="flex items-center gap-1.5 flex-wrap" data-field="skills">
     <span class="text-xs font-medium text-muted-foreground">{t("stepSidebar.skillsLabel")}</span>
     {#if step.skills?.length}
       {#each step.skills as skill}
@@ -35,7 +35,7 @@ let { step }: Props = $props();
     {/if}
   </div>
 
-  <div>
+  <div data-field="prompt">
     <span class="text-xs font-medium text-muted-foreground">{t("stepSidebar.promptLabel")}</span>
     <div class="text-xs whitespace-pre-wrap wrap-break-word bg-muted p-3 rounded mt-1">
       <ChatMarkdown content={step.prompt ?? ""} />

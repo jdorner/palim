@@ -242,7 +242,7 @@ let hasSuccessors = $derived(
          whose result nothing can reference, unless one is already declared. -->
     {#if !CF_TYPES.has(currentType) && (!editMode || hasSuccessors || editDraftStep?.outputSchema)}
       {@const slug = editDraftStep?.slug ?? selectedStep.slug}
-      <div class="mt-4 shrink-0">
+      <div class="mt-4 shrink-0" data-field="outputSchema">
         {#if editMode && editDraftStep}
           <OutputSchemaEditor
             value={editDraftStep.outputSchema}

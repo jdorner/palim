@@ -43,7 +43,9 @@ let customConfig = $derived.by(() => {
       >{JSON.stringify(cfStepConfig(asDraft), null, 2)}</pre>
     </div>
   {:else if step.type === "if"}
-    <ConditionForm condition={(asDraft.condition as Record<string, unknown>) ?? { ref: "" }} readonly={true} />
+    <div data-field="condition">
+      <ConditionForm condition={(asDraft.condition as Record<string, unknown>) ?? { ref: "" }} readonly={true} />
+    </div>
     {@const labels = asDraft.branchLabels}
     {#if labels && (labels.then || labels.else)}
       <div class="flex flex-col gap-1.5 mt-3">

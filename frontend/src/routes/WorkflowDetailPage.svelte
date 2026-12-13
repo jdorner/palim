@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { Edge } from "@xyflow/svelte";
 import { blockNavigation } from "sv-router";
-import { onDestroy, onMount } from "svelte";
+import { onDestroy, onMount, tick } from "svelte";
 import { onReconnect } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
@@ -9,6 +9,7 @@ import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tabs";
 import { detailPanelMode } from "$lib/detailPanelMode.svelte";
 import { extensions } from "$lib/extensionStore";
+import { focusField } from "$lib/focusField";
 import { t } from "$lib/i18n.svelte";
 import { PersistedTab } from "$lib/persistedTab.svelte";
 import { localizeStepType } from "$lib/stepTypes";
@@ -21,7 +22,9 @@ import {
   applyWorkflowEvent,
   normalizeWorkflow,
   type StepDef,
+  TRIGGER_WARNING_SLUG,
   type WorkflowDetail,
+  type WorkflowWarning,
   warningsBySlug,
 } from "$lib/workflowDetail";
 import {
@@ -753,7 +756,7 @@ let errorNodeIds = $derived(
  * with step nodes, which already show a badge for their own config errors.
  */
 let triggerErrors = $derived.by(() => {
-  const warnings = warningsBySlug(activeWarnings).get("__trigger__") ?? [];
+  const warnings = warningsBySlug(activeWarnings).get(TRIGGER_WARNING_SLUG) ?? [];
   if (!editMode) return warnings;
   const errors = [...validationErrors].filter(([key]) => key.startsWith("trigger.")).map(([, message]) => message);
   return [...errors, ...warnings];
@@ -857,20 +860,28 @@ async function deleteWorkflow() {
 }
 
 function onStepClick(_step: { slug: string; type: string }, index: number) {
-  const stepIndex = index;
-  const def = editDraft ? editDraft.steps[stepIndex] : workflow?.steps[stepIndex];
-  if (!def) return;
-
-  if (selectedStepIndex === stepIndex && sidebarOpen && !triggerSelected) {
+  if (selectedStepIndex === index && sidebarOpen && !triggerSelected) {
     closeSidebar();
     return;
   }
+  openStep(index);
+}
 
+/**
+ * Shows a step in the detail panel.
+ *
+ * @param index - The step's index (in the draft while editing)
+ * @returns False when there is no such step
+ */
+function openStep(index: number): boolean {
+  const def = editDraft ? editDraft.steps[index] : workflow?.steps[index];
+  if (!def) return false;
   triggerSelected = false;
   selectedStep = def as StepDef;
-  selectedStepIndex = stepIndex;
+  selectedStepIndex = index;
   sidebarOpen = true;
   viewAsJson = false;
+  return true;
 }
 
 function onTriggerClick() {
@@ -878,13 +889,46 @@ function onTriggerClick() {
     closeSidebar();
     return;
   }
+  openTrigger();
+}
 
+/** Shows the trigger in the detail panel. */
+function openTrigger() {
   triggerSelected = true;
   selectedStep = null;
   selectedStepIndex = -1;
   sidebarOpen = true;
   viewAsJson = false;
 }
+
+/** The rendered detail panel (step or trigger), for leading the user to a field. */
+let detailPanelEl = $state<HTMLElement | null>(null);
+
+/**
+ * Opens the step or trigger a warning is about and leads the user to the
+ * field it names.
+ *
+ * @param warning - The clicked warning
+ */
+async function openWarning(warning: WorkflowWarning) {
+  if (warning.stepSlug === TRIGGER_WARNING_SLUG) {
+    openTrigger();
+    // The graph's trigger node id (the same reserved name as the warning slug).
+    revealNode = { nodeId: "__trigger__" };
+  } else {
+    const steps = (editDraft ?? workflow)?.steps ?? [];
+    const index = steps.findIndex((step) => step.slug === warning.stepSlug);
+    if (!openStep(index)) return;
+    const step = steps[index]!;
+    revealNode = { nodeId: step.id ?? step.slug };
+  }
+  activeTab.set("definition");
+  await tick();
+  if (detailPanelEl) focusField(detailPanelEl, warning.field);
+}
+
+/** The graph node to pan to (a new object per request), set when a warning opens its step. */
+let revealNode = $state<{ nodeId: string } | null>(null);
 
 function closeSidebar() {
   sidebarOpen = false;
@@ -1027,7 +1071,7 @@ onDestroy(() => {
       <WorkflowSaveError error={saveError} details={saveErrorDetails} />
     {/if}
 
-    <WorkflowWarningsBanner warnings={activeWarnings} />
+    <WorkflowWarningsBanner warnings={activeWarnings} onSelect={openWarning} />
 
     {#if editMode && editDraft}
       <WorkflowMetaFields
@@ -1079,6 +1123,7 @@ onDestroy(() => {
                 : undefined}
               triggerSelected={sidebarOpen && triggerSelected}
               nodePanel={detailPanelMode.current === "floating" ? floatingDetailPanel : undefined}
+              {revealNode}
               {customStepTypes}
               errorSlugs={editMode ? undefined : errorSlugs}
               errorNodeIds={editMode ? errorNodeIds : undefined}
@@ -1166,59 +1211,61 @@ onDestroy(() => {
 <!-- Step/trigger detail content, rendered either in the docked sidebar or
      in a floating panel anchored beneath the selected node. -->
 {#snippet detailPanel()}
-  {#if workflow}
-    {#if selectedStep}
-      <WorkflowStepSidebar
-        workflowName={workflow.name}
-        {selectedStep}
-        {selectedStepIndex}
-        {editMode}
-        {editDraftStep}
-        {editDraft}
-        {editAsJson}
-        {viewAsJson}
-        {validationErrors}
-        {availableTools}
-        {availableSkills}
-        {metaLoading}
-        {cachedSecretKeys}
-        {cachedVariableKeys}
-        {customStepTypes}
-        outputSchemas={activeOutputSchemas}
-        onclose={closeSidebar}
-        onSlugInput={onStepSlugInput}
-        onRemoveStep={removeStep}
-        onUpdateDraftStep={updateDraftStep}
-        onValidationErrorsChange={(errors) => {
-          validationErrors = errors;
-        }}
-        onEditAsJsonChange={(v) => {
-          editAsJson = v;
-        }}
-        onViewAsJsonChange={(v) => {
-          viewAsJson = v;
-        }}
-      />
-    {:else if triggerSelected}
-      <WorkflowTriggerPanel
-        trigger={workflow.trigger}
-        workflowName={workflow.name}
-        draftTrigger={editMode && editDraft ? editDraft.trigger : null}
-        {validationErrors}
-        portalRunAs={workflow.portalRunAs ?? null}
-        {availableTriggerRefs}
-        {metaLoading}
-        builtinOutputSchema={activeOutputSchemas?.builtin?.trigger}
-        onclose={closeSidebar}
-        onTriggerChange={(trigger) => {
-          commitDraft({ ...editDraft!, trigger }, "trigger");
-        }}
-        onValidationErrorsChange={(errors) => {
-          validationErrors = errors;
-        }}
-      />
+  <div class="h-full" bind:this={detailPanelEl}>
+    {#if workflow}
+      {#if selectedStep}
+        <WorkflowStepSidebar
+          workflowName={workflow.name}
+          {selectedStep}
+          {selectedStepIndex}
+          {editMode}
+          {editDraftStep}
+          {editDraft}
+          {editAsJson}
+          {viewAsJson}
+          {validationErrors}
+          {availableTools}
+          {availableSkills}
+          {metaLoading}
+          {cachedSecretKeys}
+          {cachedVariableKeys}
+          {customStepTypes}
+          outputSchemas={activeOutputSchemas}
+          onclose={closeSidebar}
+          onSlugInput={onStepSlugInput}
+          onRemoveStep={removeStep}
+          onUpdateDraftStep={updateDraftStep}
+          onValidationErrorsChange={(errors) => {
+            validationErrors = errors;
+          }}
+          onEditAsJsonChange={(v) => {
+            editAsJson = v;
+          }}
+          onViewAsJsonChange={(v) => {
+            viewAsJson = v;
+          }}
+        />
+      {:else if triggerSelected}
+        <WorkflowTriggerPanel
+          trigger={workflow.trigger}
+          workflowName={workflow.name}
+          draftTrigger={editMode && editDraft ? editDraft.trigger : null}
+          {validationErrors}
+          portalRunAs={workflow.portalRunAs ?? null}
+          {availableTriggerRefs}
+          {metaLoading}
+          builtinOutputSchema={activeOutputSchemas?.builtin?.trigger}
+          onclose={closeSidebar}
+          onTriggerChange={(trigger) => {
+            commitDraft({ ...editDraft!, trigger }, "trigger");
+          }}
+          onValidationErrorsChange={(errors) => {
+            validationErrors = errors;
+          }}
+        />
+      {/if}
     {/if}
-  {/if}
+  </div>
 {/snippet}
 
 {#snippet floatingDetailPanel()}

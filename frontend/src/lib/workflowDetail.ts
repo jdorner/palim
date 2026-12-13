@@ -39,8 +39,24 @@ export interface WorkflowWarning {
  * @returns The display location, e.g. `fetch.url` or `trigger.ref`
  */
 export function warningLocation(warning: WorkflowWarning): string {
-  const slug = warning.stepSlug === "__trigger__" ? "trigger" : warning.stepSlug;
+  const slug = warning.stepSlug === TRIGGER_WARNING_SLUG ? "trigger" : warning.stepSlug;
   return `${slug}.${warning.field}`;
+}
+
+/** The reserved step slug of warnings about the trigger. */
+export const TRIGGER_WARNING_SLUG = "__trigger__";
+
+/**
+ * The `data-field` values a warning's field may be shown under in the detail
+ * panel, most specific first: a nested template field such as
+ * `headers.Authorization` lives in the form field `headers`.
+ *
+ * @param field - The warning's dotted field path
+ * @returns The path and each of its parents, e.g. `["headers.Authorization", "headers"]`
+ */
+export function warningFieldCandidates(field: string): string[] {
+  const parts = field.split(".").filter((part) => part !== "");
+  return parts.map((_, i) => parts.slice(0, parts.length - i).join("."));
 }
 
 /**

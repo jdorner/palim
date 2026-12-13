@@ -12,9 +12,17 @@ import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { t } from "$lib/i18n.svelte";
+import { revealLinked } from "$lib/revealLinked";
 import DeleteButton from "./DeleteButton.svelte";
 import IconAction from "./IconAction.svelte";
 import MultiSelect from "./MultiSelect.svelte";
+
+interface Props {
+  /** The entry the page was linked to (e.g. from a workflow's trigger), marked and scrolled to. */
+  linkedRef?: string | null;
+}
+
+let { linkedRef = null }: Props = $props();
 
 const ALL_EVENT_TYPES = ["new", "change", "delete"];
 
@@ -252,7 +260,7 @@ $effect(() => {
     <!-- Mobile & Tablet: Card layout -->
     <div class="responsive-cards">
       {#each sortedWatchers as watcher (watcher.slug)}
-        <div class="rounded-md border border-border p-4 space-y-3">
+        <div class="rounded-md border border-border p-4 space-y-3" {@attach revealLinked(linkedRef === watcher.slug)}>
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0 flex-1">
               <span class="font-medium block">{watcher.name}</span>
@@ -310,7 +318,7 @@ $effect(() => {
         </TableHeader>
         <TableBody>
           {#each sortedWatchers as watcher (watcher.slug)}
-            <TableRow>
+            <TableRow {@attach revealLinked(linkedRef === watcher.slug)}>
               <TableCell>
                 <span class="font-medium">{watcher.name}</span>
                 <p class="text-xs text-muted-foreground mt-0.5 font-mono">{watcher.slug}</p>

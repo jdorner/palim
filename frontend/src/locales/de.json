@@ -1383,7 +1383,8 @@
     "selectRef": "-- Ref auswählen --",
     "type": "Typ",
     "typeLabel": "Auslösertyp",
-    "unknownType": "Keine aktive Erweiterung stellt den Auslösertyp „{type}“ bereit, daher startet der Workflow nicht."
+    "unknownType": "Keine aktive Erweiterung stellt den Auslösertyp „{type}“ bereit, daher startet der Workflow nicht.",
+    "openRef": "{ref} öffnen"
   },
   "triggerTypes": {
     "filewatcher": "Dateiwächter",
@@ -1668,7 +1669,8 @@
     "templateIssues_other": "{count} Template-Probleme",
     "undo": "Rückgängig",
     "undoTitle": "Rückgängig (Strg+Z)",
-    "ungrouped": "Ohne Gruppe"
+    "ungrouped": "Ohne Gruppe",
+    "showWarningField": "Feld anzeigen"
   },
   "queueNames": {
     "agents": "Agenten",
