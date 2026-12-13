@@ -1681,7 +1681,12 @@
     "undo": "Undo",
     "undoTitle": "Undo (Ctrl+Z)",
     "ungrouped": "Ungrouped",
-    "showWarningField": "Show this field"
+    "showWarningField": "Show this field",
+    "allowConnection": "Allow access",
+    "allowConnectionTitle": "Allow access to “{connection}”?",
+    "allowConnectionMessage": "{consumer} is added to the consumers of the connection “{connection}”, so this workflow may use it. Its other settings stay as they are.",
+    "allowConnectionFailed": "Could not allow access: {error}",
+    "allowConnectionDone": "This workflow may now use “{connection}”"
   },
   "queueNames": {
     "agents": "agents",

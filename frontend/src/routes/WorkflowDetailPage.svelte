@@ -707,12 +707,15 @@ let saveDisabled = $derived(saving || validationErrors.size > 0);
  * the first response arrives.
  */
 let draftAnalysis = $state<WorkflowAnalysis | null>(null);
+/** Bumped to analyze the draft again although it did not change (e.g. a connection now allows it). */
+let draftAnalysisNonce = $state(0);
 
 $effect(() => {
   if (!editMode || !editDraft) {
     draftAnalysis = null;
     return;
   }
+  void draftAnalysisNonce;
   const definition = serializeWorkflowDraft(editDraft, customTriggerTypes);
   const controller = new AbortController();
   const timer = setTimeout(async () => {
@@ -851,6 +854,12 @@ async function refreshDefinition() {
   } catch {
     /* the flag is already updated; a reload shows the rest */
   }
+}
+
+/** Analyzes the shown workflow again after something outside it changed, e.g. a connection's consumers. */
+function refreshWarnings() {
+  if (editMode) draftAnalysisNonce++;
+  else refreshDefinition();
 }
 
 async function deleteWorkflow() {
@@ -1102,7 +1111,7 @@ onDestroy(() => {
       <WorkflowSaveError error={saveError} details={saveErrorDetails} />
     {/if}
 
-    <WorkflowWarningsBanner warnings={activeWarnings} onSelect={openWarning} />
+    <WorkflowWarningsBanner warnings={activeWarnings} onSelect={openWarning} onAllowed={refreshWarnings} />
 
     {#if editMode && editDraft}
       <WorkflowMetaFields

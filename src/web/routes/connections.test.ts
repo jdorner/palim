@@ -85,6 +85,16 @@ describe("connection routes", () => {
     expect((await call(app, "GET", "/api/connections/github")).status).toBe(404);
   });
 
+  test("allows more consumers without touching the rest", async () => {
+    const app = await createApp();
+    await call(app, "POST", "/api/connections", { ...github, consumers: ["workflow:report"] });
+    const res = await call(app, "POST", "/api/connections/github/consumers", { patterns: ["workflow:daily"] });
+    expect(res.status).toBe(200);
+    expect(await json(res)).toMatchObject({ consumers: ["workflow:report", "workflow:daily"], secretsSet: ["token"] });
+    expect((await call(app, "POST", "/api/connections/github/consumers", { patterns: [] })).status).toBe(422);
+    expect((await call(app, "POST", "/api/connections/missing/consumers", { patterns: ["agent"] })).status).toBe(404);
+  });
+
   test("maps service errors to their status", async () => {
     const app = await createApp();
     const bad = await call(app, "POST", "/api/connections", { ...github, type: "nope" });

@@ -201,6 +201,40 @@ describe("ConnectionService.update", () => {
   });
 });
 
+describe("ConnectionService.allowConsumers", () => {
+  test("adds the missing patterns and lets the new consumer resolve, keeping secrets and status", async () => {
+    const { service } = await setup();
+    await service.create("github", bearer, ACTOR);
+    await service.test("github").catch(() => undefined);
+    const before = service.get("github")!;
+    await expectError(service.resolve("github", "workflow:daily"), 403);
+
+    const allowed = service.allowConsumers("github", ["workflow:daily", "workflow:report"], ACTOR);
+
+    expect(allowed.consumers).toEqual(["workflow:report", "workflow:daily"]);
+    expect(allowed.secretsSet).toEqual(["token"]);
+    expect(allowed.status).toBe(before.status);
+    expect((await service.resolve("github", "workflow:daily")).secrets.token).toBe("s3cret");
+  });
+
+  test("changes nothing when the patterns are already granted", async () => {
+    const { service } = await setup();
+    await service.create("github", { ...bearer, consumers: ["workflow:*"] }, ACTOR);
+    let changes = 0;
+    service.onChange(() => changes++);
+    expect(service.allowConsumers("github", ["workflow:daily"], ACTOR).consumers).toEqual(["workflow:*"]);
+    expect(changes).toBe(0);
+  });
+
+  test("rejects an unknown connection and an invalid pattern", async () => {
+    const { service } = await setup();
+    await service.create("github", bearer, ACTOR);
+    await expectError(() => service.allowConsumers("missing", ["workflow:daily"], ACTOR), 404);
+    await expectError(() => service.allowConsumers("github", ["not a pattern"], ACTOR), 400);
+    expect(service.get("github")!.consumers).toEqual(["workflow:report"]);
+  });
+});
+
 describe("ConnectionService.resolve", () => {
   test("hands out the access data to allowed consumers and the core only", async () => {
     const { service } = await setup();

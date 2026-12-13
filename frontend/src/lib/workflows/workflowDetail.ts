@@ -29,6 +29,8 @@ export interface WorkflowWarning {
   stepSlug: string;
   field: string;
   message: string;
+  /** A connection whose consumers do not allow the workflow: the consumer to add there. */
+  allowConsumer?: { connection: string; consumer: string };
 }
 
 /**

@@ -7,6 +7,7 @@ import { authFetch } from "$lib/auth";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
+import { allowConnectionConsumers } from "$lib/connections/connectionAccess";
 import { authModeLabel, connectionTypeLabel } from "$lib/connections/connectionText";
 import { t } from "$lib/i18n.svelte";
 import { identity } from "$lib/identity.svelte";
@@ -140,25 +141,13 @@ function handleSignedIn(result: SignInResult) {
   load(true);
 }
 
-/** Adds the proposed consumers the connection lacks; its secrets are kept. */
+/** Adds the proposed consumers the connection lacks; everything else stays. */
 async function allowAccess() {
   if (!connection || allowing) return;
   const current = connection;
   allowing = true;
   try {
-    const res = await authFetch(`/api/connections/${encodeURIComponent(current.name)}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        type: current.type,
-        authMode: current.authMode,
-        description: current.description ?? null,
-        config: current.config,
-        consumers: [...current.consumers, ...missingAccess],
-      }),
-    });
-    if (!res.ok) throw new Error(await responseError(res));
-    connection = (await res.json()) as ConnectionInfo;
+    connection = await allowConnectionConsumers(authFetch, current.name, missingAccess);
     toast.success(t("connections.saved", { name: current.name }));
     note("allow");
   } catch (err) {
