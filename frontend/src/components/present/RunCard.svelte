@@ -98,19 +98,18 @@ let request = 0;
 /** Set once the card is destroyed: a load still in flight must not start another. */
 let destroyed = false;
 /**
- * Loads the run (with results once it finished) and its workflow.
+ * Loads the run with its results, and its workflow.
  *
  * @param silent - Refresh in place without the loading state
- * @param withResults - Ask for the results; by default when the run is known to have finished
  */
-async function load(silent = false, withResults = isFinished(runState?.run.status ?? "")) {
+async function load(silent = false) {
   if (destroyed) return;
   const runId = ref.runId;
   const id = ++request;
   if (!silent) loading = true;
   pending = [];
   inFlight = true;
-  const result = await loadRun(authFetch, runId, withResults, loaded?.definition);
+  const result = await loadRun(authFetch, runId, loaded?.definition);
   if (destroyed || id !== request) return;
   inFlight = false;
   loading = false;
@@ -130,8 +129,8 @@ async function load(silent = false, withResults = isFinished(runState?.run.statu
   runState = state;
   gone = false;
   loadError = null;
-  // A run that finished between its snapshot and now gets its results on one more load.
-  if (!withResults && isFinished(state.run.status) && !result.run.resultsHidden) load(true, true);
+  // A run that finished between its snapshot and now gets its last results on one more load.
+  if (!isFinished(detail.status) && isFinished(state.run.status) && !result.run.resultsHidden) load(true);
 }
 
 $effect(() => {
