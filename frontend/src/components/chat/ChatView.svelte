@@ -2,7 +2,7 @@
 import ChatTextIcon from "phosphor-svelte/lib/ChatTextIcon";
 import ListIcon from "phosphor-svelte/lib/ListIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
-import { onDestroy, onMount } from "svelte";
+import { onDestroy, onMount, untrack } from "svelte";
 import { MediaQuery } from "svelte/reactivity";
 import { connected } from "$lib/appStore";
 import { chatStream } from "$lib/chat/chatStreamStore.svelte";
@@ -70,10 +70,13 @@ $effect(() => {
   else navigate("/chat");
 });
 
-// Sync route param changes to the store
+// Sync route param changes to the store. Reacts to the route only: a select
+// that runs before its navigation lands (`onSelect`) must not see the old
+// param and switch back to the previous conversation.
 $effect(() => {
-  if (conversationId && conversationId !== chatStream.activeConversationId) {
-    chatStream.selectConversation(conversationId);
+  const id = conversationId;
+  if (id && id !== untrack(() => chatStream.activeConversationId)) {
+    chatStream.selectConversation(id);
   }
 });
 
