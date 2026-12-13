@@ -8,8 +8,8 @@ import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
-import { emptyShapeRow, isPlainKey, SHAPE_FIELD_TYPES, type ShapeFieldRow } from "$lib/fieldBuilder";
 import { t } from "$lib/i18n.svelte";
+import { emptyShapeRow, isPlainKey, SHAPE_FIELD_TYPES, type ShapeFieldRow } from "$lib/schema/fieldBuilder";
 import ShapeFieldRows from "./ShapeFieldRows.svelte";
 
 interface Props {

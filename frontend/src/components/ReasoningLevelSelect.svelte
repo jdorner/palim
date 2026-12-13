@@ -1,7 +1,7 @@
 <script lang="ts">
+import { modelStore } from "$lib/chat/modelStore.svelte";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { t } from "$lib/i18n.svelte";
-import { modelStore } from "$lib/modelStore.svelte";
 import { toast } from "$lib/toast.svelte";
 import { REASONING_LEVELS, type ReasoningIntent, type ReasoningLevel } from "$shared/models";
 

@@ -6,6 +6,7 @@ import { onReconnect } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
 import { Button } from "$lib/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
+import { i18n, t } from "$lib/i18n.svelte";
 import {
   type CsvPreview,
   codeFence,
@@ -13,9 +14,8 @@ import {
   parseCsvPreview,
   prettyJson,
   truncateText,
-} from "$lib/fileCard";
-import { i18n, t } from "$lib/i18n.svelte";
-import type { PresenterProps } from "$lib/presenters";
+} from "$lib/present/fileCard";
+import type { PresenterProps } from "$lib/present/presenters";
 import { toast } from "$lib/toast.svelte";
 import { responseError } from "$lib/utils";
 import { formatByteSize, workFileExtension, workFileKind } from "$shared/workFiles";

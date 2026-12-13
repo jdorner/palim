@@ -12,9 +12,9 @@ import TreeViewIcon from "phosphor-svelte/lib/TreeViewIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
 import type { Snippet } from "svelte";
 import { t } from "$lib/i18n.svelte";
-import { visualForStepType } from "$lib/nodeVisuals";
-import { categoryForType, iconIdForType, labelForStepType } from "$lib/stepTypes";
-import { extensionTriggerType } from "$lib/triggerTypes";
+import { visualForStepType } from "$lib/workflows/graph/nodeVisuals";
+import { categoryForType, iconIdForType, labelForStepType } from "$lib/workflows/stepTypes";
+import { extensionTriggerType } from "$lib/workflows/triggerTypes";
 
 interface Props {
   /** Step type identifier ("trigger" for the trigger node). */

@@ -10,14 +10,14 @@ import MagnifyingGlassIcon from "phosphor-svelte/lib/MagnifyingGlassIcon";
 import { onMount } from "svelte";
 import { t } from "$lib/i18n.svelte";
 import { identity } from "$lib/identity.svelte";
-import { visualForStepType } from "$lib/nodeVisuals";
+import { visualForStepType } from "$lib/workflows/graph/nodeVisuals";
 import {
   buildPickerSections,
   filterPickerSections,
   movePickerIndex,
   type PickerSection,
   type PickerStepType,
-} from "$lib/stepTypePicker";
+} from "$lib/workflows/stepTypePicker";
 
 interface Props {
   /** Custom step types from extensions. */

@@ -1,14 +1,14 @@
 <script lang="ts">
 import { tick } from "svelte";
 import { Button } from "$lib/components/ui/button";
+import { useI18n } from "$lib/kitI18n";
 import {
   DEFAULT_DIALOG_TONE,
   DESTRUCTIVE_DIALOG_TONE,
   DIALOG_TONE_VAR,
   dialogBandBackground,
   dialogBandSeparator,
-} from "$lib/dialogTone";
-import { useI18n } from "$lib/kitI18n";
+} from "$lib/ui/dialogTone";
 
 interface Props {
   /** Whether the dialog is open. */

@@ -6,8 +6,8 @@ import ArrowsOutSimpleIcon from "phosphor-svelte/lib/ArrowsOutSimpleIcon";
  */
 import { Textarea } from "$lib/components/ui/textarea";
 import { t } from "$lib/i18n.svelte";
-import { type StepTemplateContext, withoutError } from "$lib/stepConfig";
-import type { StepDraft } from "$lib/workflowValidation";
+import { type StepTemplateContext, withoutError } from "$lib/workflows/stepConfig";
+import type { StepDraft } from "$lib/workflows/workflowValidation";
 import ExpandedTextEditor from "../ExpandedTextEditor.svelte";
 import MultiSelect from "../MultiSelect.svelte";
 import TemplateAutocomplete from "../TemplateAutocomplete.svelte";

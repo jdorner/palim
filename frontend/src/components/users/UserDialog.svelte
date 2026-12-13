@@ -12,8 +12,7 @@ import { t } from "$lib/i18n.svelte";
 import { identity } from "$lib/identity.svelte";
 import { ROLE_PORTAL_USER, type UserKind } from "$shared/auth";
 import { isLocale, LOCALE_NAMES, type Locale, SUPPORTED_LOCALES } from "$shared/i18n";
-import { createUser, deleteUser, updateUser } from "./api";
-import PasswordFields from "./PasswordFields.svelte";
+import { createUser, deleteUser, updateUser } from "../../lib/users/api";
 import {
   deleteLockReason,
   isPortalRole,
@@ -22,7 +21,8 @@ import {
   roleLockReason,
   type UserRow,
   validatePassword,
-} from "./userAdmin";
+} from "../../lib/users/userAdmin";
+import PasswordFields from "./PasswordFields.svelte";
 
 interface Props {
   /** The user being edited, or null to create a new one. */

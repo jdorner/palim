@@ -516,7 +516,7 @@ export interface StepTypeHandler {
    * Optional icon identifier for graph node and palette rendering.
    *
    * Must be one of the {@link StepIconName} keys registered in the frontend
-   * icon registry (`frontend/src/lib/iconRegistry.ts`), e.g. `"RobotIcon"` or
+   * icon registry (`frontend/src/lib/ui/iconRegistry.ts`), e.g. `"RobotIcon"` or
    * `"LinkIcon"`. This is NOT an emoji or arbitrary string. When omitted, the
    * UI falls back to a generic gear icon.
    */

@@ -5,7 +5,7 @@
   Rows are mutated in place; `onchange` is called after every edit.
 -->
 <script lang="ts" module>
-import type { FormFieldRow } from "$lib/fieldBuilder";
+import type { FormFieldRow } from "$lib/schema/fieldBuilder";
 
 /** A row plus editor-only state. */
 export type FormRowState = FormFieldRow & { uid: number; open: boolean };
@@ -19,8 +19,8 @@ import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
-import { FORM_FIELD_TYPES, isPlainKey } from "$lib/fieldBuilder";
 import { t } from "$lib/i18n.svelte";
+import { FORM_FIELD_TYPES, isPlainKey } from "$lib/schema/fieldBuilder";
 
 interface Props {
   /** The rows (mutated in place). */

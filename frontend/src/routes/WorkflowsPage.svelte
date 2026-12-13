@@ -18,20 +18,27 @@ import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { Input } from "$lib/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
-import { extensions } from "$lib/extensionStore";
+import { extensions } from "$lib/extensions/extensionStore";
 import { t } from "$lib/i18n.svelte";
 import { toast } from "$lib/toast.svelte";
-import { triggerRefHref } from "$lib/triggerRefLinks";
-import { extensionTriggerColor, extensionTriggerIcon, extensionTriggerType, triggerTypeLabel } from "$lib/triggerTypes";
 import { type AutomationStyle, triggerStyle } from "$lib/utils";
-import { warningLocation } from "$lib/workflowDetail";
+import { startWorkflowRun } from "$lib/workflows/runs/workflowRunStart";
+import { type WorkflowEvent, workflowStore } from "$lib/workflows/runs/workflowRunStore.svelte";
+import { triggerRefHref } from "$lib/workflows/triggerRefLinks";
+import {
+  extensionTriggerColor,
+  extensionTriggerIcon,
+  extensionTriggerType,
+  triggerTypeLabel,
+} from "$lib/workflows/triggerTypes";
+import { warningLocation } from "$lib/workflows/workflowDetail";
 import {
   containerGroup,
   GROUP_NAME_MAX_LENGTH,
   groupContainer,
   NEW_GROUP_CONTAINER,
   normalizeGroupName,
-} from "$lib/workflowGroupDnd";
+} from "$lib/workflows/workflowGroupDnd";
 import {
   groupWorkflows,
   readCollapsedGroups,
@@ -39,10 +46,8 @@ import {
   sumRunCounts,
   type WorkflowRunCounts,
   writeCollapsedGroups,
-} from "$lib/workflowGroups";
-import { listNeedsRefetch } from "$lib/workflowList";
-import { startWorkflowRun } from "$lib/workflowRunStart";
-import { type WorkflowEvent, workflowStore } from "$lib/workflowRunStore.svelte";
+} from "$lib/workflows/workflowGroups";
+import { listNeedsRefetch } from "$lib/workflows/workflowList";
 import type { ExtensionInfo } from "$shared/extensions";
 import type { WorkflowLoadError } from "$shared/workflows";
 import DeleteButton from "../components/DeleteButton.svelte";

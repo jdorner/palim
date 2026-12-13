@@ -1,7 +1,7 @@
 import { createRouter } from "sv-router";
 import { get, type Readable, toStore } from "svelte/store";
 import { getToken } from "$lib/auth";
-import { disabledExtensionRoutes } from "$lib/extensionStore";
+import { disabledExtensionRoutes } from "$lib/extensions/extensionStore";
 import { identity } from "$lib/identity.svelte";
 
 export const { navigate, route } = createRouter({

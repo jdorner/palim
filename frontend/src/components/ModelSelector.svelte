@@ -1,10 +1,10 @@
 <script lang="ts">
 import ArrowsClockwiseIcon from "phosphor-svelte/lib/ArrowsClockwiseIcon";
 import { authFetch } from "$lib/auth";
+import { modelStore } from "$lib/chat/modelStore.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { t } from "$lib/i18n.svelte";
-import { modelStore } from "$lib/modelStore.svelte";
 import { toast } from "$lib/toast.svelte";
 import type { AvailableModel } from "$shared/models";
 import ReasoningSubRow from "./ReasoningSubRow.svelte";

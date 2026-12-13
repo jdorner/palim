@@ -3,7 +3,7 @@ import { Handle, Position } from "@xyflow/svelte";
 import WarningCircleIcon from "phosphor-svelte/lib/WarningCircleIcon";
 import { t } from "$lib/i18n.svelte";
 import { statusLabel } from "$lib/i18nCore";
-import { type NodeStatus, statusVisual, visualForStepType } from "$lib/nodeVisuals";
+import { type NodeStatus, statusVisual, visualForStepType } from "$lib/workflows/graph/nodeVisuals";
 
 interface Props {
   id: string;

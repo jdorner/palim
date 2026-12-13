@@ -1,14 +1,14 @@
 <script lang="ts">
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
-import { builtinConfigSchema } from "$lib/builtinStepSchemas";
 import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
-import { CF_TYPES, type PanelStep, type PanelStepType, type StepTemplateContext } from "$lib/stepConfig";
-import type { OutputSchemas } from "$lib/templateScope";
-import { variablePicker } from "$lib/variablePicker.svelte";
-import type { StepDraft, WorkflowDraft } from "$lib/workflowValidation";
-import { edgesToSlugEdges } from "$lib/workflowValidation";
+import type { OutputSchemas } from "$lib/templates/templateScope";
+import { variablePicker } from "$lib/templates/variablePicker.svelte";
+import { builtinConfigSchema } from "$lib/workflows/builtinStepSchemas";
+import { CF_TYPES, type PanelStep, type PanelStepType, type StepTemplateContext } from "$lib/workflows/stepConfig";
+import type { StepDraft, WorkflowDraft } from "$lib/workflows/workflowValidation";
+import { edgesToSlugEdges } from "$lib/workflows/workflowValidation";
 import { SLUG_MAX_LENGTH } from "$shared/workflows";
 import OutputSchemaEditor from "./OutputSchemaEditor.svelte";
 import StepPanelHeader from "./StepPanelHeader.svelte";

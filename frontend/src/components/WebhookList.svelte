@@ -15,7 +15,7 @@ import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { t } from "$lib/i18n.svelte";
-import { revealLinked } from "$lib/revealLinked";
+import { revealLinked } from "$lib/workflows/graph/revealLinked";
 import DeleteButton from "./DeleteButton.svelte";
 import IconAction from "./IconAction.svelte";
 import WebhookEndpoint from "./WebhookEndpoint.svelte";

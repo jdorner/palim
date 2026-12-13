@@ -3,7 +3,7 @@
  *
  * A type says what its `ref` names, which proposal `data` it accepts, how to
  * check that the object exists, and how to summarize it in one line. The
- * frontend registers how to render each type (`frontend/src/lib/presenters.ts`).
+ * frontend registers how to render each type (`frontend/src/lib/present/presenters.ts`).
  *
  * @module
  */
