@@ -2,8 +2,9 @@
   @component
   Pans the workflow graph to a node on request (e.g. after a warning opened its
   step), keeping the zoom. With `roomBelow` the node sits near the top, so the
-  floating detail panel anchored beneath it fits into view. Renders nothing;
-  must be placed inside `SvelteFlow`.
+  floating detail panel anchored beneath it fits into view. A request made
+  before the graph's first fit (e.g. on page load) waits for it, or the fit
+  would undo the pan. Renders nothing; must be placed inside `SvelteFlow`.
 -->
 <script lang="ts">
 import { useSvelteFlow, useSvelteFlowStore } from "@xyflow/svelte";
@@ -14,9 +15,11 @@ interface Props {
   request: { nodeId: string } | null;
   /** Leave room for a panel beneath the node instead of centering it. */
   roomBelow?: boolean;
+  /** Whether the graph's initial fit is done; requests wait until then. */
+  ready?: boolean;
 }
 
-let { request, roomBelow = false }: Props = $props();
+let { request, roomBelow = false, ready = true }: Props = $props();
 
 const { getInternalNode, getZoom, setCenter } = useSvelteFlow();
 const store = useSvelteFlowStore();
@@ -27,11 +30,17 @@ const REVEAL_MS = 80;
 /** Distance of the node's center from the top of the view with `roomBelow`, as a share of its height. */
 const TOP_SHARE = 0.15;
 
-// Runs only for a new request: the viewport and node positions are read
-// untracked, or every manual pan or zoom would pan back to the node.
+/** The last request carried out, so each one pans once. */
+let handled: { nodeId: string } | null = null;
+
+// Runs only for a new request (or once the graph is ready for a waiting one):
+// the viewport and node positions are read untracked, or every manual pan or
+// zoom would pan back to the node.
 $effect(() => {
   const current = request;
-  if (current) untrack(() => reveal(current.nodeId));
+  if (!current || !ready || current === handled) return;
+  handled = current;
+  untrack(() => reveal(current.nodeId));
 });
 
 /**

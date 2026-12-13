@@ -12,8 +12,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tab
 import { extensions } from "$lib/extensions/extensionStore";
 import { t } from "$lib/i18n.svelte";
 import { statusLabel } from "$lib/i18nCore";
+import { workflowHref } from "$lib/present/presentLinks";
 import { detailPanelMode } from "$lib/ui/detailPanelMode.svelte";
 import { formatTimestamp, isFinished, isRunCancellable, responseError, runDisplayStatus } from "$lib/utils";
+import { type EditTarget, requestEdit } from "$lib/workflows/editIntent";
 import { buildStatusMap, type GraphStepStatus } from "$lib/workflows/runs/workflowRunStatus";
 import { type RunStep, workflowStore } from "$lib/workflows/runs/workflowRunStore.svelte";
 import { localizeStepType } from "$lib/workflows/stepTypes";
@@ -68,6 +70,9 @@ let definitionSteps = $state<Array<Record<string, unknown>>>([]);
 
 /** Full workflow definition edges (DAG connections). */
 let definitionEdges = $state<Array<{ from: string; to: string; branch?: string }>>([]);
+
+/** Whether the workflow's current definition loaded, so the editor can be opened from the panel. */
+let definitionLoaded = $state(false);
 
 const params = $derived(route.params as { name?: string; runId?: string });
 const runId = $derived(params.runId ?? "");
@@ -243,6 +248,7 @@ async function fetchRun(silent = false) {
       const stepsMap = (def.steps ?? {}) as Record<string, Record<string, unknown>>;
       definitionSteps = Object.entries(stepsMap).map(([slug, s]) => ({ slug, ...s }));
       definitionEdges = def.edges ?? [];
+      definitionLoaded = true;
     }
   } catch (err) {
     if (request === runRequest && !silent) error = err instanceof Error ? err.message : t("common.unknownError");
@@ -292,6 +298,22 @@ function openTrigger() {
   sidebarOpen = true;
 }
 
+/**
+ * Opens the workflow editor on a step or the trigger, so a failed step can be
+ * fixed without looking for it again.
+ *
+ * @param target - The step or trigger to select in the editor
+ */
+function editInEditor(target: EditTarget) {
+  requestEdit(workflowName, target);
+  navigate("/workflows/:name", { params: { name: workflowName } });
+}
+
+/** Whether a step is in the loaded definition, so the editor can open it. */
+function isDefinedStep(slug: string): boolean {
+  return definitionSteps.some((s) => s.slug === slug);
+}
+
 function closeSidebar() {
   sidebarOpen = false;
   // Delay clearing data so the slide-out animation can play
@@ -328,6 +350,7 @@ $effect(() => {
     stepLogs = [];
     definitionSteps = [];
     definitionEdges = [];
+    definitionLoaded = false;
     fetchRun();
   });
 });
@@ -351,7 +374,8 @@ onDestroy(() => {
 {:else if run}
   <div class="flex flex-col h-[calc(100vh-8rem)] overflow-hidden">
     <div class="flex items-center justify-between mb-4 shrink-0">
-      <div class="flex items-center gap-3">
+      <!-- Back, workflow name and run ID share one text baseline. -->
+      <div class="flex items-baseline gap-3 min-w-0">
         <Button
           size="sm"
           variant="outline"
@@ -363,7 +387,12 @@ onDestroy(() => {
         >
           &laquo;&nbsp;{t("common.back")}
         </Button>
-        <span class="text-xs text-muted-foreground font-mono">{t("runs.runId", { id: run.runId.slice(0, 8) })}</span>
+        <h2 class="text-lg font-semibold truncate">
+          <a href={workflowHref(workflowName)}>{workflowName}</a>
+        </h2>
+        <span class="shrink-0 text-xs text-muted-foreground font-mono">
+          {t("runs.runId", { id: run.runId.slice(0, 8) })}
+        </span>
       </div>
       <div class="flex items-center gap-2">
         <!-- Cancel keeps the page: the run ends failed and updates live -->
@@ -452,6 +481,7 @@ onDestroy(() => {
         type="trigger"
         triggerType={run.trigger?.type}
         subtitle={run.trigger?.ref}
+        onEdit={definitionLoaded ? () => editInEditor({ kind: "trigger" }) : undefined}
         onclose={closeSidebar}
       />
       <div class="flex-1 overflow-y-auto min-h-0 p-4">
@@ -461,7 +491,14 @@ onDestroy(() => {
     </div>
   {:else if inspectedStep && run}
     <div class="w-95 h-full flex flex-col">
-      <StepPanelHeader type={inspectedStep.type} subtitle={inspectedStep.slug} onclose={closeSidebar}>
+      <StepPanelHeader
+        type={inspectedStep.type}
+        subtitle={inspectedStep.slug}
+        onEdit={isDefinedStep(inspectedStep.slug)
+          ? () => editInEditor({ kind: "step", slug: inspectedStep!.slug })
+          : undefined}
+        onclose={closeSidebar}
+      >
         {#snippet badge()}
           <span
             class="flex items-center gap-1.5 rounded-full bg-black/35 px-2 py-0.5 text-[11px] font-semibold text-white ring-1 ring-white/25"

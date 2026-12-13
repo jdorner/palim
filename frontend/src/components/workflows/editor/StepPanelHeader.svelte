@@ -2,11 +2,12 @@
   Colored header bar for the workflow step / trigger detail panel (docked
   sidebar and floating node popup). Shows the step type icon and label as the
   title, the step slug as an optional subtitle, an optional badge (e.g. the
-  step's run status), and icon buttons to switch between form and JSON view
-  and to close the panel.
+  step's run status), and icon buttons to open the step in the editor, to
+  switch between form and JSON view and to close the panel.
 -->
 <script lang="ts">
 import BracketsCurlyIcon from "phosphor-svelte/lib/BracketsCurlyIcon";
+import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 import TextboxIcon from "phosphor-svelte/lib/TextboxIcon";
 import TreeViewIcon from "phosphor-svelte/lib/TreeViewIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
@@ -33,6 +34,8 @@ interface Props {
   variablesOpen?: boolean;
   /** Open/close the variable picker; the button is hidden when omitted. */
   onToggleVariables?: () => void;
+  /** Open the step (or trigger) in the workflow editor; the button is hidden when omitted. */
+  onEdit?: () => void;
   /** Close the panel. */
   onclose: () => void;
 }
@@ -46,6 +49,7 @@ let {
   onToggleJson,
   variablesOpen = false,
   onToggleVariables,
+  onEdit,
   onclose,
 }: Props = $props();
 
@@ -76,6 +80,17 @@ let title = $derived(labelForStepType(type, triggerType));
     <div class="relative shrink-0">{@render badge()}</div>
   {/if}
   <div class="relative flex items-center gap-0.5 shrink-0">
+    {#if onEdit}
+      <button
+        type="button"
+        class="p-1.5 rounded-md text-white/85 hover:text-white hover:bg-white/20 transition-colors"
+        onclick={onEdit}
+        aria-label={t("stepPanel.editInEditor")}
+        title={t("stepPanel.editInEditor")}
+      >
+        <PencilSimpleIcon size={16} weight="bold" aria-hidden="true" />
+      </button>
+    {/if}
     {#if onToggleVariables}
       <button
         type="button"

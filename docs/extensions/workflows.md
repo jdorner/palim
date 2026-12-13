@@ -15,7 +15,7 @@ This is a core extension and cannot be disabled.
 
 ## Web UI
 
-The extension registers a **Workflows** page in the sidebar where you can view workflow definitions, trigger runs, and inspect run status with per-step execution logs. On the run page, selecting a step that ran as a job shows its **Result** and **Logs** in tabs, and selecting the trigger shows the payload the run started with. Results and payload are shown only to the user who started the run and to admins.
+The extension registers a **Workflows** page in the sidebar where you can view workflow definitions, trigger runs, and inspect run status with per-step execution logs. On the run page, selecting a step that ran as a job shows its **Result** and **Logs** in tabs, and selecting the trigger shows the payload the run started with. Results and payload are shown only to the user who started the run and to admins. The run page's header links to the workflow, and the pencil button in a step's or the trigger's panel opens the workflow editor with that step (or the trigger) selected, so a failed step can be fixed right away.
 
 ### Run with payload
 
