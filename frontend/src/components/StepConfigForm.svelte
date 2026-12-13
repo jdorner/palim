@@ -305,7 +305,7 @@ function parseNumberList(raw: string): number[] {
     {@const label = fieldTitle(key, prop)}
     {@const description = fieldDescription(key, prop)}
 
-    <div class="space-y-1">
+    <div class="space-y-1" data-field={key}>
       {#if hasNonTextValue(prop, formValues[key])}
         <!-- A loose union holding a structured value: text inputs would lose it. -->
         {@render fieldLabel(key, label, description)}

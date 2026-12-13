@@ -7,11 +7,19 @@ import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { t } from "$lib/i18n.svelte";
+import { revealLinked } from "$lib/revealLinked";
 import { formatRepeat } from "$lib/scheduleRepeat";
 import { formatTimestamp } from "$lib/utils";
 import type { ScheduleEntry } from "../../../shared/schedules";
 import DeleteButton from "./DeleteButton.svelte";
 import IconAction from "./IconAction.svelte";
+
+interface Props {
+  /** The entry the page was linked to (e.g. from a workflow's trigger), marked and scrolled to. */
+  linkedRef?: string | null;
+}
+
+let { linkedRef = null }: Props = $props();
 
 let items = $state<ScheduleEntry[]>([]);
 let sortedItems = $derived([...items].sort((a, b) => a.id.localeCompare(b.id)));
@@ -112,7 +120,7 @@ $effect(() => {
     <!-- Mobile & Tablet: Card layout -->
     <div class="responsive-cards">
       {#each sortedItems as schedule (schedule.id)}
-        <div class="rounded-md border border-border p-4 space-y-3">
+        <div class="rounded-md border border-border p-4 space-y-3" {@attach revealLinked(linkedRef === schedule.id)}>
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0 flex-1">
               <span class="font-medium block truncate">{schedule.name}</span>
@@ -154,7 +162,7 @@ $effect(() => {
         </TableHeader>
         <TableBody>
           {#each sortedItems as schedule (schedule.id)}
-            <TableRow>
+            <TableRow {@attach revealLinked(linkedRef === schedule.id)}>
               <TableCell>
                 <span class="font-medium">{schedule.name}</span>
                 {#if schedule.description}

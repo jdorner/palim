@@ -175,6 +175,7 @@ Order from top to bottom:
    - Data: `.responsive-cards` plus `.responsive-table`
 4. Rows: the name in `font-medium`, the secondary line (description, slug, path) in `text-xs text-muted-foreground`, ids in `font-mono`. Actions come last in a column `text-center w-1`: `IconAction`s, then the `DeleteButton iconOnly`.
 5. A row currently being edited or selected is highlighted with `bg-accent`.
+6. A link to one object of the list (e.g. a workflow's trigger ref) is the page route plus its id, `/<page>/:ref` (`triggerRefHref` in `$lib/triggerRefLinks`). The list marks that row with `.linked-row` (a light yellow background) and scrolls to it, both via `revealLinked` (`$lib/revealLinked`).
 
 ### 5.2 Create and edit
 

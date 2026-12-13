@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { aggregateStepStatus } from "./utils";
-import { applyWorkflowEvent, normalizeWorkflow, type WorkflowDetail } from "./workflowDetail";
+import { applyWorkflowEvent, normalizeWorkflow, type WorkflowDetail, warningFieldCandidates } from "./workflowDetail";
 
 describe("normalizeWorkflow", () => {
   test("turns the steps map into an array and rewrites edges to synthetic ids", () => {
@@ -213,5 +213,14 @@ describe("applyWorkflowEvent", () => {
   test("returns the same object for unrelated events", () => {
     const wf = base();
     expect(applyWorkflowEvent(wf, { type: "workflow_reload" }, "w")).toBe(wf);
+  });
+});
+
+describe("warningFieldCandidates", () => {
+  test("lists the field path and its parents, most specific first", () => {
+    expect(warningFieldCandidates("headers.Authorization")).toEqual(["headers.Authorization", "headers"]);
+    expect(warningFieldCandidates("items.0.url")).toEqual(["items.0.url", "items.0", "items"]);
+    expect(warningFieldCandidates("prompt")).toEqual(["prompt"]);
+    expect(warningFieldCandidates("")).toEqual([]);
   });
 });

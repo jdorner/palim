@@ -1383,7 +1383,8 @@
     "selectRef": "-- Select a ref --",
     "type": "Type",
     "typeLabel": "Trigger type",
-    "unknownType": "No enabled extension provides trigger type \"{type}\", so the workflow does not start."
+    "unknownType": "No enabled extension provides trigger type \"{type}\", so the workflow does not start.",
+    "openRef": "Open {ref}"
   },
   "triggerTypes": {
     "filewatcher": "filewatcher",
@@ -1668,7 +1669,8 @@
     "templateIssues_other": "{count} template issues",
     "undo": "Undo",
     "undoTitle": "Undo (Ctrl+Z)",
-    "ungrouped": "Ungrouped"
+    "ungrouped": "Ungrouped",
+    "showWarningField": "Show this field"
   },
   "queueNames": {
     "agents": "agents",

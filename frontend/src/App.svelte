@@ -234,7 +234,7 @@ let hasUnreadChats = $derived(chatStream.conversations.some((c) => readState.isU
 const PAGE_HEADERS: Array<{ match: (path: string) => boolean; icon: Component; label: string; color: string }> =
   $derived([
     {
-      match: (p) => p === "/schedules",
+      match: (p) => p === "/schedules" || p.startsWith("/schedules/"),
       icon: ClockIcon,
       label: t("nav.schedules"),
       color: automationStyle("schedule").color,
@@ -246,13 +246,13 @@ const PAGE_HEADERS: Array<{ match: (path: string) => boolean; icon: Component; l
       color: automationStyle("chat").color,
     },
     {
-      match: (p) => p === "/webhooks",
+      match: (p) => p === "/webhooks" || p.startsWith("/webhooks/"),
       icon: LinkIcon,
       label: t("nav.webhooks"),
       color: automationStyle("webhook").color,
     },
     {
-      match: (p) => p === "/filewatchers",
+      match: (p) => p === "/filewatchers" || p.startsWith("/filewatchers/"),
       icon: EyeIcon,
       label: t("nav.fileWatchers"),
       color: automationStyle("filewatcher").color,

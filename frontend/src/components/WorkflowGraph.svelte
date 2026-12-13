@@ -23,6 +23,7 @@ import AggregatorNode from "./AggregatorNode.svelte";
 import ControlFlowNode from "./ControlFlowNode.svelte";
 import FitViewOnInit from "./FitViewOnInit.svelte";
 import IteratorNode from "./IteratorNode.svelte";
+import RevealNode from "./RevealNode.svelte";
 import WaitForNode from "./WaitForNode.svelte";
 import WorkflowEdge from "./WorkflowEdge.svelte";
 import WorkflowStepNode from "./WorkflowStepNode.svelte";
@@ -76,6 +77,8 @@ interface Props {
    * scaled. Omit to render no panel (e.g. when details live in a sidebar).
    */
   nodePanel?: Snippet;
+  /** Pans to a node when set (a new object per request), e.g. when a warning opens its step. */
+  revealNode?: { nodeId: string } | null;
   customStepTypes?: Array<{
     type: string;
     label: string;
@@ -152,6 +155,7 @@ let {
   selectedStepId,
   triggerSelected = false,
   nodePanel,
+  revealNode = null,
   customStepTypes = [],
   statusMap,
   errorSlugs,
@@ -627,6 +631,7 @@ function handleNodeClick(ev: { event: MouseEvent | TouchEvent; node: Node }) {
     minZoom={preview ? 0.1 : undefined}
   >
     <FitViewOnInit onInitialFit={() => (initialFitDone = true)} />
+    <RevealNode request={revealNode} roomBelow={nodePanel !== undefined} />
     <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} patternColor="hsl(var(--border))" />
     {#if !preview}
       <Controls class="shadow-md! rounded-lg! border! border-border! overflow-hidden!" />

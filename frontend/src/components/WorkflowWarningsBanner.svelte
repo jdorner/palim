@@ -1,20 +1,25 @@
+<!--
+  @component
+  Collapsible banner listing a workflow's template/config warnings. Collapsed
+  by default so it stays compact; the header count still signals the issues.
+  With `onSelect`, each warning is a button that leads to the step or trigger
+  field it is about.
+-->
 <script lang="ts">
 import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import { slide } from "svelte/transition";
-/**
- * Collapsible banner listing a workflow's template/config warnings. Collapsed
- * by default so it stays compact; the header count still signals the issues.
- */
 import { t } from "$lib/i18n.svelte";
 import { type WorkflowWarning, warningLocation } from "$lib/workflowDetail";
 
 interface Props {
   /** Warnings to list; the banner is hidden when empty. */
   warnings: WorkflowWarning[];
+  /** Called with a clicked warning; without it the warnings are plain text. */
+  onSelect?: (warning: WorkflowWarning) => void;
 }
 
-let { warnings }: Props = $props();
+let { warnings, onSelect }: Props = $props();
 
 let expanded = $state(false);
 </script>
@@ -36,7 +41,20 @@ let expanded = $state(false);
     {#if expanded}
       <ul class="list-disc list-inside text-xs space-y-0.5 mt-1" transition:slide={{ duration: 100 }}>
         {#each warnings as warning}
-          <li><span class="font-mono">{warningLocation(warning)}</span>: {warning.message}</li>
+          <li>
+            {#if onSelect}
+              <button
+                type="button"
+                class="text-left hover:underline"
+                title={t("workflows.showWarningField")}
+                onclick={() => onSelect(warning)}
+              >
+                <span class="font-mono">{warningLocation(warning)}</span>: {warning.message}
+              </button>
+            {:else}
+              <span class="font-mono">{warningLocation(warning)}</span>: {warning.message}
+            {/if}
+          </li>
         {/each}
       </ul>
     {/if}

@@ -15,9 +15,17 @@ import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { t } from "$lib/i18n.svelte";
-import CopyAction from "./CopyAction.svelte";
+import { revealLinked } from "$lib/revealLinked";
 import DeleteButton from "./DeleteButton.svelte";
 import IconAction from "./IconAction.svelte";
+import WebhookEndpoint from "./WebhookEndpoint.svelte";
+
+interface Props {
+  /** The entry the page was linked to (e.g. from a workflow's trigger), marked and scrolled to. */
+  linkedRef?: string | null;
+}
+
+let { linkedRef = null }: Props = $props();
 
 interface Webhook {
   slug: string;
@@ -225,14 +233,6 @@ $effect(() => {
 </script>
 
 <!-- Row actions: Duplicate, Edit, Delete rightmost -->
-<!-- The receive URL: a chip to copy, with its copy action -->
-{#snippet endpoint(slug: string)}
-  <code class="min-w-0 truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs" title="/ext/webhooks/receive/{slug}">
-    /ext/webhooks/receive/{slug}
-  </code>
-  <CopyAction value="{window.location.origin}/ext/webhooks/receive/{slug}" label={t("webhooks.copyUrl")} />
-{/snippet}
-
 {#snippet actions(webhook: Webhook)}
   <IconAction label={t("common.duplicate")} icon={CopySimpleIcon} onclick={() => duplicateWebhook(webhook)} />
   <IconAction label={t("common.edit")} icon={PencilSimpleIcon} onclick={() => openEditForm(webhook)} />
@@ -268,7 +268,7 @@ $effect(() => {
     <!-- Mobile & Tablet: Card layout -->
     <div class="responsive-cards">
       {#each sortedWebhooks as webhook (webhook.slug)}
-        <div class="rounded-md border border-border p-4 space-y-3">
+        <div class="rounded-md border border-border p-4 space-y-3" {@attach revealLinked(linkedRef === webhook.slug)}>
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0 flex-1">
               <span class="font-medium block">{webhook.name}</span>
@@ -292,7 +292,7 @@ $effect(() => {
 
           <div class="flex min-w-0 items-center gap-1.5 text-sm">
             <span class="shrink-0">{t("webhooks.endpoint")}</span>
-            {@render endpoint(webhook.slug)}
+            <WebhookEndpoint slug={webhook.slug} />
           </div>
 
           <hr>
@@ -318,7 +318,7 @@ $effect(() => {
         </TableHeader>
         <TableBody>
           {#each sortedWebhooks as webhook (webhook.slug)}
-            <TableRow>
+            <TableRow {@attach revealLinked(linkedRef === webhook.slug)}>
               <TableCell>
                 <span class="font-medium">{webhook.name}</span>
                 <p class="text-xs text-muted-foreground mt-0.5 font-mono">
@@ -327,7 +327,7 @@ $effect(() => {
               </TableCell>
               <TableCell>
                 <div class="flex min-w-0 items-center gap-1.5">
-                  {@render endpoint(webhook.slug)}
+                  <WebhookEndpoint slug={webhook.slug} />
                 </div>
               </TableCell>
               <TableCell>

@@ -13,6 +13,7 @@ import { extensions } from "$lib/extensionStore";
 import { t } from "$lib/i18n.svelte";
 import { identity } from "$lib/identity.svelte";
 import { visualForStepType } from "$lib/nodeVisuals";
+import { triggerRefHref } from "$lib/triggerRefLinks";
 import { extensionTriggerType, triggerRefMode, triggerTypeLabel, triggerTypeOptions } from "$lib/triggerTypes";
 import type { WorkflowTrigger } from "$lib/workflowDetail";
 import type { TriggerRefs } from "$lib/workflowEditorMeta";
@@ -26,6 +27,7 @@ import InfoTip from "./InfoTip.svelte";
 import MultiSelect from "./MultiSelect.svelte";
 import OutputSchemaEditor from "./OutputSchemaEditor.svelte";
 import StepPanelHeader from "./StepPanelHeader.svelte";
+import WebhookEndpoint from "./WebhookEndpoint.svelte";
 
 interface Props {
   /** The saved trigger, shown in view mode. */
@@ -142,16 +144,24 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
   {triggerTypeLabel(triggerType, $extensions)}
 {/snippet}
 
+<!-- The receive URL of the webhook the trigger listens on, to copy into the sender. -->
+{#snippet webhookEndpoint(slug: string)}
+  <div class="flex min-w-0 items-center gap-1.5">
+    <span class="shrink-0 text-xs font-medium text-muted-foreground">{t("webhooks.endpoint")}</span>
+    <WebhookEndpoint {slug} />
+  </div>
+{/snippet}
+
 {#snippet triggerTypeInfo()}
   {#if shownExtensionType?.description}
-    <p class="text-xs text-muted-foreground">{shownExtensionType.description}</p>
+    <p class="text-xs text-muted-foreground" data-field="type">{shownExtensionType.description}</p>
   {:else if shownRefMode === "unknown"}
-    <p class="text-xs text-destructive">{t("triggerPanel.unknownType", { type: shownType })}</p>
+    <p class="text-xs text-destructive" data-field="type">{t("triggerPanel.unknownType", { type: shownType })}</p>
   {/if}
 {/snippet}
 
 {#snippet runAsInfo(editing: boolean)}
-  <div class="flex flex-col gap-0.5">
+  <div class="flex flex-col gap-0.5" data-field="runAs">
     <span class="text-xs font-medium text-muted-foreground">{t("triggerPanel.portalRunAs")}</span>
     {#if portalRunAs}
       <span class="text-xs {portalRunAs.usable ? "" : "text-destructive"}">
@@ -331,7 +341,7 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
   <div class="flex-1 overflow-y-auto min-h-0 p-4 flex flex-col gap-4">
     {#if draftTrigger}
       <!-- Unlike steps, the trigger type stays changeable while editing. -->
-      <div class="flex flex-col gap-1">
+      <div class="flex flex-col gap-1" data-field="type">
         <label for="sidebar-trigger-type" class="text-xs font-medium text-muted-foreground"
           >{t("triggerPanel.type")}</label
         >
@@ -370,7 +380,7 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
         {@render portalEditor()}
       {:else if shownRefMode === "required"}
         {@const refOptions = availableTriggerRefs[draftTrigger.type] ?? []}
-        <div class="flex flex-col gap-1">
+        <div class="flex flex-col gap-1" data-field="ref">
           <label for="sidebar-trigger-ref" class="text-xs font-medium text-muted-foreground"
             >{t("triggerPanel.ref")}</label
           >
@@ -406,36 +416,58 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
           {#if validationErrors.get("trigger.ref")}
             <span class="text-xs text-destructive">{validationErrors.get("trigger.ref")}</span>
           {/if}
+          {#if draftTrigger.type === "webhook" && draftTrigger.ref && refOptions.includes(draftTrigger.ref)}
+            {@render webhookEndpoint(draftTrigger.ref)}
+          {/if}
         </div>
       {/if}
-      <OutputSchemaEditor
-        value={draftTrigger.outputSchema}
-        {workflowName}
-        source={{ kind: "trigger" }}
-        builtin={builtinOutputSchema}
-        onChange={(outputSchema) => {
-          if (!draftTrigger) return;
-          const { outputSchema: _old, ...rest } = draftTrigger;
-          onTriggerChange(outputSchema ? { ...rest, outputSchema } : rest);
-        }}
-      />
+      <div data-field="outputSchema">
+        <OutputSchemaEditor
+          value={draftTrigger.outputSchema}
+          {workflowName}
+          source={{ kind: "trigger" }}
+          builtin={builtinOutputSchema}
+          onChange={(outputSchema) => {
+            if (!draftTrigger) return;
+            const { outputSchema: _old, ...rest } = draftTrigger;
+            onTriggerChange(outputSchema ? { ...rest, outputSchema } : rest);
+          }}
+        />
+      </div>
     {:else}
       {@render triggerTypeInfo()}
       {#if trigger.type === "portal"}
         {@render portalSummary()}
       {/if}
       {#if trigger.ref}
-        <div class="flex items-center gap-2">
-          <span class="text-xs font-medium text-muted-foreground">{t("triggerPanel.refLabel")}</span>
-          <Badge variant="outline">{trigger.ref}</Badge>
+        {@const refHref = triggerRefHref(trigger.type, trigger.ref)}
+        <div class="flex flex-col gap-1.5" data-field="ref">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-medium text-muted-foreground">{t("triggerPanel.refLabel")}</span>
+            {#if refHref}
+              <a
+                href={refHref}
+                class="font-mono text-xs text-primary hover:underline"
+                title={t("triggerPanel.openRef", { ref: trigger.ref })}
+                >{trigger.ref}</a
+              >
+            {:else}
+              <Badge variant="outline">{trigger.ref}</Badge>
+            {/if}
+          </div>
+          {#if trigger.type === "webhook"}
+            {@render webhookEndpoint(trigger.ref)}
+          {/if}
         </div>
       {/if}
-      <OutputSchemaEditor
-        value={trigger.outputSchema}
-        readonly
-        source={{ kind: "trigger" }}
-        builtin={builtinOutputSchema}
-      />
+      <div data-field="outputSchema">
+        <OutputSchemaEditor
+          value={trigger.outputSchema}
+          readonly
+          source={{ kind: "trigger" }}
+          builtin={builtinOutputSchema}
+        />
+      </div>
     {/if}
   </div>
 </div>

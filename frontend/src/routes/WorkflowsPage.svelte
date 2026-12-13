@@ -21,6 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$
 import { extensions } from "$lib/extensionStore";
 import { t } from "$lib/i18n.svelte";
 import { toast } from "$lib/toast.svelte";
+import { triggerRefHref } from "$lib/triggerRefLinks";
 import { extensionTriggerColor, extensionTriggerIcon, extensionTriggerType, triggerTypeLabel } from "$lib/triggerTypes";
 import { type AutomationStyle, triggerStyle } from "$lib/utils";
 import { warningLocation } from "$lib/workflowDetail";
@@ -296,19 +297,6 @@ function workflowTriggerStyle(type: string, list: ExtensionInfo[]): AutomationSt
   const style = triggerStyle(type);
   const color = style.icon === "bell" ? extensionTriggerColor(type, list) : undefined;
   return color ? { ...style, color } : style;
-}
-
-function triggerRoute(type: string): string {
-  switch (type) {
-    case "schedule":
-      return "schedules";
-    case "webhook":
-      return "webhooks";
-    case "filewatcher":
-      return "filewatchers";
-    default:
-      return "";
-  }
 }
 
 /** The text after a broken file's name: which workflow it unloaded, if any, and why it is invalid. */
@@ -624,8 +612,8 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
                         >{triggerTypeLabel(wf.trigger.type, $extensions)}</span
                       >
                     </span>
-                    {#if wf.trigger.ref && triggerRoute(wf.trigger.type)}
-                      <a href="#/{triggerRoute(wf.trigger.type)}" class="block">
+                    {#if triggerRefHref(wf.trigger.type, wf.trigger.ref)}
+                      <a href={triggerRefHref(wf.trigger.type, wf.trigger.ref)} class="block">
                         <span class="text-muted-foreground text-xs font-mono mt-0.5 truncate max-w-48 block"
                           >{wf.trigger.ref}</span
                         >
@@ -744,8 +732,8 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
                         >{triggerTypeLabel(wf.trigger.type, $extensions)}</span
                       >
                     </span>
-                    {#if wf.trigger.ref && triggerRoute(wf.trigger.type)}
-                      <a href="#/{triggerRoute(wf.trigger.type)}" class="text-left">
+                    {#if triggerRefHref(wf.trigger.type, wf.trigger.ref)}
+                      <a href={triggerRefHref(wf.trigger.type, wf.trigger.ref)} class="text-left">
                         <span
                           class="block max-w-44 truncate text-muted-foreground text-xs font-mono mt-0.5"
                           title={wf.trigger.ref}
