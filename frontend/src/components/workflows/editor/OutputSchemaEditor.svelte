@@ -5,6 +5,7 @@ import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
 import { untrack } from "svelte";
+import InfoTip from "$lib/components/InfoTip.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 /**
@@ -21,7 +22,6 @@ import type { InferSource } from "$lib/schema/outputSchemaShorthand";
 import { fetchInferredSchema } from "$lib/workflows/workflowEditorMeta";
 import { jsonSchemaToShorthand, shorthandConflicts } from "$shared/schemaShorthand";
 import type { OutputSchema, OutputSchemaShorthand } from "$shared/workflows";
-import InfoTip from "../../InfoTip.svelte";
 import FieldListEditor from "./FieldListEditor.svelte";
 
 interface Props {

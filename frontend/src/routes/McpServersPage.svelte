@@ -4,6 +4,7 @@ import ClipboardTextIcon from "phosphor-svelte/lib/ClipboardTextIcon";
 import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import { authFetch } from "$lib/auth";
+import IconAction from "$lib/components/IconAction.svelte";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Badge } from "$lib/components/ui/badge";
@@ -18,7 +19,6 @@ import { toast } from "$lib/toast.svelte";
 import { formatTimestamp } from "$lib/utils";
 import DeleteButton from "../components/common/DeleteButton.svelte";
 import ConnectionSelect from "../components/connections/ConnectionSelect.svelte";
-import IconAction from "../components/IconAction.svelte";
 
 interface McpServer {
   name: string;

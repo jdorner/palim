@@ -47,7 +47,7 @@ portal/src/           # End-user portal (separate package; `$lib` = frontend/src
 ### Extensions
 
 - Extensions live in `src/extensions/<name>/index.ts` (core: `src/extensions/core/<name>/`) and default-export an `Extension` (manifest + `initialize` + `shutdown`). Routes are auto-prefixed `/ext/<name>/`; `{ public: true }` only for self-authenticating callbacks.
-- `@palim/ui` (`frontend/src/lib/extensionKit.ts`) may export only stateless components. Extension code may not import `$lib/*`.
+- `@palim/ui` (`frontend/src/lib/extensionKit.ts`) may export only stateless components. Its components live in `frontend/src/lib/components/` and that folder holds nothing else: app components go to `frontend/src/components/<area>/`. Extension code may not import `$lib/*`.
 - Bun quirk: an `onResolve` hook returning `undefined` drops the import from the bundle, so every resolve hook in `uiBuilder.ts` has an exact filter and always returns a path.
 - Extension `.svelte` changes need a rebuild (toggle the extension; core ones need a restart).
 - `registry.loadOne()` purges `require.cache` for reloads, which does nothing under `bun --watch`/`--hot`: hub updates in `bun run dev` need a restart.

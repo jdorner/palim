@@ -1,11 +1,11 @@
 <script lang="ts">
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import { authFetch } from "$lib/auth";
+import IconAction from "$lib/components/IconAction.svelte";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Button } from "$lib/components/ui/button";
 import { t } from "$lib/i18n.svelte";
 import { responseError } from "$lib/utils";
-import IconAction from "../IconAction.svelte";
 
 /**
  * Delete action for a list row (job, run, workflow, schedule, ...): asks for

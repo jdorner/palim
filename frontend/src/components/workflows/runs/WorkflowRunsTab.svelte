@@ -1,6 +1,7 @@
 <script lang="ts">
 import CaretLeftIcon from "phosphor-svelte/lib/CaretLeftIcon";
 import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
+import StatusDot from "$lib/components/StatusDot.svelte";
 import { Button } from "$lib/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { t } from "$lib/i18n.svelte";
@@ -16,7 +17,6 @@ import { navigate } from "../../../router";
 import CancelButton from "../../common/CancelButton.svelte";
 import DeleteButton from "../../common/DeleteButton.svelte";
 import RerunButton from "../../common/RerunButton.svelte";
-import StatusDot from "../../StatusDot.svelte";
 
 interface Props {
   /** Workflow name, used to build run detail links. */

@@ -1,5 +1,7 @@
 <script lang="ts">
 import { authFetch } from "$lib/auth";
+import InfoTip from "$lib/components/InfoTip.svelte";
+import MultiSelect from "$lib/components/MultiSelect.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
@@ -27,8 +29,6 @@ import { PORTAL_UPLOAD_DEFAULT_MB, PORTAL_UPLOAD_MAX_MB } from "$shared/portal";
 import type { OutputSchema, PortalTriggerConfig } from "$shared/workflows";
 import ExpandButton from "../../forms/ExpandButton.svelte";
 import ExpandedTextEditor from "../../forms/ExpandedTextEditor.svelte";
-import InfoTip from "../../InfoTip.svelte";
-import MultiSelect from "../../MultiSelect.svelte";
 import WebhookEndpoint from "../../triggers/WebhookEndpoint.svelte";
 import FieldListEditor from "./FieldListEditor.svelte";
 import OutputSchemaEditor from "./OutputSchemaEditor.svelte";

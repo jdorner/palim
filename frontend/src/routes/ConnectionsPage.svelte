@@ -14,6 +14,7 @@ import ShieldPlusIcon from "phosphor-svelte/lib/ShieldPlusIcon";
 import SignInIcon from "phosphor-svelte/lib/SignInIcon";
 import { untrack } from "svelte";
 import { authFetch } from "$lib/auth";
+import IconAction from "$lib/components/IconAction.svelte";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { Button } from "$lib/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
@@ -28,7 +29,6 @@ import DeleteButton from "../components/common/DeleteButton.svelte";
 import ConnectionForm from "../components/connections/ConnectionForm.svelte";
 import ConnectionSignIn, { type SignInResult } from "../components/connections/ConnectionSignIn.svelte";
 import ConnectionStatusBadge from "../components/connections/ConnectionStatusBadge.svelte";
-import IconAction from "../components/IconAction.svelte";
 
 let connections = $state<ConnectionInfo[]>([]);
 let types = $state<ConnectionTypeInfo[]>([]);

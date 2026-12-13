@@ -4,6 +4,7 @@ import PlayIcon from "phosphor-svelte/lib/PlayIcon";
 import { onDestroy, untrack } from "svelte";
 import { onReconnect } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
+import StatusDot from "$lib/components/StatusDot.svelte";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Button } from "$lib/components/ui/button";
 import { extensions } from "$lib/extensions/extensionStore";
@@ -24,7 +25,6 @@ import {
   type WorkflowDetail,
   warningsBySlug,
 } from "$lib/workflows/workflowDetail";
-import StatusDot from "../StatusDot.svelte";
 import WorkflowDraftBanner from "../workflows/editor/WorkflowDraftBanner.svelte";
 import WorkflowWarningsBanner from "../workflows/editor/WorkflowWarningsBanner.svelte";
 import WorkflowGraph from "../workflows/graph/WorkflowGraph.svelte";

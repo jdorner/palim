@@ -3,7 +3,9 @@ import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import { fileWatcherCount } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
+import IconAction from "$lib/components/IconAction.svelte";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
+import MultiSelect from "$lib/components/MultiSelect.svelte";
 import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
@@ -14,8 +16,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$
 import { t } from "$lib/i18n.svelte";
 import { revealLinked } from "$lib/workflows/graph/revealLinked";
 import DeleteButton from "../common/DeleteButton.svelte";
-import IconAction from "../IconAction.svelte";
-import MultiSelect from "../MultiSelect.svelte";
 
 interface Props {
   /** The entry the page was linked to (e.g. from a workflow's trigger), marked and scrolled to. */

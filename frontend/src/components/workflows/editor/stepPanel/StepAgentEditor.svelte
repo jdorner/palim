@@ -1,5 +1,6 @@
 <script lang="ts">
 import ArrowsOutSimpleIcon from "phosphor-svelte/lib/ArrowsOutSimpleIcon";
+import MultiSelect from "$lib/components/MultiSelect.svelte";
 /**
  * Edit form of an agent step: tools, skills, and the prompt (with template
  * autocomplete and a large editor dialog).
@@ -10,7 +11,6 @@ import { type StepTemplateContext, withoutError } from "$lib/workflows/stepConfi
 import type { StepDraft } from "$lib/workflows/workflowValidation";
 import ExpandedTextEditor from "../../../forms/ExpandedTextEditor.svelte";
 import TemplateAutocomplete from "../../../forms/TemplateAutocomplete.svelte";
-import MultiSelect from "../../../MultiSelect.svelte";
 
 interface Props {
   /** Index of the step in the draft. */

@@ -7,9 +7,9 @@
 import CheckIcon from "phosphor-svelte/lib/CheckIcon";
 import CopyIcon from "phosphor-svelte/lib/CopyIcon";
 import { onDestroy } from "svelte";
+import IconAction from "$lib/components/IconAction.svelte";
 import { t } from "$lib/i18n.svelte";
 import { toast } from "$lib/toast.svelte";
-import IconAction from "../IconAction.svelte";
 
 interface Props {
   /** The text to copy. */

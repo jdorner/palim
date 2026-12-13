@@ -5,10 +5,10 @@ import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import { tick } from "svelte";
 import type { Conversation } from "$lib/chat/chatStore";
 import { readState } from "$lib/chat/readState.svelte";
+import IconAction from "$lib/components/IconAction.svelte";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Button } from "$lib/components/ui/button";
 import { t } from "$lib/i18n.svelte";
-import IconAction from "../IconAction.svelte";
 
 interface Props {
   /** All conversations, expected sorted by most recent first. */

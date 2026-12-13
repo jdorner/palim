@@ -8,6 +8,8 @@ import FlowArrowIcon from "phosphor-svelte/lib/FlowArrowIcon";
 import type { SlideParams, TransitionConfig } from "svelte/transition";
 import { slide } from "svelte/transition";
 import { authFetch } from "$lib/auth";
+import IconAction from "$lib/components/IconAction.svelte";
+import StatusDot from "$lib/components/StatusDot.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
@@ -27,8 +29,6 @@ import CancelButton from "../common/CancelButton.svelte";
 import CopyAction from "../common/CopyAction.svelte";
 import DeleteButton from "../common/DeleteButton.svelte";
 import RerunButton from "../common/RerunButton.svelte";
-import IconAction from "../IconAction.svelte";
-import StatusDot from "../StatusDot.svelte";
 import JobLogs from "./JobLogs.svelte";
 
 /**

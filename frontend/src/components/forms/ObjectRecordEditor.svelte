@@ -10,12 +10,12 @@
 <script lang="ts">
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
+import IconAction from "$lib/components/IconAction.svelte";
 import { Button } from "$lib/components/ui/button";
 import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
 import { applyFormEdit, buildInitialValues, getFormSchema, type SchemaProperty } from "$lib/schema/schemaForm";
 import type { OutputSchemas, SlugEdge } from "$lib/templates/templateScope";
-import IconAction from "../IconAction.svelte";
 import StepConfigForm from "./StepConfigForm.svelte";
 
 interface Props {

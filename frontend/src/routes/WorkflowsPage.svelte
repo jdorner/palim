@@ -13,7 +13,9 @@ import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import { onDestroy } from "svelte";
 import { onReconnect } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
+import IconAction from "$lib/components/IconAction.svelte";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
+import StatusDot from "$lib/components/StatusDot.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { Input } from "$lib/components/ui/input";
@@ -51,8 +53,6 @@ import { listNeedsRefetch } from "$lib/workflows/workflowList";
 import type { ExtensionInfo } from "$shared/extensions";
 import type { WorkflowLoadError } from "$shared/workflows";
 import DeleteButton from "../components/common/DeleteButton.svelte";
-import IconAction from "../components/IconAction.svelte";
-import StatusDot from "../components/StatusDot.svelte";
 import { navigate } from "../router";
 
 interface WorkflowSummary {

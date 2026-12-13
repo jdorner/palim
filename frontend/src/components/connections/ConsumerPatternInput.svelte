@@ -7,6 +7,7 @@
   as a misspelled `workflow:daly-report`.
 -->
 <script lang="ts">
+import MultiSelect from "$lib/components/MultiSelect.svelte";
 import { consumerPatternDescriptionKey, NO_KNOWN_CONSUMERS } from "$lib/connections/consumerPatterns";
 import { loadKnownConsumers } from "$lib/connections/knownConsumers";
 import { t } from "$lib/i18n.svelte";
@@ -17,7 +18,6 @@ import {
   type KnownConsumers,
   unmatchedConsumerPatterns,
 } from "$shared/consumers";
-import MultiSelect from "../MultiSelect.svelte";
 
 interface Props {
   /** ID of the text input, for the field's label. */
