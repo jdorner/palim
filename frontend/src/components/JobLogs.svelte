@@ -5,7 +5,7 @@ import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { Dialog } from "$lib/components/ui/dialog";
 import { t } from "$lib/i18n.svelte";
 import { automationStyle, formatTimestamp } from "$lib/utils";
-import type { JobEntry, LogEntry } from "../../../shared/jobs";
+import type { JobEntry, LogEntry } from "$shared/jobs";
 import ChatMarkdown from "./ChatMarkdown.svelte";
 
 let { job, onClose }: { job?: JobEntry; onClose: () => void } = $props();

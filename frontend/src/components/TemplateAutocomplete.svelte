@@ -1,15 +1,15 @@
 <script lang="ts">
+import { computeInsertion, detectTrigger, navigateHighlight, type TriggerContext } from "$lib/autocompleteEngine";
 import { t } from "$lib/i18n.svelte";
-import { computeInsertion, detectTrigger, navigateHighlight, type TriggerContext } from "../lib/autocompleteEngine";
-import { allowsSelfReference, selfReferenceOrder } from "../lib/stepTypes";
+import { allowsSelfReference, selfReferenceOrder } from "$lib/stepTypes";
 import {
   type OutputSchemas,
   getSuggestions as querySuggestions,
   type ScopeConfig,
   type SlugEdge,
   type Suggestion,
-} from "../lib/templateScope";
-import { variablePicker } from "../lib/variablePicker.svelte";
+} from "$lib/templateScope";
+import { variablePicker } from "$lib/variablePicker.svelte";
 
 interface Props {
   /** Reference to the target input/textarea element */

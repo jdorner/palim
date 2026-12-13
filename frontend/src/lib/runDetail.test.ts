@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { WebSocketMessage } from "../../../shared/websocket";
+import type { WebSocketMessage } from "$shared/websocket";
 import { applyRunEvent, type RunState } from "./runDetail";
 
 function state(): RunState {

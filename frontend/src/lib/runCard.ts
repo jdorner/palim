@@ -5,7 +5,7 @@
  * @module
  */
 
-import { analyzeWorkflowGraph } from "../../../shared/workflowTopology";
+import { analyzeWorkflowGraph } from "$shared/workflowTopology";
 import { responseError } from "./http";
 import type { RunDetail } from "./runDetail";
 

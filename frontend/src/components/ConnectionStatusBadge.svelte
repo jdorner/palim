@@ -6,7 +6,7 @@
 <script lang="ts">
 import { Badge } from "$lib/components/ui/badge";
 import { t } from "$lib/i18n.svelte";
-import type { ConnectionInfo, ConnectionStatus } from "../../../shared/connections";
+import type { ConnectionInfo, ConnectionStatus } from "$shared/connections";
 
 interface Props {
   /** The connection. */

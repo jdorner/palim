@@ -30,7 +30,7 @@ import TerminalWindowIcon from "phosphor-svelte/lib/TerminalWindowIcon";
 import TrayIcon from "phosphor-svelte/lib/TrayIcon";
 import WindowsLogoIcon from "phosphor-svelte/lib/WindowsLogoIcon";
 import type { Component } from "svelte";
-import type { StepIconName } from "../../../shared/extensions";
+import type { StepIconName } from "$shared/extensions";
 
 /**
  * Maps icon string identifiers to Svelte (phosphor) components.

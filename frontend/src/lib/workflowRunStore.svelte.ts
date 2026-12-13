@@ -6,7 +6,7 @@
  * Pages subscribe to specific events via callbacks or read reactive state.
  */
 
-import type { WebSocketMessage } from "../../../shared/websocket";
+import type { WebSocketMessage } from "$shared/websocket";
 import { applyRunEvent, type RunDetail } from "./runDetail";
 
 export type { RunDetail, RunStep } from "./runDetail";

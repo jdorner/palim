@@ -2,7 +2,7 @@
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { t } from "$lib/i18n.svelte";
 import { queueLabel, statusLabel } from "$lib/i18nCore";
-import type { JobEntry } from "../../../shared/jobs";
+import type { JobEntry } from "$shared/jobs";
 
 let {
   selectedStatuses = $bindable(new Set<string>()),

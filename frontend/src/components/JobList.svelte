@@ -22,7 +22,7 @@ import {
   isRunCancellable,
   responseError,
 } from "$lib/utils";
-import type { JobEntry } from "../../../shared/jobs";
+import type { JobEntry } from "$shared/jobs";
 import CancelButton from "./CancelButton.svelte";
 import CopyAction from "./CopyAction.svelte";
 import DeleteButton from "./DeleteButton.svelte";

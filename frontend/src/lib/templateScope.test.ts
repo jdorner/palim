@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import * as fc from "fast-check";
-import { TEMPLATE_FUNCTION_CATEGORIES, TEMPLATE_FUNCTION_NAME_LIST } from "../../../shared/templateFunctionMeta";
+import { TEMPLATE_FUNCTION_CATEGORIES, TEMPLATE_FUNCTION_NAME_LIST } from "$shared/templateFunctionMeta";
 import { getEnumOptions, isEnum } from "./schemaForm";
 import {
   buildScopeTree,

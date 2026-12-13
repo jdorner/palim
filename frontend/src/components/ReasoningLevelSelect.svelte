@@ -3,7 +3,7 @@ import { NativeSelect } from "$lib/components/ui/native-select";
 import { t } from "$lib/i18n.svelte";
 import { modelStore } from "$lib/modelStore.svelte";
 import { toast } from "$lib/toast.svelte";
-import { REASONING_LEVELS, type ReasoningIntent, type ReasoningLevel } from "../../../shared/models";
+import { REASONING_LEVELS, type ReasoningIntent, type ReasoningLevel } from "$shared/models";
 
 interface Props {
   /** The intent whose reasoning level this select controls. */

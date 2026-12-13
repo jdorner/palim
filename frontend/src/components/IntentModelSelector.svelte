@@ -1,7 +1,7 @@
 <script lang="ts">
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { t } from "$lib/i18n.svelte";
-import type { AvailableModel, ModelIntent, ReasoningIntent } from "../../../shared/models";
+import type { AvailableModel, ModelIntent, ReasoningIntent } from "$shared/models";
 import ReasoningSubRow from "./ReasoningSubRow.svelte";
 
 interface Props {

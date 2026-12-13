@@ -42,7 +42,7 @@ import {
   type SchemaProperty,
 } from "$lib/schemaForm";
 import type { OutputSchemas, SlugEdge } from "$lib/templateScope";
-import { connectionFieldOf } from "../../../shared/connections";
+import { connectionFieldOf } from "$shared/connections";
 import ConnectionSelect from "./ConnectionSelect.svelte";
 import ExpandButton from "./ExpandButton.svelte";
 import ExpandedTextEditor from "./ExpandedTextEditor.svelte";

@@ -7,8 +7,8 @@
  * @module
  */
 
-import type { WebSocketMessage } from "../../../shared/websocket";
-import type { ControlFlowEvaluation } from "../../../shared/workflows";
+import type { WebSocketMessage } from "$shared/websocket";
+import type { ControlFlowEvaluation } from "$shared/workflows";
 import { isStaleStepStart, isTerminalRunStatus, settleOpenSteps } from "./workflowRunStatus";
 
 /** A single step within a workflow run. */

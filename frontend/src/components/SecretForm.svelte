@@ -9,7 +9,7 @@ import { Input } from "$lib/components/ui/input";
 import { ensureOk, responseError } from "$lib/http";
 import { t, tx } from "$lib/i18n.svelte";
 import { toast } from "$lib/toast.svelte";
-import type { SecretSchemaEntry } from "../../../shared/extensions";
+import type { SecretSchemaEntry } from "$shared/extensions";
 import SecretDeleteDialog from "./SecretDeleteDialog.svelte";
 import SecretRow from "./SecretRow.svelte";
 

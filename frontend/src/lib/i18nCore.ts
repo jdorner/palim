@@ -14,13 +14,7 @@
  * @module
  */
 
-import {
-  createFormatters,
-  createTranslator,
-  type Formatters,
-  interpolate,
-  type TranslateParams,
-} from "../../../shared/i18n";
+import { createFormatters, createTranslator, type Formatters, interpolate, type TranslateParams } from "$shared/i18n";
 import en from "../locales/en.json";
 
 /** Plural suffixes stripped from catalog keys (`items_one` is addressed as `items`). */

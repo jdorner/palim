@@ -7,7 +7,7 @@
  * @module
  */
 
-import type { ConnectionAuthModeInfo, ConnectionTypeInfo } from "../../../shared/connections";
+import type { ConnectionAuthModeInfo, ConnectionTypeInfo } from "$shared/connections";
 import { tx } from "./i18n.svelte";
 import { type CoreKey, translateCore } from "./i18nCore";
 

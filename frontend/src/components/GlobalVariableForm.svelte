@@ -13,7 +13,7 @@ import { Input } from "$lib/components/ui/input";
 import { ensureOk } from "$lib/http";
 import { i18n, t } from "$lib/i18n.svelte";
 import { toast } from "$lib/toast.svelte";
-import type { GlobalVariableEntry } from "../../../shared/variables";
+import type { GlobalVariableEntry } from "$shared/variables";
 
 /** Maximum length of a variable value in characters (mirrors the API limit). */
 const MAX_VALUE_LEN = 65536;
