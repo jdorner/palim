@@ -51,8 +51,10 @@ import {
 } from "$lib/workflows/workflowGroups";
 import { listNeedsRefetch } from "$lib/workflows/workflowList";
 import type { ExtensionInfo } from "$shared/extensions";
-import type { WorkflowLoadError } from "$shared/workflows";
+import type { OutputSchema, WorkflowLoadError } from "$shared/workflows";
 import DeleteButton from "../components/common/DeleteButton.svelte";
+import PlayWithPayloadIcon from "../components/workflows/runs/PlayWithPayloadIcon.svelte";
+import RunWithPayloadDialog from "../components/workflows/runs/RunWithPayloadDialog.svelte";
 import { navigate } from "../router";
 
 interface WorkflowSummary {
@@ -71,6 +73,10 @@ interface WorkflowSummary {
   completedRuns: number;
   failedRuns: number;
   warnings: Array<{ stepSlug: string; field: string; message: string }>;
+  /** Whether a run from the list asks for a payload first; decided by the server. */
+  asksForPayload?: boolean;
+  /** The trigger's payload schema (declared or the trigger type's own), for the dialog's skeleton. */
+  triggerSchema?: OutputSchema | null;
 }
 
 let workflows = $state<WorkflowSummary[]>([]);
@@ -274,16 +280,31 @@ async function fetchWorkflows(showLoading = true) {
 /** Workflow whose run start is in flight; its Run action is disabled meanwhile. */
 let startingRun = $state<string | null>(null);
 
+/** Workflow whose "Run with payload" dialog is open (see `asksForPayload`). */
+let payloadDialogFor = $state<WorkflowSummary | null>(null);
+
+/**
+ * Runs a workflow from its row: a workflow that asks for a payload (see
+ * `asksForPayload`) opens the payload dialog first, any other starts at once.
+ *
+ * @param wf - The workflow of the row
+ */
+function runFromList(wf: WorkflowSummary) {
+  if (wf.asksForPayload) payloadDialogFor = wf;
+  else void triggerRun(wf.name);
+}
+
 /**
  * Starts a run and opens it; a refused or failed start shows the reason in a toast.
  *
  * @param name - Workflow name
+ * @param payload - The trigger payload, or undefined for a plain run
  */
-async function triggerRun(name: string) {
+async function triggerRun(name: string, payload?: unknown) {
   if (startingRun) return;
   startingRun = name;
   try {
-    const result = await startWorkflowRun(authFetch, name);
+    const result = await startWorkflowRun(authFetch, name, payload);
     if (!result.ok) {
       toast.error(t("workflows.runStartFailed", { name, error: result.error }));
       return;
@@ -380,10 +401,14 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
 <!-- Row actions: Run, Delete rightmost as a muted trash icon -->
 {#snippet actions(wf: WorkflowSummary)}
   <IconAction
-    label={startingRun === wf.name ? t("workflows.runStarting") : t("workflows.run")}
-    icon={PlayIcon}
+    label={startingRun === wf.name
+      ? t("workflows.runStarting")
+      : wf.asksForPayload
+        ? t("workflows.runWithPayload")
+        : t("workflows.run")}
+    icon={wf.asksForPayload ? PlayWithPayloadIcon : PlayIcon}
     disabled={startingRun !== null}
-    onclick={() => triggerRun(wf.name)}
+    onclick={() => runFromList(wf)}
   />
   <DeleteButton
     url="/ext/workflows/{wf.name}"
@@ -779,6 +804,22 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
 
 {#if draggedName && dragPointer}
   <div class="wf-drag-label" style="left: {dragPointer.x + 12}px; top: {dragPointer.y + 12}px">{draggedName}</div>
+{/if}
+
+{#if payloadDialogFor}
+  {@const wf = payloadDialogFor}
+  <RunWithPayloadDialog
+    open
+    workflowName={wf.name}
+    triggerSchema={wf.triggerSchema}
+    onRun={(payload) => {
+      payloadDialogFor = null;
+      triggerRun(wf.name, payload);
+    }}
+    onClose={() => {
+      payloadDialogFor = null;
+    }}
+  />
 {/if}
 
 <style>

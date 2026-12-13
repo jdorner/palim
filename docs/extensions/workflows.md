@@ -19,7 +19,9 @@ The extension registers a **Workflows** page in the sidebar where you can view w
 
 ### Run with payload
 
-The **Run** button on a workflow's page starts a run without a payload. Its menu has **Run with payload**, which opens a JSON field and sends what you enter as the trigger payload (`{{trigger.payload}}`). When the trigger declares an `outputSchema`, the field starts with one placeholder per declared field (`""` for strings, `0` for numbers, `false` for booleans, `[]` for arrays, nested objects filled in the same way); otherwise it starts with `{}`. Invalid JSON is rejected before anything is sent.
+A workflow **asks for a payload** when its trigger declares an `outputSchema` or a step template reads `trigger` (for example `{{trigger.payload.id}}`). Its **Run** actions (workflow page, workflow list, chat card) open the payload dialog first; the Run menu on the workflow page offers **Run without payload** instead. Any other workflow starts at once, and the Run menu offers **Run with payload**. Only templates are seen: a custom step type that reads the payload in its code does not make a workflow ask.
+
+The dialog sends the JSON you enter as the trigger payload (`{{trigger.payload}}`). It starts with the payload you last started this workflow with (remembered per user in this browser, up to 64 KB). Without one, it starts with one placeholder per field of the trigger's payload schema, declared or built into the trigger type (`""` for strings, `0` for numbers, `false` for booleans, `[]` for arrays, nested objects filled in the same way); otherwise with `{}`. **Take from…** above the field puts the schema template, the last used payload, or the payload of one of the workflow's last ten runs into the field (a run's payload only for the user who started it and for admins). Invalid JSON is rejected before anything is sent.
 
 ## Drafts
 

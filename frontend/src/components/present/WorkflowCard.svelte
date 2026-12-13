@@ -62,7 +62,7 @@ const customStepTypes = $derived(
 
 const errorSlugs = $derived(warningsBySlug(workflow?.warnings ?? []));
 const lastRun = $derived(workflow?.runs[0]);
-const hasPayload = $derived(!!workflow?.trigger.outputSchema);
+const hasPayload = $derived(workflow?.asksForPayload === true);
 
 let request = 0;
 /**
@@ -231,7 +231,9 @@ async function run(payload?: unknown) {
     />
     <RunWithPayloadDialog
       open={payloadDialogOpen}
-      outputSchema={workflow.trigger.outputSchema}
+      workflowName={workflow.name}
+      triggerSchema={workflow.outputSchemas?.trigger}
+      runs={workflow.runs}
       onRun={(payload) => {
         payloadDialogOpen = false;
         run(payload);

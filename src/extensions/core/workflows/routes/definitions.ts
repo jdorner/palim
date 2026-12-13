@@ -13,6 +13,7 @@ import { setTopLevelJson5Property } from "@src/utils/json5Edit";
 import * as dagRunStore from "../dagRunStore";
 import { validateCfEdges, validateDag } from "../dagValidation";
 import { clearPortalRunAs, getPortalRunAs, setPortalRunAs } from "../portalRunAs";
+import { asksForRunPayload } from "../runPayloadInput";
 import {
   type DagWorkflowDefinition,
   DagWorkflowDefinitionSchema,
@@ -123,9 +124,9 @@ export function registerDefinitionsRoutes(deps: WorkflowRouteDeps): void {
         const completedRuns = counts.completed ?? 0;
         const failedRuns = counts.failed ?? 0;
 
-        // The list route does not ship outputSchemas to the client, only the
-        // warnings, computed exactly as the detail route does.
-        const { warnings } = await analyzeWorkflow(w, triggerRefs);
+        // The list route ships only the warnings and the trigger's payload
+        // schema (for the run dialog), computed exactly as the detail route does.
+        const { outputSchemas, warnings } = await analyzeWorkflow(w, triggerRefs);
 
         return {
           name: w.name,
@@ -142,6 +143,8 @@ export function registerDefinitionsRoutes(deps: WorkflowRouteDeps): void {
           completedRuns,
           failedRuns,
           warnings,
+          asksForPayload: asksForRunPayload(w),
+          triggerSchema: outputSchemas.trigger,
         };
       }),
     );
@@ -182,6 +185,7 @@ export function registerDefinitionsRoutes(deps: WorkflowRouteDeps): void {
       warnings,
       outputSchemas,
       portalRunAs,
+      asksForPayload: asksForRunPayload(wf),
     });
   });
 

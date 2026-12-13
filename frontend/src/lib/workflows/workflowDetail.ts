@@ -119,6 +119,11 @@ export interface WorkflowDetail {
   outputSchemas?: OutputSchemas;
   /** The account portal-started runs execute as (portal triggers; null when unbound). */
   portalRunAs?: { username: string; usable: boolean } | null;
+  /**
+   * Whether a manual run asks for a payload first (the trigger declares an
+   * `outputSchema`, or a step reads `trigger`); decided by the server.
+   */
+  asksForPayload?: boolean;
   runs: WorkflowRunSummary[];
 }
 
