@@ -5,9 +5,9 @@ import { Button } from "$lib/components/ui/button";
 import { Dialog } from "$lib/components/ui/dialog";
 import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
+import { createRole, deleteRole, updateRole } from "$lib/users/api";
+import { type RoleRow, roleDeleteLockReason } from "$lib/users/userAdmin";
 import { ROLE_ADMIN } from "$shared/auth";
-import { createRole, deleteRole, updateRole } from "../../lib/users/api";
-import { type RoleRow, roleDeleteLockReason } from "../../lib/users/userAdmin";
 import PermissionMatrix from "./PermissionMatrix.svelte";
 
 interface Props {

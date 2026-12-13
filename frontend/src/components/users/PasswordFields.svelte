@@ -7,7 +7,7 @@ import SparkleIcon from "phosphor-svelte/lib/SparkleIcon";
 import { Button } from "$lib/components/ui/button";
 import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
-import { generatePassword, MIN_PASSWORD_LENGTH } from "../../lib/users/userAdmin";
+import { generatePassword, MIN_PASSWORD_LENGTH } from "$lib/users/userAdmin";
 
 interface Props {
   /** Prefix for input ids, so several instances can coexist. */

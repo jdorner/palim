@@ -2,8 +2,8 @@
 import { Button } from "$lib/components/ui/button";
 import { Dialog } from "$lib/components/ui/dialog";
 import { t } from "$lib/i18n.svelte";
-import { updateUser } from "../../lib/users/api";
-import { type UserRow, validatePassword } from "../../lib/users/userAdmin";
+import { updateUser } from "$lib/users/api";
+import { type UserRow, validatePassword } from "$lib/users/userAdmin";
 import PasswordFields from "./PasswordFields.svelte";
 
 interface Props {

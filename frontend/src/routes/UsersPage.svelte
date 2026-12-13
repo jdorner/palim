@@ -18,13 +18,7 @@ import { t } from "$lib/i18n.svelte";
 import { identity } from "$lib/identity.svelte";
 import { toast } from "$lib/toast.svelte";
 import { PersistedTab } from "$lib/ui/persistedTab.svelte";
-import { ROLE_ADMIN, ROLE_SYSTEM } from "$shared/auth";
-import { isLocale, LOCALE_NAMES } from "$shared/i18n";
-import IconAction from "../components/IconAction.svelte";
-import PasswordDialog from "../components/users/PasswordDialog.svelte";
-import RoleDialog from "../components/users/RoleDialog.svelte";
-import UserDialog from "../components/users/UserDialog.svelte";
-import { loadUsersAndRoles, updateUser } from "../lib/users/api";
+import { loadUsersAndRoles, updateUser } from "$lib/users/api";
 import {
   disableLockReason,
   groupPermissions,
@@ -32,7 +26,13 @@ import {
   isSystemUser,
   type RoleRow,
   type UserRow,
-} from "../lib/users/userAdmin";
+} from "$lib/users/userAdmin";
+import { ROLE_ADMIN, ROLE_SYSTEM } from "$shared/auth";
+import { isLocale, LOCALE_NAMES } from "$shared/i18n";
+import IconAction from "../components/IconAction.svelte";
+import PasswordDialog from "../components/users/PasswordDialog.svelte";
+import RoleDialog from "../components/users/RoleDialog.svelte";
+import UserDialog from "../components/users/UserDialog.svelte";
 
 /** Show the user search box once the list gets long enough to need it. */
 const SEARCH_THRESHOLD = 8;

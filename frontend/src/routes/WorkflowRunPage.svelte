@@ -16,17 +16,17 @@ import { formatTimestamp, isFinished, isRunCancellable, responseError, runDispla
 import { buildStatusMap, type GraphStepStatus } from "$lib/workflows/runs/workflowRunStatus";
 import { type RunStep, workflowStore } from "$lib/workflows/runs/workflowRunStore.svelte";
 import { localizeStepType } from "$lib/workflows/stepTypes";
-import CancelButton from "../components/CancelButton.svelte";
-import ChatMarkdown from "../components/ChatMarkdown.svelte";
-import DeleteButton from "../components/DeleteButton.svelte";
-import DetailPanelModeToggle from "../components/DetailPanelModeToggle.svelte";
-import HumanTaskCard from "../components/HumanTaskCard.svelte";
-import RerunButton from "../components/RerunButton.svelte";
-import RunValueView from "../components/RunValueView.svelte";
-import SignalDeliveryForm from "../components/SignalDeliveryForm.svelte";
+import CancelButton from "../components/common/CancelButton.svelte";
+import DeleteButton from "../components/common/DeleteButton.svelte";
+import DetailPanelModeToggle from "../components/common/DetailPanelModeToggle.svelte";
+import RerunButton from "../components/common/RerunButton.svelte";
+import ChatMarkdown from "../components/markdown/ChatMarkdown.svelte";
 import StatusDot from "../components/StatusDot.svelte";
-import StepPanelHeader from "../components/StepPanelHeader.svelte";
-import WorkflowGraph from "../components/WorkflowGraph.svelte";
+import StepPanelHeader from "../components/workflows/editor/StepPanelHeader.svelte";
+import WorkflowGraph from "../components/workflows/graph/WorkflowGraph.svelte";
+import HumanTaskCard from "../components/workflows/runs/HumanTaskCard.svelte";
+import RunValueView from "../components/workflows/runs/RunValueView.svelte";
+import SignalDeliveryForm from "../components/workflows/runs/SignalDeliveryForm.svelte";
 import { navigate, route } from "../router";
 
 type StepStatus = GraphStepStatus;

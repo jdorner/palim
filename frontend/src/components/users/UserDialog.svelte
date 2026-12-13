@@ -10,9 +10,7 @@ import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { t } from "$lib/i18n.svelte";
 import { identity } from "$lib/identity.svelte";
-import { ROLE_PORTAL_USER, type UserKind } from "$shared/auth";
-import { isLocale, LOCALE_NAMES, type Locale, SUPPORTED_LOCALES } from "$shared/i18n";
-import { createUser, deleteUser, updateUser } from "../../lib/users/api";
+import { createUser, deleteUser, updateUser } from "$lib/users/api";
 import {
   deleteLockReason,
   isPortalRole,
@@ -21,7 +19,9 @@ import {
   roleLockReason,
   type UserRow,
   validatePassword,
-} from "../../lib/users/userAdmin";
+} from "$lib/users/userAdmin";
+import { ROLE_PORTAL_USER, type UserKind } from "$shared/auth";
+import { isLocale, LOCALE_NAMES, type Locale, SUPPORTED_LOCALES } from "$shared/i18n";
 import PasswordFields from "./PasswordFields.svelte";
 
 interface Props {

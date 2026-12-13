@@ -24,11 +24,11 @@ import {
   type WorkflowDetail,
   warningsBySlug,
 } from "$lib/workflows/workflowDetail";
-import RunWithPayloadDialog from "../RunWithPayloadDialog.svelte";
 import StatusDot from "../StatusDot.svelte";
-import WorkflowDraftBanner from "../WorkflowDraftBanner.svelte";
-import WorkflowGraph from "../WorkflowGraph.svelte";
-import WorkflowWarningsBanner from "../WorkflowWarningsBanner.svelte";
+import WorkflowDraftBanner from "../workflows/editor/WorkflowDraftBanner.svelte";
+import WorkflowWarningsBanner from "../workflows/editor/WorkflowWarningsBanner.svelte";
+import WorkflowGraph from "../workflows/graph/WorkflowGraph.svelte";
+import RunWithPayloadDialog from "../workflows/runs/RunWithPayloadDialog.svelte";
 import PresentCard from "./PresentCard.svelte";
 
 /**

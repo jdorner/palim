@@ -7,8 +7,8 @@ import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Button } from "$lib/components/ui/button";
 import { t } from "$lib/i18n.svelte";
 import { type WorkflowEvent, workflowStore } from "$lib/workflows/runs/workflowRunStore.svelte";
-import JobFilters from "../components/JobFilters.svelte";
-import JobList from "../components/JobList.svelte";
+import JobFilters from "../components/jobs/JobFilters.svelte";
+import JobList from "../components/jobs/JobList.svelte";
 
 let selectedStatuses = $state(new Set<string>());
 let selectedQueues = $state(new Set<string>());

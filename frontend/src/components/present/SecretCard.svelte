@@ -16,7 +16,7 @@ import { mergeConsumers, proposalConsumers, proposalString } from "$lib/present/
 import { toast } from "$lib/toast.svelte";
 import { formatTimestamp, responseError } from "$lib/utils";
 import { missingConsumerPatterns } from "$shared/consumers";
-import ConsumerPatternInput from "../ConsumerPatternInput.svelte";
+import ConsumerPatternInput from "../connections/ConsumerPatternInput.svelte";
 import PresentCard from "./PresentCard.svelte";
 
 /**

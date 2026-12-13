@@ -19,7 +19,7 @@ import type { PresenterProps } from "$lib/present/presenters";
 import { toast } from "$lib/toast.svelte";
 import { responseError } from "$lib/utils";
 import { formatByteSize, workFileExtension, workFileKind } from "$shared/workFiles";
-import ChatMarkdown from "../ChatMarkdown.svelte";
+import ChatMarkdown from "../markdown/ChatMarkdown.svelte";
 import PresentCard from "./PresentCard.svelte";
 
 /**

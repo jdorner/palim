@@ -18,13 +18,13 @@ import { buildStatusMap } from "$lib/workflows/runs/workflowRunStatus";
 import { workflowStore } from "$lib/workflows/runs/workflowRunStore.svelte";
 import { localizeStepType } from "$lib/workflows/stepTypes";
 import type { WebSocketMessage } from "$shared/websocket";
-import CancelButton from "../CancelButton.svelte";
-import HumanTaskCard from "../HumanTaskCard.svelte";
-import RerunButton from "../RerunButton.svelte";
-import RunValueView from "../RunValueView.svelte";
-import SignalDeliveryForm from "../SignalDeliveryForm.svelte";
+import CancelButton from "../common/CancelButton.svelte";
+import RerunButton from "../common/RerunButton.svelte";
 import StatusDot from "../StatusDot.svelte";
-import WorkflowGraph from "../WorkflowGraph.svelte";
+import WorkflowGraph from "../workflows/graph/WorkflowGraph.svelte";
+import HumanTaskCard from "../workflows/runs/HumanTaskCard.svelte";
+import RunValueView from "../workflows/runs/RunValueView.svelte";
+import SignalDeliveryForm from "../workflows/runs/SignalDeliveryForm.svelte";
 import PresentCard from "./PresentCard.svelte";
 
 /**

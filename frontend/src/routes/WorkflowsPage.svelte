@@ -50,7 +50,7 @@ import {
 import { listNeedsRefetch } from "$lib/workflows/workflowList";
 import type { ExtensionInfo } from "$shared/extensions";
 import type { WorkflowLoadError } from "$shared/workflows";
-import DeleteButton from "../components/DeleteButton.svelte";
+import DeleteButton from "../components/common/DeleteButton.svelte";
 import IconAction from "../components/IconAction.svelte";
 import StatusDot from "../components/StatusDot.svelte";
 import { navigate } from "../router";

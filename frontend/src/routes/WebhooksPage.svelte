@@ -1,5 +1,5 @@
 <script lang="ts">
-import WebhookList from "../components/WebhookList.svelte";
+import WebhookList from "../components/triggers/WebhookList.svelte";
 import { route } from "../router";
 
 /** The entry linked to by `/<page>/:ref` (e.g. from a workflow's trigger). */

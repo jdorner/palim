@@ -17,9 +17,9 @@ import { toast } from "$lib/toast.svelte";
 import { responseError } from "$lib/utils";
 import { type ConnectionInfo, type ConnectionTypeInfo, signsInUser } from "$shared/connections";
 import { missingConsumerPatterns } from "$shared/consumers";
-import ConnectionForm from "../ConnectionForm.svelte";
-import ConnectionSignIn, { type SignInResult } from "../ConnectionSignIn.svelte";
-import ConnectionStatusBadge from "../ConnectionStatusBadge.svelte";
+import ConnectionForm from "../connections/ConnectionForm.svelte";
+import ConnectionSignIn, { type SignInResult } from "../connections/ConnectionSignIn.svelte";
+import ConnectionStatusBadge from "../connections/ConnectionStatusBadge.svelte";
 import PresentCard from "./PresentCard.svelte";
 
 /**
