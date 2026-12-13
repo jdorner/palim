@@ -3,6 +3,7 @@ import PlayIcon from "phosphor-svelte/lib/PlayIcon";
 import { onDestroy } from "svelte";
 import { schedules } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
+import IconAction from "$lib/components/IconAction.svelte";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
@@ -12,7 +13,6 @@ import { revealLinked } from "$lib/workflows/graph/revealLinked";
 import { formatRepeat } from "$lib/workflows/scheduleRepeat";
 import type { ScheduleEntry } from "$shared/schedules";
 import DeleteButton from "../common/DeleteButton.svelte";
-import IconAction from "../IconAction.svelte";
 
 interface Props {
   /** The entry the page was linked to (e.g. from a workflow's trigger), marked and scrolled to. */

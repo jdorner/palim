@@ -5,6 +5,7 @@ import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import { webhookCount } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
+import IconAction from "$lib/components/IconAction.svelte";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Badge } from "$lib/components/ui/badge";
@@ -17,7 +18,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$
 import { t } from "$lib/i18n.svelte";
 import { revealLinked } from "$lib/workflows/graph/revealLinked";
 import DeleteButton from "../common/DeleteButton.svelte";
-import IconAction from "../IconAction.svelte";
 import WebhookEndpoint from "./WebhookEndpoint.svelte";
 
 interface Props {

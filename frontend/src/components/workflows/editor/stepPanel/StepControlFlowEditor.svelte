@@ -1,4 +1,5 @@
 <script lang="ts">
+import InfoTip from "$lib/components/InfoTip.svelte";
 /**
  * Edit form of a built-in control-flow step: the condition form for `if`, a
  * schema-driven form for the others, or the raw JSON config.
@@ -19,7 +20,6 @@ import type { StepDraft } from "$lib/workflows/workflowValidation";
 import ExpandButton from "../../../forms/ExpandButton.svelte";
 import ExpandedTextEditor from "../../../forms/ExpandedTextEditor.svelte";
 import StepConfigForm from "../../../forms/StepConfigForm.svelte";
-import InfoTip from "../../../InfoTip.svelte";
 import ConditionForm from "../ConditionForm.svelte";
 import FieldListEditor from "../FieldListEditor.svelte";
 

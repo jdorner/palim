@@ -7,6 +7,7 @@ import MagnifyingGlassIcon from "phosphor-svelte/lib/MagnifyingGlassIcon";
 import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import ProhibitIcon from "phosphor-svelte/lib/ProhibitIcon";
+import IconAction from "$lib/components/IconAction.svelte";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Badge } from "$lib/components/ui/badge";
@@ -29,7 +30,6 @@ import {
 } from "$lib/users/userAdmin";
 import { ROLE_ADMIN, ROLE_SYSTEM } from "$shared/auth";
 import { isLocale, LOCALE_NAMES } from "$shared/i18n";
-import IconAction from "../components/IconAction.svelte";
 import PasswordDialog from "../components/users/PasswordDialog.svelte";
 import RoleDialog from "../components/users/RoleDialog.svelte";
 import UserDialog from "../components/users/UserDialog.svelte";

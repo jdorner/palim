@@ -7,6 +7,7 @@ import InfoIcon from "phosphor-svelte/lib/InfoIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import { Value } from "typebox/value";
 import { authFetch } from "$lib/auth";
+import MultiSelect from "$lib/components/MultiSelect.svelte";
 import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Button } from "$lib/components/ui/button";
 import { Input } from "$lib/components/ui/input";
@@ -17,7 +18,6 @@ import { getAvailableItems, getEmptyValue, getEnumOptions, getInputType, getLabe
 import { toast } from "$lib/toast.svelte";
 import { connectionFieldOf } from "$shared/connections";
 import ConnectionSelect from "../connections/ConnectionSelect.svelte";
-import MultiSelect from "../MultiSelect.svelte";
 
 interface Props {
   /** Extension name for API calls. */

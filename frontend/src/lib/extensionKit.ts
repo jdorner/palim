@@ -14,7 +14,11 @@
  * @module
  */
 
+export { default as IconAction } from "$lib/components/IconAction.svelte";
+export { default as InfoTip } from "$lib/components/InfoTip.svelte";
 export { default as LoadingIndicator } from "$lib/components/LoadingIndicator.svelte";
+export { default as MultiSelect } from "$lib/components/MultiSelect.svelte";
+export { default as StatusDot } from "$lib/components/StatusDot.svelte";
 export { default as ToggleSwitch } from "$lib/components/ToggleSwitch.svelte";
 export { AlertDialog } from "$lib/components/ui/alert-dialog";
 export { Badge, type BadgeVariant } from "$lib/components/ui/badge";
@@ -38,7 +42,3 @@ export {
 } from "$lib/components/ui/tabs";
 export { Textarea } from "$lib/components/ui/textarea";
 export { cn } from "$lib/utils";
-export { default as IconAction } from "../components/IconAction.svelte";
-export { default as InfoTip } from "../components/InfoTip.svelte";
-export { default as MultiSelect } from "../components/MultiSelect.svelte";
-export { default as StatusDot } from "../components/StatusDot.svelte";
