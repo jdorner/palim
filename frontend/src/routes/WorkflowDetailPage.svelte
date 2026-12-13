@@ -1083,6 +1083,7 @@ onDestroy(() => {
       onSave={saveWorkflow}
       onCancelEdit={requestCancelEdit}
       onEdit={enterEditMode}
+      asksForPayload={workflow.asksForPayload === true}
       onRun={() => triggerRun()}
       onRunWithPayload={() => {
         payloadDialogOpen = true;
@@ -1208,7 +1209,9 @@ onDestroy(() => {
 {#if workflow}
   <RunWithPayloadDialog
     open={payloadDialogOpen}
-    outputSchema={workflow.trigger.outputSchema}
+    workflowName={workflow.name}
+    triggerSchema={workflow.outputSchemas?.trigger}
+    runs={workflow.runs}
     onRun={(payload) => {
       payloadDialogOpen = false;
       triggerRun(payload);

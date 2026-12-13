@@ -51,6 +51,11 @@ interface Props {
   onCancelEdit: () => void;
   /** Enter edit mode. */
   onEdit: () => void;
+  /**
+   * Whether a run asks for a payload first: Run then opens the payload dialog,
+   * and the menu offers a run without payload instead of one with.
+   */
+  asksForPayload?: boolean;
   /** Start a workflow run. */
   onRun: () => void;
   /** Open the dialog that starts a run with a JSON payload. */
@@ -78,6 +83,7 @@ let {
   onSave,
   onCancelEdit,
   onEdit,
+  asksForPayload = false,
   onRun,
   onRunWithPayload,
   onDelete,
@@ -112,6 +118,21 @@ function selectRunWithPayload() {
   openingPayloadDialog = true;
   onRunWithPayload();
 }
+
+/** Run: opens the payload dialog when the workflow asks for one, else starts at once. */
+function runPrimary() {
+  if (asksForPayload) onRunWithPayload();
+  else onRun();
+}
+
+/** The menu's run entry: the way the Run button does not take. */
+function runAlternative() {
+  if (asksForPayload) onRun();
+  else selectRunWithPayload();
+}
+
+/** Run's label; an ellipsis marks that a dialog asks for the payload first. */
+const primaryRunLabel = $derived(asksForPayload ? t("workflows.runWorkflowWithPayload") : t("workflows.runWorkflow"));
 
 function keepDialogFocus(e: Event) {
   if (!openingPayloadDialog) return;
@@ -182,9 +203,15 @@ function keepDialogFocus(e: Event) {
           {t("common.edit")}
         </Button>
         <div class="flex items-center">
-          <Button size="sm" variant="default" class="text-nowrap rounded-r-none" disabled={starting} onclick={onRun}>
+          <Button
+            size="sm"
+            variant="default"
+            class="text-nowrap rounded-r-none"
+            disabled={starting}
+            onclick={runPrimary}
+          >
             <PlayIcon size={14} class="mr-1.5" aria-hidden="true" />
-            {starting ? t("workflows.runStarting") : t("workflows.runWorkflow")}
+            {starting ? t("workflows.runStarting") : primaryRunLabel}
           </Button>
           <DropdownMenu.Root>
             <DropdownMenu.Trigger
@@ -201,9 +228,14 @@ function keepDialogFocus(e: Event) {
                 onCloseAutoFocus={keepDialogFocus}
                 class="z-9999 min-w-40 rounded-md border border-border bg-background p-1 shadow-lg"
               >
-                <DropdownMenu.Item class={menuItemClass} onSelect={selectRunWithPayload}>
-                  <BracketsCurlyIcon size={14} aria-hidden="true" />
-                  {t("workflows.runWithPayload")}
+                <DropdownMenu.Item class={menuItemClass} onSelect={runAlternative}>
+                  {#if asksForPayload}
+                    <PlayIcon size={14} aria-hidden="true" />
+                    {t("workflows.runWithoutPayload")}
+                  {:else}
+                    <BracketsCurlyIcon size={14} aria-hidden="true" />
+                    {t("workflows.runWithPayload")}
+                  {/if}
                 </DropdownMenu.Item>
               </DropdownMenu.Content>
             </DropdownMenu.Portal>
@@ -226,9 +258,9 @@ function keepDialogFocus(e: Event) {
 
       <!-- Narrow: primary action stays inline, the rest collapse into a menu -->
       <div class="flex xl:hidden items-center gap-2">
-        <Button size="sm" variant="default" class="text-nowrap" disabled={starting} onclick={onRun}>
+        <Button size="sm" variant="default" class="text-nowrap" disabled={starting} onclick={runPrimary}>
           <PlayIcon size={14} class="mr-1.5" aria-hidden="true" />
-          {starting ? t("workflows.runStarting") : t("workflows.runWorkflow")}
+          {starting ? t("workflows.runStarting") : primaryRunLabel}
         </Button>
         <DropdownMenu.Root>
           <DropdownMenu.Trigger
@@ -244,9 +276,14 @@ function keepDialogFocus(e: Event) {
               onCloseAutoFocus={keepDialogFocus}
               class="z-9999 min-w-40 rounded-md border border-border bg-background p-1 shadow-lg"
             >
-              <DropdownMenu.Item class={menuItemClass} disabled={starting} onSelect={selectRunWithPayload}>
-                <BracketsCurlyIcon size={14} aria-hidden="true" />
-                {t("workflows.runWithPayload")}
+              <DropdownMenu.Item class={menuItemClass} disabled={starting} onSelect={runAlternative}>
+                {#if asksForPayload}
+                  <PlayIcon size={14} aria-hidden="true" />
+                  {t("workflows.runWithoutPayload")}
+                {:else}
+                  <BracketsCurlyIcon size={14} aria-hidden="true" />
+                  {t("workflows.runWithPayload")}
+                {/if}
               </DropdownMenu.Item>
               <DropdownMenu.Item class={menuItemClass} onSelect={onEdit}>
                 <PencilSimpleIcon size={14} aria-hidden="true" />
