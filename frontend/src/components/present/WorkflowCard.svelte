@@ -14,7 +14,7 @@ import { cardNoter } from "$lib/present/cardNotes";
 import type { PresenterProps } from "$lib/present/presenters";
 import { runHref, workflowHref } from "$lib/present/presentLinks";
 import { toast } from "$lib/toast.svelte";
-import { formatTimestamp, responseError, runDisplayStatus } from "$lib/utils";
+import { formatTimestamp, runDisplayStatus } from "$lib/utils";
 import { startWorkflowRun } from "$lib/workflows/runs/workflowRunStart";
 import { workflowStore } from "$lib/workflows/runs/workflowRunStore.svelte";
 import { localizeStepType } from "$lib/workflows/stepTypes";
@@ -25,6 +25,7 @@ import {
   type WorkflowDetail,
   warningsBySlug,
 } from "$lib/workflows/workflowDetail";
+import { fetchWorkflow } from "$lib/workflows/workflowFetch";
 import WorkflowDraftBanner from "../workflows/editor/WorkflowDraftBanner.svelte";
 import WorkflowWarningsBanner from "../workflows/editor/WorkflowWarningsBanner.svelte";
 import WorkflowGraph from "../workflows/graph/WorkflowGraph.svelte";
@@ -75,15 +76,14 @@ async function load(silent = false) {
   const id = ++request;
   if (!silent) loading = true;
   try {
-    const res = await authFetch(`/ext/workflows/${encodeURIComponent(current)}`);
+    const result = await fetchWorkflow(authFetch, current);
     if (id !== request) return;
-    if (res.status === 404) {
+    if (result.kind === "gone") {
       gone = true;
       return;
     }
-    if (!res.ok) throw new Error(await responseError(res));
-    const loaded = normalizeWorkflow(await res.json());
-    if (id !== request) return;
+    if (result.kind === "error") throw new Error(result.error);
+    const loaded = normalizeWorkflow(result.workflow);
     workflow = loaded;
     gone = false;
     loadError = null;

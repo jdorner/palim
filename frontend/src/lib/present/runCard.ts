@@ -8,6 +8,7 @@
 import { analyzeWorkflowGraph } from "$shared/workflowTopology";
 import { responseError } from "../http";
 import type { RunDetail } from "../workflows/runs/runDetail";
+import { fetchWorkflow } from "../workflows/workflowFetch";
 
 /** A workflow definition as the run card needs it (slug-keyed steps, slug edges). */
 export interface RunCardDefinition {
@@ -20,9 +21,9 @@ export interface LoadedRun {
   detail: RunDetail;
   /** The run's workflow, or `null` when it could not be loaded (deleted, not visible). */
   definition: RunCardDefinition | null;
-  /** Step results by slug; only when results were asked for and may be seen. */
+  /** Step results by slug; `null` when the viewer may not see them. */
   results: Record<string, unknown> | null;
-  /** Results were asked for, but the viewer may not see them. */
+  /** The viewer may not see the results. */
   resultsHidden: boolean;
 }
 
@@ -30,33 +31,30 @@ export interface LoadedRun {
 export type LoadRunResult = { kind: "ok"; run: LoadedRun } | { kind: "gone" } | { kind: "error"; error: string };
 
 /**
- * Loads a run and its workflow definition.
+ * Loads a run with its step results, and its workflow definition.
+ *
+ * Results come with the first request, also for a run still going: a card
+ * that waited for the status to ask for them would need a second request.
  *
  * @param fetcher - Fetch function; callers pass `authFetch`
  * @param runId - The run ID
- * @param withResults - Also load the step results (`?include=results`)
  * @param definition - A definition already loaded for this run, reused instead of fetching it again
  * @returns The run, `gone` when the API answers 404, or the error
  */
 export async function loadRun(
   fetcher: typeof fetch,
   runId: string,
-  withResults: boolean,
   definition?: RunCardDefinition | null,
 ): Promise<LoadRunResult> {
   try {
-    const res = await fetcher(
-      `/ext/workflows/runs/${encodeURIComponent(runId)}${withResults ? "?include=results" : ""}`,
-    );
+    const res = await fetcher(`/ext/workflows/runs/${encodeURIComponent(runId)}?include=results`);
     if (res.status === 404) return { kind: "gone" };
     if (!res.ok) return { kind: "error", error: await responseError(res) };
     const raw = (await res.json()) as Omit<RunDetail, "steps"> & {
       steps: Array<RunDetail["steps"][number] & { result?: unknown }>;
       resultsHidden?: boolean;
     };
-    const results = withResults
-      ? Object.fromEntries(raw.steps.filter((s) => "result" in s).map((s) => [s.slug, s.result]))
-      : null;
+    const results = Object.fromEntries(raw.steps.filter((s) => "result" in s).map((s) => [s.slug, s.result]));
     return {
       kind: "ok",
       run: {
@@ -72,22 +70,19 @@ export async function loadRun(
 }
 
 /**
- * Loads a workflow's steps and edges. Best effort: the card shows the run
- * without a graph when the workflow is gone.
+ * Loads a workflow's steps and edges, sharing a request in flight with the
+ * other cards. Best effort: the card shows the run without a graph when the
+ * workflow is gone.
  *
  * @param fetcher - Fetch function
  * @param name - Workflow name
  * @returns The definition, or `null`
  */
 async function loadDefinition(fetcher: typeof fetch, name: string): Promise<RunCardDefinition | null> {
-  try {
-    const res = await fetcher(`/ext/workflows/${encodeURIComponent(name)}`);
-    if (!res.ok) return null;
-    const def = (await res.json()) as Partial<RunCardDefinition>;
-    return { steps: def.steps ?? {}, edges: def.edges ?? [] };
-  } catch {
-    return null;
-  }
+  const result = await fetchWorkflow(fetcher, name);
+  if (result.kind !== "ok") return null;
+  const def = result.workflow as Partial<RunCardDefinition>;
+  return { steps: def.steps ?? {}, edges: def.edges ?? [] };
 }
 
 /**

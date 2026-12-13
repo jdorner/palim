@@ -7,6 +7,7 @@
  */
 
 import type { WebSocketMessage } from "$shared/websocket";
+import { forgetWorkflowFetches } from "../workflowFetch";
 import { applyRunEvent, type RunDetail } from "./runDetail";
 
 export type { RunDetail, RunStep } from "./runDetail";
@@ -136,6 +137,10 @@ class WorkflowStore {
     if (this.run && this.activeRunId) {
       this.updateRunState(message);
     }
+
+    // Before the subscribers reload: a request in flight may predate the change.
+    if (message.type === "workflow_reload") forgetWorkflowFetches();
+    else if (message.type === "workflow_deleted") forgetWorkflowFetches(message.workflowName);
 
     // Notify subscribers (WorkflowsPage, WorkflowDetailPage)
     for (const handler of this.subscribers) {

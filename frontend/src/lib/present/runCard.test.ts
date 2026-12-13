@@ -41,7 +41,6 @@ describe("loadRun", () => {
         calls,
       ),
       "r1",
-      true,
     );
     expect(result.kind).toBe("ok");
     if (result.kind !== "ok") return;
@@ -56,7 +55,6 @@ describe("loadRun", () => {
     const result = await loadRun(
       fakeFetch({ "/ext/workflows/runs/r1?include=results": json({ ...detail, resultsHidden: true }) }, calls),
       "r1",
-      true,
       definition,
     );
     expect(result.kind === "ok" && result.run.resultsHidden).toBe(true);
@@ -65,9 +63,25 @@ describe("loadRun", () => {
   });
 
   test("a missing run is gone, other failures are errors", async () => {
-    expect(await loadRun(fakeFetch({}), "r1", false)).toEqual({ kind: "gone" });
-    const failing = fakeFetch({ "/ext/workflows/runs/r1": json({ error: "boom" }, 500) });
-    expect(await loadRun(failing, "r1", false)).toEqual({ kind: "error", error: "boom" });
+    expect(await loadRun(fakeFetch({}), "r1")).toEqual({ kind: "gone" });
+    const failing = fakeFetch({ "/ext/workflows/runs/r1?include=results": json({ error: "boom" }, 500) });
+    expect(await loadRun(failing, "r1")).toEqual({ kind: "error", error: "boom" });
+  });
+
+  test("run cards of one workflow share its definition request", async () => {
+    const calls: string[] = [];
+    const fetcher = fakeFetch(
+      {
+        "/ext/workflows/runs/r1?include=results": json(detail),
+        "/ext/workflows/runs/r2?include=results": json({ ...detail, runId: "r2" }),
+        "/ext/workflows/daily": json(definition),
+      },
+      calls,
+    );
+    const [a, b] = await Promise.all([loadRun(fetcher, "r1"), loadRun(fetcher, "r2")]);
+    expect(a.kind === "ok" && a.run.definition?.edges).toHaveLength(3);
+    expect(b.kind === "ok" && b.run.definition?.edges).toHaveLength(3);
+    expect(calls.filter((c) => c === "/ext/workflows/daily")).toHaveLength(1);
   });
 });
 

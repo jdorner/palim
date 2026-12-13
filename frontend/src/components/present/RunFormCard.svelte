@@ -15,10 +15,10 @@ import { initialPayload } from "$lib/present/triggerCards";
 import { parsePayloadText } from "$lib/schema/payloadSkeleton";
 import { buildInitialValues, getProperties } from "$lib/schema/schemaForm";
 import { toast } from "$lib/toast.svelte";
-import { responseError } from "$lib/utils";
 import { startWorkflowRun } from "$lib/workflows/runs/workflowRunStart";
 import { workflowStore } from "$lib/workflows/runs/workflowRunStore.svelte";
 import { normalizeWorkflow, type WorkflowDetail } from "$lib/workflows/workflowDetail";
+import { fetchWorkflow } from "$lib/workflows/workflowFetch";
 import StepConfigForm from "../forms/StepConfigForm.svelte";
 import PresentCard from "./PresentCard.svelte";
 
@@ -73,15 +73,14 @@ async function load(silent = false) {
   const id = ++request;
   if (!silent) loading = true;
   try {
-    const res = await authFetch(`/ext/workflows/${encodeURIComponent(current)}`);
+    const result = await fetchWorkflow(authFetch, current);
     if (id !== request) return;
-    if (res.status === 404) {
+    if (result.kind === "gone") {
       gone = true;
       return;
     }
-    if (!res.ok) throw new Error(await responseError(res));
-    const loaded = normalizeWorkflow(await res.json());
-    if (id !== request) return;
+    if (result.kind === "error") throw new Error(result.error);
+    const loaded = normalizeWorkflow(result.workflow);
     const first = workflow === null;
     workflow = loaded;
     gone = false;
