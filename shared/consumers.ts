@@ -7,6 +7,8 @@
  * @module
  */
 
+import { AGENT_CONNECTION_CONSUMER } from "./connections";
+
 /**
  * Check whether a consumer identity matches an allowed pattern.
  *
@@ -64,4 +66,110 @@ export function missingConsumerPatterns(existing: readonly string[], proposed: r
     if (!existing.some((granted) => matchesPattern(pattern, granted))) missing.push(pattern);
   }
   return missing;
+}
+
+/**
+ * What a consumer pattern list grants access to. Connections are used by
+ * workflows, the agent and extensions; global secrets only by workflows and
+ * extensions (the agent never reads them).
+ */
+export type ConsumerTarget = "connection" | "secret";
+
+/** The consumers that exist right now, as names without prefix. */
+export interface KnownConsumers {
+  /** Workflow names (consumer `workflow:<name>`). */
+  workflows: readonly string[];
+  /** Installed extension names (consumer `ext:<name>`). */
+  extensions: readonly string[];
+}
+
+/**
+ * The patterns every list suggests, in display order, per target: the global
+ * wildcard and the prefix wildcards. The agent's identity is fixed, so it is
+ * listed here too. Each has a translated description under
+ * `consumerPatterns.describe.<pattern>` in the frontend.
+ */
+const STATIC_PATTERNS: Record<ConsumerTarget, { workflows: string[]; agent: string[]; extensions: string[] }> = {
+  connection: { workflows: ["workflow:*"], agent: ["agent:*", AGENT_CONNECTION_CONSUMER], extensions: ["ext:*"] },
+  secret: { workflows: ["workflow:*"], agent: [], extensions: ["ext:*"] },
+};
+
+/**
+ * The patterns with a fixed meaning that suggestion lists describe.
+ *
+ * @returns Every static pattern of every target, without duplicates
+ */
+export function staticConsumerPatterns(): string[] {
+  const all = Object.values(STATIC_PATTERNS).flatMap((group) => [
+    "*",
+    ...group.workflows,
+    ...group.agent,
+    ...group.extensions,
+  ]);
+  return [...new Set(all)];
+}
+
+/**
+ * Consumer identities of existing workflows and extensions that form valid
+ * patterns, sorted by name.
+ *
+ * @param prefix - The identity prefix (`workflow` or `ext`)
+ * @param names - The names without prefix
+ * @returns The identities, e.g. `workflow:daily-report`
+ */
+function identities(prefix: string, names: readonly string[]): string[] {
+  return [...new Set(names)]
+    .sort((a, b) => a.localeCompare(b))
+    .map((name) => `${prefix}:${name}`)
+    .filter(isValidConsumerPattern);
+}
+
+/**
+ * Suggestions for a consumer pattern input: the global wildcard, then per
+ * kind its wildcard followed by the existing identities (workflows, the agent,
+ * extensions).
+ *
+ * @param target - What the patterns grant access to
+ * @param known - The existing workflows and extensions
+ * @returns The suggested patterns, in display order, without duplicates
+ */
+export function consumerPatternSuggestions(target: ConsumerTarget, known: KnownConsumers): string[] {
+  const groups = STATIC_PATTERNS[target];
+  return [
+    ...new Set([
+      "*",
+      ...groups.workflows,
+      ...identities("workflow", known.workflows),
+      ...groups.agent,
+      ...groups.extensions,
+      ...identities("ext", known.extensions),
+    ]),
+  ];
+}
+
+/**
+ * The exact patterns of a list that name no existing consumer, such as a
+ * misspelled `workflow:daly-report`. Wildcards never count (they also grant
+ * consumers added later), and neither do invalid patterns (the save rejects
+ * those).
+ *
+ * @param target - What the patterns grant access to
+ * @param patterns - The patterns to check
+ * @param known - The existing workflows and extensions
+ * @returns The patterns that point at nothing, in list order
+ */
+export function unmatchedConsumerPatterns(
+  target: ConsumerTarget,
+  patterns: readonly string[],
+  known: KnownConsumers,
+): string[] {
+  const existing = new Set([
+    ...identities("workflow", known.workflows),
+    ...STATIC_PATTERNS[target].agent,
+    ...identities("ext", known.extensions),
+  ]);
+  return patterns.filter(
+    (pattern) =>
+      isValidConsumerPattern(pattern) && pattern !== "*" && !pattern.endsWith(":*") && !existing.has(pattern),
+  );
 }

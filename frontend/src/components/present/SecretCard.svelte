@@ -12,10 +12,11 @@ import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
 import { identity } from "$lib/identity.svelte";
 import type { PresenterProps } from "$lib/presenters";
-import { mergeConsumers, parseConsumerList, proposalConsumers, proposalString } from "$lib/setupCards";
+import { mergeConsumers, proposalConsumers, proposalString } from "$lib/setupCards";
 import { toast } from "$lib/toast.svelte";
 import { formatTimestamp, responseError } from "$lib/utils";
 import { missingConsumerPatterns } from "$shared/consumers";
+import ConsumerPatternInput from "../ConsumerPatternInput.svelte";
 import PresentCard from "./PresentCard.svelte";
 
 /**
@@ -48,7 +49,7 @@ let loadError = $state<string | null>(null);
 let changing = $state(false);
 let formValue = $state("");
 let formDescription = $state("");
-let formConsumers = $state("");
+let formConsumers = $state<string[]>([]);
 let saving = $state(false);
 let formError = $state<string | null>(null);
 let confirmingAllow = $state(false);
@@ -67,7 +68,7 @@ function resetForm() {
     : proposedConsumers.length > 0
       ? proposedConsumers
       : ["workflow:*"];
-  formConsumers = consumers.join(", ");
+  formConsumers = [...consumers];
 }
 
 let request = 0;
@@ -126,7 +127,7 @@ async function send(url: string, method: string, body: unknown) {
 async function save() {
   formError = null;
   const creating = secret === null;
-  const consumers = parseConsumerList(formConsumers);
+  const consumers = [...formConsumers];
   if (creating && formValue.trim() === "") {
     formError = t("secrets.valueEmpty");
     return;
@@ -209,7 +210,12 @@ async function allowAccess() {
       <label for="{uid}-consumers" class="text-xs font-medium text-muted-foreground">
         {t("globalSecrets.consumersLabel")}
       </label>
-      <Input autocomplete="off" id="{uid}-consumers" type="text" class="font-mono" bind:value={formConsumers} />
+      <ConsumerPatternInput
+        id="{uid}-consumers"
+        target="secret"
+        bind:patterns={formConsumers}
+        placeholder="workflow:*"
+      />
     </div>
     {#if formError}
       <p class="text-sm text-destructive" role="alert">{formError}</p>

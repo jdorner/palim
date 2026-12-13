@@ -27,6 +27,11 @@ interface Props {
    * to the raw item when omitted or when it returns undefined.
    */
   labelFor?: (item: string) => string | undefined;
+  /**
+   * Optional short explanation of an item, shown muted after its label in the
+   * dropdown only (chips show just the label). Return undefined for none.
+   */
+  descriptionFor?: (item: string) => string | undefined;
   /** Optional callback fired when the selection changes. */
   onchange?: (selected: string[]) => void;
   /** Text size of the control and its dropdown (default "sm"). */
@@ -42,6 +47,7 @@ let {
   maxDisplay = 50,
   allowCustom = false,
   labelFor,
+  descriptionFor,
   onchange,
   size = "sm",
 }: Props = $props();
@@ -328,6 +334,9 @@ function handleBlur(event: FocusEvent) {
                 }}
               >
                 {displayLabel(item)}
+                {#if descriptionFor?.(item)}
+                  <span class="ml-1 text-xs text-muted-foreground">{descriptionFor(item)}</span>
+                {/if}
               </button>
             {/each}
             {#if canAddCustom}

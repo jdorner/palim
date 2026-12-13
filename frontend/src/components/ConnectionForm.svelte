@@ -24,7 +24,7 @@ import {
   connectionTypeLabel,
 } from "$lib/connectionText";
 import { t } from "$lib/i18n.svelte";
-import { mergeConsumers, parseConsumerList } from "$lib/setupCards";
+import { mergeConsumers } from "$lib/setupCards";
 import {
   CONNECTION_NAME_PATTERN,
   type ConnectionInfo,
@@ -32,6 +32,7 @@ import {
   type ExtensionConnectionUsage,
   sensitiveFieldKeys,
 } from "../../../shared/connections";
+import ConsumerPatternInput from "./ConsumerPatternInput.svelte";
 import CopyAction from "./CopyAction.svelte";
 import StepConfigForm from "./StepConfigForm.svelte";
 
@@ -80,11 +81,9 @@ let name = $state(untrack(() => connection?.name ?? initial?.name ?? ""));
 let typeId = $state(untrack(() => connection?.type ?? initial?.type ?? types[0]?.type ?? ""));
 let authMode = $state(untrack(() => connection?.authMode ?? initial?.authMode ?? ""));
 let description = $state(untrack(() => connection?.description ?? initial?.description ?? ""));
-let consumers = $state(
+let consumers = $state<string[]>(
   untrack(() =>
-    (connection ? mergeConsumers(connection.consumers, initial?.consumers ?? []) : (initial?.consumers ?? [])).join(
-      ", ",
-    ),
+    connection ? mergeConsumers(connection.consumers, initial?.consumers ?? []) : [...(initial?.consumers ?? [])],
   ),
 );
 /** Field values (plain and secret) as edited in the form; a proposal never carries secret ones. */
@@ -187,7 +186,7 @@ async function save() {
     description: description.trim() || null,
     config,
     secrets,
-    consumers: parseConsumerList(consumers),
+    consumers,
   };
 
   saving = true;
@@ -308,12 +307,11 @@ function saveShortcut() {
       <label for="{uid}-consumers" class="text-xs font-medium text-muted-foreground">
         {t("connections.consumers")}
       </label>
-      <Input
-        autocomplete="off"
+      <ConsumerPatternInput
         id="{uid}-consumers"
-        type="text"
-        bind:value={consumers}
-        placeholder="workflow:daily-report, workflow:*"
+        target="connection"
+        bind:patterns={consumers}
+        placeholder="workflow:daily-report"
       />
       <p class="text-xs text-muted-foreground">{t("connections.consumersHint")}</p>
     </div>
