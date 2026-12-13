@@ -6,7 +6,7 @@ import { authFetch } from "$lib/auth";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Button } from "$lib/components/ui/button";
 import { t } from "$lib/i18n.svelte";
-import { type WorkflowEvent, workflowStore } from "$lib/workflowRunStore.svelte";
+import { type WorkflowEvent, workflowStore } from "$lib/workflows/runs/workflowRunStore.svelte";
 import JobFilters from "../components/JobFilters.svelte";
 import JobList from "../components/JobList.svelte";
 

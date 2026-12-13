@@ -28,7 +28,7 @@
 
 import { describe, expect, test } from "bun:test";
 import type { TemplateVariableResolver } from "@src/variables";
-import { getTopLevelSuggestions } from "../../../../frontend/src/lib/templateScope";
+import { getTopLevelSuggestions } from "../../../../frontend/src/lib/templates/templateScope";
 import { validateDagWorkflowTemplates } from "./dagTemplateValidation";
 import type { DagWorkflowDefinition } from "./schemas";
 import { resolveTemplates } from "./template";

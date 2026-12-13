@@ -11,7 +11,7 @@ import { t } from "$lib/i18n.svelte";
  */
 import { statusLabel } from "$lib/i18nCore";
 import { formatTimestamp, isFinished, isRunCancellable, runDisplayStatus } from "$lib/utils";
-import type { WorkflowRunSummary } from "$lib/workflowDetail";
+import type { WorkflowRunSummary } from "$lib/workflows/workflowDetail";
 import { navigate } from "../router";
 import CancelButton from "./CancelButton.svelte";
 import DeleteButton from "./DeleteButton.svelte";

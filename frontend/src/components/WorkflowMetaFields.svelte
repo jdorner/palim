@@ -3,7 +3,7 @@ import { slide } from "svelte/transition";
 /** Description and group inputs shown above the graph while a workflow is edited. */
 import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
-import { MAX_GROUP_LENGTH } from "$lib/workflowValidation";
+import { MAX_GROUP_LENGTH } from "$lib/workflows/workflowValidation";
 import { WORKFLOW_DESCRIPTION_MAX_LENGTH } from "$shared/workflows";
 
 interface Props {

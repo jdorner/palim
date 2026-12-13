@@ -13,6 +13,7 @@ import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import { untrack } from "svelte";
 import { Button } from "$lib/components/ui/button";
 import { Textarea } from "$lib/components/ui/textarea";
+import { t } from "$lib/i18n.svelte";
 import {
   emptyFormRow,
   emptyShapeRow,
@@ -25,9 +26,8 @@ import {
   shorthandToShapeRows,
   validateFormRows,
   validateShapeRows,
-} from "$lib/fieldBuilder";
-import { t } from "$lib/i18n.svelte";
-import { formatShorthand, parseShorthand } from "$lib/outputSchemaShorthand";
+} from "$lib/schema/fieldBuilder";
+import { formatShorthand, parseShorthand } from "$lib/schema/outputSchemaShorthand";
 import type { OutputSchemaShorthand } from "$shared/workflows";
 import ExpandButton from "./ExpandButton.svelte";
 import ExpandedTextEditor from "./ExpandedTextEditor.svelte";

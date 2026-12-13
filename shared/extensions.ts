@@ -81,7 +81,7 @@ export interface ExtensionUiContribution {
  *
  * This is the single source of truth for step icon names, shared between the
  * backend (extension step handlers) and the frontend icon registry
- * (`frontend/src/lib/iconRegistry.ts`), which maps each name to a phosphor
+ * (`frontend/src/lib/ui/iconRegistry.ts`), which maps each name to a phosphor
  * component. Adding a name here requires adding the matching component to the
  * registry, or the frontend will fail to type-check.
  *
@@ -121,7 +121,7 @@ export const STEP_ICON_NAMES = [
 
 /**
  * A valid step icon identifier. A key into the frontend icon registry
- * (`frontend/src/lib/iconRegistry.ts`).
+ * (`frontend/src/lib/ui/iconRegistry.ts`).
  */
 export type StepIconName = (typeof STEP_ICON_NAMES)[number];
 
@@ -182,7 +182,7 @@ export interface StepTypeInfo {
   docs?: string;
   /**
    * Optional icon identifier. A key into the frontend icon registry
-   * (`frontend/src/lib/iconRegistry.ts`), e.g. `"TableIcon"`, not an emoji.
+   * (`frontend/src/lib/ui/iconRegistry.ts`), e.g. `"TableIcon"`, not an emoji.
    */
   icon?: StepIconName;
   /** Name of the extension that registered this step type. */

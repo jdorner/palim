@@ -6,8 +6,8 @@
 <script lang="ts">
 import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
 import { SvelteSet } from "svelte/reactivity";
-import type { ShapeFieldRow, ShapeFieldType } from "$lib/fieldBuilder";
 import { t } from "$lib/i18n.svelte";
+import type { ShapeFieldRow, ShapeFieldType } from "$lib/schema/fieldBuilder";
 import ShapeFieldTree from "./ShapeFieldTree.svelte";
 
 interface Props {

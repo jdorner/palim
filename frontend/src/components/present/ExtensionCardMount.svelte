@@ -1,10 +1,10 @@
 <script lang="ts">
 import { untrack } from "svelte";
-import { cardNoter } from "$lib/cardNotes";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
-import { createPalimHost, loadExtensionStylesheet } from "$lib/extensionHost";
+import { createPalimHost, loadExtensionStylesheet } from "$lib/extensions/extensionHost";
 import { t } from "$lib/i18n.svelte";
-import type { Presenter } from "$lib/presenters";
+import { cardNoter } from "$lib/present/cardNotes";
+import type { Presenter } from "$lib/present/presenters";
 import { toast } from "$lib/toast.svelte";
 import type { MountExtensionPresenter, PalimCard, PalimConfirmOptions } from "$shared/extensionUi";
 import type { PresentEntry } from "$shared/present";

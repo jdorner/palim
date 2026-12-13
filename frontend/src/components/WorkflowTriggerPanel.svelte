@@ -9,15 +9,20 @@ import { Textarea } from "$lib/components/ui/textarea";
  * Detail panel for the workflow trigger node: shows the trigger type/ref in
  * view mode, and type/ref pickers when editing.
  */
-import { extensions } from "$lib/extensionStore";
+import { extensions } from "$lib/extensions/extensionStore";
 import { t } from "$lib/i18n.svelte";
 import { identity } from "$lib/identity.svelte";
-import { visualForStepType } from "$lib/nodeVisuals";
-import { triggerRefHref } from "$lib/triggerRefLinks";
-import { extensionTriggerType, triggerRefMode, triggerTypeLabel, triggerTypeOptions } from "$lib/triggerTypes";
-import type { WorkflowTrigger } from "$lib/workflowDetail";
-import type { TriggerRefs } from "$lib/workflowEditorMeta";
-import type { DraftTrigger } from "$lib/workflowValidation";
+import { visualForStepType } from "$lib/workflows/graph/nodeVisuals";
+import { triggerRefHref } from "$lib/workflows/triggerRefLinks";
+import {
+  extensionTriggerType,
+  triggerRefMode,
+  triggerTypeLabel,
+  triggerTypeOptions,
+} from "$lib/workflows/triggerTypes";
+import type { WorkflowTrigger } from "$lib/workflows/workflowDetail";
+import type { TriggerRefs } from "$lib/workflows/workflowEditorMeta";
+import type { DraftTrigger } from "$lib/workflows/workflowValidation";
 import { PORTAL_UPLOAD_DEFAULT_MB, PORTAL_UPLOAD_MAX_MB } from "$shared/portal";
 import type { OutputSchema, PortalTriggerConfig } from "$shared/workflows";
 import ExpandButton from "./ExpandButton.svelte";

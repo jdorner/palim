@@ -3,11 +3,11 @@ import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import { tick } from "svelte";
-import type { Conversation } from "$lib/chatStore";
+import type { Conversation } from "$lib/chat/chatStore";
+import { readState } from "$lib/chat/readState.svelte";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Button } from "$lib/components/ui/button";
 import { t } from "$lib/i18n.svelte";
-import { readState } from "$lib/readState.svelte";
 import IconAction from "./IconAction.svelte";
 
 interface Props {

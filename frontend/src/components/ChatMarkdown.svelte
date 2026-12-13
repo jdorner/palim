@@ -10,7 +10,7 @@ import rangi from "@comark/plugin-rangi";
 import { Markdown } from "@comark/svelte";
 import type { ComponentManifest } from "comark";
 import { githubDark, githubLight } from "rangi/themes";
-import { createMarkdownPlugins, MARKDOWN_PARSER_OPTIONS } from "$lib/markdownPlugins";
+import { createMarkdownPlugins, MARKDOWN_PARSER_OPTIONS } from "$lib/ui/markdownPlugins";
 import CodeBlock from "./CodeBlock.svelte";
 import ProseLink from "./ProseLink.svelte";
 

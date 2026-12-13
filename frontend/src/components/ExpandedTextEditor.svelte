@@ -17,8 +17,8 @@ import { Button } from "$lib/components/ui/button";
 import { Dialog } from "$lib/components/ui/dialog";
 import { Textarea } from "$lib/components/ui/textarea";
 import { t } from "$lib/i18n.svelte";
-import type { OutputSchemas, SlugEdge } from "$lib/templateScope";
-import { variablePicker } from "$lib/variablePicker.svelte";
+import type { OutputSchemas, SlugEdge } from "$lib/templates/templateScope";
+import { variablePicker } from "$lib/templates/variablePicker.svelte";
 import TemplateAutocomplete from "./TemplateAutocomplete.svelte";
 
 /** Context for template autocomplete in the dialog. */

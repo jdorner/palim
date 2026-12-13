@@ -2,7 +2,7 @@
 import { untrack } from "svelte";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
-import { createPalimHost, loadExtensionStylesheet } from "$lib/extensionHost";
+import { createPalimHost, loadExtensionStylesheet } from "$lib/extensions/extensionHost";
 import { t, tx } from "$lib/i18n.svelte";
 import { toast } from "$lib/toast.svelte";
 /**

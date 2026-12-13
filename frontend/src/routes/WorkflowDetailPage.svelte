@@ -7,17 +7,19 @@ import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tabs";
-import { detailPanelMode } from "$lib/detailPanelMode.svelte";
-import { extensions } from "$lib/extensionStore";
-import { focusField } from "$lib/focusField";
+import { extensions } from "$lib/extensions/extensionStore";
 import { t } from "$lib/i18n.svelte";
-import { PersistedTab } from "$lib/persistedTab.svelte";
-import { localizeStepType } from "$lib/stepTypes";
 import { toast } from "$lib/toast.svelte";
-import { extensionTriggerTypes } from "$lib/triggerTypes";
-import { UndoHistory } from "$lib/undoHistory";
+import { detailPanelMode } from "$lib/ui/detailPanelMode.svelte";
+import { focusField } from "$lib/ui/focusField";
+import { PersistedTab } from "$lib/ui/persistedTab.svelte";
+import { UndoHistory } from "$lib/ui/undoHistory";
 import { responseError } from "$lib/utils";
-import { activateWorkflow } from "$lib/workflowActivate";
+import { startWorkflowRun } from "$lib/workflows/runs/workflowRunStart";
+import { type WorkflowEvent, workflowStore } from "$lib/workflows/runs/workflowRunStore.svelte";
+import { localizeStepType } from "$lib/workflows/stepTypes";
+import { extensionTriggerTypes } from "$lib/workflows/triggerTypes";
+import { activateWorkflow } from "$lib/workflows/workflowActivate";
 import {
   applyWorkflowEvent,
   normalizeWorkflow,
@@ -26,7 +28,7 @@ import {
   type WorkflowDetail,
   type WorkflowWarning,
   warningsBySlug,
-} from "$lib/workflowDetail";
+} from "$lib/workflows/workflowDetail";
 import {
   draftFromWorkflow,
   draftNodeErrors,
@@ -39,7 +41,7 @@ import {
   stepTemplate,
   uniqueStepSlug,
   withConfigDefaults,
-} from "$lib/workflowDraft";
+} from "$lib/workflows/workflowDraft";
 import {
   emptyTriggerRefs,
   fetchSecretKeys,
@@ -49,16 +51,14 @@ import {
   fetchWorkflowGroups,
   type TriggerRefs,
   type WorkflowAnalysis,
-} from "$lib/workflowEditorMeta";
-import { startWorkflowRun } from "$lib/workflowRunStart";
-import { type WorkflowEvent, workflowStore } from "$lib/workflowRunStore.svelte";
+} from "$lib/workflows/workflowEditorMeta";
 import {
   type EdgeDraft,
   type StepDraft,
   serializeWorkflowDraft,
   validateWorkflowDraft,
   type WorkflowDraft,
-} from "$lib/workflowValidation";
+} from "$lib/workflows/workflowValidation";
 import { BUILTIN_STEP_DESCRIPTORS, type StepTypeDescriptor, WorkflowBuilder } from "$shared/workflowBuilder";
 import DetailPanelModeToggle from "../components/DetailPanelModeToggle.svelte";
 import RunWithPayloadDialog from "../components/RunWithPayloadDialog.svelte";

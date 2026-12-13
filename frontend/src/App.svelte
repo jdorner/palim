@@ -24,25 +24,30 @@ import {
   schedules,
 } from "$lib/appStore";
 import { registerClearIdentity, registerDisconnect } from "$lib/auth";
-import { chatStream } from "$lib/chatStreamStore.svelte";
+import { chatStream } from "$lib/chat/chatStreamStore.svelte";
+import { readState } from "$lib/chat/readState.svelte";
 import ConnectionError from "$lib/components/ConnectionError.svelte";
 import ConnectionStatus from "$lib/components/ConnectionStatus.svelte";
 import ThemeToggle from "$lib/components/ThemeToggle.svelte";
 import Toaster from "$lib/components/Toaster.svelte";
-import { connectionManager } from "$lib/connectionStore.svelte";
-import { dialogToneColor } from "$lib/dialogTone";
-import { dispatchExtensionUiEvent } from "$lib/extensionHost";
-import { planLifecycleRefresh } from "$lib/extensionLifecycle";
-import { extensionNavItems, extensions, fetchBadgesForExtensions, fetchExtensions } from "$lib/extensionStore";
+import { connectionManager } from "$lib/connections/connectionStore.svelte";
+import { dispatchExtensionUiEvent } from "$lib/extensions/extensionHost";
+import { planLifecycleRefresh } from "$lib/extensions/extensionLifecycle";
+import {
+  extensionNavItems,
+  extensions,
+  fetchBadgesForExtensions,
+  fetchExtensions,
+} from "$lib/extensions/extensionStore";
 import { i18n, t, tx } from "$lib/i18n.svelte";
-import { resolveIcon } from "$lib/iconRegistry";
 import { identity } from "$lib/identity.svelte";
 import { provideI18n } from "$lib/kitI18n";
-import { readState } from "$lib/readState.svelte";
-import { notifyConnectionsChanged } from "$lib/setupCards";
-import { notifyWebhooksChanged } from "$lib/triggerCards";
+import { notifyConnectionsChanged } from "$lib/present/setupCards";
+import { notifyWebhooksChanged } from "$lib/present/triggerCards";
+import { dialogToneColor } from "$lib/ui/dialogTone";
+import { resolveIcon } from "$lib/ui/iconRegistry";
 import { automationStyle } from "$lib/utils";
-import { workflowStore } from "$lib/workflowRunStore.svelte";
+import { workflowStore } from "$lib/workflows/runs/workflowRunStore.svelte";
 import type { ExtensionLifecycleEvent } from "$shared/extensions";
 import { resolveLocale } from "$shared/i18n";
 import type { WebSocketMessage } from "$shared/websocket";

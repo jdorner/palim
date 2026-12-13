@@ -16,15 +16,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tabs";
 import { t } from "$lib/i18n.svelte";
 import { identity } from "$lib/identity.svelte";
-import { PersistedTab } from "$lib/persistedTab.svelte";
 import { toast } from "$lib/toast.svelte";
+import { PersistedTab } from "$lib/ui/persistedTab.svelte";
 import { ROLE_ADMIN, ROLE_SYSTEM } from "$shared/auth";
 import { isLocale, LOCALE_NAMES } from "$shared/i18n";
 import IconAction from "../components/IconAction.svelte";
-import { loadUsersAndRoles, updateUser } from "../components/users/api";
 import PasswordDialog from "../components/users/PasswordDialog.svelte";
 import RoleDialog from "../components/users/RoleDialog.svelte";
 import UserDialog from "../components/users/UserDialog.svelte";
+import { loadUsersAndRoles, updateUser } from "../lib/users/api";
 import {
   disableLockReason,
   groupPermissions,
@@ -32,7 +32,7 @@ import {
   isSystemUser,
   type RoleRow,
   type UserRow,
-} from "../components/users/userAdmin";
+} from "../lib/users/userAdmin";
 
 /** Show the user search box once the list gets long enough to need it. */
 const SEARCH_THRESHOLD = 8;

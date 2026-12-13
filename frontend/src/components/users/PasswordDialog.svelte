@@ -2,9 +2,9 @@
 import { Button } from "$lib/components/ui/button";
 import { Dialog } from "$lib/components/ui/dialog";
 import { t } from "$lib/i18n.svelte";
-import { updateUser } from "./api";
+import { updateUser } from "../../lib/users/api";
+import { type UserRow, validatePassword } from "../../lib/users/userAdmin";
 import PasswordFields from "./PasswordFields.svelte";
-import { type UserRow, validatePassword } from "./userAdmin";
 
 interface Props {
   /** The user whose password is being reset. */

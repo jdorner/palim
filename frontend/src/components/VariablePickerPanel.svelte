@@ -12,10 +12,15 @@ import XIcon from "phosphor-svelte/lib/XIcon";
 import { Input } from "$lib/components/ui/input";
 import { TABS_LIST_CLASS, tabsTriggerVariants } from "$lib/components/ui/tabs";
 import { t } from "$lib/i18n.svelte";
-import { visualForStepType } from "$lib/nodeVisuals";
-import { categoryForType, iconIdForType } from "$lib/stepTypes";
-import { buildScopeTree, filterScopeTree, type ScopeTreeGroupId, type ScopeTreeNode } from "$lib/templateScope";
-import { variablePicker } from "$lib/variablePicker.svelte";
+import {
+  buildScopeTree,
+  filterScopeTree,
+  type ScopeTreeGroupId,
+  type ScopeTreeNode,
+} from "$lib/templates/templateScope";
+import { variablePicker } from "$lib/templates/variablePicker.svelte";
+import { visualForStepType } from "$lib/workflows/graph/nodeVisuals";
+import { categoryForType, iconIdForType } from "$lib/workflows/stepTypes";
 
 interface Props {
   /** The step panel the picker docks to (placed to its left), unless the field is in a dialog. */

@@ -8,7 +8,7 @@ import FormFields from "$app/FormFields.svelte";
 import { collectData, formFields, initialValues } from "$app/form";
 import { i18n, t } from "$app/i18n.svelte";
 import { Textarea } from "$lib/components/ui/textarea";
-import { createMarkdownPlugins, MARKDOWN_PARSER_OPTIONS } from "$lib/markdownPlugins";
+import { createMarkdownPlugins, MARKDOWN_PARSER_OPTIONS } from "$lib/ui/markdownPlugins";
 import type { HumanTaskDetail, HumanTaskOutcome } from "$shared/portal";
 import { dueText, isUrgent, outcomeLabel, userName } from "./labels";
 import { tasks } from "./store.svelte";

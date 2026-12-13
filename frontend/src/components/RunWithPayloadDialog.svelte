@@ -9,7 +9,7 @@ import { Textarea } from "$lib/components/ui/textarea";
  * skeleton of the trigger's `outputSchema`; invalid JSON is rejected here.
  */
 import { t } from "$lib/i18n.svelte";
-import { parsePayloadText, payloadSkeleton } from "$lib/payloadSkeleton";
+import { parsePayloadText, payloadSkeleton } from "$lib/schema/payloadSkeleton";
 import type { OutputSchemaShorthand } from "$shared/workflows";
 
 interface Props {

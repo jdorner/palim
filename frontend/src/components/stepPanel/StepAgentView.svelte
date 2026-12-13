@@ -2,7 +2,7 @@
 /** Read-only view of an agent step: tools, skills, and the rendered prompt. */
 import { Badge } from "$lib/components/ui/badge";
 import { t } from "$lib/i18n.svelte";
-import type { PanelStep } from "$lib/stepConfig";
+import type { PanelStep } from "$lib/workflows/stepConfig";
 import ChatMarkdown from "../ChatMarkdown.svelte";
 
 interface Props {

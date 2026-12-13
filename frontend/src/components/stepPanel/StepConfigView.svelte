@@ -1,13 +1,13 @@
 <script lang="ts">
+import { Badge } from "$lib/components/ui/badge";
+import { t } from "$lib/i18n.svelte";
 /**
  * Read-only config of a control-flow or custom step: a read-only form, or the
  * raw JSON when `viewAsJson` is set (or the type has no config schema).
  */
-import { genericFormSchema } from "$lib/builtinStepSchemas";
-import { Badge } from "$lib/components/ui/badge";
-import { t } from "$lib/i18n.svelte";
-import { CF_TYPES, cfStepConfig, type PanelStep, type PanelStepType } from "$lib/stepConfig";
-import type { StepDraft } from "$lib/workflowValidation";
+import { genericFormSchema } from "$lib/workflows/builtinStepSchemas";
+import { CF_TYPES, cfStepConfig, type PanelStep, type PanelStepType } from "$lib/workflows/stepConfig";
+import type { StepDraft } from "$lib/workflows/workflowValidation";
 import ConditionForm from "../ConditionForm.svelte";
 import FieldListEditor from "../FieldListEditor.svelte";
 import StepConfigForm from "../StepConfigForm.svelte";

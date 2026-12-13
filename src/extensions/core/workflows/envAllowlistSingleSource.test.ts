@@ -17,7 +17,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_ENV_ALLOWLIST } from "@shared/workflows";
-import { DEFAULT_ENV_ALLOWLIST as FRONTEND_DEFAULT_ENV_ALLOWLIST } from "../../../../frontend/src/lib/templateScope";
+import { DEFAULT_ENV_ALLOWLIST as FRONTEND_DEFAULT_ENV_ALLOWLIST } from "../../../../frontend/src/lib/templates/templateScope";
 import { validateDagWorkflowTemplates } from "./dagTemplateValidation";
 import type { DagWorkflowDefinition } from "./schemas";
 import { resolveTemplates } from "./template";

@@ -12,7 +12,7 @@ import { authFetch } from "$lib/auth";
 import { Button } from "$lib/components/ui/button";
 import { Textarea } from "$lib/components/ui/textarea";
 import { t } from "$lib/i18n.svelte";
-import { buildInitialValues, getProperties } from "$lib/schemaForm";
+import { buildInitialValues, getProperties } from "$lib/schema/schemaForm";
 import StepConfigForm from "./StepConfigForm.svelte";
 
 interface Props {
