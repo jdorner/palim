@@ -1,5 +1,5 @@
 <script lang="ts">
-import FileWatcherList from "../components/FileWatcherList.svelte";
+import FileWatcherList from "../components/triggers/FileWatcherList.svelte";
 import { route } from "../router";
 
 /** The entry linked to by `/<page>/:ref` (e.g. from a workflow's trigger). */

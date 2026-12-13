@@ -16,8 +16,8 @@ import { Textarea } from "$lib/components/ui/textarea";
 import { i18n, t } from "$lib/i18n.svelte";
 import { toast } from "$lib/toast.svelte";
 import { formatTimestamp } from "$lib/utils";
-import ConnectionSelect from "../components/ConnectionSelect.svelte";
-import DeleteButton from "../components/DeleteButton.svelte";
+import DeleteButton from "../components/common/DeleteButton.svelte";
+import ConnectionSelect from "../components/connections/ConnectionSelect.svelte";
 import IconAction from "../components/IconAction.svelte";
 
 interface McpServer {

@@ -3,8 +3,8 @@ import { getPresenter } from "$lib/present/presenters";
 import type { PresentEntry } from "$shared/present";
 import ExtensionCardMount from "./ExtensionCardMount.svelte";
 import PresentCard from "./PresentCard.svelte";
-import "../../lib/present/builtinPresenters";
-import "../../lib/present/extensionPresenterSync";
+import "$lib/present/builtinPresenters";
+import "$lib/present/extensionPresenterSync";
 
 /**
  * A card the agent presented in the chat. Renders the type's card component

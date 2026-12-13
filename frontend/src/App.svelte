@@ -26,10 +26,6 @@ import {
 import { registerClearIdentity, registerDisconnect } from "$lib/auth";
 import { chatStream } from "$lib/chat/chatStreamStore.svelte";
 import { readState } from "$lib/chat/readState.svelte";
-import ConnectionError from "$lib/components/ConnectionError.svelte";
-import ConnectionStatus from "$lib/components/ConnectionStatus.svelte";
-import ThemeToggle from "$lib/components/ThemeToggle.svelte";
-import Toaster from "$lib/components/Toaster.svelte";
 import { connectionManager } from "$lib/connections/connectionStore.svelte";
 import { dispatchExtensionUiEvent } from "$lib/extensions/extensionHost";
 import { planLifecycleRefresh } from "$lib/extensions/extensionLifecycle";
@@ -51,9 +47,13 @@ import { workflowStore } from "$lib/workflows/runs/workflowRunStore.svelte";
 import type { ExtensionLifecycleEvent } from "$shared/extensions";
 import { resolveLocale } from "$shared/i18n";
 import type { WebSocketMessage } from "$shared/websocket";
-import PortalAccountNotice from "./components/PortalAccountNotice.svelte";
-import Sidebar from "./components/Sidebar.svelte";
-import UserMenu from "./components/UserMenu.svelte";
+import ConnectionError from "./components/layout/ConnectionError.svelte";
+import ConnectionStatus from "./components/layout/ConnectionStatus.svelte";
+import PortalAccountNotice from "./components/layout/PortalAccountNotice.svelte";
+import Sidebar from "./components/layout/Sidebar.svelte";
+import ThemeToggle from "./components/layout/ThemeToggle.svelte";
+import Toaster from "./components/layout/Toaster.svelte";
+import UserMenu from "./components/layout/UserMenu.svelte";
 import { navigate, pathname } from "./router";
 
 // Wire up the disconnect callback so auth.ts can close the WebSocket on logout

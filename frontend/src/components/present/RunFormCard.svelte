@@ -19,7 +19,7 @@ import { responseError } from "$lib/utils";
 import { startWorkflowRun } from "$lib/workflows/runs/workflowRunStart";
 import { workflowStore } from "$lib/workflows/runs/workflowRunStore.svelte";
 import { normalizeWorkflow, type WorkflowDetail } from "$lib/workflows/workflowDetail";
-import StepConfigForm from "../StepConfigForm.svelte";
+import StepConfigForm from "../forms/StepConfigForm.svelte";
 import PresentCard from "./PresentCard.svelte";
 
 /**

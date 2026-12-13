@@ -60,18 +60,18 @@ import {
   type WorkflowDraft,
 } from "$lib/workflows/workflowValidation";
 import { BUILTIN_STEP_DESCRIPTORS, type StepTypeDescriptor, WorkflowBuilder } from "$shared/workflowBuilder";
-import DetailPanelModeToggle from "../components/DetailPanelModeToggle.svelte";
-import RunWithPayloadDialog from "../components/RunWithPayloadDialog.svelte";
-import StepTypePickerPopover from "../components/StepTypePickerPopover.svelte";
-import WorkflowDetailToolbar from "../components/WorkflowDetailToolbar.svelte";
-import WorkflowDraftBanner from "../components/WorkflowDraftBanner.svelte";
-import WorkflowGraph from "../components/WorkflowGraph.svelte";
-import WorkflowMetaFields from "../components/WorkflowMetaFields.svelte";
-import WorkflowRunsTab from "../components/WorkflowRunsTab.svelte";
-import WorkflowSaveError from "../components/WorkflowSaveError.svelte";
-import WorkflowStepSidebar from "../components/WorkflowStepSidebar.svelte";
-import WorkflowTriggerPanel from "../components/WorkflowTriggerPanel.svelte";
-import WorkflowWarningsBanner from "../components/WorkflowWarningsBanner.svelte";
+import DetailPanelModeToggle from "../components/common/DetailPanelModeToggle.svelte";
+import StepTypePickerPopover from "../components/workflows/editor/StepTypePickerPopover.svelte";
+import WorkflowDetailToolbar from "../components/workflows/editor/WorkflowDetailToolbar.svelte";
+import WorkflowDraftBanner from "../components/workflows/editor/WorkflowDraftBanner.svelte";
+import WorkflowMetaFields from "../components/workflows/editor/WorkflowMetaFields.svelte";
+import WorkflowSaveError from "../components/workflows/editor/WorkflowSaveError.svelte";
+import WorkflowStepSidebar from "../components/workflows/editor/WorkflowStepSidebar.svelte";
+import WorkflowTriggerPanel from "../components/workflows/editor/WorkflowTriggerPanel.svelte";
+import WorkflowWarningsBanner from "../components/workflows/editor/WorkflowWarningsBanner.svelte";
+import WorkflowGraph from "../components/workflows/graph/WorkflowGraph.svelte";
+import RunWithPayloadDialog from "../components/workflows/runs/RunWithPayloadDialog.svelte";
+import WorkflowRunsTab from "../components/workflows/runs/WorkflowRunsTab.svelte";
 import { navigate, route } from "../router";
 
 let workflow = $state<WorkflowDetail | null>(null);

@@ -2,7 +2,7 @@
 import { Button } from "$lib/components/ui/button";
 import { Checkbox } from "$lib/components/ui/checkbox";
 import { t } from "$lib/i18n.svelte";
-import { groupPermissions } from "../../lib/users/userAdmin";
+import { groupPermissions } from "$lib/users/userAdmin";
 
 interface Props {
   /** The full permission catalog. */

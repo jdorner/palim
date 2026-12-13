@@ -24,10 +24,10 @@ import { toast } from "$lib/toast.svelte";
 import { resolveIcon } from "$lib/ui/iconRegistry";
 import { formatTimestamp } from "$lib/utils";
 import { type ConnectionInfo, type ConnectionTypeInfo, signsInUser } from "$shared/connections";
-import ConnectionForm from "../components/ConnectionForm.svelte";
-import ConnectionSignIn, { type SignInResult } from "../components/ConnectionSignIn.svelte";
-import ConnectionStatusBadge from "../components/ConnectionStatusBadge.svelte";
-import DeleteButton from "../components/DeleteButton.svelte";
+import DeleteButton from "../components/common/DeleteButton.svelte";
+import ConnectionForm from "../components/connections/ConnectionForm.svelte";
+import ConnectionSignIn, { type SignInResult } from "../components/connections/ConnectionSignIn.svelte";
+import ConnectionStatusBadge from "../components/connections/ConnectionStatusBadge.svelte";
 import IconAction from "../components/IconAction.svelte";
 
 let connections = $state<ConnectionInfo[]>([]);

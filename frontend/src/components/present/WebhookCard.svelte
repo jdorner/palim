@@ -15,7 +15,7 @@ import { proposalString } from "$lib/present/setupCards";
 import { generateWebhookSecret, onWebhooksChanged } from "$lib/present/triggerCards";
 import { toast } from "$lib/toast.svelte";
 import { responseError } from "$lib/utils";
-import CopyAction from "../CopyAction.svelte";
+import CopyAction from "../common/CopyAction.svelte";
 import PresentCard from "./PresentCard.svelte";
 
 /**

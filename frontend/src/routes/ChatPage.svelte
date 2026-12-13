@@ -1,5 +1,5 @@
 <script lang="ts">
-import ChatView from "../components/ChatView.svelte";
+import ChatView from "../components/chat/ChatView.svelte";
 import { route } from "../router";
 
 let conversationId = $derived(route.params.conversationId ?? null);

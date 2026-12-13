@@ -1,5 +1,5 @@
 <script lang="ts">
-import ScheduleList from "../components/ScheduleList.svelte";
+import ScheduleList from "../components/triggers/ScheduleList.svelte";
 import { route } from "../router";
 
 /** The entry linked to by `/<page>/:ref` (e.g. from a workflow's trigger). */
