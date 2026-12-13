@@ -128,7 +128,8 @@ export function getConnectionWarnings(
   const warnings: TemplateWarning[] = [];
   for (const [slug, step] of Object.entries(definition.steps)) {
     for (const ref of connectionRefsOf(step as unknown as Record<string, unknown>, stepSchema)) {
-      const warn = (message: string) => warnings.push({ stepSlug: slug, field: ref.field, message });
+      const warn = (message: string, extra: Partial<TemplateWarning> = {}) =>
+        warnings.push({ stepSlug: slug, field: ref.field, message, ...extra });
       const connection = getConnection(ref.name);
       if (!connection) {
         warn(`Connection "${ref.name}" does not exist (set it up on the Connections page)`);
@@ -146,6 +147,7 @@ export function getConnectionWarnings(
       if (!connection.consumers.some((pattern) => matchesPattern(consumer, pattern))) {
         warn(
           `Connection "${ref.name}" does not allow this workflow: add "${consumer}" to its consumers on the Connections page`,
+          { allowConsumer: { connection: ref.name, consumer } },
         );
       }
     }

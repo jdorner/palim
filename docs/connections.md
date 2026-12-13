@@ -58,7 +58,7 @@ A step names a connection in a **connection field**: a config field whose schema
 
 - **Editor:** a connection field is a dropdown of the connections that have every capability the field needs. When there is none, it links to the Connections page. Creating, changing, or deleting a connection refreshes open editors.
 - **Agent:** `workflow step-types <type>` lists the fitting connections under each connection field, and `workflow connections [--capability <c>]` lists all connections (name, type, capabilities, status, base URL, consumers; never secrets).
-- **Validation:** the workflow gets a warning on the step's field when the connection does not exist, its type is not available, it lacks a capability the field needs, or its consumers do not allow the workflow (`workflow:<name>`).
+- **Validation:** the workflow gets a warning on the step's field when the connection does not exist, its type is not available, it lacks a capability the field needs, or its consumers do not allow the workflow (`workflow:<name>`). For that last case the warnings banner of the workflow editor offers **Allow access**: after a confirmation it adds `workflow:<name>` to the connection's consumers and leaves its other settings alone. It needs `secrets:write`, like any change to a connection.
 - **Run time:** the engine resolves the connection as consumer `workflow:<name>`, so the same checks apply; a refused connection fails the step. Every secret read is audited.
 
 ## Using Connections from the Agent
@@ -186,16 +186,17 @@ A type with a mail capability must provide `mailAccess()`: per capability the se
 
 ## API Endpoints
 
-| Method   | Path                           | Description                                                                                              |
-| -------- | ------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/connection-types`        | Available connection types (fields as JSON Schema)                                                       |
-| `GET`    | `/api/connections`             | All connections (no secret values) and `vaultAvailable`                                                  |
-| `GET`    | `/api/connections/:name`       | One connection                                                                                           |
-| `GET`    | `/api/connections/:name/usage` | `usages` (workflow steps) and `extensionUsages` (`{ extension, label, route? }`) that use the connection |
-| `POST`   | `/api/connections`             | Create (`409` if the name is taken)                                                                      |
-| `PUT`    | `/api/connections/:name`       | Change (secret fields absent from `secrets` keep their value; `null` clears)                             |
-| `DELETE` | `/api/connections/:name`       | Delete (`409` with `usages` and `extensionUsages` while something uses it, unless `?confirm=true`)       |
-| `POST`   | `/api/connections/:name/test`  | Test and store the result                                                                                |
+| Method   | Path                               | Description                                                                                              |
+| -------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/connection-types`            | Available connection types (fields as JSON Schema)                                                       |
+| `GET`    | `/api/connections`                 | All connections (no secret values) and `vaultAvailable`                                                  |
+| `GET`    | `/api/connections/:name`           | One connection                                                                                           |
+| `GET`    | `/api/connections/:name/usage`     | `usages` (workflow steps) and `extensionUsages` (`{ extension, label, route? }`) that use the connection |
+| `POST`   | `/api/connections`                 | Create (`409` if the name is taken)                                                                      |
+| `PUT`    | `/api/connections/:name`           | Change (secret fields absent from `secrets` keep their value; `null` clears)                             |
+| `POST`   | `/api/connections/:name/consumers` | Add consumer patterns (`{ patterns }`); ones it already grants are skipped, everything else is kept      |
+| `DELETE` | `/api/connections/:name`           | Delete (`409` with `usages` and `extensionUsages` while something uses it, unless `?confirm=true`)       |
+| `POST`   | `/api/connections/:name/test`      | Test and store the result                                                                                |
 
 OAuth2 sign-in:
 

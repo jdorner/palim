@@ -1681,7 +1681,12 @@
     "undo": "Rückgängig",
     "undoTitle": "Rückgängig (Strg+Z)",
     "ungrouped": "Ohne Gruppe",
-    "showWarningField": "Feld anzeigen"
+    "showWarningField": "Feld anzeigen",
+    "allowConnection": "Zugriff erlauben",
+    "allowConnectionTitle": "Zugriff auf „{connection}“ erlauben?",
+    "allowConnectionMessage": "{consumer} wird zu den Consumern der Verbindung „{connection}“ hinzugefügt, damit dieser Workflow sie benutzen darf. Ihre übrigen Einstellungen bleiben unverändert.",
+    "allowConnectionFailed": "Zugriff konnte nicht erlaubt werden: {error}",
+    "allowConnectionDone": "Dieser Workflow darf „{connection}“ jetzt benutzen"
   },
   "queueNames": {
     "agents": "Agenten",

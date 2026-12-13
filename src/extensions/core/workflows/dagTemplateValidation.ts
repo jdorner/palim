@@ -41,6 +41,11 @@ export interface TemplateWarning {
   field: string;
   /** Human-readable description of the issue. */
   message: string;
+  /**
+   * Set when the issue is a connection whose consumers do not allow the
+   * workflow: the UI offers to add `consumer` to the connection's consumers.
+   */
+  allowConsumer?: { connection: string; consumer: string };
 }
 
 /**

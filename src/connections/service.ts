@@ -26,7 +26,7 @@ import {
   requiredFieldKeys,
   sensitiveFieldKeys,
 } from "@shared/connections";
-import { isValidConsumerPattern, matchesPattern } from "@shared/consumers";
+import { isValidConsumerPattern, matchesPattern, missingConsumerPatterns } from "@shared/consumers";
 import { type TSchema, Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import { SecretVault } from "@src/secrets/vault";
@@ -449,6 +449,38 @@ export class ConnectionService {
       .where(eq(connections.name, name))
       .run();
     logger.info(`Connection "${name}" updated`);
+    this.notifyChange();
+    return this.get(name)!;
+  }
+
+  /**
+   * Adds consumer patterns to a connection, keeping everything else: its
+   * settings, secrets, sign-in and status. Patterns it already grants are
+   * skipped, so a repeated call changes nothing.
+   *
+   * @param name - Connection name
+   * @param patterns - The consumer patterns to allow
+   * @param actor - Consumer identity of the writer, for the vault audit log
+   * @returns The connection with its new consumers
+   * @throws {ConnectionError} 404 when there is no such connection, 400 on an invalid pattern
+   */
+  allowConsumers(name: string, patterns: readonly string[], actor: string): ConnectionInfo {
+    const row = this.row(name);
+    if (!row) throw new ConnectionError(404, `Connection not found: ${name}`);
+    for (const pattern of patterns) {
+      if (!isValidConsumerPattern(pattern)) throw new ConnectionError(400, `Invalid consumer pattern: ${pattern}`);
+    }
+    const existing = parseJson<string[]>(row.consumers, []);
+    const added = missingConsumerPatterns(existing, patterns);
+    if (added.length === 0) return this.toInfo(row);
+    const consumers = [...existing, ...added];
+    this.getVault()?.updateScopeAcl(scopeOf(name), [CONNECTION_CORE_CONSUMER, ...consumers], actor);
+    this.db
+      .update(connections)
+      .set({ consumers: JSON.stringify(consumers), updatedAt: this.now() })
+      .where(eq(connections.name, name))
+      .run();
+    logger.info(`Connection "${name}" now allows ${added.join(", ")}`);
     this.notifyChange();
     return this.get(name)!;
   }

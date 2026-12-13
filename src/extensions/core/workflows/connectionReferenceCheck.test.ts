@@ -112,6 +112,17 @@ describe("getConnectionWarnings", () => {
     ]);
   });
 
+  test("only the consumer warning offers to allow the workflow", () => {
+    const warnings = warningsFor({
+      a: { type: "http-request", connection: "mail", url: "/" },
+      c: { type: "http-request", connection: "private", url: "/" },
+    });
+    expect(warnings.map((w) => w.allowConsumer)).toEqual([
+      undefined,
+      { connection: "private", consumer: "workflow:report" },
+    ]);
+  });
+
   test("leaves steps without a connection, templates, and unknown step types alone", () => {
     expect(
       warningsFor({

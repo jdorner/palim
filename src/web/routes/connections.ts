@@ -14,6 +14,7 @@
  * - `GET /api/connections/:name/usage` - Workflow steps and extension items that use the connection
  * - `POST /api/connections` - Create a connection (409 if the name is taken)
  * - `PUT /api/connections/:name` - Change a connection (absent secrets are kept)
+ * - `POST /api/connections/:name/consumers` - Allow more consumer patterns, keeping everything else
  * - `DELETE /api/connections/:name` - Delete a connection (409 while something uses it, unless `confirm=true`)
  * - `POST /api/connections/:name/test` - Test a connection and store the result
  */
@@ -52,6 +53,15 @@ const CreateBody = Type.Object({
 
 /** Request body of `PUT /api/connections/:name`. */
 const UpdateBody = Type.Object(writeFields);
+
+/** Request body of `POST /api/connections/:name/consumers`. */
+const AllowConsumersBody = Type.Object({
+  patterns: Type.Array(Type.String({ minLength: 1 }), {
+    minItems: 1,
+    maxItems: 50,
+    description: "Consumer patterns to allow; ones the connection already grants are skipped",
+  }),
+});
 
 /** Path parameters naming a connection. */
 const NameParams = Type.Object({ name: Type.String({ minLength: 1, description: "Connection name" }) });
@@ -200,6 +210,12 @@ export function connectionRoutes(
       ({ params, body, request }) =>
         withService((service) => service.update(params.name, body as ConnectionWrite, actorOf(request))),
       { params: NameParams, body: UpdateBody },
+    )
+    .post(
+      "/api/connections/:name/consumers",
+      ({ params, body, request }) =>
+        withService((service) => service.allowConsumers(params.name, body.patterns, actorOf(request))),
+      { params: NameParams, body: AllowConsumersBody },
     )
     .delete(
       "/api/connections/:name",
