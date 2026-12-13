@@ -4,7 +4,7 @@
  * @module
  */
 
-import type { WorkflowWebSocketEvent } from "../../../shared/workflows";
+import type { WorkflowWebSocketEvent } from "$shared/workflows";
 
 /**
  * Events after which the list refetches definitions, run counts and load

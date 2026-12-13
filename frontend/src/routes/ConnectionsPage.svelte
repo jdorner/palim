@@ -23,7 +23,7 @@ import { resolveIcon } from "$lib/iconRegistry";
 import { identity } from "$lib/identity.svelte";
 import { toast } from "$lib/toast.svelte";
 import { formatTimestamp } from "$lib/utils";
-import { type ConnectionInfo, type ConnectionTypeInfo, signsInUser } from "../../../shared/connections";
+import { type ConnectionInfo, type ConnectionTypeInfo, signsInUser } from "$shared/connections";
 import ConnectionForm from "../components/ConnectionForm.svelte";
 import ConnectionSignIn, { type SignInResult } from "../components/ConnectionSignIn.svelte";
 import ConnectionStatusBadge from "../components/ConnectionStatusBadge.svelte";

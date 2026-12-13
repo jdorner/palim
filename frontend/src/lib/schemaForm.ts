@@ -7,7 +7,7 @@
  * @module
  */
 
-import { connectionFieldOf } from "../../../shared/connections";
+import { connectionFieldOf } from "$shared/connections";
 
 /** Supported input types that the schema form renderer can produce. */
 export type SchemaInputType =

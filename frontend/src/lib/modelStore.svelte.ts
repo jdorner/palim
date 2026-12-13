@@ -5,7 +5,7 @@
  * Fetches on init and exposes a refresh method.
  */
 
-import type { ModelIntent, ReasoningIntent, ReasoningLevel, SelectedModelResponse } from "../../../shared/models";
+import type { ModelIntent, ReasoningIntent, ReasoningLevel, SelectedModelResponse } from "$shared/models";
 import { authFetch } from "./auth";
 
 /**

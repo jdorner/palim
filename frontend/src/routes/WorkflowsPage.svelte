@@ -44,7 +44,7 @@ import { listNeedsRefetch } from "$lib/workflowList";
 import { startWorkflowRun } from "$lib/workflowRunStart";
 import { type WorkflowEvent, workflowStore } from "$lib/workflowRunStore.svelte";
 import type { ExtensionInfo } from "$shared/extensions";
-import type { WorkflowLoadError } from "../../../shared/workflows";
+import type { WorkflowLoadError } from "$shared/workflows";
 import DeleteButton from "../components/DeleteButton.svelte";
 import IconAction from "../components/IconAction.svelte";
 import StatusDot from "../components/StatusDot.svelte";

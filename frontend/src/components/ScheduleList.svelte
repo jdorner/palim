@@ -10,7 +10,7 @@ import { t } from "$lib/i18n.svelte";
 import { revealLinked } from "$lib/revealLinked";
 import { formatRepeat } from "$lib/scheduleRepeat";
 import { formatTimestamp } from "$lib/utils";
-import type { ScheduleEntry } from "../../../shared/schedules";
+import type { ScheduleEntry } from "$shared/schedules";
 import DeleteButton from "./DeleteButton.svelte";
 import IconAction from "./IconAction.svelte";
 

@@ -15,7 +15,7 @@ import { buttonVariants } from "$lib/components/ui/button/button.svelte";
 import { Dialog } from "$lib/components/ui/dialog";
 import { Input } from "$lib/components/ui/input";
 import { t } from "$lib/i18n.svelte";
-import type { ConnectionInfo } from "../../../shared/connections";
+import type { ConnectionInfo } from "$shared/connections";
 import CopyAction from "./CopyAction.svelte";
 
 /** Result of a finished sign-in. */

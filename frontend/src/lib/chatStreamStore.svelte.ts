@@ -6,10 +6,10 @@
  * and delegates send/cancel/edit actions through its methods.
  */
 
-import type { ChatWebSocketEvent } from "../../../shared/chat";
-import { summarizeToolCall, type TranscriptMessage } from "../../../shared/chatTranscript";
-import type { CardNote, PresentEntry } from "../../../shared/present";
-import type { ApprovalRequestEvent, SessionChangedEvent } from "../../../shared/websocket";
+import type { ChatWebSocketEvent } from "$shared/chat";
+import { summarizeToolCall, type TranscriptMessage } from "$shared/chatTranscript";
+import type { CardNote, PresentEntry } from "$shared/present";
+import type { ApprovalRequestEvent, SessionChangedEvent } from "$shared/websocket";
 import { authFetch } from "./auth";
 import { chatSendSync, conflictCode, truncateQuery } from "./chatSessionSync";
 import {

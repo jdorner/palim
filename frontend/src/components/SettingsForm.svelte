@@ -15,7 +15,7 @@ import { Textarea } from "$lib/components/ui/textarea";
 import { t, tx } from "$lib/i18n.svelte";
 import { getAvailableItems, getEmptyValue, getEnumOptions, getInputType, getLabel } from "$lib/schemaForm";
 import { toast } from "$lib/toast.svelte";
-import { connectionFieldOf } from "../../../shared/connections";
+import { connectionFieldOf } from "$shared/connections";
 import ConnectionSelect from "./ConnectionSelect.svelte";
 import MultiSelect from "./MultiSelect.svelte";
 

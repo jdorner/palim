@@ -31,7 +31,7 @@ import {
   type ConnectionTypeInfo,
   type ExtensionConnectionUsage,
   sensitiveFieldKeys,
-} from "../../../shared/connections";
+} from "$shared/connections";
 import ConsumerPatternInput from "./ConsumerPatternInput.svelte";
 import CopyAction from "./CopyAction.svelte";
 import StepConfigForm from "./StepConfigForm.svelte";

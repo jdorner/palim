@@ -6,7 +6,7 @@ import { NativeSelect } from "$lib/components/ui/native-select";
 import { t } from "$lib/i18n.svelte";
 import { modelStore } from "$lib/modelStore.svelte";
 import { toast } from "$lib/toast.svelte";
-import type { AvailableModel } from "../../../shared/models";
+import type { AvailableModel } from "$shared/models";
 import ReasoningSubRow from "./ReasoningSubRow.svelte";
 
 interface Props {

@@ -12,7 +12,7 @@
  * the exact same rules.
  */
 
-import { analyzeWorkflowGraph, type TopologyEdge } from "../../../shared/workflowTopology";
+import { analyzeWorkflowGraph, type TopologyEdge } from "$shared/workflowTopology";
 
 /** Status vocabulary understood by the graph renderer. */
 export type GraphStepStatus = "waiting" | "active" | "completed" | "failed" | "waiting-signal" | "skipped";

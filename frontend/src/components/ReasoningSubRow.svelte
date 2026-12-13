@@ -1,7 +1,7 @@
 <script lang="ts">
 import ArrowElbowDownRightIcon from "phosphor-svelte/lib/ArrowElbowDownRightIcon";
 import { t } from "$lib/i18n.svelte";
-import type { ReasoningIntent } from "../../../shared/models";
+import type { ReasoningIntent } from "$shared/models";
 import ReasoningLevelSelect from "./ReasoningLevelSelect.svelte";
 
 interface Props {

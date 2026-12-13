@@ -25,6 +25,10 @@ import {
 } from "$lib/appStore";
 import { registerClearIdentity, registerDisconnect } from "$lib/auth";
 import { chatStream } from "$lib/chatStreamStore.svelte";
+import ConnectionError from "$lib/components/ConnectionError.svelte";
+import ConnectionStatus from "$lib/components/ConnectionStatus.svelte";
+import ThemeToggle from "$lib/components/ThemeToggle.svelte";
+import Toaster from "$lib/components/Toaster.svelte";
 import { connectionManager } from "$lib/connectionStore.svelte";
 import { dialogToneColor } from "$lib/dialogTone";
 import { dispatchExtensionUiEvent } from "$lib/extensionHost";
@@ -41,14 +45,10 @@ import { automationStyle } from "$lib/utils";
 import { workflowStore } from "$lib/workflowRunStore.svelte";
 import type { ExtensionLifecycleEvent } from "$shared/extensions";
 import { resolveLocale } from "$shared/i18n";
-import type { WebSocketMessage } from "../../shared/websocket";
+import type { WebSocketMessage } from "$shared/websocket";
 import PortalAccountNotice from "./components/PortalAccountNotice.svelte";
 import Sidebar from "./components/Sidebar.svelte";
 import UserMenu from "./components/UserMenu.svelte";
-import ConnectionError from "./lib/components/ConnectionError.svelte";
-import ConnectionStatus from "./lib/components/ConnectionStatus.svelte";
-import ThemeToggle from "./lib/components/ThemeToggle.svelte";
-import Toaster from "./lib/components/Toaster.svelte";
 import { navigate, pathname } from "./router";
 
 // Wire up the disconnect callback so auth.ts can close the WebSocket on logout

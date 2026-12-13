@@ -7,8 +7,8 @@
  * validator and runtime use. No Svelte or DOM dependencies.
  */
 
-import { resolvedSelfFields, type SelfReferenceOrder } from "../../../shared/extensions";
-import { TEMPLATE_FUNCTION_CATEGORIES, TEMPLATE_FUNCTION_META } from "../../../shared/templateFunctionMeta";
+import { resolvedSelfFields, type SelfReferenceOrder } from "$shared/extensions";
+import { TEMPLATE_FUNCTION_CATEGORIES, TEMPLATE_FUNCTION_META } from "$shared/templateFunctionMeta";
 import {
   DEFAULT_ENV_ALLOWLIST,
   isObjectSchemaNode,
@@ -17,8 +17,8 @@ import {
   RUN_TEMPLATE_FIELDS,
   resolveIteratorItemSchema,
   walkSchemaPath,
-} from "../../../shared/workflows";
-import { analyzeWorkflowGraph, type TopologyEdge, type WorkflowTopology } from "../../../shared/workflowTopology";
+} from "$shared/workflows";
+import { analyzeWorkflowGraph, type TopologyEdge, type WorkflowTopology } from "$shared/workflowTopology";
 import { type CoreKey, translateCore } from "./i18nCore";
 import { getEnumOptions, isEnum } from "./schemaForm";
 
