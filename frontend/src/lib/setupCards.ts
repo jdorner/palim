@@ -1,24 +1,11 @@
 /**
  * Helpers of the setup chat cards (`connection`, `secret`, `variable`):
- * reading the agent's proposal and handling consumer pattern lists.
+ * reading the agent's proposal and merging consumer pattern lists.
  *
  * @module
  */
 
 import { missingConsumerPatterns } from "$shared/consumers";
-
-/**
- * Splits a comma-separated consumer list as typed in a form.
- *
- * @param text - The list, e.g. `workflow:a, workflow:b`
- * @returns The non-empty, trimmed patterns
- */
-export function parseConsumerList(text: string): string[] {
-  return text
-    .split(",")
-    .map((pattern) => pattern.trim())
-    .filter((pattern) => pattern !== "");
-}
 
 /**
  * An object's consumers plus the proposed ones it does not grant yet, for

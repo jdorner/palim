@@ -10,6 +10,7 @@ import { Input } from "$lib/components/ui/input";
 import { ensureOk } from "$lib/http";
 import { i18n, t } from "$lib/i18n.svelte";
 import { toast } from "$lib/toast.svelte";
+import ConsumerPatternInput from "./ConsumerPatternInput.svelte";
 import SecretDeleteDialog from "./SecretDeleteDialog.svelte";
 import SecretRow from "./SecretRow.svelte";
 
@@ -50,7 +51,7 @@ let editingKey = $state<string | null>(null);
 let formKey = $state("");
 let formValue = $state("");
 let formDescription = $state("");
-let formConsumers = $state("workflow:*");
+let formConsumers = $state<string[]>(["workflow:*"]);
 let formError = $state<string | null>(null);
 
 // ---------------------------------------------------------------------------
@@ -91,7 +92,7 @@ function openEditForm(entry: GlobalSecretEntry) {
   formKey = entry.key;
   formValue = "";
   formDescription = entry.description ?? "";
-  formConsumers = entry.consumers.join(", ");
+  formConsumers = [...entry.consumers];
   formError = null;
 }
 
@@ -101,7 +102,7 @@ function resetForm() {
   formKey = "";
   formValue = "";
   formDescription = "";
-  formConsumers = "workflow:*";
+  formConsumers = ["workflow:*"];
   formError = null;
 }
 
@@ -129,11 +130,7 @@ async function submitForm() {
     return;
   }
 
-  // Parse consumers
-  const consumers = formConsumers
-    .split(",")
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
+  const consumers = [...formConsumers];
   if (consumers.length === 0) {
     formError = t("globalSecrets.consumerRequired");
     return;
@@ -376,22 +373,12 @@ function saveShortcut() {
       <label for="secret-consumers" class="text-xs font-medium text-muted-foreground">
         {t("globalSecrets.consumersLabel")}
       </label>
-      <Input
-        autocomplete="off"
+      <ConsumerPatternInput
         id="secret-consumers"
-        type="text"
-        class="font-mono"
+        target="secret"
+        bind:patterns={formConsumers}
         placeholder="workflow:*"
-        bind:value={formConsumers}
       />
-      <p class="text-xs text-muted-foreground">
-        {t("globalSecrets.examples")} <code class="font-mono">workflow:*</code>
-        {t("globalSecrets.allWorkflows")}
-        <code class="font-mono">workflow:my-wf</code>
-        {t("globalSecrets.specificWorkflow")}
-        <code class="font-mono">ext:telegram</code>
-        {t("globalSecrets.specificExtension")}
-      </p>
     </div>
 
     {#if formError}
