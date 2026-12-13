@@ -1201,6 +1201,7 @@
   },
   "stepPanel": {
     "closePanel": "Close panel",
+    "editInEditor": "Edit in workflow editor",
     "formView": "Form view",
     "jsonView": "JSON view",
     "showForm": "Show form view",
@@ -1661,6 +1662,7 @@
     "saveWithIssuesMessage_other": "This workflow has {count} template issues. The affected steps may fail at run time. Save anyway?",
     "saveWithIssuesTitle": "Save with template issues?",
     "slugUnique": "Step slug must be unique",
+    "stepNotInWorkflow": "Step “{slug}” is no longer in this workflow.",
     "tabDefinition": "Definition",
     "tabRuns": "Runs ({count})",
     "templateIssuesHeader_one": "Template Issue ({count})",

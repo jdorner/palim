@@ -1201,6 +1201,7 @@
   },
   "stepPanel": {
     "closePanel": "Bereich schließen",
+    "editInEditor": "Im Workflow-Editor bearbeiten",
     "formView": "Formularansicht",
     "jsonView": "JSON-Ansicht",
     "showForm": "Formularansicht anzeigen",
@@ -1661,6 +1662,7 @@
     "saveWithIssuesMessage_other": "Dieser Workflow hat {count} Template-Probleme. Betroffene Schritte können zur Laufzeit fehlschlagen. Trotzdem speichern?",
     "saveWithIssuesTitle": "Mit Template-Problemen speichern?",
     "slugUnique": "Schritt-Slug muss eindeutig sein",
+    "stepNotInWorkflow": "Den Schritt „{slug}“ gibt es in diesem Workflow nicht mehr.",
     "tabDefinition": "Definition",
     "tabRuns": "Ausführungen ({count})",
     "templateIssuesHeader_one": "Template-Problem ({count})",

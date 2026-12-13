@@ -15,6 +15,7 @@ import { focusField } from "$lib/ui/focusField";
 import { PersistedTab } from "$lib/ui/persistedTab.svelte";
 import { UndoHistory } from "$lib/ui/undoHistory";
 import { responseError } from "$lib/utils";
+import { takeEditRequest } from "$lib/workflows/editIntent";
 import { startWorkflowRun } from "$lib/workflows/runs/workflowRunStart";
 import { type WorkflowEvent, workflowStore } from "$lib/workflows/runs/workflowRunStore.svelte";
 import { localizeStepType } from "$lib/workflows/stepTypes";
@@ -911,20 +912,49 @@ let detailPanelEl = $state<HTMLElement | null>(null);
  * @param warning - The clicked warning
  */
 async function openWarning(warning: WorkflowWarning) {
-  if (warning.stepSlug === TRIGGER_WARNING_SLUG) {
-    openTrigger();
-    // The graph's trigger node id (the same reserved name as the warning slug).
-    revealNode = { nodeId: "__trigger__" };
-  } else {
-    const steps = (editDraft ?? workflow)?.steps ?? [];
-    const index = steps.findIndex((step) => step.slug === warning.stepSlug);
-    if (!openStep(index)) return;
-    const step = steps[index]!;
-    revealNode = { nodeId: step.id ?? step.slug };
-  }
+  if (!revealInPanel(warning.stepSlug)) return;
   activeTab.set("definition");
   await tick();
   if (detailPanelEl) focusField(detailPanelEl, warning.field);
+}
+
+/**
+ * Opens a step or the trigger in the detail panel and pans the graph to it.
+ *
+ * @param slug - The step's slug, or {@link TRIGGER_WARNING_SLUG} for the trigger
+ * @returns False when the workflow has no such step
+ */
+function revealInPanel(slug: string): boolean {
+  if (slug === TRIGGER_WARNING_SLUG) {
+    openTrigger();
+    // The graph's trigger node id (the same reserved name as the warning slug).
+    revealNode = { nodeId: "__trigger__" };
+    return true;
+  }
+  const steps = (editDraft ?? workflow)?.steps ?? [];
+  const index = steps.findIndex((step) => step.slug === slug);
+  if (!openStep(index)) return false;
+  const step = steps[index]!;
+  revealNode = { nodeId: step.id ?? step.slug };
+  return true;
+}
+
+/**
+ * Opens the editor on the step or trigger another page asked for (the run
+ * page's edit action, see {@link takeEditRequest}). A step that is no longer
+ * in the workflow leaves the editor open without a selection.
+ */
+async function openRequestedEdit() {
+  const target = takeEditRequest(name);
+  if (!target || !workflow || editMode) return;
+  enterEditMode();
+  // Let the graph mount before the panel opens and the graph pans to the node.
+  await tick();
+  if (target.kind === "trigger") {
+    revealInPanel(TRIGGER_WARNING_SLUG);
+  } else if (!revealInPanel(target.slug)) {
+    toast.info(t("workflows.stepNotInWorkflow", { slug: target.slug }));
+  }
 }
 
 /** The graph node to pan to (a new object per request), set when a warning opens its step. */
@@ -941,7 +971,7 @@ function closeSidebar() {
 }
 
 $effect(() => {
-  fetchWorkflow();
+  fetchWorkflow().then(openRequestedEdit);
 });
 
 const unsubWorkflow = workflowStore.subscribe((msg: WorkflowEvent) => {

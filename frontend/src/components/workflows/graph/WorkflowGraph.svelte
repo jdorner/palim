@@ -631,7 +631,7 @@ function handleNodeClick(ev: { event: MouseEvent | TouchEvent; node: Node }) {
     minZoom={preview ? 0.1 : undefined}
   >
     <FitViewOnInit onInitialFit={() => (initialFitDone = true)} />
-    <RevealNode request={revealNode} roomBelow={nodePanel !== undefined} />
+    <RevealNode request={revealNode} roomBelow={nodePanel !== undefined} ready={initialFitDone} />
     <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} patternColor="hsl(var(--border))" />
     {#if !preview}
       <Controls class="shadow-md! rounded-lg! border! border-border! overflow-hidden!" />
