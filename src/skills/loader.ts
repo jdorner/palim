@@ -9,7 +9,7 @@
 import { serverOrigin } from "@src/config";
 import type { SkillScriptContext } from "@src/extensions/types";
 import { parseSkillMd } from "@src/skills/frontmatter";
-import { registerProgram, type SkillEntry } from "@src/tools/sandbox";
+import { registeredProgramNames, registerProgram, type SkillEntry } from "@src/tools/sandbox";
 import { createInternalFetch, resolveAmbientToken } from "@src/utils/fetch";
 import createLogger from "logging";
 
@@ -188,7 +188,8 @@ export async function discoverExtensionSkills(
 /**
  * Loads skill scripts for all entries in the provided skill map.
  * Each script's `registerSkill()` export is called with a proper
- * {@link SkillScriptContext} containing pre-built URLs.
+ * {@link SkillScriptContext} containing pre-built URLs. Afterwards each
+ * entry's `programNames` lists the programs its scripts registered.
  *
  * @param skillMap - Map of skill name -> SkillEntry (from {@link discoverSkills})
  * @param primaryExtensionsDir - The built-in extensions directory (used for `extensionsDir` in context)
@@ -247,6 +248,9 @@ export async function loadSkillScripts(
     } catch (err) {
       logger.error(`Failed to scan scripts for skill "${skillName}": ${err}`);
     }
+    // Scripts may register through the context or import `registerProgram`
+    // from the SDK directly; the registry sees both.
+    entry.programNames = registeredProgramNames(skillName);
   }
 
   if (totalLoaded > 0) {
