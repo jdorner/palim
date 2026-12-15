@@ -81,6 +81,16 @@ export function registerProgram(
 }
 
 /**
+ * Lists the programs a skill's scripts have registered so far.
+ *
+ * @param skillName - The skill the programs belong to
+ * @returns The program names, without duplicates, in registration order
+ */
+export function registeredProgramNames(skillName: string): string[] {
+  return [...new Set((programRegistry.get(skillName) ?? []).map((entry) => entry.name))];
+}
+
+/**
  * Resolves a skill name to its virtual SKILL.md path inside the sandbox,
  * rejecting traversal attempts.
  *

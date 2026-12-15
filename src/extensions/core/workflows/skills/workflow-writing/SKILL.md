@@ -141,17 +141,34 @@ With an `outputSchema`, the prompt says what to decide or extract, never how to 
 
 Each agent step runs its own isolated agent instance with the tools and skills you assign. Assigning any skill auto-includes `exec` so the agent can run `skill read <name>` to load its instructions; it receives the full skill-aware system prompt, same as the main agent. Any skill can be referenced by name (`webhooks`, `workflows`, `wiki`, etc.).
 
-A skill's registered programs are ordinary sandbox commands. Using a skill therefore does not require an `agent` step: any step type that runs shell commands can mount a skill and call its command directly, which is deterministic and usually preferable to asking an agent to run it. Use `workflow step-types` to see which command-running step types exist in this deployment.
+Most sandbox commands belong to a skill, and an agent step has only the commands of the skills in its `skills` list (plus `skill` and `present`):
+
+| Command                              | Skill         |
+| ------------------------------------ | ------------- |
+| `curl`, `wget`, `web`, `connections` | `web-fetch`   |
+| `workflow`                           | `workflows`   |
+| `schedule`                           | `scheduler`   |
+| `webhook`                            | `webhooks`    |
+| `filewatcher`                        | `filewatcher` |
+| `convert`                            | `converter`   |
+| `datatable`                          | `datatables`  |
+| `wiki`                               | `wiki`        |
+
+A command you used in the chat works there because the chat agent has every skill. In a step, a prompt that runs `curl` without `"skills": ["web-fetch"]` fails: the command does not exist, and the agent often answers with an apology that still completes the step. `workflow validate` warns about it.
+
+A skill's registered programs are ordinary sandbox commands. Using a skill therefore does not require an `agent` step: any step type that runs shell commands can mount a skill and call its command directly, which is deterministic and usually preferable to asking an agent to run it. A call to an API or a JSON or text URL is an `http-request` step, not an agent with `curl`. Reading a web page is different: `web fetch` (skill `web-fetch`) turns it into readable text and cuts it to size, while `http-request` returns the raw HTML, which can be larger than the model's context. Use `workflow step-types` to see which command-running step types exist in this deployment.
 
 ### Available tools
 
-- `exec` - shell commands (includes `filewatcher`, `webhook`, `skill`, `workflow`, etc.)
+- `exec` - standard shell commands (`ls`, `cat`, `grep`, `sed`, ...) plus the commands of the step's skills (see the table above)
 - `read_file`, `write_file`, `list_files`, `create_directory` - file operations in the work directory
 - `send_telegram_message` - send a Telegram message (telegram extension must be enabled)
 
 ### How to choose
 
 - "read file X" -> `read_file`; "run command Y" -> `exec`; "manage webhooks" -> `exec` + skill `webhooks`
+- "call an API" or "fetch JSON" -> an `http-request` step
+- "read a web page" -> an `agent` step with skill `web-fetch` that runs `web fetch <url>`; never paste a page's raw HTML from `http-request` into a prompt
 - Only reasons/summarizes/transforms -> no tools or skills
 
 ## Template variables
@@ -191,7 +208,9 @@ Common functions (the editor's _Available data_ panel lists all of them):
 - `stripDataUri(value)`: drop a leading `data:<type>;base64,` prefix
 - `base64Decode(value)`: base64 to UTF-8 text
 - `after(value, delim)` / `before(value, delim)`: the text after / before the first `delim`
+- `slice(list, start, end?)`: part of a list by position, e.g. the first five IDs: `slice(steps.fetch-ids.result.body, 0, 5)`. Use it as an iterator's `items` to loop over only those
 - `trim(value)`, `nowIso()`
+- `formatDate(nowIso(), "yyyy-MM-dd")`: today's date, e.g. in a file name. An agent step does not know the current date: put the date into its prompt or path with this function, never ask the agent for "today's date"
 
 Notes:
 

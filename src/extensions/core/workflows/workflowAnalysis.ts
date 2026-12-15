@@ -26,6 +26,7 @@ import { getOutcomeCoverageWarnings } from "./outcomeCoverage";
 import { compileOutputSchema, resolveTriggerOutputSchemaJson } from "./outputSchemaCompiler";
 import { getPortalRunAs } from "./portalRunAs";
 import type { DagAggregatorStep, DagHumanTaskStep, DagWorkflowDefinition, OutputSchemaShorthand } from "./schemas";
+import { getSkillCommandWarnings, type SkillPrograms } from "./skillCommandCheck";
 import type { TemplateSecretResolver } from "./template";
 import { getTriggerRefWarnings, type TriggerRefLookup } from "./triggerRefs";
 
@@ -390,7 +391,7 @@ export interface WorkflowAnalysis {
  * Creates the analyzer shared by the list, detail, and draft-analysis routes,
  * so the three cannot diverge. It resolves a workflow's output schemas and
  * collects every advisory warning (trigger refs, templates, step dependencies,
- * undeclared config keys, iterator pairing, human task outcome coverage,
+ * skill commands, undeclared config keys, iterator pairing, human task outcome coverage,
  * design, schema compiler).
  *
  * @param ctx - Extension context (step types, secrets, variables)
@@ -401,6 +402,10 @@ export function createWorkflowAnalyzer(
   ctx: ExtensionContext,
   lookupWorkflow?: (name: string) => DagWorkflowDefinition | undefined,
 ): (def: DagWorkflowDefinition, triggerRefs: TriggerRefLookup) => Promise<WorkflowAnalysis> {
+  // Read per analysis: skills come and go with their extensions.
+  const skillPrograms = (): SkillPrograms[] =>
+    ctx.skills.names().map((name) => ({ name, programNames: ctx.skills.resolve(name)?.programNames ?? [] }));
+
   // Adapter: wrap ctx.internal.secrets into a TemplateSecretResolver for validation
   const secretResolver: TemplateSecretResolver | undefined = ctx.internal?.secrets
     ? {
@@ -463,6 +468,7 @@ export function createWorkflowAnalyzer(
         ...getTriggerRefWarnings(def, triggerRefs, describeRunAs, getTriggerType),
         ...templateWarnings,
         ...getDependencyWarnings(def, ctx),
+        ...getSkillCommandWarnings(def, skillPrograms()),
         ...getConnectionWarnings(
           def,
           (type) => ctx.stepTypes.get(type)?.schema,
