@@ -13,6 +13,7 @@ import { DATA_DIR } from "@src/config";
 import { closeDb, getDb, schema } from "@src/db";
 import { createTestDb } from "@src/test/db";
 import createLogger from "logging";
+import { gitEnv } from "../extension-hub/git";
 import { HubService } from "../extension-hub/hub";
 import { HubStore } from "../extension-hub/store";
 import { ExtensionWatcher } from "./extensionWatcher";
@@ -30,7 +31,7 @@ function git(cwd: string, ...args: string[]): void {
   const result = Bun.spawnSync(["git", ...args], {
     cwd,
     env: {
-      ...process.env,
+      ...gitEnv(),
       GIT_AUTHOR_NAME: "T",
       GIT_AUTHOR_EMAIL: "t@e",
       GIT_COMMITTER_NAME: "T",

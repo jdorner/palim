@@ -124,7 +124,34 @@ export function remoteOrigin(url: string): string {
 }
 
 /**
+ * Variables that point git at a repository (`git rev-parse --local-env-vars`).
+ * Git sets them for its hooks, so a Palim process started from one (the
+ * pre-push hook runs the tests) would otherwise run every git command against
+ * the hook's repository instead of the one in `cwd`.
+ */
+export const GIT_REPOSITORY_ENV_VARS = [
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_CONFIG",
+  "GIT_CONFIG_PARAMETERS",
+  "GIT_CONFIG_COUNT",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_IMPLICIT_WORK_TREE",
+  "GIT_GRAFT_FILE",
+  "GIT_INDEX_FILE",
+  "GIT_NO_REPLACE_OBJECTS",
+  "GIT_REPLACE_REF_BASE",
+  "GIT_PREFIX",
+  "GIT_SHALLOW_FILE",
+  "GIT_COMMON_DIR",
+] as const;
+
+/**
  * Builds the environment for a git process.
+ *
+ * Drops the inherited repository variables ({@link GIT_REPOSITORY_ENV_VARS}),
+ * so git finds the repository from its working directory alone.
  *
  * With a token, redirects are not followed: `http.extraHeader` is sent with
  * every request, so a redirect would hand the token to the redirect target.
@@ -140,6 +167,7 @@ export function gitEnv(token?: string | null): Record<string, string | undefined
     GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND || "ssh -o BatchMode=yes",
     LC_ALL: "C",
   };
+  for (const name of GIT_REPOSITORY_ENV_VARS) delete env[name];
   if (token) {
     const basic = Buffer.from(`x-access-token:${token}`).toString("base64");
     env.GIT_CONFIG_COUNT = "2";
