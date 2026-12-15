@@ -7,6 +7,7 @@ import type { ExternalExtensionsApi, ExternalFolderStatus, LoadedExtensionStatus
 import { createTestDb } from "@src/test/db";
 import createLogger from "logging";
 import { HubError } from "./errors";
+import { gitEnv } from "./git";
 import { HubService, WATCH_MODE_WARNING } from "./hub";
 import { hashTree, legacyHashTree, loadOutcome, SOURCE_MARKER, treeFingerprint } from "./installer";
 import { assertContainedLinks } from "./sources";
@@ -20,7 +21,7 @@ function git(cwd: string, ...args: string[]): string {
   const result = Bun.spawnSync(["git", ...args], {
     cwd,
     env: {
-      ...process.env,
+      ...gitEnv(),
       GIT_AUTHOR_NAME: "Test",
       GIT_AUTHOR_EMAIL: "test@example.com",
       GIT_COMMITTER_NAME: "Test",
