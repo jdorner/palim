@@ -35,6 +35,8 @@ export default defineConfig({
       // Click a screenshot to see it at full size. The build fails on a link to
       // a page or heading that does not exist.
       plugins: [starlightImageZoom(), starlightLinksValidator()],
+      // Adds the base to the hero buttons' links.
+      routeMiddleware: "./src/routeData.ts",
       customCss: ["./src/styles/brand.css"],
       head: [
         {
@@ -99,8 +101,11 @@ export default defineConfig({
           label: "Extensions",
           items: [{ autogenerate: { directory: "extensions" } }],
         },
+        // The technical half starts collapsed; a group opens by itself when it
+        // holds the current page.
         {
           label: "Reference",
+          collapsed: true,
           items: [
             {
               label: "Workflows",
@@ -127,6 +132,7 @@ export default defineConfig({
         },
         {
           label: "Developers",
+          collapsed: true,
           items: [
             { slug: "developers/architecture" },
             { slug: "developers/screenshots" },
