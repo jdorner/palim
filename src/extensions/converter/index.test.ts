@@ -18,6 +18,12 @@ const PNG_BYTES = new Uint8Array([
   0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00,
 ]);
 
+/** Bytes that `file-type` detects as an AVIF image, which the converter cannot read. */
+const AVIF_BYTES = new Uint8Array([
+  0x00, 0x00, 0x00, 0x1c, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66, 0x00, 0x00, 0x00, 0x00, 0x61, 0x76, 0x69,
+  0x66, 0x6d, 0x69, 0x66, 0x31, 0x6d, 0x69, 0x61, 0x66,
+]);
+
 /** Fires a queue event as the managed queue does: with the job (or null when it is gone). */
 type Emit = (event: "completed" | "failed", payload: Record<string, unknown>) => void;
 
@@ -163,5 +169,31 @@ describe("converter waits for jobs that end before queue.add returns", () => {
     );
     expect(cancelled).toEqual([{ jobId: "job-1", reason: "Cancelled: the request was abandoned" }]);
     await extension.shutdown();
+  });
+});
+
+describe("converter supported file types", () => {
+  test("an image type it cannot read fails at once, without queuing a job", async () => {
+    const workDir = await mkdtemp(path.join(tmpdir(), "palim-converter-"));
+    try {
+      await Bun.write(path.join(workDir, "photo.avif"), AVIF_BYTES);
+      let queued = 0;
+      const { extension, convert } = await loadConverter(60_000, () => {
+        queued++;
+      });
+      const ctx = {
+        resolveTemplate: async (template: string) => ({ resolved: template, warnings: [] }),
+        jobLog: async () => {},
+        log: console as never,
+        workDir,
+        fs: new ReadWriteFs({ root: workDir }),
+      } as unknown as StepExecutionContext;
+
+      await expect(convert.execute({ file: "photo.avif" }, ctx)).rejects.toThrow("Unsupported file type: image/avif");
+      expect(queued).toBe(0);
+      await extension.shutdown();
+    } finally {
+      await rm(workDir, { recursive: true, force: true });
+    }
   });
 });
