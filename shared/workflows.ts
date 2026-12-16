@@ -267,7 +267,7 @@ export function walkSchemaPath(schema: OutputSchema | null, path: string[]): Res
     return { resolved: false, children: [] };
   }
 
-  let node: OutputSchema = schema;
+  let node: OutputSchema = unwrapNullable(schema);
 
   for (const [i, segment] of path.entries()) {
     // Arrays: `length` and numeric indices (`rows.0.name`) are valid at runtime.
@@ -278,14 +278,14 @@ export function walkSchemaPath(schema: OutputSchema | null, path: string[]): Res
         continue;
       }
       if (element !== null && /^\d+$/.test(segment)) {
-        node = element;
+        node = unwrapNullable(element);
         continue;
       }
       return { resolved: false, children: [] };
     }
     const next = getProperties(node)?.[segment];
     if (next !== undefined && next !== null && typeof next === "object") {
-      node = next as OutputSchema;
+      node = unwrapNullable(next as OutputSchema);
       continue;
     }
     if (!isObjectSchemaNode(node)) {
@@ -307,6 +307,31 @@ export function walkSchemaPath(schema: OutputSchema | null, path: string[]): Res
 }
 
 /**
+ * Unwraps a nullable union to the type it makes nullable.
+ *
+ * `Type.Union([Type.Object(...), Type.Null()])` and other `anyOf`/`oneOf`
+ * nodes with exactly one non-null variant describe a value that is that
+ * variant or `null`. Templates read such a value like the variant
+ * (`trigger.payload.workflow.workflowName`), so schema walks see the variant.
+ * The union's own `description` is kept. Any other node, including unions of
+ * several shapes, is returned unchanged.
+ *
+ * @param node - The JSON Schema node
+ * @returns The non-null variant, or `node` itself
+ */
+export function unwrapNullable(node: OutputSchema): OutputSchema {
+  const variants = Array.isArray(node.anyOf) ? node.anyOf : Array.isArray(node.oneOf) ? node.oneOf : null;
+  if (variants === null) return node;
+  const nonNull = variants.filter(
+    (variant): variant is OutputSchema =>
+      variant !== null && typeof variant === "object" && !Array.isArray(variant) && variant.type !== "null",
+  );
+  if (nonNull.length !== 1 || nonNull.length === variants.length) return node;
+  const [variant] = nonNull as [OutputSchema];
+  return typeof node.description === "string" ? { ...variant, description: node.description } : variant;
+}
+
+/**
  * Reports whether a schema node is an object node (i.e. it can have children).
  *
  * A node counts as an object when its `type` is `"object"` or when it exposes a
@@ -321,7 +346,8 @@ export function walkSchemaPath(schema: OutputSchema | null, path: string[]): Res
  * @param node - The schema node to inspect.
  * @returns True when the node is an object node, false for leaf/malformed nodes.
  */
-export function isObjectSchemaNode(node: OutputSchema): boolean {
+export function isObjectSchemaNode(schema: OutputSchema): boolean {
+  const node = unwrapNullable(schema);
   const properties = node.properties;
   const hasPropertiesMap = properties !== null && typeof properties === "object";
   return node.type === "object" || hasPropertiesMap;
@@ -344,10 +370,11 @@ export function isObjectSchemaNode(node: OutputSchema): boolean {
  * @param node - The schema node to inspect, or `null`/`undefined` when unavailable.
  * @returns The element schema, or `null` when the node is not a single-element array.
  */
-export function unwrapArrayItems(node: OutputSchema | null | undefined): OutputSchema | null {
-  if (node === null || node === undefined || typeof node !== "object") {
+export function unwrapArrayItems(schema: OutputSchema | null | undefined): OutputSchema | null {
+  if (schema === null || schema === undefined || typeof schema !== "object") {
     return null;
   }
+  const node = unwrapNullable(schema);
   const items = node.items;
   const isArrayNode = node.type === "array" || (items !== undefined && items !== null);
   if (!isArrayNode) {
@@ -371,7 +398,8 @@ export function unwrapArrayItems(node: OutputSchema | null | undefined): OutputS
  * @param node - The schema node to inspect.
  * @returns The `properties` map, or `null` when the node is not an object.
  */
-function getProperties(node: OutputSchema): Record<string, unknown> | null {
+function getProperties(schema: OutputSchema): Record<string, unknown> | null {
+  const node = unwrapNullable(schema);
   const properties = node.properties;
   const hasPropertiesMap = properties !== null && typeof properties === "object";
   if (!isObjectSchemaNode(node) || !hasPropertiesMap) {

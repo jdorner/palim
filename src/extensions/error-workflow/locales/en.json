@@ -1,0 +1,15 @@
+{
+  "description": "Starts workflows with the trigger Job failed for every failed job or workflow step",
+  "settings": {
+    "monitoredQueues": {
+      "description": "Sources to monitor for job failures",
+      "title": "Monitored Queues"
+    }
+  },
+  "triggers": {
+    "job-failed": {
+      "description": "Fires for every failed job or workflow step in the monitored queues.",
+      "label": "Job failed"
+    }
+  }
+}

@@ -85,7 +85,7 @@ Extensions declare Svelte 5 pages in `manifest.ui.pages` (`{ id, title, entry: "
 
 ### Dynamic Schema Enrichment
 
-Settings schemas and step-type config schemas can name providers resolved at request time: `dynamicItems` on an array property fills its `availableItems` (provider returns `string[]`), `dynamicDefault` on a string property replaces its `default` (provider returns `string`; empty keeps the static default). The registry is `src/web/dynamicProviders.ts` (`enrichSchema`); `GET /api/extensions/:name/settings` and step-type serialization call it. `ctx.dynamicItems.invalidate()` broadcasts `extension_schemas_changed` so clients refetch. Built-in providers: `all-queue-names` (error-analyzer), `workflow-names` (core-wf-steps), `datatable-names` (datatables).
+Settings schemas and step-type config schemas can name providers resolved at request time: `dynamicItems` on an array property fills its `availableItems` (provider returns `string[]`), `dynamicDefault` on a string property replaces its `default` (provider returns `string`; empty keeps the static default). The registry is `src/web/dynamicProviders.ts` (`enrichSchema`); `GET /api/extensions/:name/settings` and step-type serialization call it. `ctx.dynamicItems.invalidate()` broadcasts `extension_schemas_changed` so clients refetch. Built-in providers: `all-queue-names` (error-analyzer), `error-workflow-queue-names` (error-workflow), `workflow-names` (core-wf-steps), `datatable-names` (datatables).
 
 ## Internationalization (i18n)
 

@@ -11,8 +11,9 @@
  *   bun run screenshots --only chat     # one screenshot (repeatable)
  *   bun run screenshots --keep          # seed, capture, then keep the demo running to look around
  *
- * The `quickstart-*` screenshots play the quickstart tutorial in the chat
- * first, which adds several minutes; without them that part is skipped.
+ * The `quickstart-*` and `error-reports-*` screenshots play the quickstart
+ * tutorial and the error report recipe in the chat first, which adds several
+ * minutes each; without them those parts are skipped.
  *
  * Needs a running BrowserOS, a built `frontend/dist` and the LLM endpoint
  * (`PALIM_DEMO_LLM_URL`, default llama-swap on localhost:11434).
@@ -58,9 +59,14 @@ const demo = await startDemo(settings, { prepareWorkDir, log: (chunk) => palimLo
 
 const failed: string[] = [];
 try {
-  const data = await seed(demo, (line) => console.log(line), { quickstart: shots.some((s) => s.quickstart) });
-  // The quickstart page quotes the result file: print it to copy from.
-  for (const [file, text] of Object.entries(data.quickstart?.files ?? {})) console.log(`\n--- ${file}\n${text}`);
+  const data = await seed(demo, (line) => console.log(line), {
+    quickstart: shots.some((s) => s.quickstart),
+    errorReports: shots.some((s) => s.errorReports),
+  });
+  // The quickstart and error report pages quote the result files: print them to copy from.
+  for (const [file, text] of Object.entries({ ...data.quickstart?.files, ...data.errorReports?.files })) {
+    console.log(`\n--- ${file}\n${text}`);
+  }
   await withCapturePage(
     {
       ...VIEWPORT,

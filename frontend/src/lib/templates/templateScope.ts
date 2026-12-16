@@ -16,6 +16,7 @@ import {
   type OutputSchemas,
   RUN_TEMPLATE_FIELDS,
   resolveIteratorItemSchema,
+  unwrapNullable,
   walkSchemaPath,
 } from "$shared/workflows";
 import { analyzeWorkflowGraph, type TopologyEdge, type WorkflowTopology } from "$shared/workflowTopology";
@@ -245,7 +246,7 @@ export function getOutputSchemaSuggestions(schema: OutputSchema, subPath: string
     .sort((a, b) => a.localeCompare(b))
     .map((key) => {
       const childNode = properties[key] as Record<string, unknown> | undefined;
-      return buildSchemaSuggestion(key, childNode);
+      return buildSchemaSuggestion(key, childNode && unwrapNullable(childNode));
     });
 }
 

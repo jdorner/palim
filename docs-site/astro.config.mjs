@@ -95,7 +95,10 @@ export default defineConfig({
         },
         {
           label: "Recipes",
-          items: [{ label: "Document Inbox", slug: "recipes/document-inbox" }],
+          items: [
+            { label: "Document Inbox", slug: "recipes/document-inbox" },
+            { label: "Reporting Failures", slug: "recipes/error-reports" },
+          ],
         },
         {
           label: "Extensions",

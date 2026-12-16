@@ -46,6 +46,7 @@ have by default. Everyone can see the list and the hub's catalog.
 | [Converter](/extensions/converter/)           | Turns PDFs and images into Markdown with the vision model              |
 | [Data Tables](/guide/data-tables/)            | Typed tables for workflows and the agent, with import and export       |
 | [Error Analyzer](/extensions/error-analyzer/) | Deprecated: looks into failed jobs and writes a report on the cause    |
+| [Error Workflow](/extensions/error-workflow/) | Starts a workflow of your choice for every failure                     |
 | [Extension Hub](#the-extension-hub)           | Installs and updates extensions from git repositories                  |
 | [MCP](/extensions/mcp/)                       | Connects MCP servers, whose tools the agent can then use               |
 | [ntfy](/extensions/ntfy/)                     | A workflow step that sends push notifications                          |
