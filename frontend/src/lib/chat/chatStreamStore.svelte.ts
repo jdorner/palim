@@ -280,8 +280,16 @@ class ChatStreamStore {
       // apply if we are still loading this conversation.
       if (this.loadingConversationId !== id) return;
       this.messages = loaded;
+      let conv = this.conversations.find((c) => c.id === id);
+      if (!conv) {
+        // Opened by link before the list sync mirrored its session (e.g. a
+        // fresh browser): wait for the sync, which creates the conversation
+        // under this ID, so its messages can be loaded from the server.
+        await this.syncConversations();
+        if (this.loadingConversationId !== id) return;
+        conv = this.conversations.find((c) => c.id === id);
+      }
       // Restore persisted server-side session ID
-      const conv = this.conversations.find((c) => c.id === id);
       this.currentSessionId = conv?.sessionId ?? null;
       if (conv?.sessionId) void this.resyncIfStale(id, conv.sessionId, loaded);
     } catch (err) {
