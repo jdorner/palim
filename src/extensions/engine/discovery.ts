@@ -25,13 +25,16 @@ const NON_EXTENSION_DIRS = new Set(["ui"]);
  * extensions nested under `core/`.
  *
  * Each discovered module is dynamically imported and validated. Invalid
- * modules are logged and skipped.
+ * modules are logged and skipped, and so is a module whose extension name was
+ * already found in an earlier directory (the first one wins).
  *
  * @param extensionDirs - Directories to scan for extensions
  * @returns Array of valid Extension objects
  */
 export async function discoverExtensions(extensionDirs: string[]): Promise<Extension[]> {
   const extensions: Extension[] = [];
+  /** Module path of each name found so far: the first one wins. */
+  const seen = new Map<string, string>();
   const patterns = ["*/index.ts", "core/*/index.ts"];
 
   for (const dir of extensionDirs) {
@@ -42,7 +45,19 @@ export async function discoverExtensions(extensionDirs: string[]): Promise<Exten
           if (NON_EXTENSION_DIRS.has(entry.split("/")[0] ?? "")) continue;
           const modulePath = `${dir}/${entry}`;
           const ext = await loadExtensionModule(modulePath);
-          if (ext) extensions.push(ext);
+          if (!ext) continue;
+          // Directories are scanned built-in first, so a built-in extension keeps
+          // its name: an external copy of it (e.g. installed from the hub before it
+          // became built-in) is skipped instead of silently replacing it.
+          const first = seen.get(ext.manifest.name);
+          if (first) {
+            logger.warn(
+              `Extension "${ext.manifest.name}" at ${modulePath} skipped: an extension of that name was already found at ${first}`,
+            );
+            continue;
+          }
+          seen.set(ext.manifest.name, modulePath);
+          extensions.push(ext);
         }
       }
     } catch {

@@ -9,7 +9,7 @@
  */
 
 import type { CapturePage } from "./browser";
-import type { QuickstartData, SeededData } from "./seed";
+import type { ErrorReportData, QuickstartData, SeededData } from "./seed";
 
 /** One screenshot. */
 export interface Shot {
@@ -32,6 +32,8 @@ export interface Shot {
   height?: number;
   /** Needs the quickstart flow seeded (`seed.ts`), which takes several minutes. */
   quickstart?: boolean;
+  /** Needs the error report recipe seeded (`seed.ts`), which takes several minutes. */
+  errorReports?: boolean;
 }
 
 /**
@@ -44,6 +46,58 @@ export interface Shot {
 function qs(data: SeededData): QuickstartData {
   if (!data.quickstart) throw new Error("The seed ran without the quickstart flow");
   return data.quickstart;
+}
+
+/**
+ * The error report data of a seed that included it.
+ *
+ * @param data - The seeded data
+ * @returns Its error report part
+ * @throws When the seed ran without the error report flow
+ */
+function er(data: SeededData): ErrorReportData {
+  if (!data.errorReports) throw new Error("The seed ran without the error report flow");
+  return data.errorReports;
+}
+
+/**
+ * Waits until the workflow graph is drawn: every node laid out, visible, and
+ * faded in. Svelte Flow renders nodes hidden until it has measured them, so
+ * the nodes being present is not enough on a busy machine.
+ *
+ * @param page - The capture page
+ */
+async function showGraph(page: CapturePage): Promise<void> {
+  await page.waitFor(".svelte-flow__node");
+  await page.evaluate(`new Promise((resolve) => {
+    const ready = () => {
+      const nodes = [...document.querySelectorAll(".svelte-flow__node")];
+      return nodes.length > 0 && nodes.every((n) => {
+        const style = getComputedStyle(n);
+        const box = n.getBoundingClientRect();
+        // The graph wrapper fades in too, so every ancestor must be opaque.
+        let opaque = true;
+        for (let el = n; el; el = el.parentElement) {
+          if (Number(getComputedStyle(el).opacity) !== 1) opaque = false;
+        }
+        const x = box.left + box.width / 2;
+        const y = box.top + box.height / 2;
+        // Laid out, faded in, inside the window, and painted on top at its centre.
+        return (
+          style.visibility !== "hidden" &&
+          opaque &&
+          box.width > 0 &&
+          x > 0 && x < innerWidth && y > 0 && y < innerHeight &&
+          n.contains(document.elementFromPoint(x, y))
+        );
+      });
+    };
+    const deadline = Date.now() + 15000;
+    const check = () => (ready() || Date.now() > deadline ? resolve(true) : setTimeout(check, 100));
+    check();
+  })`);
+  // The viewport fits the graph with a short animation once the nodes are measured.
+  await Bun.sleep(500);
 }
 
 /**
@@ -315,5 +369,26 @@ export const SHOTS: Shot[] = [
     path: (d) => `/workflows/${qs(d).workflow}/runs/${qs(d).runId}`,
     waitFor: ".svelte-flow__node",
     quickstart: true,
+  },
+  {
+    name: "error-reports-chat",
+    path: (d) => `/chat/${er(d).chatId}`,
+    waitFor: "[title^='Create a workflow with the trigger']",
+    errorReports: true,
+    prepare: (page) => showChat(page),
+  },
+  {
+    name: "error-reports-workflow",
+    path: (d) => `/workflows/${er(d).workflow}`,
+    waitFor: ".svelte-flow__node",
+    errorReports: true,
+    prepare: (page) => showGraph(page),
+  },
+  {
+    name: "error-reports-run",
+    path: (d) => `/workflows/${er(d).workflow}/runs/${er(d).runId}`,
+    waitFor: ".svelte-flow__node",
+    errorReports: true,
+    prepare: (page) => showGraph(page),
   },
 ];

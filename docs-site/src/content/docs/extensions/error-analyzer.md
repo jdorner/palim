@@ -4,7 +4,7 @@ description: Automatically investigates job failures and writes structured root-
 ---
 
 :::caution[Deprecated]
-The Error Analyzer will be replaced by the **error-workflow** extension. Instead of a fixed analysis agent, error-workflow starts a workflow of your choice for every failure, so the reaction (analysis, notification, ticket) is up to you. The Error Analyzer keeps working until then.
+The Error Analyzer will be replaced by the [Error Workflow](/extensions/error-workflow/) extension. Instead of a fixed analysis agent, error-workflow starts a workflow of your choice for every failure, so the reaction (analysis, notification, ticket) is up to you. The Error Analyzer keeps working until then.
 :::
 
 The Error Analyzer extension automatically investigates job failures and writes structured markdown reports. When a job fails in a monitored queue or workflow step, the extension dispatches an analysis agent that inspects logs, context, and available tools to produce a root-cause report.

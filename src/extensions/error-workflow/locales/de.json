@@ -1,0 +1,15 @@
+{
+  "description": "Startet bei jedem fehlgeschlagenen Job oder Workflow-Schritt die Workflows mit dem Trigger „Job fehlgeschlagen“",
+  "settings": {
+    "monitoredQueues": {
+      "description": "Quellen, die auf fehlgeschlagene Jobs überwacht werden",
+      "title": "Überwachte Warteschlangen"
+    }
+  },
+  "triggers": {
+    "job-failed": {
+      "description": "Löst bei jedem fehlgeschlagenen Job oder Workflow-Schritt in den überwachten Warteschlangen aus.",
+      "label": "Job fehlgeschlagen"
+    }
+  }
+}

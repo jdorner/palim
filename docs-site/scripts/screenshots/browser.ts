@@ -211,6 +211,13 @@ export async function withCapturePage<T>(options: CaptureOptions, work: (page: C
     // navigator.languages, which the UI picks its language from, follows acceptLanguage.
     const { userAgent } = await cdp.send<{ userAgent: string }>("Browser.getVersion");
     await send("Emulation.setUserAgentOverride", { userAgent, acceptLanguage: "en-US,en" });
+    // The capture tab runs in the background, where the browser renders no
+    // frames between captures: a CSS transition (the graph fading in, the
+    // connection dot turning green) would be caught half-way. Without
+    // transitions and animations every state shows at once.
+    await send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `{ const s = document.createElement("style"); s.textContent = "*, *::before, *::after { transition: none !important; animation: none !important; }"; document.documentElement.appendChild(s); }`,
+    });
     // Seed storage before the app's scripts read it (theme, login token, UI settings).
     const seed = JSON.stringify(options.localStorage);
     await send("Page.addScriptToEvaluateOnNewDocument", {
@@ -239,9 +246,23 @@ export async function withCapturePage<T>(options: CaptureOptions, work: (page: C
       waitUntil(`!!document.querySelector(${JSON.stringify(selector)})`, selector, timeoutMs);
     const waitForText = (text: string, timeoutMs = 15_000) =>
       waitUntil(`document.body.innerText.includes(${JSON.stringify(text)})`, `text "${text}"`, timeoutMs);
+    // Pages with the connection indicator: wait for the live connection, so
+    // the dot is green.
+    const waitForConnection = () =>
+      evaluate(`new Promise((resolve) => {
+        const deadline = Date.now() + 10000;
+        const check = () => {
+          const dot = document.querySelector(".status-indicator");
+          const green = !dot || dot.classList.contains("connected");
+          green || Date.now() > deadline ? resolve(true) : setTimeout(check, 100);
+        };
+        check();
+      })`);
+
     // Let web fonts, transitions and late layout settle before capture.
     const settle = async () => {
       await evaluate("document.fonts.ready.then(() => true)");
+      await waitForConnection();
       await Bun.sleep(600);
     };
 
@@ -258,6 +279,8 @@ export async function withCapturePage<T>(options: CaptureOptions, work: (page: C
         await setMetrics(height);
       },
       async screenshot(region) {
+        // A long prepare step may outlast a reconnect: capture with the dot green.
+        await waitForConnection();
         // A clip is in CSS pixels of the document, not the viewport, so a
         // scrolled page shifts it; scale 1 keeps the viewport's pixel ratio.
         const scroll = region ? await evaluate<{ x: number; y: number }>("({ x: scrollX, y: scrollY })") : undefined;

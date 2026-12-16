@@ -18,6 +18,30 @@ const DEMO_DIR = path.join(import.meta.dir, "demo");
 /** How long a chat answer or a workflow run may take with a local model. */
 const LLM_TIMEOUT_MS = 5 * 60_000;
 
+/** What the error report recipe created: the chat, its error workflow, and the run a failure started. */
+export interface ErrorReportData {
+  /** Conversation ID of the recipe chat (`/chat/<id>`). */
+  chatId: string;
+  /** Name of the error workflow the chat wrote. */
+  workflow: string;
+  /** Run of the error workflow that the test failure started. */
+  runId: string;
+  /** Files the error run wrote below the work directory, by relative path. */
+  files: Record<string, string>;
+}
+
+/**
+ * The messages of the recipe `recipes/error-reports.md`, word for word: the
+ * page quotes them, so change both together.
+ */
+export const ERROR_REPORT_MESSAGES = [
+  "Create a workflow with the trigger Job failed: for every failed job or workflow step, an agent finds out why and writes a short report to reports/errors/, one Markdown file per failure. The agent must only read, never change anything.",
+  'To test it, create a workflow test-failure whose only step fails with the message "The export server did not answer", and run it.',
+] as const;
+
+/** The answer when the chat asks back before writing the error workflow (the recipe mentions it). */
+export const ERROR_REPORT_GO_AHEAD = "Yes, go ahead.";
+
 /** What the quickstart flow created: the chat, the workflow it wrote, and a run of it. */
 export interface QuickstartData {
   /** Conversation ID of the quickstart chat (`/chat/<id>`). */
@@ -38,6 +62,8 @@ export interface SeededData {
   triageRunId: string;
   /** Set when a quickstart screenshot was requested. */
   quickstart?: QuickstartData;
+  /** Set when an error report screenshot was requested. */
+  errorReports?: ErrorReportData;
 }
 
 /**
@@ -486,6 +512,29 @@ async function chat(demo: DemoInstance, chatId: string, message: string): Promis
 }
 
 /**
+ * Reads the text of a chat's last assistant message, for error output.
+ *
+ * @param demo - The demo instance
+ * @param chatId - Conversation ID
+ * @returns The text, or an empty string when there is none
+ */
+async function lastAnswer(demo: DemoInstance, chatId: string): Promise<string> {
+  type Content = string | { type: string; text?: string }[];
+  const sessions = await json<{ sessions: { id: string; conversationId: string }[] }>(
+    await demo.api("/api/sessions?source=chat"),
+    "List chat sessions",
+  );
+  const session = sessions.sessions.find((x) => x.conversationId === chatId);
+  if (!session) return "";
+  const { messages } = await json<{ messages: { role: string; content: Content }[] }>(
+    await demo.api(`/api/sessions/${session.id}/messages`),
+    "Read session",
+  );
+  const content = messages.findLast((m) => m.role === "assistant")?.content ?? "";
+  return typeof content === "string" ? content : content.map((c) => c.text ?? "").join("");
+}
+
+/**
  * Lists the files below the work directory, relative to it.
  *
  * @param workDir - The demo's work directory
@@ -535,18 +584,96 @@ async function seedQuickstart(demo: DemoInstance, log: (line: string) => void): 
 }
 
 /**
+ * Plays the error report recipe: enables error-workflow, lets the chat write
+ * the error workflow, activates it, lets the chat write and run a workflow that
+ * fails on purpose, and waits for the run the failure starts.
+ *
+ * @param demo - The running demo instance
+ * @param log - Progress output
+ * @returns What the flow created
+ * @throws When the chat wrote no error workflow or no error run completes
+ */
+async function seedErrorReports(demo: DemoInstance, log: (line: string) => void): Promise<ErrorReportData> {
+  log("Error reports: enabling error-workflow …");
+  await json(
+    await demo.api("/api/extensions/error-workflow", { method: "PUT", body: JSON.stringify({ enabled: true }) }),
+    "Enable error-workflow",
+  );
+  const chatId = "docs-error-reports-chat";
+  const workflowsDir = path.join(demo.workDir, "workflows");
+  const workflowsBefore = workFiles(workflowsDir);
+  const written = () =>
+    [...workFiles(workflowsDir)].find(
+      (f) => !workflowsBefore.has(f) && f.endsWith(".json5") && Bun.file(path.join(workflowsDir, f)).size > 0,
+    );
+  log("Error reports: chat message 1 of 2 …");
+  await chat(demo, chatId, ERROR_REPORT_MESSAGES[0]);
+  if (!written()) {
+    // The model sometimes sums up its plan and asks back first.
+    log("Error reports: the chat asked back, answering …");
+    await chat(demo, chatId, ERROR_REPORT_GO_AHEAD);
+  }
+  const file = written();
+  if (!file) {
+    throw new Error(`The error report chat wrote no workflow. Its last answer:\n${await lastAnswer(demo, chatId)}`);
+  }
+  const workflow = path.basename(file, ".json5");
+  // Models sometimes build a webhook instead: screenshots of that would
+  // contradict the recipe.
+  const definition = await Bun.file(path.join(workflowsDir, file)).text();
+  if (!/type:\s*["']job-failed["']/.test(definition)) {
+    throw new Error(`The error report chat wrote ${workflow} without the trigger Job failed:\n${definition}`);
+  }
+  // The chat writes new workflows as drafts, which no trigger starts: the
+  // recipe has the reader click "Activate" on the chat's workflow card.
+  log(`Error reports: activating ${workflow} …`);
+  await json(
+    await demo.api(`/ext/workflows/${workflow}/draft`, { method: "PATCH", body: JSON.stringify({ draft: false }) }),
+    `Activate ${workflow}`,
+  );
+
+  const runsBefore = new Set(
+    (await json<{ runId: string }[]>(await demo.api("/ext/workflows/runs"), "List runs")).map((r) => r.runId),
+  );
+  const filesBefore = workFiles(demo.workDir);
+  log("Error reports: chat message 2 of 2 …");
+  await chat(demo, chatId, ERROR_REPORT_MESSAGES[1]);
+
+  log(`Error reports: waiting for a run of ${workflow} …`);
+  const runId = await poll(`a completed run of ${workflow}`, async () => {
+    const runs = await json<{ runId: string; status: string }[]>(await demo.api("/ext/workflows/runs"), "List runs");
+    for (const run of runs) {
+      if (runsBefore.has(run.runId) || run.status !== "completed") continue;
+      const detail = await json<{ workflowName?: string; run?: { workflowName?: string } }>(
+        await demo.api(`/ext/workflows/runs/${run.runId}`),
+        `Read run ${run.runId}`,
+      );
+      if ((detail.workflowName ?? detail.run?.workflowName) === workflow) return run.runId;
+    }
+    return undefined;
+  });
+  const files: Record<string, string> = {};
+  for (const f of workFiles(demo.workDir)) {
+    if (!filesBefore.has(f) && !f.startsWith("workflows/"))
+      files[f] = await Bun.file(path.join(demo.workDir, f)).text();
+  }
+  return { chatId, workflow, runId, files };
+}
+
+/**
  * Creates the demo chat and workflow runs through the API.
  *
  * @param demo - The running demo instance
  * @param log - Progress output
- * @param options - `quickstart` also plays the quickstart tutorial (several minutes with a local model)
+ * @param options - `quickstart` also plays the quickstart tutorial, `errorReports` the error report recipe
+ *   (several minutes each with a local model)
  * @returns IDs the screenshots link to
  * @throws When a run or chat answer fails
  */
 export async function seed(
   demo: DemoInstance,
   log: (line: string) => void,
-  options: { quickstart?: boolean } = {},
+  options: { quickstart?: boolean; errorReports?: boolean } = {},
 ): Promise<SeededData> {
   log("Running ticket-triage and feedback-digest …");
   const [triageRunId] = await Promise.all([
@@ -580,5 +707,6 @@ export async function seed(
   const chatId = "docs-demo-chat";
   await chat(demo, chatId, "Which workflows do I have, and what does ticket-triage do? Keep it short.");
   const quickstart = options.quickstart ? await seedQuickstart(demo, log) : undefined;
-  return { chatId, triageRunId, quickstart };
+  const errorReports = options.errorReports ? await seedErrorReports(demo, log) : undefined;
+  return { chatId, triageRunId, quickstart, errorReports };
 }

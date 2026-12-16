@@ -80,7 +80,8 @@ Palim ships with 15 built-in extensions (10 optional, 5 core):
 | `core-wf-steps`  | Core     | Built-in workflow step types (HTTP request, fail, noop, chunk, set-variables, start-workflow)                                                    |
 | `converter`      | Optional | Converts files (PDFs, images) to markdown via vision LLM                                                                                         |
 | `datatables`     | Optional | Typed data tables with CSV/Excel import and export, a UI page, workflow step types, and a `datatable` agent command                              |
-| `error-analyzer` | Optional | Automatic failure analysis and error reporting for jobs and workflows                                                                            |
+| `error-analyzer` | Optional | Deprecated, replaced by `error-workflow`: automatic failure analysis and error reporting for jobs and workflows                                  |
+| `error-workflow` | Optional | Starts workflows with the trigger Job failed for every failed job or workflow step                                                               |
 | `extension-hub`  | Optional | Install, update, and remove external extensions from git repositories                                                                            |
 | `mcp`            | Optional | Bridges MCP (Model Context Protocol) servers into the skill system; http/sse servers can use a connection (bearer, basic, API key, or OAuth 2.1) |
 | `ntfy`           | Optional | Sends push notifications via ntfy.sh, exposed as a workflow step type                                                                            |

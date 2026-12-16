@@ -375,3 +375,49 @@ describe("expression-service consistency", () => {
     );
   });
 });
+
+describe("nullable unions", () => {
+  // Type.Union([Type.Object(...), Type.Null()]) as TypeBox emits it.
+  const workflow = {
+    anyOf: [
+      { type: "object", properties: { workflowName: { type: "string" }, stepSlug: { type: "string" } } },
+      { type: "null" },
+    ],
+    description: "The failed step's workflow, or null",
+  };
+  const payload: OutputSchema = { type: "object", properties: { source: { type: "string" }, workflow } };
+
+  test("walkSchemaPath descends into the non-null variant", () => {
+    expect(walkSchemaPath(payload, ["workflow", "workflowName"]).resolved).toBe(true);
+    expect(walkSchemaPath(payload, ["workflow"]).children).toEqual(["workflowName", "stepSlug"]);
+    expect(walkSchemaPath(payload, ["workflow", "missing"]).resolved).toBe(false);
+  });
+
+  test("oneOf and a nullable root work the same way", () => {
+    const oneOf: OutputSchema = { oneOf: [{ type: "null" }, payload] };
+    expect(walkSchemaPath(oneOf, ["workflow", "stepSlug"]).resolved).toBe(true);
+  });
+
+  test("a union of several shapes is not unwrapped", () => {
+    const mixed: OutputSchema = {
+      type: "object",
+      properties: {
+        value: {
+          anyOf: [{ type: "object", properties: { a: { type: "string" } } }, { type: "string" }, { type: "null" }],
+        },
+      },
+    };
+    expect(walkSchemaPath(mixed, ["value", "a"]).resolved).toBe(false);
+  });
+
+  test("autocomplete offers the nullable object as non-terminal with its children", () => {
+    const top = getOutputSchemaSuggestions(payload, [], "work");
+    expect(top).toEqual([
+      { label: "workflow", terminal: false, schemaType: "object", description: workflow.description },
+    ]);
+    expect(getOutputSchemaSuggestions(payload, ["workflow"], "").map((s) => s.label)).toEqual([
+      "stepSlug",
+      "workflowName",
+    ]);
+  });
+});
