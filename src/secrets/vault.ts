@@ -133,7 +133,7 @@ export class VaultKeyMismatchError extends Error {
     super(
       `Secret vault master key mismatch: ${detail}. ` +
         "Restore the previous SECRETS_MASTER_KEY or .env.keys, or, to discard all stored secrets, " +
-        `delete the rows of secrets_vault and the app_config entry "${VAULT_CANARY_CONFIG_KEY}" (see docs/secrets.md).`,
+        `delete the rows of secrets_vault and the app_config entry "${VAULT_CANARY_CONFIG_KEY}" (see docs-site/src/content/docs/reference/secrets.md).`,
     );
     this.name = "VaultKeyMismatchError";
   }

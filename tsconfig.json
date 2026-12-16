@@ -1,5 +1,15 @@
 {
-  "exclude": ["frontend", "portal", "node_modules"],
+  // docs-site: only its Bun scripts are checked here; `astro check` covers the site itself.
+  "exclude": [
+    "frontend",
+    "portal",
+    "node_modules",
+    "docs-site/node_modules",
+    "docs-site/src",
+    "docs-site/dist",
+    "docs-site/.astro",
+    "docs-site/astro.config.mjs"
+  ],
   "compilerOptions": {
     // Environment setup & latest features
     "lib": ["ESNext"],

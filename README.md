@@ -12,6 +12,8 @@ You define a working directory where the agent has full read/write access. This 
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+**Documentation:** [jdorner.github.io/palim](https://jdorner.github.io/palim/)
+
 <img src="docs/media/screen.png" width="60%">
 
 ## Table of Contents
@@ -89,9 +91,9 @@ Palim ships with 15 built-in extensions (10 optional, 5 core):
 
 Core extensions cannot be deactivated. Optional extensions are disabled by default on first setup - enable the ones you need in the web UI under Settings > Extensions.
 
-Per-extension documentation lives in [docs/extensions/](docs/extensions/). For writing your own extensions, see [docs/writing-extensions.md](docs/writing-extensions.md).
+Per-extension documentation lives in [the extension pages](docs-site/src/content/docs/extensions/). For writing your own extensions, see [Writing Extensions](docs-site/src/content/docs/developers/extensions/).
 
-The `humanTask` workflow step and `/portal/` are experimental and disabled by default. Set `HITL_ENABLED=true` and restart Palim to enable them; see [docs/portal.md](docs/portal.md).
+The `humanTask` workflow step and `/portal/` are experimental and disabled by default. Set `HITL_ENABLED=true` and restart Palim to enable them; see [Portal](docs-site/src/content/docs/guide/portal.md).
 
 ## Configuration
 
@@ -114,7 +116,7 @@ The `humanTask` workflow step and `/portal/` are experimental and disabled by de
 | `AUTH_ADMIN_PASSWORD`    | Password for the seeded admin (empty = generate a one-time password and log it once)                     | -                           |
 | `AUTH_SESSION_TTL_MS`    | Login token lifetime in ms                                                                               | `604800000` (7 days)        |
 | `HITL_ENABLED`           | Enable the experimental human-task/portal feature                                                        | `false`                     |
-| `PORTAL_PUBLIC_URL`      | Public URL of the [portal](docs/portal.md)                                                               | -                           |
+| `PORTAL_PUBLIC_URL`      | Public URL of the [portal](docs-site/src/content/docs/guide/portal.md)                                   | -                           |
 | `DATA_DIR`               | Directory for databases, generated content, and external extensions (must not overlap `AGENT_WORK_DIR`)  | `<project>/.palim/`         |
 | `SECRETS_MASTER_KEY`     | Derivation key for SecretVault encryption                                                                | -                           |
 | `DEBUG`                  | Debug log filter (e.g. `DEBUG=*` shows all logs)                                                         | -                           |
@@ -126,20 +128,20 @@ Extensions read their own settings from `EXT_<NAME>_<KEY>` variables; see [`.env
 
 Palim reads secrets (API keys, tokens) from environment variables. Set them in your `.env` file and you're done.
 
-For runtime secrets used by extensions and workflows, Palim provides a SQLite-backed encrypted vault (AES-256-GCM) with per-row ACL and audit logging. Extensions access secrets via `ctx.secrets.get(key)` / `ctx.secrets.set(key, value)`, and workflows use `{{secret.KEY_NAME}}` template syntax. The vault requires `SECRETS_MASTER_KEY` (or derivation from `.env.keys`) for encryption. For production deployments with encrypted environment files, Palim optionally supports [dotenvx](https://dotenvx.com) - this activates automatically when a `.env.keys` file is present. See [docs/secrets.md](docs/secrets.md) for the full secrets architecture and [docs/api-security-model.md](docs/api-security-model.md) for the API authentication model.
+For runtime secrets used by extensions and workflows, Palim provides a SQLite-backed encrypted vault (AES-256-GCM) with per-row ACL and audit logging. Extensions access secrets via `ctx.secrets.get(key)` / `ctx.secrets.set(key, value)`, and workflows use `{{secret.KEY_NAME}}` template syntax. The vault requires `SECRETS_MASTER_KEY` (or derivation from `.env.keys`) for encryption. For production deployments with encrypted environment files, Palim optionally supports [dotenvx](https://dotenvx.com) - this activates automatically when a `.env.keys` file is present. See [Secrets Management](docs-site/src/content/docs/reference/secrets.md) for the full secrets architecture and [API Security Model](docs-site/src/content/docs/reference/api-security-model.md) for the API authentication model.
 
 For **non-sensitive** shared configuration, Palim also has a plaintext global variable store (no encryption, no ACL) managed in the web UI. Workflows reference these via `{{var.KEY_NAME}}` template syntax.
 
 ### Connections
 
-A connection is a named, reusable set of access data for an outside service: an HTTP API (token, user name and password, or API key), an OAuth2 account at Google, Microsoft, GitHub, or a custom provider, or a mail account (IMAP or POP3, optionally SMTP). Set connections up once on the **Connections** page, test them there, and refer to them by name, e.g. in the HTTP request workflow step or as the sign-in of an MCP server. Their secrets and OAuth2 tokens live in the encrypted vault. See [docs/connections.md](docs/connections.md).
+A connection is a named, reusable set of access data for an outside service: an HTTP API (token, user name and password, or API key), an OAuth2 account at Google, Microsoft, GitHub, or a custom provider, or a mail account (IMAP or POP3, optionally SMTP). Set connections up once on the **Connections** page, test them there, and refer to them by name, e.g. in the HTTP request workflow step or as the sign-in of an MCP server. Their secrets and OAuth2 tokens live in the encrypted vault. See [Connections](docs-site/src/content/docs/reference/connections.md).
 
 ## Current State
 
 - **Local LLMs** - Tested with models in the 20B-35B parameter range (Qwen 3.6, Gemma 4, gpt-oss). Smaller models (like Qwen 3.6 4B) work but may struggle with complex multi-turn tasks. A reasoning level other than off is recommended for most models; set it per intent next to the model in Settings.
 - **Extensions** - Functional with a stable SDK (`src/extensions/sdk.ts`). The API surface is still evolving.
 - **Workflows** - DAG-based engine with parallel fan-out, join barriers, control flow (`if`, `case`), per-item loops (`iterator`/`aggregator`), and signals (`waitFor`, `emit`). Agent steps can return structured output via an `outputSchema`. String fields support `{{...}}` template expressions with composable built-in function calls (e.g. `{{ jsonEscape(stripDataUri(image.dataUrl)) }}`). The chat agent can design workflows conversationally (`workflow-design` skill) and start, inspect, and wait for runs via the `workflow` command. Visual DAG editing in the web UI is functional but still being refined.
-- **Human tasks and portal** - Experimental (`HITL_ENABLED=true`): workflows can ask people for approvals or input in a separate end-user [portal](docs/portal.md).
+- **Human tasks and portal** - Experimental (`HITL_ENABLED=true`): workflows can ask people for approvals or input in a separate end-user [portal](docs-site/src/content/docs/guide/portal.md).
 
 ## Development
 
@@ -193,7 +195,7 @@ The portal build is needed only to serve the optional HITL portal, but `bun run 
 
 Recommendations:
 
-- Set `AUTH_ADMIN_PASSWORD` before first boot (or note the generated one-time password in the log) and change it after logging in. All API and WebSocket endpoints require a user login; see [docs/api-security-model.md](docs/api-security-model.md) for the full security model
+- Set `AUTH_ADMIN_PASSWORD` before first boot (or note the generated one-time password in the log) and change it after logging in. All API and WebSocket endpoints require a user login; see [API Security Model](docs-site/src/content/docs/reference/api-security-model.md) for the full security model
 - If you lose admin access, run `bun run reset-admin [username]` on the host
 - Use a reverse proxy (nginx, Caddy) for TLS termination
 
@@ -207,7 +209,7 @@ docker build -t palim .
 docker compose up
 ```
 
-See [docs/docker.md](docs/docker.md) for networking setup, local LLM connectivity, volumes, and Podman-specific notes.
+See [Docker / Podman](docs-site/src/content/docs/reference/docker.md) for networking setup, local LLM connectivity, volumes, and Podman-specific notes.
 
 ## Architecture
 

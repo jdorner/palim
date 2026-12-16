@@ -1,0 +1,30 @@
+{
+  name: "ticket-triage",
+  description: "Sort support tickets by priority",
+  group: "Support",
+  trigger: { type: "manual", outputSchema: { subject: "string", body: "string" } },
+  steps: {
+    classify: {
+      type: "agent",
+      prompt: "Classify this support ticket.\n\nSubject: {{trigger.payload.subject}}\n\n{{trigger.payload.body}}",
+      outputSchema: { priority: "string", topic: "string" },
+    },
+    "check-priority": {
+      type: "if",
+      condition: { ref: "{{steps.classify.result.priority}}", eq: "high" },
+    },
+    "draft-reply": {
+      type: "agent",
+      prompt: "Draft a short, friendly first reply to this urgent ticket about {{steps.classify.result.topic}}.\n\n{{trigger.payload.body}}",
+    },
+    "summarize": {
+      type: "agent",
+      prompt: "Summarize this ticket in one sentence for the weekly backlog.\n\n{{trigger.payload.body}}",
+    },
+  },
+  edges: [
+    { from: "classify", to: "check-priority" },
+    { from: "check-priority", to: "draft-reply", branch: "then" },
+    { from: "check-priority", to: "summarize", branch: "else" },
+  ],
+}

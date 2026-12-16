@@ -1,0 +1,24 @@
+{
+  name: "feedback-digest",
+  description: "Tag each piece of customer feedback and write a short digest",
+  group: "Support",
+  trigger: { type: "manual", outputSchema: { items: ["string"] } },
+  steps: {
+    each: { type: "iterator", items: "{{trigger.payload.items}}", as: "feedback" },
+    tag: {
+      type: "agent",
+      prompt: "Tag this customer feedback: {{feedback}}",
+      outputSchema: { sentiment: "string", area: "string" },
+    },
+    collect: { type: "aggregator", iterator: "each" },
+    digest: {
+      type: "agent",
+      prompt: "Write a three-line digest of this tagged feedback: {{steps.collect.result.results}}",
+    },
+  },
+  edges: [
+    { from: "each", to: "tag", branch: "each" },
+    { from: "tag", to: "collect" },
+    { from: "collect", to: "digest" },
+  ],
+}
