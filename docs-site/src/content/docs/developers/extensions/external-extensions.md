@@ -68,7 +68,7 @@ Each external extension should have a `package.json`. Use `dependencies` for pac
 - **Dependencies not in the host** are installed into the extension's local `node_modules/`.
 - **Version conflicts** (extension requests a range incompatible with the installed host version) are logged as warnings, and the extension's version is installed locally.
 
-**Version and description:** `package.json` is the single place for the extension's version. Read the manifest's name, version, and description from it, so they can't drift apart:
+**Version and description:** `package.json` is the single place for the extension's version. Read the manifest's name, version, description, and deprecation notice from it, so they can't drift apart:
 
 ```typescript
 import pkg from "./package.json";
@@ -77,9 +77,12 @@ const manifest = {
   name: pkg.name,
   version: pkg.version,
   description: pkg.description,
+  deprecated: pkg.deprecated, // optional: why it is deprecated and what to use instead
   // ...
 } satisfies ExtensionManifest;
 ```
+
+The Extension Hub shows `deprecated` from the newest release's `package.json` (or the branch head's, when there are no releases), without loading the extension. See [Deprecating an Extension](/developers/extensions/getting-started/#deprecating-an-extension).
 
 ### Publishing for the Extension Hub
 

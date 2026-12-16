@@ -64,6 +64,7 @@ const extension: Extension = {
     version: "1.0.0",
     dependencies: [], // optional - names of extensions that must load first
     // core: true,          // optional - prevents disabling via UI/API
+    // deprecated: "Use other-extension instead.", // optional - see Deprecating an Extension
   },
 
   async initialize(ctx) {
@@ -304,3 +305,23 @@ This means disabling an extension **fully stops** it -- no background polling, n
 ### Core Extensions
 
 Extensions with `core: true` in their manifest are always enabled and cannot be disabled via the API or UI.
+
+### Deprecating an Extension
+
+Set `deprecated` in the manifest to one sentence that says why and what to use instead:
+
+```typescript
+manifest: {
+  name: "error-analyzer",
+  version: "1.2.0",
+  deprecated: "Replaced by the error-workflow extension, which starts a workflow of your choice for every failure.",
+}
+```
+
+A deprecated extension keeps working and can still be installed and enabled. Palim marks it:
+
+- **Settings → Extensions** shows a _Deprecated_ badge next to its name, with the sentence as tooltip, and the sentence above its settings.
+- The [Extension Hub](/extensions/extension-hub/) catalog shows the same badge. The hub reads it from `package.json` (see [Version and description](/developers/extensions/external-extensions/#packagejson)).
+- The server log warns each time the extension starts.
+
+A blank string counts as not deprecated. Translate the sentence with the key `deprecated` in the extension's catalogs, like `description` (see [Translations](/developers/extensions/extension-ui/#manifest-and-schema-metadata)).

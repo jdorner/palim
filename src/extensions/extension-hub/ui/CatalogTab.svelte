@@ -165,7 +165,19 @@ const extensionCount = $derived(view?.sources.reduce((n, s) => n + s.extensions.
 
 {#snippet nameCell(entry: CatalogEntry)}
   {@const reason = problem(entry)}
-  <span class="font-medium">{entry.name}</span>
+  <span class="inline-flex items-center gap-1.5">
+    <span class="font-medium">{entry.name}</span>
+    {#if entry.deprecated}
+      {@const notice = $i18n.t("catalog.deprecatedNotice", { reason: entry.deprecated })}
+      <Badge
+        class="px-1.5 py-0 whitespace-nowrap cursor-help"
+        variant="warning-outline"
+        title={notice}
+        aria-label={notice}
+        >{$i18n.t("catalog.deprecated")}</Badge
+      >
+    {/if}
+  </span>
   {#if entry.description}
     <p class="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{entry.description}</p>
   {/if}

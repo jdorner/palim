@@ -289,6 +289,8 @@ export interface ExtensionInfo {
   source: "core" | "builtin" | "external";
   /** When true, the extension is core infrastructure and cannot be disabled. */
   core: boolean;
+  /** Why the extension is deprecated and what to use instead, or null when it is not. */
+  deprecated: string | null;
   /** Number of agent tools registered by this extension. */
   toolCount: number;
   /** Number of HTTP routes registered by this extension. */

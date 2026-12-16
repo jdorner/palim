@@ -138,6 +138,8 @@ export const ExtensionManifestSchema = Type.Object({
   settingsSchema: Type.Optional(Type.Any()),
   secretsSchema: Type.Optional(SecretsSchemaSchema),
   core: Type.Optional(Type.Boolean()),
+  // Any string: a blank one means "not deprecated" and must not stop the extension from loading.
+  deprecated: Type.Optional(Type.String()),
   ui: Type.Optional(ExtensionUiSchema),
 });
 
@@ -149,6 +151,13 @@ export type ExtensionManifest = Static<typeof ExtensionManifestSchema> & {
   secretsSchema?: SecretSchemaEntry[];
   /** When true, the extension is considered core infrastructure and cannot be disabled. */
   core?: boolean;
+  /**
+   * Marks the extension as deprecated: one sentence with the reason and what to
+   * use instead (e.g. "Use error-workflow instead."). The extension keeps working;
+   * the UI shows a badge with this text. External extensions read it from
+   * package.json (`deprecated: pkg.deprecated`), where the extension hub reads it too.
+   */
+  deprecated?: string;
   /** Optional UI contributions: sidebar navigation entries, Svelte pages, and chat card renderers. */
   ui?: Static<typeof ExtensionUiSchema>;
 };

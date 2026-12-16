@@ -694,6 +694,7 @@ export class ExtensionRegistry {
             ? ("builtin" as const)
             : ("external" as const),
         core: l.extension.manifest.core ?? false,
+        deprecated: l.extension.manifest.deprecated?.trim() || null,
         toolCount: l.tools.length,
         routeCount: l.routes.length,
         queueCount: l.queues.length,

@@ -1116,6 +1116,8 @@
     "colStats": "Statistik",
     "colVersion": "Version",
     "defaultModel": "Standardmodell",
+    "deprecated": "Veraltet",
+    "deprecatedNotice": "Veraltet: {reason}",
     "disableExt": "{name} deaktivieren",
     "disableWarning": "Das Deaktivieren einer Erweiterung wirkt sofort und kann laufende Jobs beeinträchtigen.",
     "enableExt": "{name} aktivieren",

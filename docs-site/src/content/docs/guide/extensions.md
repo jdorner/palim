@@ -35,6 +35,9 @@ have by default. Everyone can see the list and the hub's catalog.
 - A warning icon next to the name means the extension runs but needs
   attention, such as a missing setting; an error icon means it failed to
   start. Hover over it for the message.
+- A _Deprecated_ badge means the extension will be replaced or removed. It
+  still works; hover over the badge, or open its settings, to see what to
+  use instead.
 
 ### The extensions that come with Palim
 
@@ -42,7 +45,7 @@ have by default. Everyone can see the list and the hub's catalog.
 | --------------------------------------------- | ---------------------------------------------------------------------- |
 | [Converter](/extensions/converter/)           | Turns PDFs and images into Markdown with the vision model              |
 | [Data Tables](/guide/data-tables/)            | Typed tables for workflows and the agent, with import and export       |
-| [Error Analyzer](/extensions/error-analyzer/) | Looks into failed jobs and writes a report on the cause                |
+| [Error Analyzer](/extensions/error-analyzer/) | Deprecated: looks into failed jobs and writes a report on the cause    |
 | [Extension Hub](#the-extension-hub)           | Installs and updates extensions from git repositories                  |
 | [MCP](/extensions/mcp/)                       | Connects MCP servers, whose tools the agent can then use               |
 | [ntfy](/extensions/ntfy/)                     | A workflow step that sends push notifications                          |
@@ -100,6 +103,8 @@ The **Catalog** tab lists the extensions of each source:
   switched-on extension fails to start, the hub restores the previous one.
 - The trash icon uninstalls the extension. Its settings and secrets are
   kept for a later reinstall.
+- A _Deprecated_ badge next to the name says that the extension's author
+  no longer recommends it; its tooltip says what to use instead.
 
 The **Status** column says what needs attention:
 

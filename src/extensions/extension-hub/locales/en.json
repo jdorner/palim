@@ -9,6 +9,8 @@
   },
   "catalog": {
     "addSource": "Add a source",
+    "deprecated": "Deprecated",
+    "deprecatedNotice": "Deprecated: {reason}",
     "emptySource": "This source offers no extensions (no folders with index.ts and no <name>@<version> tags).",
     "fetchError": "Last fetch failed: {error}",
     "fetchedAt": "fetched {date}",

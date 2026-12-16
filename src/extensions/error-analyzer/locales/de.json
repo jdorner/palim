@@ -1,4 +1,5 @@
 {
+  "deprecated": "Ersetzt durch die Extension error-workflow, die bei jedem Fehler einen Workflow deiner Wahl startet.",
   "description": "Automatische Fehleranalyse und Fehlerberichte für Jobs und Workflows",
   "settings": {
     "monitoredQueues": {

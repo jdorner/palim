@@ -51,6 +51,11 @@ export interface SourceExtension {
   name: string;
   /** Description from package.json, else the README's first paragraph. */
   description: string | null;
+  /**
+   * Deprecation notice from package.json (`deprecated`), read from the newest
+   * installable release, else from the branch head; null when not deprecated.
+   */
+  deprecated: string | null;
   /** State on the source branch (null when the folder only exists in tags). */
   head: HeadInfo | null;
   /** Releases, newest first. */
@@ -118,6 +123,7 @@ export async function scanSource(repo: SourceRepo, branch: string | null): Promi
   for (const name of names) {
     let head: HeadInfo | null = null;
     let description: string | null = null;
+    let headDeprecated: string | null = null;
     if (headCommit && branchName && headDirs.includes(name) && file(headCommit, `${name}/index.ts`) !== null) {
       const meta = parsePackageMeta(file(headCommit, `${name}/package.json`), name);
       head = {
@@ -128,13 +134,15 @@ export async function scanSource(repo: SourceRepo, branch: string | null): Promi
         problem: meta.ok ? null : meta.reason,
       };
       description = (meta.ok ? meta.meta.description : null) ?? readmeSummary(file(headCommit, `${name}/README.md`));
+      headDeprecated = meta.ok ? meta.meta.deprecated : null;
     }
 
-    const releases: Array<ReleaseInfo & { description: string | null }> = [];
+    const releases: Array<ReleaseInfo & { description: string | null; deprecated: string | null }> = [];
     for (const r of releasesByName.get(name) ?? []) {
       let installable = false;
       let problem: string | null;
       let releaseDescription: string | null = null;
+      let releaseDeprecated: string | null = null;
       if (file(r.commit, `${name}/index.ts`) === null) {
         problem = `${name}/index.ts is missing at this tag`;
       } else {
@@ -144,7 +152,10 @@ export async function scanSource(repo: SourceRepo, branch: string | null): Promi
         if (meta.ok && meta.meta.version !== r.version) {
           problem = `package.json version ${meta.meta.version} differs from the tag`;
         }
-        if (meta.ok) releaseDescription = meta.meta.description;
+        if (meta.ok) {
+          releaseDescription = meta.meta.description;
+          releaseDeprecated = meta.meta.deprecated;
+        }
       }
       releases.push({
         version: r.version,
@@ -154,17 +165,21 @@ export async function scanSource(repo: SourceRepo, branch: string | null): Promi
         installable,
         problem,
         description: releaseDescription,
+        deprecated: releaseDeprecated,
       });
     }
     releases.sort((a, b) => compareVersions(b.version, a.version));
 
     // Folders without index.ts on the branch and without releases are not extensions.
     if (!head && releases.length === 0) continue;
+    // Releases are sorted newest first: the newest installable one decides.
+    const newestRelease = releases.find((r) => r.installable);
     extensions.push({
       name,
       description: releases.find((r) => r.description)?.description ?? description,
+      deprecated: newestRelease ? newestRelease.deprecated : headDeprecated,
       head,
-      releases: releases.map(({ description: _, ...release }) => release),
+      releases: releases.map(({ description: _d, deprecated: _p, ...release }) => release),
     });
   }
 
