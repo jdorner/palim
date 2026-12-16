@@ -654,7 +654,7 @@ export class ExtensionRegistry {
    * are always enabled regardless of database state.
    *
    * @param name - The extension manifest name
-   * @returns `true` if the extension is enabled or has no settings row
+   * @returns `true` if the extension is core or its settings row enables it; `false` without a row
    */
   private isExtensionEnabled(name: string): boolean {
     // Core extensions cannot be disabled
