@@ -35,10 +35,6 @@ import { fileTypeFromBuffer } from "file-type";
 import { createConvertStepHandler } from "./convertStep";
 import { buildImageParts, OCR_SYSTEM_PROMPT } from "./ocr";
 
-/** MIME types supported for conversion. */
-const SUPPORTED_MIME_PREFIXES = ["image/"] as const;
-const SUPPORTED_MIME_EXACT = new Set(["application/pdf"]);
-
 /**
  * TypeBox schema for the convert POST payload.
  *
@@ -106,14 +102,15 @@ interface PendingRequest {
 }
 
 /**
- * Checks whether a MIME type is supported for conversion.
+ * Checks whether a MIME type is supported for conversion: exactly the types
+ * {@link MIME_TO_EXT} maps, which `buildImageParts` can read. Any other image
+ * type (AVIF, SVG, ...) is refused before a job is queued.
  *
  * @param mime - The MIME type string to check
  * @returns `true` if the type is supported
  */
 function isSupportedMime(mime: string): boolean {
-  if (SUPPORTED_MIME_EXACT.has(mime)) return true;
-  return SUPPORTED_MIME_PREFIXES.some((prefix) => mime.startsWith(prefix));
+  return Object.hasOwn(MIME_TO_EXT, mime);
 }
 
 /** Maps MIME types to file extensions for temp file creation. */
@@ -188,7 +185,7 @@ function cleanupTempFiles(tempFiles: string[]): void {
 
 const manifest = {
   name: "converter",
-  version: "1.3.3",
+  version: "1.3.4",
   description: "Converts files (PDFs, images) to markdown via vision LLM",
   settingsSchema: Type.Object({
     resizeImagePx: Type.Number({

@@ -12,8 +12,8 @@ Enable the extension in the web UI under **Settings > Extensions** by toggling t
 ## How It Works
 
 1. One or more files are submitted via the HTTP endpoint as base64-encoded bytes
-2. The file type is detected and validated (PDFs and images supported)
-3. PDFs are split into page images; images are resized to the configured max dimension
+2. The file type is detected from the file's content, not its name, and checked against the [supported file types](#supported-file-types)
+3. PDFs are split into page images, HEIC/HEIF photos are decoded, and images are resized to the configured max dimension
 4. The image(s) are sent to the vision LLM with OCR instructions
 5. The LLM returns extracted text as markdown
 
@@ -102,5 +102,9 @@ can pipe data in. With no `--output`, the markdown is printed to stdout.
 
 ## Supported File Types
 
-- **Images:** PNG, JPEG, WebP, GIF, BMP, TIFF
+- **Images:** PNG, JPEG, WebP, GIF, BMP, TIFF, HEIC, HEIF (for example iPhone photos)
 - **Documents:** PDF (converted to page images first)
+
+Other files, including other image formats such as AVIF or SVG, are refused
+before a conversion starts: the HTTP endpoint answers `415`, the `convert` step
+and command fail with `Unsupported file type`.
