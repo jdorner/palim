@@ -1,0 +1,187 @@
+/* Palim brand theming for Starlight.
+   Amber accent + Satisfy cursive wordmark, adapted from the gh-pages design. */
+
+@font-face {
+  font-family: "Satisfy";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/src/fonts/Satisfy.woff2") format("woff2");
+}
+
+:root {
+  /* Brand constants */
+  --palim-brand: #f59e0b;
+  --palim-brand-glow: rgba(245, 158, 11, 0.12);
+  --palim-brand-dim: rgba(245, 158, 11, 0.6);
+  --palim-brand-border: rgba(245, 158, 11, 0.25);
+}
+
+/* Dark theme: amber accent + warm-neutral grays.
+   Scoped to dark ONLY - a bare `:root` here would leak the dark gray scale
+   into light mode and invert its surfaces. */
+:root[data-theme="dark"] {
+  --sl-color-accent-low: #3a2708;
+  --sl-color-accent: #b4740a;
+  --sl-color-accent-high: #f0c07a;
+
+  --sl-color-white: hsl(210, 40%, 98%);
+  --sl-color-gray-1: hsl(215, 25%, 89%);
+  --sl-color-gray-2: hsl(215, 20%, 76%);
+  --sl-color-gray-3: hsl(215, 20%, 65%);
+  --sl-color-gray-4: hsl(217, 20%, 40%);
+  --sl-color-gray-5: hsl(217, 28%, 22%);
+  --sl-color-gray-6: hsl(217, 33%, 14%);
+  --sl-color-black: hsl(222, 84%, 5%);
+}
+
+/* Light theme: override only the amber accent, leave Starlight's built-in
+   light gray scale (backgrounds, text) untouched. */
+:root[data-theme="light"] {
+  --sl-color-accent-low: #f7e8cf;
+  --sl-color-accent: #b4740a;
+  --sl-color-accent-high: #5a3a05;
+}
+
+/* ----- Brand wordmark ----- */
+.brand-name {
+  font-family: "Satisfy", cursive;
+  color: var(--palim-brand);
+  font-weight: 400;
+}
+
+/* Site title in the header: keep it clean, no cursive by default.
+   The nav uses the logo image (replacesTitle), so this is a fallback. */
+
+/* ----- Splash hero ----- */
+
+/* Starlight's default hero uses
+   `padding-block: clamp(2.5rem, calc(1rem + 10vmin), 10rem)`, which reserves a
+   lot of vertical space (originally to balance the hero image). We dropped the
+   image, so tighten the top/bottom padding. Starlight scopes its rule with
+   `:where()` (zero specificity), so this plain `.hero` selector overrides it. */
+.hero {
+  padding-block: clamp(2rem, calc(0.5rem + 4vmin), 4rem);
+}
+
+.hero h1 {
+  letter-spacing: -0.02em;
+}
+
+/* The scripted brand name inside the hero heading */
+.hero h1 .brand-name {
+  font-size: 1.15em;
+  margin: 0 0.1em;
+}
+
+/* Hero badge (pill above/inside the hero copy) */
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--palim-brand-glow);
+  border: 1px solid var(--palim-brand-border);
+  padding: 5px 14px;
+  border-radius: 100px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--palim-brand);
+  margin-bottom: 1.25rem;
+}
+
+/* Stack the badge above the heading text within the single h1 */
+.hero h1 .hero-badge {
+  display: inline-flex;
+}
+
+.hero h1 .hero-title-line {
+  display: block;
+  margin-top: 0.75rem;
+}
+
+.hero-badge .dot {
+  width: 6px;
+  height: 6px;
+  background: var(--palim-brand);
+  border-radius: 50%;
+  animation: palim-pulse 2s infinite;
+}
+
+@keyframes palim-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+/* ----- Sidebar highlight ----- */
+
+/* Match the highlighted (current page) sidebar item to the logo's amber.
+   Starlight fills the current link background with `--sl-color-text-accent`,
+   which defaults to the muted `--sl-color-accent` (#b4740a). Override it to the
+   brighter brand amber so the pill matches the wordmark. */
+:root {
+  --sl-color-text-accent: var(--palim-brand);
+}
+
+/* ----- Portal sidebar experimental chip ----- */
+
+/* Keep the Portal label and its status chip together. Starlight renders sidebar
+   link labels and badges as sibling elements, so the default inline flow can
+   wrap the chip below the label. */
+.sidebar-content a[data-portal-sidebar-link] {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.sidebar-content a[data-portal-sidebar-link] > .portal-experimental-badge {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin: 0;
+  border: 0;
+  border-radius: 0.35rem;
+  padding: 0.16rem 0.35rem;
+  background: var(--palim-portal-chip-bg);
+  color: var(--palim-portal-chip-text);
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  overflow-wrap: normal;
+}
+
+/* Override Starlight's active-sidebar outline badge so the chip remains a
+   restrained filled label in both link states. */
+.sidebar-content a[data-portal-sidebar-link][aria-current="page"] > .portal-experimental-badge {
+  background: rgb(255 244 214 / 0.7);
+  color: #5c3800;
+}
+
+:root[data-theme="light"] {
+  --palim-portal-chip-bg: #f6e5c5;
+  --palim-portal-chip-text: #724600;
+}
+
+:root[data-theme="dark"] {
+  --palim-portal-chip-bg: #4a350a;
+  --palim-portal-chip-text: #f7d58d;
+}
+
+/* ----- Warmer card hovers on the landing grid ----- */
+.card {
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.card:hover {
+  border-color: var(--palim-brand-dim);
+  background: var(--palim-brand-glow);
+}

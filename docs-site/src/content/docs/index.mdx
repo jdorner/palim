@@ -1,0 +1,66 @@
+---
+title: Palim
+description: Your personal AI agent that lives on your machine, works with your data, and automates the things you do not want to do manually.
+template: splash
+hero:
+  title: |
+    <span class="hero-badge"><span class="dot"></span>Your data, your machine, your rules</span>
+    <span class="hero-title-line">Meet <span class="brand-name">Palim</span>,<br>your personal AI assistant.</span>
+  tagline: An AI that lives on your machine, handles the boring stuff in the background, and keeps your data private. Chat with it, hand it tasks, or let it run on autopilot.
+  # Relative: Starlight does not put the site's base in front of these links.
+  actions:
+    - text: Get Started
+      link: start/installation/
+      icon: right-arrow
+      variant: primary
+    - text: What is Palim?
+      link: start/what-is-palim/
+      variant: minimal
+---
+
+import { Card, CardGrid } from "@astrojs/starlight/components";
+
+## For everyone
+
+<CardGrid>
+  <Card title="New to Palim?" icon="open-book">
+    Start with [What is Palim?](/start/what-is-palim/) for a plain-language
+    tour, then follow [Installation](/start/installation/) to run it.
+  </Card>
+  <Card title="Run your first workflow" icon="rocket">
+    Create, run, and inspect a deterministic workflow without an LLM call or
+    external service. Follow [Quickstart](/start/quickstart/).
+  </Card>
+  <Card title="Process documents" icon="document">
+    Document processing is an optional next use case. See
+    [Using the Inbox](/recipes/document-inbox/).
+  </Card>
+  <Card title="Automate work" icon="rocket">
+    Do a task in the chat, then let the agent turn it into a workflow that
+    runs on its own. See [Building Workflows in the Chat](/guide/workflows-in-chat/).
+  </Card>
+  <Card title="Keep data private" icon="approve-check">
+    Point Palim at a local LLM and nothing leaves your network.
+  </Card>
+</CardGrid>
+
+## For developers
+
+<CardGrid>
+  <Card title="Architecture" icon="setting">
+    The [Architecture Overview](/developers/architecture/) explains how the agent, queues, and
+    sandbox fit together.
+  </Card>
+  <Card title="Extend Palim" icon="puzzle">
+    Build your own modules with the
+    [Writing Extensions](/developers/extensions/getting-started/) guide.
+  </Card>
+  <Card title="Security" icon="shield">
+    Learn the [API Security Model](/reference/api-security-model/) and
+    [Secrets Management](/reference/secrets/).
+  </Card>
+  <Card title="Deploy" icon="cloud-download">
+    Run Palim in a container with the [Docker / Podman](/reference/docker/)
+    guide.
+  </Card>
+</CardGrid>

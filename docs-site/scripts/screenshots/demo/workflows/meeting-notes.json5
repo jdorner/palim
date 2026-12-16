@@ -1,0 +1,12 @@
+{
+  name: "meeting-notes",
+  description: "Turn rough meeting notes into a clean summary with action items",
+  trigger: { type: "manual", outputSchema: { notes: "string" } },
+  steps: {
+    summarize: {
+      type: "agent",
+      prompt: "Turn these meeting notes into a short summary with a list of action items:\n\n{{trigger.payload.notes}}",
+    },
+  },
+  edges: [],
+}

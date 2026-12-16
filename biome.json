@@ -55,6 +55,7 @@
       "!**/node_modules",
       "!docs-site/dist",
       "!docs-site/.astro",
+      "!docs-site/**/*.md",
       "!frontend/node_modules",
       "!frontend/dist",
       "!frontend/.svelte-check",

@@ -1,0 +1,90 @@
+name: Docs
+
+# Builds the documentation site (docs-site/) and publishes it to GitHub Pages.
+# Pull requests only build it: the build fails on a link to a page or heading
+# that does not exist. Pushes to main also deploy it.
+#
+# The step type pages and the template function list are generated from the
+# code (docs-site/scripts/generate-reference.ts), so changes to the extensions
+# and to shared/ rebuild the site as well.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs-site/**"
+      - "shared/**"
+      - "src/extensions/**"
+      - ".github/workflows/docs.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "docs-site/**"
+      - "shared/**"
+      - "src/extensions/**"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time; a running one is allowed to finish.
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Docs Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: bun-docs-${{ runner.os }}-${{ hashFiles('bun.lock', 'frontend/bun.lock', 'docs-site/bun.lock') }}
+          restore-keys: bun-docs-${{ runner.os }}-
+
+      # generate-reference.ts boots Palim to read its step types; the extension
+      # UI builder resolves the UI kit's packages from frontend/node_modules.
+      - name: Install backend dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
+        working-directory: frontend
+
+      - name: Install docs dependencies
+        run: bun install --frozen-lockfile
+        working-directory: docs-site
+
+      - name: Build docs
+        run: bun run build
+        working-directory: docs-site
+
+      - name: Upload site
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs-site/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,220 @@
+---
+title: Users and Roles
+description: Sign in to Palim, add accounts for other people, and control what each of them may change with roles.
+---
+
+Palim always requires a login. Every person who uses it gets their own
+account, and the account's **roles** decide what that person may change.
+Anyone signed in can look at everything except other people's chats.
+
+This guide covers the everyday tasks. For the underlying rules (tokens,
+permission checks, how background work gets its identity), see the
+[API Security Model](/reference/api-security-model/).
+
+## Your first login
+
+On first start Palim creates an admin account:
+
+- The username comes from `AUTH_ADMIN_USER` (default `admin`).
+- The password comes from `AUTH_ADMIN_PASSWORD`. `bun run setup` generates
+  one, writes it to `.env`, and prints the credentials at the end. If the value
+  is empty, Palim generates a password on first start and prints it to the log
+  **once**.
+
+Either way, sign in and change the password right away: on the **Users** page,
+click the key icon (**Password**) in your own row.
+
+Both settings only matter on that first start. Changing them later has no
+effect; manage accounts from the **Users** page instead.
+
+A sign-in lasts 7 days by default. Change this with `AUTH_SESSION_TTL_MS`
+(in milliseconds).
+
+The menu under your name, top right, signs you out and sets the language
+of the interface for your account. **Browser default** follows the
+language of your browser.
+
+## What everyone can see
+
+Palim is a tool for people who work together on the same machine, so
+**reading is open**. Every signed-in user can see workflows and their runs,
+jobs and their logs, schedules, file watchers, webhooks, extensions, models,
+variables, and secret names (never secret values).
+
+Two things stay private:
+
+- **Chats** belong to the person who started them. Their conversations and
+  the jobs that answer them are hidden from everyone else, including admins:
+  the **Jobs** page lists only your own chat jobs, next to everyone's
+  workflow and agent jobs.
+- **Users and roles** are visible only to people allowed to manage them.
+
+Roles only control what someone may **change**.
+
+## The Users page
+
+The **Users** entry appears in the sidebar for people who can manage users
+(the `admin` role, or a custom role with `users:manage`). The page has two
+tabs: **Users** and **Roles**.
+
+![The Users tab: the admin, two people with the roles user and editor, the system account, and a disabled account](../../../assets/screenshots/users.png)
+
+Each row shows the person's roles and interface language. The icons on the
+right edit the account, set a new password, and disable or enable it. A
+lock with a reason stands where an action is not allowed, such as
+disabling your own account. The filter above the list searches by name.
+
+### Adding a user
+
+Click **Add User** and fill in:
+
+- **Username**: what they sign in with (up to 64 characters, must be unique).
+  It can't be changed later.
+- **Display name** (optional): shown alongside the username.
+- **Language**: the interface language for them, or **Browser default**.
+  They can change it themselves in the menu under their name.
+- **Password**: at least 8 characters, typed twice. **Generate** creates
+  one; copy it right away, it is not shown again after saving. Pass it on
+  to the person yourself; Palim doesn't send invitations.
+- **Roles**: one or more. A user without any role can sign in and look
+  around but can't change anything. The list marks such users with
+  _no roles_.
+
+With the experimental [portal](/guide/portal/) switched on, the form also
+asks for the **Account type**: an **Operator** uses this web interface
+within the limits of their roles; a **Portal account** only uses the portal
+to answer the tasks assigned to them and can't open this interface. A
+portal account can only hold roles with portal permissions (`hitl:respond`,
+`hitl:manage`, `portal:start`), such as the built-in `portal-user`.
+
+### Editing a user
+
+Click a username, or the pencil, to change their display name, language,
+or roles. Role changes apply to their very next action; they don't need to
+sign in again.
+
+### Resetting a password
+
+Click the key icon (**Password**) to set a new password for someone. Their
+existing sign-ins stay active. To also sign them out, disable and re-enable
+the account.
+
+There is no separate "change my password" screen yet. People who manage
+users can reset their own password the same way; everyone else asks them.
+
+### Disabling a user
+
+Click the disable icon (**Disable**) and confirm to lock someone out. This
+signs them out everywhere at once. The list marks the account _disabled_. Their chats, schedules and other data stay in place, and
+**Enable** brings the account back.
+
+While an account is disabled, work that runs on that person's behalf stops:
+their queued jobs and the remaining steps of workflow runs they started are
+refused, and their schedules, file watchers and webhooks fail when they fire.
+
+### Deleting a user
+
+Open the user with the pencil and click **Delete** at the bottom of the
+form, then confirm. This removes the account and **all of
+their chat sessions**. It can't be undone.
+
+Palim refuses to delete someone who still owns schedules, file watchers or
+webhooks, and tells you how many. Those triggers run with their owner's
+authority and would silently stop working. Delete them first, or have
+someone else edit them (editing a trigger makes the editor its new owner).
+
+If you only want to lock someone out for now, disable them instead.
+
+## Roles
+
+A role is a named set of permissions. A person's permissions are everything
+granted by all of their roles together.
+
+### Built-in roles
+
+| Role          | What it allows                                                                                                                                                                                             |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `admin`       | Everything, including managing users and roles.                                                                                                                                                            |
+| `user`        | Chat, start and cancel workflow runs, manage jobs and triggers, write Data Tables, and answer assigned human tasks. It cannot edit workflow definitions, secrets, variables, models, extensions, or users. |
+| `portal-user` | Portal-only account role that can answer assigned human tasks.                                                                                                                                             |
+| `system`      | Reserved for Palim's own background work. It cannot be assigned to anyone.                                                                                                                                 |
+
+![The Roles tab: the built-in roles admin, portal-user, system, and user, and a custom role editor, with their permissions and how many people hold them](../../../assets/screenshots/roles.png)
+
+You can open a built-in role to see what it includes, but you can't change or
+delete it. Palim resets their permissions on every start.
+
+The Users list also shows a `system` account. It's Palim's own identity for
+background work that no person started. Nobody can sign in as it, and it
+can't be edited.
+
+### Permissions
+
+| Permission         | Lets someone                                                   |
+| ------------------ | -------------------------------------------------------------- |
+| `chat:write`       | Start chats and send messages; clear or delete their own chats |
+| `workflows:write`  | Start workflow runs; cancel, signal or delete runs             |
+| `workflows:manage` | Create, edit and delete workflow definitions                   |
+| `jobs:write`       | Cancel, retry and clean up jobs                                |
+| `triggers:write`   | Create, edit and delete schedules, file watchers and webhooks  |
+| `secrets:write`    | Add, change and remove secrets                                 |
+| `variables:write`  | Add, change and remove variables                               |
+| `models:write`     | Change the selected model                                      |
+| `extensions:write` | Enable, disable and configure extensions                       |
+| `datatables:write` | Create, edit, import and delete Data Tables and rows           |
+| `users:manage`     | Manage users, roles and role permissions                       |
+| `hitl:respond`     | See and answer assigned human tasks                            |
+| `hitl:manage`      | See, answer, cancel and reassign all human tasks               |
+| `portal:start`     | Start workflows offered through the portal                     |
+
+:::caution[Grant `workflows:manage` with care]
+Workflow definitions are shared. When someone's schedule or webhook starts a
+workflow, it runs with _their_ permissions. Whoever can edit the definition
+can therefore change what runs on other people's behalf. Treat
+`workflows:manage` as an admin-level permission.
+:::
+
+`triggers:write` lets someone edit **any** schedule, file watcher or webhook,
+not only their own. Editing one makes them its new owner, so it then runs
+with their permissions rather than the original owner's.
+
+### Custom roles
+
+On the **Roles** tab, click **Add Role** to define your own mix of
+permissions, for example a "viewer" role with no permissions, or an
+"operator" role that may also manage variables.
+
+- The name uses lowercase letters, digits, `-` and `_`, starts with a letter,
+  and can't be changed later.
+- Pick permissions in the grid; a click on a resource name, such as
+  **workflows**, toggles its whole row. You can change them and the description at
+  any time; people holding the role are updated immediately.
+- A role can only be deleted once nobody holds it. The Users column shows
+  how many people have it.
+
+## Safety rules
+
+Palim won't let you lock everyone out of user management:
+
+- There must always be at least one enabled user with the `admin` role.
+- You can't disable or delete your own account, or remove your own `admin`
+  role. Another admin has to do that.
+
+The page shows a lock and the reason next to actions that would break these
+rules.
+
+### Lost admin access
+
+If nobody can sign in as an admin any more (for example after a forgotten
+password), run this on the machine hosting Palim:
+
+```bash
+bun run reset-admin            # or: bun run reset-admin <username>
+```
+
+It re-enables the account (creating it if it's missing), makes it an operator
+account, gives it the `admin`
+role, prints a new password once, and signs out all of the account's existing
+sessions. Without a username it uses `AUTH_ADMIN_USER`.
+
+When running in a container, see [Docker / Podman](/reference/docker/#users-and-first-login).

@@ -1284,7 +1284,7 @@ export interface ExtensionContext {
 
   /**
    * Chat card types for the sandbox program `present` (see "Chat cards" in
-   * docs/writing-extensions.md). The card is rendered by the component the
+   * docs-site/src/content/docs/developers/extensions/). The card is rendered by the component the
    * manifest declares in `ui.presenters`; without one the chat shows the
    * summary.
    */

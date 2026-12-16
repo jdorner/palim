@@ -1,0 +1,28 @@
+{
+  "name": "palim-docs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun run generate && astro dev",
+    "start": "bun run generate && astro dev",
+    "build": "bun run generate && astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "generate": "bun scripts/generate-reference.ts",
+    "screenshots": "bun scripts/screenshots/index.ts"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "^7.2.4",
+    "@astrojs/mdx": "^5.0.6",
+    "@astrojs/starlight": "^0.39.0",
+    "astro": "^6.0.0",
+    "sharp": "^0.35.4",
+    "starlight-image-zoom": "~0.14.2",
+    "starlight-links-validator": "^0.27.2"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.10",
+    "typescript": "6.0.3"
+  }
+}
