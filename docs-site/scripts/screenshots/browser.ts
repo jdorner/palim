@@ -76,13 +76,6 @@ export interface CapturePage {
    */
   setHeight(height: number): Promise<void>;
   /**
-   * Reloads the page and waits until the selector matches.
-   *
-   * @param waitFor - CSS selector that marks the page as rendered
-   * @throws When the selector does not match in time
-   */
-  reload(waitFor: string): Promise<void>;
-  /**
    * Captures the viewport, or one region of it, as PNG.
    *
    * @param region - Part of the viewport in CSS pixels, relative to the viewport
@@ -263,11 +256,6 @@ export async function withCapturePage<T>(options: CaptureOptions, work: (page: C
       },
       async setHeight(height) {
         await setMetrics(height);
-      },
-      async reload(selector) {
-        await send("Page.reload");
-        await waitFor(selector);
-        await settle();
       },
       async screenshot(region) {
         // A clip is in CSS pixels of the document, not the viewport, so a

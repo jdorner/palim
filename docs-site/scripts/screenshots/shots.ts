@@ -47,15 +47,11 @@ function qs(data: SeededData): QuickstartData {
 }
 
 /**
- * Opens a chat in a fresh browser and waits for its last answer.
+ * Waits for an opened chat's last answer.
  *
  * @param page - The capture page
- * @param listEntry - Selector of the chat's entry in the chat list
  */
-async function showChat(page: CapturePage, listEntry: string): Promise<void> {
-  // A fresh browser has no local copy of the conversation yet, and the first
-  // open does not fetch it from the server; after a reload it does.
-  await page.reload(listEntry);
+async function showChat(page: CapturePage): Promise<void> {
   // Shown under an assistant answer once it is complete.
   await page.waitForText("Regenerate");
   // No blinking cursor in the message box.
@@ -146,7 +142,7 @@ export const SHOTS: Shot[] = [
     path: (d) => `/chat/${d.chatId}`,
     // The chat list entry of the seeded conversation.
     waitFor: "[title^='Which workflows']",
-    prepare: (page) => showChat(page, "[title^='Which workflows']"),
+    prepare: (page) => showChat(page),
   },
   {
     name: "workflows-list",
@@ -306,7 +302,7 @@ export const SHOTS: Shot[] = [
     path: (d) => `/chat/${qs(d).chatId}`,
     waitFor: "[title^='Summarize the top 5']",
     quickstart: true,
-    prepare: (page) => showChat(page, "[title^='Summarize the top 5']"),
+    prepare: (page) => showChat(page),
   },
   {
     name: "quickstart-workflow",
