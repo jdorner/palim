@@ -27,6 +27,7 @@ function createMockRegistry(settingsSchema: Record<string, unknown> | null): Ext
         name: "test-ext",
         version: "1.0.0",
         description: "A test extension",
+        deprecated: null,
         enabled: true,
         source: "builtin",
         core: false,

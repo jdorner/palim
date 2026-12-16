@@ -315,6 +315,19 @@ $effect(() => {
                         />
                       </span>
                     {/if}
+                    {#if ext.deprecated}
+                      {@const notice = t("settings.deprecatedNotice", {
+                        reason: tx(ext.name, "deprecated", ext.deprecated),
+                      })}
+                      <Badge
+                        variant="warning-outline"
+                        class="px-1.5 py-0 cursor-help"
+                        title={notice}
+                        aria-label={notice}
+                      >
+                        {t("settings.deprecated")}
+                      </Badge>
+                    {/if}
                   </span>
                   <!-- Narrow screens: version and source move under the name instead of their own columns -->
                   <span class="block text-xs font-normal text-muted-foreground sm:hidden">
@@ -348,6 +361,14 @@ $effect(() => {
                   <TableCell colspan={7} class="p-0! bg-muted/30">
                     <div in:fly={{ y: -10, duration: 300 }} out:slide={{ duration: 200 }}>
                       <div class="p-4 space-y-6">
+                        {#if ext.deprecated}
+                          <div role="note" class="warning-box flex items-start gap-2 px-3 py-2 text-sm">
+                            <WarningIcon class="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+                            <p>
+                              {t("settings.deprecatedNotice", { reason: tx(ext.name, "deprecated", ext.deprecated) })}
+                            </p>
+                          </div>
+                        {/if}
                         {#if warningsOf(ext).length > 0}
                           <div role="alert" class="warning-box flex items-start gap-2 px-3 py-2 text-sm">
                             <WarningIcon class="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />

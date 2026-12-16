@@ -1116,6 +1116,8 @@
     "colStats": "Stats",
     "colVersion": "Version",
     "defaultModel": "Default Model",
+    "deprecated": "Deprecated",
+    "deprecatedNotice": "Deprecated: {reason}",
     "disableExt": "Disable {name}",
     "disableWarning": "Disabling an extension takes effect immediately and may affect jobs currently running.",
     "enableExt": "Enable {name}",

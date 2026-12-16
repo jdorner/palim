@@ -18,6 +18,7 @@ function createFakeRegistry(extensions: Partial<ExtensionInfo>[] = []) {
     name: "test-ext",
     version: "1.0.0",
     description: "Test extension",
+    deprecated: null,
     enabled: true,
     source: "external",
     core: false,

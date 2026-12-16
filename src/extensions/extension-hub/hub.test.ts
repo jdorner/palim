@@ -489,6 +489,46 @@ describe("HubService updates", () => {
   });
 });
 
+describe("deprecation notices", () => {
+  test("come from the newest installable release, else from the branch head", async () => {
+    const dir = await mkdtemp(path.join(root, "deprecated-"));
+    git(dir, "init", "-q", "-b", "main");
+    const write = async (name: string, pkg: Record<string, unknown>) => {
+      await mkdir(path.join(dir, name), { recursive: true });
+      await writeFile(path.join(dir, name, "index.ts"), "export default {};\n");
+      await writeFile(path.join(dir, name, "package.json"), JSON.stringify({ name, ...pkg }));
+    };
+    const commitAll = (message: string) => {
+      git(dir, "add", "-A");
+      git(dir, "commit", "-q", "-m", message);
+    };
+
+    // head-only: never released, deprecated on the branch.
+    await write("head-only", { version: "1.0.0", deprecated: "Use other instead." });
+    // released: deprecated in its newest release.
+    await write("released", { version: "1.0.0" });
+    // unreleased-notice: the notice is only on the branch, past the newest release.
+    await write("unreleased-notice", { version: "1.0.0" });
+    commitAll("initial");
+    git(dir, "tag", "released@1.0.0");
+    git(dir, "tag", "unreleased-notice@1.0.0");
+    await write("released", { version: "2.0.0", deprecated: " Use other instead. " });
+    await write("unreleased-notice", { version: "1.1.0", deprecated: "Use other instead." });
+    commitAll("deprecate");
+    git(dir, "tag", "released@2.0.0");
+
+    const f = await createFixture();
+    await f.hub.createSource({ name: "Deprecated", url: dir });
+    const entries = (await f.hub.catalog()).sources[0]!.extensions;
+    const deprecated = Object.fromEntries(entries.map((e) => [e.name, e.deprecated]));
+    expect(deprecated).toEqual({
+      "head-only": "Use other instead.",
+      released: "Use other instead.",
+      "unreleased-notice": null,
+    });
+  });
+});
+
 describe("tree checks", () => {
   test("rejects symbolic links leaving the tree", async () => {
     const dir = await mkdtemp(path.join(root, "links-"));

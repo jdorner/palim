@@ -156,8 +156,9 @@ function buildAnalysisPrompt(data: AnalysisJobData, reportPath: string): string 
 
 const manifest = {
   name: "error-analyzer",
-  version: "1.1.2",
+  version: "1.2.0",
   description: "Automatic failure analysis and error reporting for jobs and workflows",
+  deprecated: "Replaced by the error-workflow extension, which starts a workflow of your choice for every failure.",
   dependencies: ["workflows"],
   settingsSchema: Type.Object({
     monitoredQueues: Type.Array(Type.String(), {

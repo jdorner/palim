@@ -193,6 +193,8 @@ export async function activateExtension(
   });
 
   logger.info(`Activated extension "${name}" v${ext.manifest.version}`);
+  const deprecated = ext.manifest.deprecated?.trim();
+  if (deprecated) logger.warn(`Extension "${name}" is deprecated: ${deprecated}`);
 }
 
 // ---------------------------------------------------------------------------

@@ -23,6 +23,7 @@ const PackageJsonSchema = Type.Object({
   name: Type.String(),
   version: Type.String(),
   description: Type.Optional(Type.String()),
+  deprecated: Type.Optional(Type.String()),
 });
 
 /** Metadata of an extension, read from its package.json. */
@@ -33,6 +34,8 @@ export interface PackageMeta {
   version: string;
   /** Optional description. */
   description: string | null;
+  /** Why the extension is deprecated and what to use instead (null when it is not). */
+  deprecated: string | null;
 }
 
 /** Result of {@link parsePackageMeta}. */
@@ -105,7 +108,12 @@ export function parsePackageMeta(raw: string | null, folder: string): PackageMet
   }
   return {
     ok: true,
-    meta: { name: data.name, version: data.version, description: data.description?.trim() || null },
+    meta: {
+      name: data.name,
+      version: data.version,
+      description: data.description?.trim() || null,
+      deprecated: data.deprecated?.trim() || null,
+    },
   };
 }
 

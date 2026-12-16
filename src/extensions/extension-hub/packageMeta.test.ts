@@ -6,7 +6,17 @@ import { compareVersions, isPrerelease, parsePackageMeta, parseReleaseTag, readm
 describe("parsePackageMeta", () => {
   test("accepts a package named after its folder with a semver version", () => {
     const result = parsePackageMeta(JSON.stringify({ name: "foo", version: "1.2.3", description: " Foo " }), "foo");
-    expect(result).toEqual({ ok: true, meta: { name: "foo", version: "1.2.3", description: "Foo" } });
+    expect(result).toEqual({
+      ok: true,
+      meta: { name: "foo", version: "1.2.3", description: "Foo", deprecated: null },
+    });
+  });
+
+  test("reads a deprecation notice, trimmed; a blank one counts as none", () => {
+    const meta = (deprecated: string) =>
+      parsePackageMeta(JSON.stringify({ name: "foo", version: "1.0.0", deprecated }), "foo");
+    expect(meta(" Use bar instead. ")).toMatchObject({ ok: true, meta: { deprecated: "Use bar instead." } });
+    expect(meta("  ")).toMatchObject({ ok: true, meta: { deprecated: null } });
   });
 
   test.each([

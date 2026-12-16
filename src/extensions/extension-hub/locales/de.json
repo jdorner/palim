@@ -9,6 +9,8 @@
   },
   "catalog": {
     "addSource": "Quelle hinzufügen",
+    "deprecated": "Veraltet",
+    "deprecatedNotice": "Veraltet: {reason}",
     "emptySource": "Diese Quelle bietet keine Erweiterungen an (keine Ordner mit index.ts und keine <name>@<version>-Tags).",
     "fetchError": "Letzter Abruf fehlgeschlagen: {error}",
     "fetchedAt": "abgerufen {date}",
