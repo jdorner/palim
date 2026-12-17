@@ -24,6 +24,8 @@ Or without compose:
 docker run \
   --env-file .env \
   -e WEB_HOST='::' \
+  -e AGENT_WORK_DIR=/app/.work \
+  -e DATA_DIR=/app/.palim \
   -e OPENAI_API_BASE_URL='http://host.containers.internal:11434/v1' \
   -p 3000:3000 \
   --name palim \
@@ -94,9 +96,9 @@ The compose file defines two named volumes:
 
 Data in these volumes persists across container restarts and image rebuilds.
 
-The paths are relative to `/app`, so the container needs `AGENT_WORK_DIR=.work/`
-and no `DATA_DIR` (as in `.env.example`). If your `.env` sets other paths for
-native development, override them in the compose `environment` section.
+The compose file sets `AGENT_WORK_DIR` and `DATA_DIR` to these paths, so paths
+in your `.env` for native development don't apply in the container. With
+`docker run`, pass them yourself with `-e`, as in the examples on this page.
 
 ### Using host directories instead
 
@@ -114,6 +116,8 @@ Or with `docker run`:
 docker run \
   --env-file .env \
   -e WEB_HOST='::' \
+  -e AGENT_WORK_DIR=/app/.work \
+  -e DATA_DIR=/app/.palim \
   -v ~/palim-work:/app/.work \
   -v ~/palim-db:/app/.palim \
   -p 3000:3000 \
