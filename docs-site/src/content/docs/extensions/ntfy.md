@@ -17,19 +17,7 @@ Subscribe to your topic in the ntfy mobile/desktop app or web UI to receive noti
 
 ## Settings
 
-All settings are configurable in the web UI under **Settings > Extensions > ntfy**.
-
-### ntfy Server URL
-
-Base URL of the ntfy server.
-
-Default: `https://ntfy.sh`
-
-## Environment Variable Override
-
-| Setting         | Environment Variable |
-| --------------- | -------------------- |
-| ntfy Server URL | `EXT_NTFY_SERVER`    |
+<!-- generated:settings ntfy -->
 
 ## Secrets
 

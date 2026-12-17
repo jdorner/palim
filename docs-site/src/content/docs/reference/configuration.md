@@ -34,12 +34,22 @@ managed in the web UI instead.
 | `DEBUG`                  | Debug log filter (e.g. `DEBUG=*` shows all logs)                                                         | -                           |
 | `NODE_ENV`               | `development` (exactly) allows public webhooks without auth and turns off rate limits; dev machines only | - (production)              |
 
-Extensions read their own settings from `EXT_<NAME>_<KEY>` variables; see [`.env.example`](https://github.com/jdorner/palim/blob/main/.env.example) and the page of each extension.
+Extensions read their own settings from `EXT_<NAME>_<KEY>` variables; see [Extension Settings](#extension-settings) below.
 
 
 `DATA_DIR` and `AGENT_WORK_DIR` must not overlap, and `AGENT_WORK_DIR` must
 not contain the Palim project folder; Palim refuses to start otherwise. A
 leading `~` in a path is expanded to your home directory.
+
+## Extension Settings
+
+Every setting of a bundled extension can be set in the UI (**Settings >
+Extensions**, the gear icon next to the extension) or with an environment
+variable `EXT_<EXTENSION>_<KEY>`, which takes precedence over the value saved in
+the UI. Lists are given as JSON (`'["agents","workflows"]'`). Extensions from
+the Extension Hub follow the same pattern; their settings are listed in the UI.
+
+<!-- generated:settings-all -->
 
 ## Where configuration lives
 

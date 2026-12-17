@@ -21,15 +21,7 @@ The extension registers a **Webhooks** page in the sidebar where you can create,
 
 ## Settings
 
-### Max Payload Size
-
-Maximum allowed webhook payload size in bytes.
-
-Default: `1048576` (1 MB)
-
-| Setting          | Environment Variable            |
-| ---------------- | ------------------------------- |
-| Max Payload Size | `EXT_WEBHOOKS_MAX_PAYLOAD_SIZE` |
+<!-- generated:settings webhooks -->
 
 ## Receiver URL
 

@@ -35,11 +35,9 @@ curl --connection gitea -X POST -H "Content-Type: application/json" -d '{"title"
 
 ## Settings
 
-| Setting      | Env override                | Default | Description                                                                                                                                       |
-| ------------ | --------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `allowHosts` | `EXT_WEB_FETCH_ALLOW_HOSTS` | `[]`    | Private or loopback targets the agent may fetch: hostnames (`llm.lan`), domain suffixes (`.corp.example`), IPs or CIDR ranges (`192.168.1.0/24`). |
+<!-- generated:settings web-fetch -->
 
-A hostname entry allows every address the name resolves to; an IP or CIDR entry allows those addresses whatever name points at them. Changes apply to the next request. The env override takes a comma-separated list or a JSON array.
+A hostname entry allows every address the name resolves to; an IP or CIDR entry allows those addresses whatever name points at them. Changes apply to the next request. The env override also takes a comma-separated list.
 
 ## Command Reference
 

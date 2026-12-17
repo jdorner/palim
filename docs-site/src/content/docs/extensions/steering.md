@@ -15,21 +15,10 @@ Every time an agent run starts (chat, scheduled task, telegram message, workflow
 
 ## Settings
 
-All settings are configurable in the web UI under **Settings > Extensions > Steering**.
+<!-- generated:settings steering -->
 
-### Additional Prompt
-
-The text that is injected at the end of the system prompt. Supports multi-line content.
-
-Default: `Your name is Palim, a helpful AI agent.`
-
-Change this to define the agent's personality, add rules, or inject context that should always be present.
-
-## Environment Variable Override
-
-| Setting           | Environment Variable  |
-| ----------------- | --------------------- |
-| Additional Prompt | `EXT_STEERING_PROMPT` |
+The prompt may span several lines. Change it to define the agent's personality,
+add rules, or inject context that should always be present.
 
 ## Tips
 

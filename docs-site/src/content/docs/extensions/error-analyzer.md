@@ -15,7 +15,7 @@ Enable the extension in the web UI under **Settings > Extensions** by toggling t
 
 ## Settings
 
-All settings are configurable in the web UI under **Settings > Extensions > Error Analyzer**.
+<!-- generated:settings error-analyzer -->
 
 ### Monitored Queues
 
@@ -29,38 +29,19 @@ Controls which failure sources trigger automatic analysis. Palim has three indep
 
 These sources are mutually exclusive: a workflow step failure only appears under `workflows` (it runs on the workflow extension's own queue, not the core `agents` queue). Disabling `agents` does not suppress workflow step failures, and vice versa.
 
-Default: `agents` and `workflows` enabled.
-
 Changes take effect immediately without restart. Removing a source unsubscribes from its failure events; adding one subscribes.
 
 ### Reports Path
-
-Relative path within the work directory where error reports are stored.
-
-Default: `data/error-reports`
 
 Reports are named `<timestamp>_<jobId>.md` and written by the analysis agent into this directory. You can change the path to organize reports differently (e.g. `reports/errors`).
 
 ### System Prompt Override
 
-Custom system prompt for the analysis agent. Only change this if you want to modify report structure or analysis behavior. The default prompt instructs the agent to:
+Only change this if you want to modify report structure or analysis behavior. The default prompt instructs the agent to:
 
 - Analyze root causes using available tools
 - Write a structured markdown report
 - Never attempt to fix anything
-
-## Environment Variable Override
-
-Each setting can also be overridden via environment variable (highest precedence):
-
-| Setting          | Environment Variable                  |
-| ---------------- | ------------------------------------- |
-| Monitored Queues | `EXT_ERROR_ANALYZER_MONITORED_QUEUES` |
-| Reports Path     | `EXT_ERROR_ANALYZER_REPORTS_PATH`     |
-| System Prompt    | `EXT_ERROR_ANALYZER_OVERRIDE_PROMPT`  |
-
-For the array setting, provide a JSON array string: `'["agents","workflows"]'`
-
 ## Report Structure
 
 Each generated report contains:

@@ -15,23 +15,17 @@ Enable the extension in the web UI under **Settings > Extensions** by toggling t
 
 Pick **Job failed** as the trigger of a workflow in the editor, or ask for it in the chat ("when a job fails, …"). Several workflows can use it, for example one that writes a report and one that sends a push notification. Drafts and disabled workflows don't start.
 
-The workflow receives the failure as `{{trigger.payload}}`. The editor knows these fields, so you don't declare an output schema:
-
-| Field          | Content                                                                           |
-| -------------- | --------------------------------------------------------------------------------- |
-| `source`       | Monitored source: `agents`, `chat`, `workflows`, or an extension name             |
-| `queueName`    | Queue of the failed job, e.g. `agents` or `workflows:steps`                       |
-| `failedJobId`  | ID of the failed job                                                              |
-| `failedReason` | Error message                                                                     |
-| `failedAt`     | Time of the failure (ISO timestamp)                                               |
-| `jobLogs`      | Last 30 log entries `{ message, timestamp }`; empty for workflow steps            |
-| `workflow`     | `{ workflowRunId, workflowName, stepSlug }` for a failed workflow step, else null |
+The workflow receives the failure as `{{trigger.payload}}`: the source and
+queue, the error message, the job's last log lines, and for a workflow step the
+workflow, run, and step. The editor knows these fields, so you don't declare an
+output schema. The reference page [Job failed](/reference/trigger-types/job-failed/)
+lists them all.
 
 Failed steps of a run that the trigger started never fire it again, so a broken error workflow can't start itself in a loop. The server log notes each such failure.
 
 ## Settings
 
-All settings are configurable in the web UI under **Settings > Extensions > error-workflow**.
+<!-- generated:settings error-workflow -->
 
 ### Monitored Queues
 
@@ -46,12 +40,4 @@ Which failures fire the trigger:
 
 The sources don't overlap: a failed workflow step counts only under `workflows`, even when it runs an agent.
 
-Default: `agents` and `workflows`. With no source selected, workflows with the trigger show a warning that they don't start.
-
-## Environment Variable Override
-
-| Setting           | Environment Variable                  |
-| ----------------- | ------------------------------------- |
-| `monitoredQueues` | `EXT_ERROR_WORKFLOW_MONITORED_QUEUES` |
-
-Environment variables take precedence over UI settings.
+With no source selected, workflows with the trigger show a warning that they don't start.

@@ -5,26 +5,41 @@
  * - `reference/workflows/template-functions.md` from `shared/templateFunctionMeta.ts`
  * - `reference/step-types/*.md` from the step types a running Palim serves
  *   (labels, descriptions, `stepDocs`, config and result schemas)
+ * - `reference/trigger-types/*.md` from the trigger types extensions register
+ *   (labels, descriptions, docs, payload schemas)
+ * - `src/generated/settings.json` from every bundled extension's settings
+ *   schema, which `src/plugins/remarkGeneratedSettings.mjs` turns into tables
+ *   where a page has a `<!-- generated:settings <extension> -->` marker
  *
  * The generated files are not committed (see `.gitignore`); `bun run dev` and
  * `bun run build` run this script first.
  *
- * Usage: `bun scripts/generate-reference.ts [--skip-step-types]`
+ * Usage: `bun scripts/generate-reference.ts [--skip-palim]`. `--skip-palim`
+ * writes only the template functions and keeps the files generated from a
+ * booted Palim by an earlier run, for quick edits to the docs.
  *
  * @module
  */
 
 import { mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
+import { camelCaseToEnvKey, envKeyToCamelCase, settingEnvVar, type TriggerTypeInfo } from "../../shared/extensions";
 import {
   TEMPLATE_FUNCTION_CATEGORIES,
   TEMPLATE_FUNCTION_META,
   type TemplateFunctionCategory,
 } from "../../shared/templateFunctionMeta";
-import { type CollectedStepType, collectStepTypes, type StepTypeCollection } from "./collectStepTypes";
+import {
+  type CollectedExtension,
+  type CollectedStepType,
+  collectReference,
+  type ReferenceCollection,
+} from "./collectReference";
 
 const DOCS = path.resolve(import.meta.dir, "../src/content/docs");
 const STEP_TYPES_DIR = path.join(DOCS, "reference/step-types");
+const TRIGGER_TYPES_DIR = path.join(DOCS, "reference/trigger-types");
+const SETTINGS_FILE = path.resolve(import.meta.dir, "../src/generated/settings.json");
 const TEMPLATE_FUNCTIONS_FILE = path.join(DOCS, "reference/workflows/template-functions.md");
 
 /** Comment placed at the top of every generated page. */
@@ -151,6 +166,18 @@ function typeLabel(s: JsonSchema): string {
 }
 
 /**
+ * The non-null variant of a nullable union, or the schema itself.
+ *
+ * @param s - A property schema
+ * @returns The variant when `s` is an `anyOf` of exactly one type and `null`
+ */
+function nonNullVariant(s: JsonSchema): JsonSchema {
+  if (!Array.isArray(s.anyOf)) return s;
+  const rest = s.anyOf.filter((v) => v.type !== "null");
+  return rest.length === 1 && rest.length < s.anyOf.length ? (rest[0] as JsonSchema) : s;
+}
+
+/**
  * Flattens an object schema into table rows, descending into nested objects
  * (`a.b`) and arrays of objects (`a[].b`).
  *
@@ -164,15 +191,19 @@ function fieldRows(schema: JsonSchema | undefined, prefix = "", depth = 0): Fiel
   if (!props) return [];
   const required = new Set(schema.required ?? []);
   const rows: FieldRow[] = [];
-  for (const [key, prop] of Object.entries(props)) {
+  for (const [key, wrapped] of Object.entries(props)) {
     const name = `${prefix}${key}`;
+    // An object that may be null (`Type.Union([Type.Object(…), Type.Null()])`)
+    // lists its fields like the object; the type column keeps `| null`.
+    const variant = nonNullVariant(wrapped);
+    const prop: JsonSchema = { ...variant, description: wrapped.description ?? variant.description };
     const values = allowedValues(prop);
     let description = prop.description ?? prop.title ?? "";
     if (prop.template === false) description += `${description ? " " : ""}A plain value, not a template.`;
     if (values && values.length > 1) {
       description += `${description ? " " : ""}One of ${values.map((v) => code(String(v))).join(", ")}.`;
     }
-    rows.push({ name, type: typeLabel(prop), required: required.has(key), default: prop.default, description });
+    rows.push({ name, type: typeLabel(wrapped), required: required.has(key), default: wrapped.default, description });
     if (depth < 2) {
       if (prop.properties) rows.push(...fieldRows(prop, `${name}.`, depth + 1));
       if (prop.items?.properties) rows.push(...fieldRows(prop.items, `${name}[].`, depth + 1));
@@ -214,7 +245,7 @@ function resultTable(schema: JsonSchema | undefined): string {
 // Step type pages
 // ---------------------------------------------------------------------------
 
-/** Display names and pages of the extensions that own step types. */
+/** Display names and pages of extensions without a page under `extensions/`, or with a different label. */
 const OWNERS: Record<string, { label: string; page?: string }> = {
   workflows: { label: "Workflow engine", page: "/reference/workflows/definitions/" },
   "core-wf-steps": { label: "Core Workflow Steps" },
@@ -222,7 +253,24 @@ const OWNERS: Record<string, { label: string; page?: string }> = {
   datatables: { label: "Data Tables", page: "/extensions/datatables/" },
   ntfy: { label: "ntfy", page: "/extensions/ntfy/" },
   telegram: { label: "Telegram", page: "/extensions/telegram/" },
+  webhooks: { label: "Webhooks", page: "/reference/workflows/webhooks/" },
 };
+
+/**
+ * The label and docs page of an extension that owns a step or trigger type:
+ * from {@link OWNERS}, else its page under `extensions/` (labelled with the
+ * page title) when there is one.
+ *
+ * @param name - Extension name
+ * @returns The label and page
+ */
+async function ownerOf(name: string): Promise<{ label: string; page?: string }> {
+  if (OWNERS[name]) return OWNERS[name];
+  const file = Bun.file(path.join(DOCS, `extensions/${name}.md`));
+  if (!(await file.exists())) return { label: name };
+  const title = /^title:\s*(.+)$/m.exec(await file.text())?.[1]?.trim();
+  return { label: title ?? name, page: `/extensions/${name}/` };
+}
 
 /**
  * Orders owners: the engine first, then the core steps, then optional
@@ -291,7 +339,7 @@ function stepTypePage(st: CollectedStepType, order: number): string {
  * @param skipped - Optional extensions that could not be enabled
  * @returns The page Markdown
  */
-function overviewPage(groups: [string, CollectedStepType[]][], skipped: StepTypeCollection["skipped"]): string {
+function overviewPage(groups: [string, CollectedStepType[]][], skipped: ReferenceCollection["skipped"]): string {
   let md = frontmatter({
     title: "Step Types",
     description: "Every workflow step type built into Palim, with its configuration and result.",
@@ -330,7 +378,7 @@ function overviewPage(groups: [string, CollectedStepType[]][], skipped: StepType
  * @param collection - Collected step types
  * @returns The number of pages written
  */
-async function writeStepTypePages(collection: StepTypeCollection): Promise<number> {
+async function writeStepTypePages(collection: ReferenceCollection): Promise<number> {
   const byOwner = new Map<string, CollectedStepType[]>();
   for (const st of collection.stepTypes) {
     const list = byOwner.get(st.extensionName) ?? [];
@@ -348,6 +396,209 @@ async function writeStepTypePages(collection: StepTypeCollection): Promise<numbe
     }
   }
   return order;
+}
+
+// ---------------------------------------------------------------------------
+// Trigger type pages
+// ---------------------------------------------------------------------------
+
+/** The trigger types built into the workflow engine, which no extension registers. */
+const BUILTIN_TRIGGERS: { type: string; what: string; source: string }[] = [
+  { type: "manual", what: "Started by hand: UI, API, chat, `workflow trigger`", source: "Workflow engine" },
+  { type: "webhook", what: "An incoming webhook call", source: "[Webhooks](/reference/workflows/webhooks/)" },
+  { type: "schedule", what: "A cron or interval schedule", source: "[Scheduler](/reference/workflows/scheduler/)" },
+  { type: "filewatcher", what: "A file system event", source: "[File Watcher](/reference/workflows/filewatcher/)" },
+  {
+    type: "portal",
+    what: "An end user submitting a form in the portal (experimental, `HITL_ENABLED=true`)",
+    source: "[Portal](/guide/portal/)",
+  },
+];
+
+/**
+ * Renders one trigger type page.
+ *
+ * @param tt - The trigger type
+ * @param order - Sidebar position
+ * @returns The page Markdown
+ */
+async function triggerTypePage(tt: TriggerTypeInfo, order: number): Promise<string> {
+  const owner = await ownerOf(tt.extensionName);
+  const ownerText = owner.page ? `[${owner.label}](${owner.page})` : owner.label;
+  let md = frontmatter({
+    title: tt.label,
+    description: tt.description ?? `The ${tt.type} workflow trigger.`,
+    sidebar: { label: tt.type, order },
+  });
+  md += `${tt.description ?? ""}\n\n`;
+  md += `| | |\n| --- | --- |\n| Type | ${code(tt.type)} |\n| Provided by | ${ownerText} |\n`;
+  md += `| Ref | ${tt.hasRefs ? "required: the workflow picks one of the sources the extension lists" : "none: every workflow with this trigger starts"} |\n\n`;
+  md += `:::note[Extension]\nThis trigger type is available while the ${ownerText} extension is enabled under **Settings > Extensions**. A workflow using it while the extension is off gets a warning and does not start.\n:::\n\n`;
+  if (tt.docs?.trim()) md += `## Usage\n\n${tt.docs.trim()}\n\n`;
+  const payload = resultTable(tt.outputSchema as JsonSchema | undefined);
+  if (payload) md += `## Payload\n\nSteps read these fields as \`{{trigger.payload.<field>}}\`.\n\n${payload}\n`;
+  return md;
+}
+
+/**
+ * Renders the trigger type overview page.
+ *
+ * @param triggerTypes - The registered trigger types, sorted by type
+ * @returns The page Markdown
+ */
+async function triggerOverviewPage(triggerTypes: TriggerTypeInfo[]): Promise<string> {
+  let md = frontmatter({
+    title: "Trigger Types",
+    description: "Every workflow trigger type built into Palim and its bundled extensions.",
+    sidebar: { label: "Overview", order: 0 },
+  });
+  md +=
+    "A workflow's `trigger.type` decides what starts it. This reference lists the trigger types built into the workflow engine and those the bundled extensions add, generated from the same metadata the workflow editor and the agent's `workflow trigger-types` command use. See [Trigger Types](/reference/workflows/definitions/#trigger-types) in the workflow definitions for `ref` and the trigger payload.\n\n";
+  md += "## Built in\n\n| Type | Starts on | Provided by |\n| --- | --- | --- |\n";
+  for (const t of BUILTIN_TRIGGERS) md += `| ${cellCode(t.type)} | ${cell(t.what)} | ${t.source} |\n`;
+  md += "\n## From extensions\n\nAvailable while their extension is enabled under **Settings > Extensions**.\n\n";
+  md += "| Type | Name | Provided by | Starts on |\n| --- | --- | --- | --- |\n";
+  for (const tt of triggerTypes) {
+    const owner = await ownerOf(tt.extensionName);
+    const ownerText = owner.page ? `[${owner.label}](${owner.page})` : owner.label;
+    md += `| [${cellCode(tt.type)}](/reference/trigger-types/${stepSlug(tt.type)}/) | ${cell(tt.label)} | ${ownerText} | ${cell(tt.description ?? "")} |\n`;
+  }
+  return `${md}\n`;
+}
+
+/**
+ * Writes the trigger type pages, replacing earlier generated ones.
+ *
+ * @param triggerTypes - The registered trigger types
+ * @returns The number of trigger type pages written
+ */
+async function writeTriggerTypePages(triggerTypes: TriggerTypeInfo[]): Promise<number> {
+  const sorted = [...triggerTypes].sort((a, b) => a.type.localeCompare(b.type));
+  rmSync(TRIGGER_TYPES_DIR, { recursive: true, force: true });
+  mkdirSync(TRIGGER_TYPES_DIR, { recursive: true });
+  await Bun.write(path.join(TRIGGER_TYPES_DIR, "index.md"), await triggerOverviewPage(sorted));
+  for (const [i, tt] of sorted.entries()) {
+    await Bun.write(path.join(TRIGGER_TYPES_DIR, `${stepSlug(tt.type)}.md`), await triggerTypePage(tt, i + 1));
+  }
+  return sorted.length;
+}
+
+// ---------------------------------------------------------------------------
+// Extension settings data
+// ---------------------------------------------------------------------------
+
+/** Longest default shown in a settings table; longer ones are only mentioned. */
+const LONG_DEFAULT = 80;
+
+/** One setting as `remarkGeneratedSettings.mjs` renders it. */
+interface SettingRow {
+  key: string;
+  title: string;
+  env: string;
+  default: string | null;
+  /** True when the default is too long to show (a built-in prompt). */
+  builtinDefault: boolean;
+  json: boolean;
+  description: string;
+}
+
+/**
+ * The settings rows of an extension, in schema order.
+ *
+ * @param ext - The extension
+ * @returns The rows
+ */
+function settingRows(ext: CollectedExtension): SettingRow[] {
+  const props = (ext.settingsSchema?.properties ?? {}) as Record<string, JsonSchema>;
+  return Object.entries(props).map(([key, prop]) => {
+    // `configResolver.ts` maps the variable back to the property; a name that
+    // does not survive the round trip (`maxURL`) has no working variable.
+    const envKey = camelCaseToEnvKey(key);
+    if (envKeyToCamelCase(envKey) !== key) {
+      throw new Error(`Setting "${key}" of ${ext.name} cannot be set by an environment variable: rename it`);
+    }
+    const values = allowedValues(prop) ?? (prop.items ? allowedValues(prop.items) : undefined);
+    // Schema descriptions are UI hints, mostly without a final period.
+    let description = (prop.description ?? "").trim().replace(/([^.!?])$/, "$1.");
+    if (values && values.length > 1) {
+      description += `${description ? " " : ""}One of ${values.map((v) => code(String(v))).join(", ")}.`;
+    }
+    const json = typeLabel(prop).endsWith("[]") || prop.type === "object";
+    const def = prop.default;
+    // No default and an empty text both mean "not set"; `[]` stays visible.
+    let shown = def === undefined || def === "" ? null : typeof def === "string" ? def : JSON.stringify(def);
+    // A built-in prompt does not fit a table cell.
+    const builtinDefault = shown !== null && (shown.includes("\n") || shown.length > LONG_DEFAULT);
+    if (builtinDefault) {
+      shown = null;
+      description += `${description ? " " : ""}The settings show the built-in text.`;
+    }
+    return {
+      key,
+      title: prop.title ?? key,
+      env: settingEnvVar(ext.name, envKey),
+      default: shown,
+      builtinDefault,
+      json,
+      description,
+    };
+  });
+}
+
+/** Matches a per-extension settings marker and captures the extension name. */
+const SETTINGS_MARKER = /<!--\s*generated:settings\s+([a-z0-9-]+)\s*-->/g;
+
+/**
+ * Finds which docs page carries each extension's settings marker.
+ *
+ * @returns Extension name → site path of the page (e.g. `/extensions/converter/`)
+ * @throws When two pages carry the marker of the same extension
+ */
+async function settingsPages(): Promise<Map<string, string>> {
+  const pages = new Map<string, string>();
+  for await (const file of new Bun.Glob("**/*.md").scan(DOCS)) {
+    const text = await Bun.file(path.join(DOCS, file)).text();
+    for (const [, name] of text.matchAll(SETTINGS_MARKER)) {
+      const page = `/${file.replace(/(^|\/)index\.md$/, "$1").replace(/\.md$/, "/")}`;
+      const other = pages.get(name!);
+      if (other && other !== page)
+        throw new Error(`Settings of "${name}" are generated on two pages: ${other}, ${page}`);
+      pages.set(name!, page);
+    }
+  }
+  return pages;
+}
+
+/**
+ * Writes the settings data for `remarkGeneratedSettings.mjs`.
+ *
+ * Every extension with settings and an `extensions/<name>.md` page must show
+ * them there through its marker, so a new setting cannot go undocumented.
+ *
+ * @param extensions - The bundled extensions
+ * @returns The number of settings written
+ * @throws When an extension page lacks its settings marker
+ */
+async function writeSettingsData(extensions: CollectedExtension[]): Promise<number> {
+  const pages = await settingsPages();
+  const missing: string[] = [];
+  const data = await Promise.all(
+    extensions.map(async (ext) => {
+      const settings = settingRows(ext);
+      const extensionPage = await Bun.file(path.join(DOCS, `extensions/${ext.name}.md`)).exists();
+      if (settings.length > 0 && extensionPage && !pages.has(ext.name)) missing.push(ext.name);
+      const { label } = await ownerOf(ext.name);
+      return { name: ext.name, label, page: pages.get(ext.name) ?? null, settings };
+    }),
+  );
+  if (missing.length > 0) {
+    throw new Error(
+      `Add <!-- generated:settings <name> --> to the page of: ${missing.join(", ")} (src/content/docs/extensions/)`,
+    );
+  }
+  mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true });
+  await Bun.write(SETTINGS_FILE, `${JSON.stringify({ extensions: data }, null, 2)}\n`);
+  return data.reduce((n, e) => n + e.settings.length, 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -414,11 +665,11 @@ if (import.meta.main) {
   await Bun.write(TEMPLATE_FUNCTIONS_FILE, templateFunctionsPage());
   console.log(`[reference] ${TEMPLATE_FUNCTION_META.length} template functions`);
 
-  if (process.argv.includes("--skip-step-types")) {
-    console.log("[reference] step types skipped");
+  if (process.argv.includes("--skip-palim")) {
+    console.log("[reference] step types, trigger types and settings kept from the last run");
   } else {
     const output: string[] = [];
-    const collection = await collectStepTypes({ log: (l) => output.push(l) }).catch((err) => {
+    const collection = await collectReference({ log: (l) => output.push(l) }).catch((err) => {
       console.error(output.join(""));
       throw err;
     });
@@ -426,5 +677,7 @@ if (import.meta.main) {
     console.log(
       `[reference] ${pages - 1} step types${collection.skipped.length ? ` (skipped: ${collection.skipped.map((s) => s.name).join(", ")})` : ""}`,
     );
+    console.log(`[reference] ${await writeTriggerTypePages(collection.triggerTypes)} trigger types`);
+    console.log(`[reference] ${await writeSettingsData(collection.extensions)} extension settings`);
   }
 }
