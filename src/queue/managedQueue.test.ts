@@ -264,9 +264,69 @@ describe("ManagedQueue.removeJobs", () => {
     await idle.close();
   });
 
+  test("removes a failed job from the DLQ", async () => {
+    const mq = new ManagedQueue(TEST_QUEUE, async () => {}, { autorun: false, dataPath: null });
+    const jobId = await mq.add("failed-job", {});
+    expect(await mq.cancelJob(jobId)).toBe("cancelled");
+    expect((await mq.getJob(jobId))?.state).toBe("failed");
+
+    expect(await mq.removeJobs([jobId])).toEqual([jobId]);
+    expect(await mq.getJob(jobId)).toBeNull();
+
+    await mq.close();
+  });
+
   test("returns empty array for empty input", async () => {
     const mq = new ManagedQueue(TEST_QUEUE, async () => {}, { autorun: false, dataPath: null });
     expect(await mq.removeJobs([])).toEqual([]);
+    await mq.close();
+  });
+});
+
+describe("ManagedQueue schedulers", () => {
+  const SCHEDULER_QUEUE = "test-schedulers";
+
+  test("reports a scheduler by its ID with its data, limit and executions", async () => {
+    const mq = new ManagedQueue(SCHEDULER_QUEUE, async () => {}, { autorun: false, dataPath: null });
+    const data = { label: "Nightly" };
+
+    const created = await mq.upsertScheduler(
+      "nightly",
+      { pattern: "0 3 * * *", limit: 5 },
+      { name: "job:nightly", data },
+    );
+
+    const expected = { id: "nightly", name: "nightly", pattern: "0 3 * * *", limit: 5, executions: 0, data };
+    expect(created).toMatchObject(expected);
+    expect(await mq.getScheduler("nightly")).toMatchObject(expected);
+    expect((await mq.getSchedulers()).map((s) => s.id)).toEqual(["nightly"]);
+    expect(await mq.getScheduler("missing")).toBeNull();
+
+    expect(await mq.removeScheduler("nightly")).toBe(true);
+    expect(await mq.getSchedulers()).toEqual([]);
+    await mq.close();
+  });
+
+  test("counts executions and leaves out schedulers that reached their limit", async () => {
+    let runs = 0;
+    const mq = new ManagedQueue(
+      SCHEDULER_QUEUE,
+      async () => {
+        runs++;
+      },
+      { dataPath: null },
+    );
+    await mq.upsertScheduler("twice", { every: 100, limit: 2, immediately: true }, { name: "job:twice", data: {} });
+
+    for (let i = 0; i < 50 && runs < 1; i++) await Bun.sleep(10);
+    expect((await mq.getScheduler("twice"))?.executions).toBe(1);
+
+    for (let i = 0; i < 50 && runs < 2; i++) await Bun.sleep(10);
+    expect(runs).toBe(2);
+    expect(await mq.getScheduler("twice")).toBeNull();
+    expect(await mq.getSchedulers()).toEqual([]);
+
+    await mq.removeScheduler("twice");
     await mq.close();
   });
 });
