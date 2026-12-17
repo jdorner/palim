@@ -24,13 +24,33 @@ const TABLE: ExtensionUiPresenter = {
 
 describe("extensionCardHref", () => {
   test("puts the encoded ref into the page's sub-path", () => {
-    expect(extensionCardHref("datatables", { page: "tables", path: "t/{ref}" }, "a b/c")).toBe(
+    expect(extensionCardHref("datatables", { page: "tables", path: "t/{ref}" }, { ref: "a b/c" })).toBe(
       "#/ext-page/datatables/tables/t/a%20b%2Fc",
     );
   });
 
   test("links the page itself without a path", () => {
-    expect(extensionCardHref("mail", { page: "accounts" }, "x")).toBe("#/ext-page/mail/accounts");
+    expect(extensionCardHref("mail", { page: "accounts" }, { ref: "x" })).toBe("#/ext-page/mail/accounts");
+  });
+
+  test("carries the declared data fields as query parameters, strings as they are and the rest as JSON", () => {
+    const href = extensionCardHref(
+      "datatables",
+      { page: "tables", path: "t/{ref}", query: ["filters", "sort", "label", "missing"] },
+      { ref: "items", data: { filters: [{ column: "active", op: "eq", value: true }], label: "a&b", other: 1 } },
+    );
+    const [path, query] = href.split("?");
+    expect(path).toBe("#/ext-page/datatables/tables/t/items");
+    const params = new URLSearchParams(query);
+    expect([...params.keys()]).toEqual(["filters", "label"]);
+    expect(JSON.parse(params.get("filters")!)).toEqual([{ column: "active", op: "eq", value: true }]);
+    expect(params.get("label")).toBe("a&b");
+  });
+
+  test("adds no query when the entry has none of the declared fields", () => {
+    expect(extensionCardHref("datatables", { page: "tables", path: "t/{ref}", query: ["filters"] }, { ref: "x" })).toBe(
+      "#/ext-page/datatables/tables/t/x",
+    );
   });
 });
 

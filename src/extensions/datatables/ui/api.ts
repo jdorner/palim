@@ -6,7 +6,7 @@
  */
 
 import type { Formatters, PalimHost } from "@ext/ui";
-import type { ColumnDef, Filter, RowError } from "../types";
+import { type ColumnDef, FILTER_OPS, type Filter, type FilterOp, type RowError } from "../types";
 
 /** Base app route of the Data Tables page. */
 export const PAGE_ROUTE = "/ext-page/datatables/tables";
@@ -73,6 +73,66 @@ export function queryParams(filters: Filter[], sort?: { column: string; desc: bo
     if (sort.desc) params.set("desc", "true");
   }
   return params;
+}
+
+/** A view of a table: filters and sort order. */
+export interface TableViewState {
+  /** AND-combined filters. */
+  filters: Filter[];
+  /** Sort order, if any. */
+  sort?: { column: string; desc: boolean };
+}
+
+/**
+ * Parses a JSON query parameter, tolerating anything a hand-edited URL holds.
+ *
+ * @param raw - The parameter, or `null`
+ * @returns The parsed value, or `undefined` when absent or not JSON
+ */
+function parseJsonParam(raw: string | null): unknown {
+  if (!raw) return undefined;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Reads a table view from untrusted values (a card's `data`, or the page URL
+ * that a card's link carries). Malformed filters and sorts are dropped, so a
+ * bad link opens the table unfiltered instead of failing.
+ *
+ * @param filters - The `filters` value
+ * @param sort - The `sort` value
+ * @returns The well-formed part of the view
+ */
+export function toTableView(filters: unknown, sort: unknown): TableViewState {
+  const isOp = (op: unknown): op is FilterOp =>
+    typeof op === "string" && (FILTER_OPS as readonly string[]).includes(op);
+  const view: TableViewState = { filters: [] };
+  if (Array.isArray(filters)) {
+    for (const f of filters as Array<Record<string, unknown> | null>) {
+      if (!f || typeof f !== "object" || typeof f.column !== "string" || !f.column || !isOp(f.op)) continue;
+      view.filters.push({ column: f.column, op: f.op, ...(f.value !== undefined ? { value: f.value } : {}) });
+    }
+  }
+  const s = sort as Record<string, unknown> | null | undefined;
+  if (s && typeof s === "object" && typeof s.column === "string" && s.column) {
+    view.sort = { column: s.column, desc: s.desc === true };
+  }
+  return view;
+}
+
+/**
+ * Reads the table view a page URL carries (`?filters=<json>&sort=<json>`, as
+ * a `datatables:table` card links it).
+ *
+ * @param query - The page's query
+ * @returns The view
+ */
+export function tableViewFromQuery(query: URLSearchParams): TableViewState {
+  return toTableView(parseJsonParam(query.get("filters")), parseJsonParam(query.get("sort")));
 }
 
 /**

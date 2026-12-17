@@ -44,10 +44,29 @@ import {
   type TableDef,
   VALUELESS_OPS,
 } from "../types";
-import { displayValue, errorText, type NavigateDirection, PAGE_ROUTE, queryParams, request } from "./api";
+import {
+  displayValue,
+  errorText,
+  type NavigateDirection,
+  PAGE_ROUTE,
+  queryParams,
+  request,
+  type TableViewState,
+} from "./api";
 import CellInput from "./CellInput.svelte";
 
-let { palim, name, canWrite }: { palim: PalimHost; name: string; canWrite: boolean } = $props();
+let {
+  palim,
+  name,
+  canWrite,
+  initialView,
+}: {
+  palim: PalimHost;
+  name: string;
+  canWrite: boolean;
+  /** Filters and sort to open with, e.g. from a chat card's link. */
+  initialView?: TableViewState;
+} = $props();
 const i18n = $derived(palim.i18n);
 
 const PAGE_SIZE = 50;
@@ -59,8 +78,11 @@ let table: (TableDef & { rowCount: number }) | null = $state(null);
 let rows: RowRecord[] = $state([]);
 let total = $state(0);
 let offset = $state(0);
-let sort: { column: string; desc: boolean } | undefined = $state();
-let filters: Filter[] = $state([]);
+// The grid is remounted for a new view (`{#key}` in DataTablesPage), so the initial value is enough.
+// svelte-ignore state_referenced_locally
+let sort: { column: string; desc: boolean } | undefined = $state(initialView?.sort);
+// svelte-ignore state_referenced_locally
+let filters: Filter[] = $state(initialView?.filters ?? []);
 let loading = $state(true);
 let loadError: string | null = $state(null);
 let selected = $state(new Set<number>());

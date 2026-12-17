@@ -31,12 +31,18 @@ const ColumnSchema = Type.Object(
 );
 
 /** Schema for a filter condition. */
-const FilterSchema = Type.Object(
+export const FilterSchema = Type.Object(
   {
     column: Type.String({ minLength: 1 }),
     op: Type.Union(FILTER_OPS.map((op) => Type.Literal(op))),
     value: Type.Optional(Type.Unknown()),
   },
+  { additionalProperties: false },
+);
+
+/** Schema for a sort order. */
+export const SortSchema = Type.Object(
+  { column: Type.String({ minLength: 1 }), desc: Type.Optional(Type.Boolean()) },
   { additionalProperties: false },
 );
 

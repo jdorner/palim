@@ -36,7 +36,7 @@ export interface PresentEntry {
   type: string;
   /** The object the card shows (workflow name, run ID, work-dir path, ...). */
   ref: string;
-  /** A proposal for an object that does not exist yet; never a secret value. */
+  /** A proposal for an object that does not exist yet, or a view of one that does; never a secret value. */
   data?: Record<string, unknown>;
   /** One line describing the object, shown when the card cannot load it. */
   summary: string;

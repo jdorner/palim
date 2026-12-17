@@ -28,13 +28,18 @@ const EMIT_THROTTLE_MS = 500;
 
 const manifest = {
   name: "datatables",
-  version: "1.8.0",
+  version: "1.9.0",
   description: "Typed data tables with CSV/Excel import and export, workflow steps, and an agent command",
   dependencies: ["workflows"],
   ui: {
     pages: [{ id: "tables", title: "Data Tables", entry: "ui/DataTablesPage.svelte" }],
     presenters: [
-      { type: "table", entry: "ui/TableCard.svelte", icon: "TableIcon", link: { page: "tables", path: "t/{ref}" } },
+      {
+        type: "table",
+        entry: "ui/TableCard.svelte",
+        icon: "TableIcon",
+        link: { page: "tables", path: "t/{ref}", query: ["filters", "sort"] },
+      },
     ],
     navigation: [
       {

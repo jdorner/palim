@@ -117,6 +117,8 @@ A `--where` condition is `column:op:value`, or `column=value` for `eq`.
 
 To show a table in the chat, the agent runs `present datatables:table <table>`. The card shows the table's label, row and column count, and its first five rows (at most six columns), and updates when the table changes. Its "Open" link leads to the table on the Data Tables page. A deleted table leaves the card as "No longer available".
 
+To show only part of a table, the agent passes a view: `present datatables:table artikel --data '{"filters":[{"column":"aktiv","op":"eq","value":true}],"sort":{"column":"preis","desc":true},"title":"Aktive Artikel"}'`. `filters` takes the same conditions as `datatable query --where`, `sort` a column and an optional `desc`, and `title` a heading for the card; all three are optional. The card shows the filters and the order, counts the matching rows ("3 of 4 rows match") and previews the first of them. The view is evaluated live, so the card stays current as rows change, and the "Open" link opens the table with the same filters and order. A filter on a column that does not exist is refused when the agent presents the card.
+
 ## HTTP API
 
 Routes are mounted under `/ext/datatables/`.

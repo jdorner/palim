@@ -4,12 +4,18 @@
     "columns_one": "{count} column",
     "columns_other": "{count} columns",
     "empty": "No rows yet.",
+    "matchingRows_one": "{count} of {total} rows matches",
+    "matchingRows_other": "{count} of {total} rows match",
     "moreColumns_one": "+{count} column not shown.",
     "moreColumns_other": "+{count} columns not shown.",
     "moreRows_one": "+{count} more row.",
     "moreRows_other": "+{count} more rows.",
+    "noMatches": "No rows match.",
     "rows_one": "{count} row",
-    "rows_other": "{count} rows"
+    "rows_other": "{count} rows",
+    "sortedAsc": "sorted by {column} ↑",
+    "sortedDesc": "sorted by {column} ↓",
+    "viewOf": "View of {table}"
   },
   "cell": {
     "false": "✗ false",

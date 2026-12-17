@@ -113,11 +113,19 @@ export const UiPresenterSchema = Type.Object({
   /**
    * The card's "Open" link: one of the extension's pages and a sub-path in
    * which `{ref}` stands for the URL-encoded ref (e.g. `{ page: "tables", path: "t/{ref}" }`).
+   * `query` names fields of the entry's `data` that the link carries as query
+   * parameters (strings as they are, other values as JSON), so the page can
+   * open the view the card shows.
    */
   link: Type.Optional(
     Type.Object({
       page: Type.String({ minLength: 1, maxLength: 64, pattern: "^[a-z0-9][a-z0-9-]*$" }),
       path: Type.Optional(Type.String({ maxLength: 256 })),
+      query: Type.Optional(
+        Type.Array(Type.String({ minLength: 1, maxLength: 64, pattern: "^[A-Za-z][A-Za-z0-9_-]*$" }), {
+          maxItems: 8,
+        }),
+      ),
     }),
   ),
 });
