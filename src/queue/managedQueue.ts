@@ -7,17 +7,8 @@
 
 import { join } from "node:path";
 import { DATA_DIR } from "@src/config";
-import { Queue, QueueEvents, Worker } from "bunqueue/client";
+import { type JobSchedulerJson, Queue, QueueEvents, Worker } from "bunqueue/client";
 import createLogger from "logging";
-// Access bunqueue's shared QueueManager for direct cron data queries.
-// The public client API (getJobSchedulers) strips the `data` field from
-// scheduler entries; going through the manager preserves it.
-// bunqueue's exports map doesn't expose the manager module, so it is
-// imported by its file path inside node_modules. bunqueue is pinned to
-// 2.9.26 because 2.9.28 bundles the client and no longer ships manager.js.
-import { getSharedManager } from "../../node_modules/bunqueue/dist/client/manager.js";
-// The manager takes branded job IDs; its own helper brands them.
-import { jobId as toJobId } from "../../node_modules/bunqueue/dist/domain/job/ids.js";
 import { getLogStore } from "./logStore";
 import type {
   CancelOutcome,
@@ -36,6 +27,43 @@ import type {
 } from "./types";
 
 const logger = createLogger("ManagedQueue");
+
+/** How often {@link ManagedQueue.cancelJob} checks that a discard took effect. */
+const DISCARD_CHECKS = 20;
+/** Pause between two of those checks, in milliseconds. */
+const DISCARD_CHECK_INTERVAL_MS = 5;
+
+/**
+ * Maps a scheduler as bunqueue reports it to {@link SchedulerInfo}. bunqueue's
+ * `name` is the template's job name, so the scheduler ID serves as both.
+ *
+ * @param s - The scheduler from bunqueue's public scheduler API
+ * @returns The scheduler info
+ */
+function toSchedulerInfo(s: JobSchedulerJson): SchedulerInfo {
+  return {
+    id: s.id,
+    name: s.id,
+    next: s.next,
+    pattern: s.pattern,
+    every: s.every,
+    limit: s.limit,
+    executions: s.iterationCount ?? 0,
+    data: s.template?.data,
+  };
+}
+
+/**
+ * Whether a scheduler has fired as often as its limit allows. bunqueue hides
+ * such a scheduler once it runs out, but keeps its row and lists it again
+ * after a restart, so ManagedQueue leaves it out itself.
+ *
+ * @param s - The scheduler from bunqueue's public scheduler API
+ * @returns True when the scheduler has a limit and reached it
+ */
+function isExhausted(s: JobSchedulerJson): boolean {
+  return s.limit !== undefined && (s.iterationCount ?? 0) >= s.limit;
+}
 
 /**
  * Runs a processor and fails the job if it was cancelled meanwhile. A processor
@@ -149,7 +177,7 @@ export class ManagedQueue<T = unknown, R = unknown> implements ManagedQueuePort<
       timestamp: job.timestamp,
       finishedOn: job.finishedOn,
       queueName: job.queueName,
-      returnvalue: (job as unknown as { returnvalue?: unknown }).returnvalue,
+      returnvalue: job.returnvalue,
     };
   }
 
@@ -215,26 +243,7 @@ export class ManagedQueue<T = unknown, R = unknown> implements ManagedQueuePort<
       : undefined;
 
     const result = await this.queue.upsertJobScheduler(schedulerId, repeatOpts, jobTemplate);
-    if (!result) return null;
-
-    // Read from the shared manager to get the full CronJob (includes maxLimit)
-    const cron = getSharedManager().getCron(schedulerId);
-    if (!cron) {
-      // Fallback: upsert succeeded but cron isn't in the manager yet.
-      // Pass through whatever bunqueue returned plus the known limit.
-      return { ...result, limit: repeat.limit, executions: 0 } as SchedulerInfo | null;
-    }
-
-    return {
-      id: cron.name,
-      name: cron.name,
-      next: cron.nextRun,
-      pattern: cron.schedule ?? undefined,
-      every: cron.repeatEvery ?? undefined,
-      limit: cron.maxLimit ?? undefined,
-      executions: cron.executions ?? 0,
-      data: cron.data,
-    };
+    return result ? toSchedulerInfo(result) : null;
   }
 
   /** @inheritdoc */
@@ -244,49 +253,14 @@ export class ManagedQueue<T = unknown, R = unknown> implements ManagedQueuePort<
 
   /** @inheritdoc */
   async getScheduler(schedulerId: string): Promise<SchedulerInfo | null> {
-    const cron = getSharedManager().getCron(schedulerId);
-    if (!cron) return null;
-    return {
-      id: cron.name,
-      name: cron.name,
-      next: cron.nextRun,
-      pattern: cron.schedule ?? undefined,
-      every: cron.repeatEvery ?? undefined,
-      limit: cron.maxLimit ?? undefined,
-      executions: cron.executions ?? 0,
-      data: cron.data,
-    };
+    const scheduler = await this.queue.getJobScheduler(schedulerId);
+    return scheduler && !isExhausted(scheduler) ? toSchedulerInfo(scheduler) : null;
   }
 
   /** @inheritdoc */
   async getSchedulers(): Promise<SchedulerInfo[]> {
-    const queueName = this.queue.name;
-    return getSharedManager()
-      .listCrons()
-      .filter(
-        (c: { queue: string; maxLimit: number | null; executions: number }) =>
-          c.queue === queueName && (c.maxLimit === null || c.executions < c.maxLimit),
-      )
-      .map(
-        (c: {
-          name: string;
-          nextRun: number;
-          schedule: string | null;
-          repeatEvery: number | null;
-          maxLimit: number | null;
-          executions: number;
-          data: unknown;
-        }) => ({
-          id: c.name,
-          name: c.name,
-          next: c.nextRun,
-          pattern: c.schedule ?? undefined,
-          every: c.repeatEvery ?? undefined,
-          limit: c.maxLimit ?? undefined,
-          executions: c.executions ?? 0,
-          data: c.data,
-        }),
-      );
+    const schedulers = await this.queue.getJobSchedulers(0, -1);
+    return schedulers.filter((s) => !isExhausted(s)).map(toSchedulerInfo);
   }
 
   /** @inheritdoc */
@@ -333,7 +307,7 @@ export class ManagedQueue<T = unknown, R = unknown> implements ManagedQueuePort<
 
   /** @inheritdoc */
   async getJobLogs(jobId: string): Promise<QueueJobLogs> {
-    const raw = await this.queue.getJobLogs(jobId, 0, 100);
+    const raw = await this.queue.getJobLogs(jobId, 0, -1);
 
     // bunqueue keeps logs in an in-memory LRUMap that is lost on restart.
     // Fall back to the persistent SQLite store when the in-memory logs are empty.
@@ -397,9 +371,8 @@ export class ManagedQueue<T = unknown, R = unknown> implements ManagedQueuePort<
       // A legacy flow-chain job parked on its children cannot be moved to the DLQ.
       if (state === "waiting-children") return "not_cancellable";
 
-      // Not started yet: move it to the DLQ directly (bunqueue's discard; the
-      // client API only offers it fire-and-forget).
-      if (state !== "active" && (await getSharedManager().discard(toJobId(jobId)))) {
+      // Not started yet: move it to the DLQ directly.
+      if (state !== "active" && (await this.discard(jobId))) {
         // The worker may have claimed the job between the state read and the
         // discard (discard takes processing jobs too): stop its processor as well.
         this.worker.cancelJob(jobId, reason);
@@ -424,6 +397,27 @@ export class ManagedQueue<T = unknown, R = unknown> implements ManagedQueuePort<
       logger.warn(`Failed to cancel job ${jobId} from "${this.queue.name}"`, err);
       return "not_cancellable";
     }
+  }
+
+  /**
+   * Moves a job that has not finished to the DLQ. bunqueue's discard is
+   * fire-and-forget, so this checks the job's state until it reads `failed`.
+   *
+   * @param jobId - The job to discard
+   * @returns True when the job landed in the DLQ, false when it was gone,
+   *   finished on its own, or bunqueue refused the discard
+   */
+  private async discard(jobId: string): Promise<boolean> {
+    const job = await this.queue.getJob(jobId);
+    if (!job) return false;
+    job.discard();
+    for (let check = 0; check < DISCARD_CHECKS; check++) {
+      const state = await this.queue.getJobState(jobId);
+      if (state === "failed") return true;
+      if (state === "completed" || state === "unknown") return false;
+      await Bun.sleep(DISCARD_CHECK_INTERVAL_MS);
+    }
+    return false;
   }
 
   /**
@@ -466,62 +460,18 @@ export class ManagedQueue<T = unknown, R = unknown> implements ManagedQueuePort<
   async removeJobs(jobIds: string[]): Promise<string[]> {
     if (jobIds.length === 0) return [];
 
-    // Partition by current state: each class needs a different removal path.
-    const completed: string[] = [];
-    const failed: string[] = [];
-    const other: string[] = [];
+    // Failed jobs live in the DLQ, which removeAsync does not touch; every
+    // other state (completed included) goes through removeAsync.
+    const removed: string[] = [];
     for (const id of jobIds) {
       const state = await this.queue.getJobState(id);
       if (state === "unknown") continue;
-      if (state === "completed") completed.push(id);
-      else if (state === "failed") failed.push(id);
-      else other.push(id);
-    }
-
-    const removed: string[] = [];
-
-    // DLQ (failed) jobs: removeAsync cannot touch them; use the dedicated DLQ
-    // removal instead.
-    for (const id of failed) {
-      this.queue.removeDlqJob(id);
+      if (state === "failed") await this.queue.removeDlqJob(id);
+      else await this.tryRemove(id);
       if ((await this.queue.getJobState(id)) === "unknown") {
         removed.push(id);
       } else {
-        logger.warn(`Job ${id} still present after DLQ removal in "${this.queue.name}"`);
-      }
-    }
-
-    // Queued/active/delayed/waiting-children jobs: removeAsync handles these.
-    for (const id of other) {
-      await this.tryRemove(id);
-      if ((await this.queue.getJobState(id)) === "unknown") {
-        removed.push(id);
-      } else {
-        logger.warn(`Job ${id} still present after removeAsync in "${this.queue.name}" (may be active)`);
-      }
-    }
-
-    // Completed jobs live in a separate completed store that removeAsync does not
-    // touch. The only per-id purge that does not re-run the job is to requeue it
-    // (completed -> waiting) then remove it while the worker cannot pick it up.
-    // Pause the queue ONCE around the whole completed group so a batch cancel
-    // does not churn pause/resume per job.
-    if (completed.length > 0) {
-      try {
-        await this.queue.pauseAsync();
-        for (const id of completed) {
-          await this.queue.retryCompletedAsync(id);
-          await this.queue.removeAsync(id);
-        }
-      } finally {
-        await this.queue.resumeAsync();
-      }
-      for (const id of completed) {
-        if ((await this.queue.getJobState(id)) === "unknown") {
-          removed.push(id);
-        } else {
-          logger.warn(`Completed job ${id} still present after removal in "${this.queue.name}"`);
-        }
+        logger.warn(`Job ${id} (${state}) still present after removal in "${this.queue.name}" (may be active)`);
       }
     }
 
