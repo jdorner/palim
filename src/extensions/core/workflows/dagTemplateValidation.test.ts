@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { resolvedSelfFields } from "@shared/extensions";
 import { type OutputSchema, walkSchemaPath } from "@shared/workflows";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { type TemplateWarning, validateDagWorkflowTemplates } from "./dagTemplateValidation";
 import type { DagStepDef, DagWorkflowDefinition } from "./schemas";
 
@@ -261,7 +261,7 @@ describe("validateDagWorkflowTemplates (properties)", () => {
     );
 
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.array(exprArb, { minLength: 1, maxLength: 5 }),
         malformedSchemaArb,
         fc.boolean(),
@@ -313,7 +313,7 @@ describe("validateDagWorkflowTemplates (properties)", () => {
 
     test("resolvable dot-path yields no path-existence warning", async () => {
       await fc.assert(
-        fc.asyncProperty(schemaWithPathsArb(3), async ({ schema, resolvablePaths }) => {
+        fc.property(schemaWithPathsArb(3), async ({ schema, resolvablePaths }) => {
           // Only paths with at least one segment reach the path-existence check
           // (parts.length > 3 requires a non-empty dot-path).
           const nonEmpty = resolvablePaths.filter((p) => p.length > 0);
@@ -332,7 +332,7 @@ describe("validateDagWorkflowTemplates (properties)", () => {
 
     test("unresolvable dot-path yields exactly one warning identifying slug, field and path", async () => {
       await fc.assert(
-        fc.asyncProperty(schemaWithPathsArb(3), identifierArb, async ({ schema, resolvablePaths }, badSegment) => {
+        fc.property(schemaWithPathsArb(3), identifierArb, async ({ schema, resolvablePaths }, badSegment) => {
           // Append a segment guaranteed not to exist as a child on some
           // resolvable base path, producing an unresolvable dot-path.
           const base = resolvablePaths[0]!; // may be [] (root)
@@ -357,7 +357,7 @@ describe("validateDagWorkflowTemplates (properties)", () => {
 
     test("null/undefined schema yields no path-existence warning", async () => {
       await fc.assert(
-        fc.asyncProperty(
+        fc.property(
           fc.array(identifierArb, { minLength: 1, maxLength: 4 }),
           fc.boolean(),
           async (dotPath, useUndefined) => {
@@ -383,19 +383,15 @@ describe("validateDagWorkflowTemplates (properties)", () => {
         fc.constant({ type: "string" } as OutputSchema),
       );
       await fc.assert(
-        fc.asyncProperty(
-          malformedArb,
-          fc.array(identifierArb, { minLength: 1, maxLength: 3 }),
-          async (schema, dotPath) => {
-            const def = linearRefWorkflow(dotPath);
-            const warnings = await validateDagWorkflowTemplates(def, {
-              resolveStepOutputSchema: () => schema,
-            });
-            const pathWarnings = warnings.filter((w) => w.message.includes("unknown result path"));
-            expect(pathWarnings.length).toBe(1);
-            expect(pathWarnings[0]!.message).toContain(dotPath.join("."));
-          },
-        ),
+        fc.property(malformedArb, fc.array(identifierArb, { minLength: 1, maxLength: 3 }), async (schema, dotPath) => {
+          const def = linearRefWorkflow(dotPath);
+          const warnings = await validateDagWorkflowTemplates(def, {
+            resolveStepOutputSchema: () => schema,
+          });
+          const pathWarnings = warnings.filter((w) => w.message.includes("unknown result path"));
+          expect(pathWarnings.length).toBe(1);
+          expect(pathWarnings[0]!.message).toContain(dotPath.join("."));
+        }),
         { numRuns: NUM_RUNS },
       );
     });
@@ -424,7 +420,7 @@ describe("validateDagWorkflowTemplates (properties)", () => {
     const schema = objSchema({ status: leaf("number") });
 
     await fc.assert(
-      fc.asyncProperty(fc.array(exprArb, { minLength: 1, maxLength: 6 }), async (exprs) => {
+      fc.property(fc.array(exprArb, { minLength: 1, maxLength: 6 }), async (exprs) => {
         // b references a real path on a (ancestor+dominator) so path checks fire
         // when a schema is present; plus the schema-independent exprs above.
         const prompt = `{{steps.a.result.status}} {{steps.a.result.missing}} ${exprs.join(" ")}`;
@@ -476,7 +472,7 @@ describe("validateDagWorkflowTemplates (properties)", () => {
     // `case` node's match must equal that of a normal agent-step field, differing
     // only in the reported `field`.
     await fc.assert(
-      fc.asyncProperty(fc.array(identifierArb, { minLength: 2, maxLength: 4 }), async (dotPath) => {
+      fc.property(fc.array(identifierArb, { minLength: 2, maxLength: 4 }), async (dotPath) => {
         // Schema only declares `status`; any multi-segment path is unresolvable.
         const schema = objSchema({ status: leaf("number") });
         const expr = `{{steps.a.result.${dotPath.join(".")}}}`;
@@ -806,7 +802,7 @@ describe("validateDagWorkflowTemplates (var undefined-reference properties)", ()
 
   test("Property 8: one warning per distinct absent key, none for present keys", async () => {
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         // A set of distinct referenced keys, and for each a flag: is it in the store?
         fc.uniqueArray(keyArb, { minLength: 1, maxLength: 8 }),
         fc.array(fc.boolean(), { minLength: 8, maxLength: 8 }),
@@ -854,7 +850,7 @@ describe("validateDagWorkflowTemplates (var undefined-reference properties)", ()
 
   test("Property 8: duplicate references to one absent key still warn once (per-field de-dup)", async () => {
     await fc.assert(
-      fc.asyncProperty(keyArb, fc.integer({ min: 2, max: 5 }), async (key, repeats) => {
+      fc.property(keyArb, fc.integer({ min: 2, max: 5 }), async (key, repeats) => {
         const prompt = Array.from({ length: repeats }, () => varExpr(key)).join(" ");
         const def = wf({ a: { type: "agent", prompt } }, []);
         const store = fakeVariableStore([]); // key absent
@@ -895,7 +891,7 @@ describe("validateDagWorkflowTemplates (malformed var-expression properties)", (
 
   test("Property 9: exactly one malformed-expression warning, with or without a store", async () => {
     await fc.assert(
-      fc.asyncProperty(malformedBodyArb, fc.boolean(), async (body, provideStore) => {
+      fc.property(malformedBodyArb, fc.boolean(), async (body, provideStore) => {
         const def = wf({ a: { type: "agent", prompt: `{{${body}}}` } }, []);
         const options = provideStore ? { variableStore: fakeVariableStore(["ANY_KEY"]) } : {};
 
@@ -918,7 +914,7 @@ describe("validateDagWorkflowTemplates (malformed var-expression properties)", (
 
   test("Property 9: malformed count is store-independent for a given expression", async () => {
     await fc.assert(
-      fc.asyncProperty(malformedBodyArb, async (body) => {
+      fc.property(malformedBodyArb, async (body) => {
         const def = wf({ a: { type: "agent", prompt: `{{${body}}}` } }, []);
 
         const withStore = malformedVarWarnings(

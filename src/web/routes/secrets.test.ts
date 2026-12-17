@@ -4,7 +4,7 @@ import type { ExtensionRegistry } from "@src/extensions";
 import { SecretVault } from "@src/secrets/vault";
 import { createTestDb } from "@src/test/db";
 import { Elysia } from "elysia";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { secretRoutes } from "./secrets";
 
 const TEST_SCHEMA: SecretSchemaEntry[] = [
@@ -263,7 +263,7 @@ describe("secretRoutes (property-based)", () => {
     const emptyValueArb = fc.constantFrom("", " ", "   ", "\t", "\n");
 
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.oneof(
           // Case 1: All valid keys + non-empty values -> should succeed (200)
           fc
@@ -336,7 +336,7 @@ describe("secretRoutes (property-based)", () => {
     );
 
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.oneof(
           // Valid patterns should be accepted (200)
           fc.array(validPatternArb, { minLength: 1, maxLength: 3 }).map((patterns) => ({

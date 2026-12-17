@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, test } from "bun:test";
 import type { PortalTriggerConfig } from "@shared/workflows";
 import { Value } from "@sinclair/typebox/value";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import {
   ConditionSchema,
   DagCaseStepSchema,

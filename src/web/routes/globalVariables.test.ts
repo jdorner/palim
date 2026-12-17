@@ -32,7 +32,7 @@ import { WORK_DIR } from "@src/config";
 import { createTestDb } from "@src/test/db";
 import { VariableStore } from "@src/variables/store";
 import { Elysia } from "elysia";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { globalVariableRoutes } from "./globalVariables";
 
 // ---------------------------------------------------------------------------
@@ -157,7 +157,7 @@ describe("globalVariableRoutes", () => {
     // Validates: Requirements 1.4, 10.3, 10.4
     test("accepts a key iff it matches the key format, leaving the store unchanged on rejection", async () => {
       await fc.assert(
-        fc.asyncProperty(anyKeyArb, goodValueArb, async (key, value) => {
+        fc.property(anyKeyArb, goodValueArb, async (key, value) => {
           const { app, store } = createApp();
 
           const res = await put(app, "/api/variables", { variables: { [key]: value } });
@@ -180,7 +180,7 @@ describe("globalVariableRoutes", () => {
     // Validates: Requirements 1.4, 10.4
     test("a rejected key error message names the offending key and prior state is preserved", async () => {
       await fc.assert(
-        fc.asyncProperty(
+        fc.property(
           validKeyArb,
           goodValueArb,
           anyKeyArb.filter((k) => !VARIABLE_KEY_RE.test(k)),
@@ -219,7 +219,7 @@ describe("globalVariableRoutes", () => {
       const whitespaceArb = fc.stringMatching(/^[ \t\n\r]*$/).filter((s) => s.trim().length === 0);
 
       await fc.assert(
-        fc.asyncProperty(validKeyArb, goodValueArb, whitespaceArb, async (key, priorValue, emptyish) => {
+        fc.property(validKeyArb, goodValueArb, whitespaceArb, async (key, priorValue, emptyish) => {
           const { app, store } = createApp();
 
           // Seed a valid prior value.
@@ -242,7 +242,7 @@ describe("globalVariableRoutes", () => {
     // Validates: Requirements 1.6, 2.6
     test("over-length value is rejected and the variable is unchanged", async () => {
       await fc.assert(
-        fc.asyncProperty(
+        fc.property(
           validKeyArb,
           goodValueArb,
           fc.integer({ min: MAX_VALUE_LEN + 1, max: MAX_VALUE_LEN + 64 }),
@@ -269,7 +269,7 @@ describe("globalVariableRoutes", () => {
     // Validates: Requirements 1.6, 2.6
     test("over-length description is rejected and the variable is unchanged", async () => {
       await fc.assert(
-        fc.asyncProperty(
+        fc.property(
           validKeyArb,
           goodValueArb,
           goodValueArb,

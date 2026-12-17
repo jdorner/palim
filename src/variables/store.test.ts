@@ -10,7 +10,7 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/bun-sqlite";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { VariableStore } from "./store";
 
 // ---------------------------------------------------------------------------

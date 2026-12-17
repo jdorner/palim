@@ -67,9 +67,7 @@ export function saveLastPayload(
 
 /** Result of loading a run's trigger payload. */
 export type RunPayloadResult =
-  | { ok: true; payload: unknown }
-  | { ok: false; reason: "hidden" }
-  | { ok: false; reason: "failed"; error: string };
+  { ok: true; payload: unknown } | { ok: false; reason: "hidden" } | { ok: false; reason: "failed"; error: string };
 
 /**
  * Loads the payload a run was started with. The server returns it only to the

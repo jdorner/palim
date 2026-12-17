@@ -7,7 +7,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { Value } from "@sinclair/typebox/value";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { ExtensionManifestSchema, ExtensionUiSchema, NavigationEntrySchema } from "../types";
 import { ExtensionRegistry } from "./registry";
 

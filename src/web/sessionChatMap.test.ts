@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { registerSessionChat, resolveSessionChat, unregisterSessionChat } from "./sessionChatMap";
 
 describe("sessionChatMap", () => {
