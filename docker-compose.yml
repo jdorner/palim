@@ -15,6 +15,10 @@ services:
         required: false
     environment:
       WEB_HOST: "::"
+      # The paths of the volumes above. Set here, so paths from a .env meant
+      # for native development never point the container elsewhere.
+      AGENT_WORK_DIR: /app/.work
+      DATA_DIR: /app/.palim
       # If your LLM runs on the host machine, use the special hostname
       # to reach it from inside the container:
       #   Podman: host.containers.internal
@@ -24,8 +28,9 @@ services:
     #   OPENAI_API_KEY: sk-local
     #   AUTH_ADMIN_PASSWORD: ""        # seeded admin password (empty = generated, printed to log once)
     #   SECRETS_MASTER_KEY: ""         # 32-byte key (hex or base64) for encrypted secret vault
-    #   TELEGRAM_BOT_TOKEN: ""
     #   EXT_TELEGRAM_CHAT_ID: ""
+    # Bot tokens and other extension secrets are not environment variables:
+    # set them in the UI under Settings > Extensions > <extension> > Secrets.
 
 volumes:
   app-work:
