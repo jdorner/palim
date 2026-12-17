@@ -242,7 +242,7 @@ ctx.present.register("table", {
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `description`  | One line for `present --help`: what the card shows and offers                                                                                   |
 | `refHint`      | What the ref names, for `present --help` (e.g. `<table-name>`)                                                                                  |
-| `dataSchema`   | Optional TypeBox schema of a proposal (`--data '<json>'`) for an object that does not exist yet. Capped at 8 KB; never put a secret value in it |
+| `dataSchema`   | Optional TypeBox schema of `--data '<json>'`: a proposal for an object that does not exist yet, or a view of one that does (the data table card's filters). Capped at 8 KB; never put a secret value in it |
 | `validate`     | Optional check of ref and proposal; return an error message for the agent, or `undefined`                                                       |
 | `canonicalRef` | Optional: the ref to store, when the agent's form differs from the one the card links                                                           |
 | `summarize`    | One line describing the object. The agent gets it as the command's output; the card shows it when it cannot render or load the object           |
@@ -256,7 +256,12 @@ The entry stores only `{ type, ref, data?, summary }`, never a copy of the objec
 ui: {
   pages: [{ id: "tables", title: "Data Tables", entry: "ui/DataTablesPage.svelte" }],
   presenters: [
-    { type: "table", entry: "ui/TableCard.svelte", icon: "TableIcon", link: { page: "tables", path: "t/{ref}" } },
+    {
+      type: "table",
+      entry: "ui/TableCard.svelte",
+      icon: "TableIcon",
+      link: { page: "tables", path: "t/{ref}", query: ["filters", "sort"] },
+    },
   ],
   navigation: [/* ... */],
 },
@@ -267,7 +272,7 @@ ui: {
 | `type`  | The name given to `ctx.present.register` (without the extension prefix; type names are unique within the extension)                 |
 | `entry` | The card body component, a `.svelte` file under `ui/`                                                                               |
 | `icon`  | Optional header icon from the icon registry, as in `navigation[].icon`                                                              |
-| `link`  | Optional "Open" link: one of the extension's own `page`s, and a `path` below it in which `{ref}` is replaced by the URL-encoded ref |
+| `link`  | Optional "Open" link: one of the extension's own `page`s, a `path` below it in which `{ref}` is replaced by the URL-encoded ref, and `query`, the fields of the entry's `data` the link carries as query parameters (strings as they are, other values as JSON; at most 8). The page reads them from `palim.page.query` |
 
 The host draws the card frame (icon, ref, "Open" link) and mounts the body with three props: `palim` (the [host API](#the-palim-host-api); `palim.page` has the id `""` and an empty path, since a card is not a page), `entry` (`{ type, ref, data?, summary }`), and `card`:
 

@@ -19,18 +19,31 @@ import { type Presenter, registerPresenter } from "./presenters";
 const REF_PLACEHOLDER = "{ref}";
 
 /**
- * Builds the "Open" link of an extension card: a page of the extension and a
- * sub-path in which `{ref}` stands for the URL-encoded ref.
+ * Builds the "Open" link of an extension card: a page of the extension, a
+ * sub-path in which `{ref}` stands for the URL-encoded ref, and the declared
+ * fields of the entry's `data` as query parameters (strings as they are, other
+ * values as JSON; absent fields are left out).
  *
  * @param extensionName - Owning extension
  * @param link - The declared link
- * @param ref - The entry's ref
+ * @param entry - The card's entry: its ref, and its data for the query
  * @returns The hash route
  */
-export function extensionCardHref(extensionName: string, link: { page: string; path?: string }, ref: string): string {
+export function extensionCardHref(
+  extensionName: string,
+  link: { page: string; path?: string; query?: readonly string[] },
+  entry: Pick<PresentEntry, "ref" | "data">,
+): string {
   const base = `#/ext-page/${encodeURIComponent(extensionName)}/${encodeURIComponent(link.page)}`;
-  const path = (link.path ?? "").split(REF_PLACEHOLDER).join(encodeURIComponent(ref)).replace(/^\/+/, "");
-  return path ? `${base}/${path}` : base;
+  const path = (link.path ?? "").split(REF_PLACEHOLDER).join(encodeURIComponent(entry.ref)).replace(/^\/+/, "");
+  const params = new URLSearchParams();
+  for (const key of link.query ?? []) {
+    const value = entry.data && Object.hasOwn(entry.data, key) ? entry.data[key] : undefined;
+    if (value === undefined || value === null) continue;
+    params.set(key, typeof value === "string" ? value : JSON.stringify(value));
+  }
+  const query = params.size > 0 ? `?${params}` : "";
+  return `${path ? `${base}/${path}` : base}${query}`;
 }
 
 /**
@@ -85,7 +98,7 @@ function toPresenter(
       ...(declared.css ? { css: declared.css } : {}),
     },
     ...(icon ? { icon: icon as Component<IconComponentProps> } : {}),
-    ...(link ? { href: (entry: PresentEntry) => extensionCardHref(ext.name, link, entry.ref) } : {}),
+    ...(link ? { href: (entry: PresentEntry) => extensionCardHref(ext.name, link, entry) } : {}),
   };
 }
 

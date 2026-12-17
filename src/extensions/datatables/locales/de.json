@@ -4,12 +4,18 @@
     "columns_one": "{count} Spalte",
     "columns_other": "{count} Spalten",
     "empty": "Noch keine Zeilen.",
+    "matchingRows_one": "{count} von {total} Zeilen passt",
+    "matchingRows_other": "{count} von {total} Zeilen passen",
     "moreColumns_one": "+{count} Spalte nicht angezeigt.",
     "moreColumns_other": "+{count} Spalten nicht angezeigt.",
     "moreRows_one": "+{count} weitere Zeile.",
     "moreRows_other": "+{count} weitere Zeilen.",
+    "noMatches": "Keine Zeile passt.",
     "rows_one": "{count} Zeile",
-    "rows_other": "{count} Zeilen"
+    "rows_other": "{count} Zeilen",
+    "sortedAsc": "sortiert nach {column} ↑",
+    "sortedDesc": "sortiert nach {column} ↓",
+    "viewOf": "Ansicht von {table}"
   },
   "cell": {
     "false": "✗ falsch",

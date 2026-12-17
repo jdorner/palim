@@ -52,8 +52,11 @@ export interface ExtensionUiPresenter {
   type: string;
   /** Header icon name from the icon registry, if declared. */
   icon?: string;
-  /** The card's "Open" link: a page of the extension and a sub-path with `{ref}`. */
-  link?: { page: string; path?: string };
+  /**
+   * The card's "Open" link: a page of the extension, a sub-path with `{ref}`,
+   * and the fields of the entry's `data` it carries as query parameters.
+   */
+  link?: { page: string; path?: string; query?: string[] };
   /** URL of the compiled ES module; its default export mounts the card body. Absent when the build failed. */
   module?: string;
   /** URL of the compiled stylesheet, if any. */

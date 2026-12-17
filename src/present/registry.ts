@@ -1,7 +1,8 @@
 /**
  * Backend registry of chat card types for the sandbox program `present`.
  *
- * A type says what its `ref` names, which proposal `data` it accepts, how to
+ * A type says what its `ref` names, which `data` it accepts (a proposal for an
+ * object that does not exist yet, or a view of one that does), how to
  * check that the object exists, and how to summarize it in one line. The
  * frontend registers how to render each type (`frontend/src/lib/present/presenters.ts`).
  *
@@ -23,7 +24,7 @@ export interface PresentTypeDefinition {
   description: string;
   /** What `ref` names, for `present --help` (e.g. `<workflow-name>`). */
   refHint: string;
-  /** Schema of the proposal `data`. A type without one takes no `--data`. */
+  /** Schema of the `data` (a proposal or a view). A type without one takes no `--data`. */
   dataSchema?: TSchema;
   /**
    * Checks that the referenced object exists (or that a proposal makes sense).

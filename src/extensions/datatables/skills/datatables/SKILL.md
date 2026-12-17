@@ -22,7 +22,7 @@ datatable upsert <table> '<json>' [--key col]   # insert or update by key column
 datatable update <table> --where ... --set col=value [--set ...]
 datatable delete <table> --where ... | --id <id>
 datatable truncate <table>                      # delete ALL rows (confirm with the user first)
-present datatables:table <table>                # show the table to the user as a card in the chat
+present datatables:table <table> [--data '<json>']  # show the table (or a filtered view) as a card in the chat
 ```
 
 ### Creating a table
@@ -64,11 +64,26 @@ datatable create '{"name":"leads","label":"Leads","keyColumn":"email","columns":
   - Date-times use ISO 8601.
 - An insert is all-or-nothing. If any row fails validation (wrong type, missing required value, duplicate in a unique column), nothing is written and the errors are listed.
 
+### Showing a subset in a card
+
+The card shows the whole table. To show only some rows, or rows in an order, pass a view with `--data`.
+The card evaluates it live, so it stays current when rows change.
+
+```bash
+present datatables:table artikel --data '{"filters":[{"column":"aktiv","op":"eq","value":true}],"sort":{"column":"preis","desc":true},"title":"Aktive Artikel"}'
+```
+
+- `filters`: the same conditions as `--where`, as objects `{"column","op","value"}`, all must match. `isNull`/`notNull` take no `value`; `in` takes an array.
+- `sort`: `{"column":"<key>","desc":true}`; `desc` is optional.
+- `title`: optional heading for the card.
+- All three are optional. The card's "Open" link opens the table with the same filters and order.
+
 ## Rules
 
 - Run `datatable list` before `create`. Reuse an existing table that fits instead of creating a near-duplicate.
 - Create a table only when the user asked for it or the task needs one. Say which table you created.
 - After you create a table or change its rows for the user, show it with `present datatables:table <table>`.
+- To show part of a table, present it with a view (`--data`, see above). Never copy rows into a new table just to show them.
 - Choose the columns carefully. You cannot change them afterwards; only the user can, in the UI.
 - Run `datatable schema <table>` before writing, so you use the right column keys and types.
 - Prefer `upsert` over `insert` when a table has a key column and the record may already exist.

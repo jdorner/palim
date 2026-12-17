@@ -3,9 +3,11 @@
  * Data Tables page: routes between the table list, table view, table editor,
  * and import wizard using the page sub-path.
  *
- * Sub-paths: "" (list), "new", "import" (?table=<name>), "t/<name>", "t/<name>/schema".
+ * Sub-paths: "" (list), "new", "import" (?table=<name>), "t/<name>" (?filters=<json>&sort=<json>,
+ * the view a chat card links), "t/<name>/schema".
  */
 import type { PalimHost } from "@ext/ui";
+import { tableViewFromQuery } from "./api";
 import ImportWizard from "./ImportWizard.svelte";
 import TableForm from "./TableForm.svelte";
 import TableList from "./TableList.svelte";
@@ -26,6 +28,9 @@ $effect(() =>
 const segments = $derived(path.split("/").filter(Boolean));
 const tableName = $derived(segments[0] === "t" ? decodeURIComponent(segments[1] ?? "") : "");
 const canWrite = $derived(palim.user.can("manage", "DataTable"));
+/** The view a card link opens; a new one remounts the grid with it. */
+const view = $derived(tableViewFromQuery(query));
+const viewKey = $derived(`${tableName}?${query.get("filters") ?? ""}&${query.get("sort") ?? ""}`);
 </script>
 
 <!--
@@ -34,8 +39,8 @@ const canWrite = $derived(palim.user.can("manage", "DataTable"));
 -->
 <div class="flex h-full min-h-0 flex-col p-1">
   {#if tableName && segments[2] !== "schema"}
-    {#key tableName}
-      <TableView {palim} name={tableName} {canWrite} />
+    {#key viewKey}
+      <TableView {palim} name={tableName} {canWrite} initialView={view} />
     {/key}
   {:else}
     <div class="-m-1 min-h-0 flex-1 space-y-4 overflow-auto p-1">
