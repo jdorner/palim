@@ -33,12 +33,23 @@ POST /ext/webhooks/receive/:slug
 
 Provide this URL to the external service that should trigger events.
 
+The body is parsed as JSON; a body that isn't JSON is passed on as plain text.
+The receiver answers:
+
+| Status | When                                                              |
+| ------ | ----------------------------------------------------------------- |
+| `202`  | Accepted; the `webhook:received` event was emitted                |
+| `401`  | Signature or token missing or wrong                               |
+| `403`  | The webhook is disabled, or uses `none` outside development mode  |
+| `404`  | No webhook with this slug                                         |
+| `413`  | The body is larger than the **Max Payload Size** setting          |
+
 ## Authentication Types
 
 | Type          | Description                               | Header                          |
 | ------------- | ----------------------------------------- | ------------------------------- |
-| `hmac-sha256` | GitHub-style HMAC signature verification  | `X-Hub-Signature-256` (default) |
-| `bearer`      | Simple bearer token comparison            | `Authorization` (default)       |
+| `hmac-sha256` | GitHub-style HMAC-SHA256 of the raw body, as `sha256=<hex>` or bare hex | `X-Hub-Signature-256` (default) |
+| `bearer`      | Token comparison; a leading `Bearer ` is ignored | `Authorization` (default)       |
 | `none`        | No authentication (development mode only) | -                               |
 
 For `hmac-sha256` and `bearer`, a secret (minimum 8 characters) must be provided at creation time.
@@ -101,4 +112,8 @@ To trigger a workflow from a webhook, set the workflow's trigger to:
 }
 ```
 
-The workflow receives the webhook payload as its trigger payload, accessible via the `{{trigger.payload}}` template variable.
+The workflow receives the webhook payload as its trigger payload, accessible via the `{{trigger.payload}}` template variable. The run acts with the authority of the webhook's owner: the user who created or last edited it.
+
+## Agent Command
+
+The `webhooks` skill gives the agent a `webhook` command: `webhook list`, `get <slug>`, `create <slug> <name> <authType> <secret>`, `update <slug> <field> <value>`, `delete <slug>` and `test <slug> <jsonPayload>`.

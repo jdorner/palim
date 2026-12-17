@@ -94,6 +94,10 @@ The compose file defines two named volumes:
 
 Data in these volumes persists across container restarts and image rebuilds.
 
+The paths are relative to `/app`, so the container needs `AGENT_WORK_DIR=.work/`
+and no `DATA_DIR` (as in `.env.example`). If your `.env` sets other paths for
+native development, override them in the compose `environment` section.
+
 ### Using host directories instead
 
 If you prefer to mount directories from your host (e.g. to access workspace files directly or share them with other tools), replace the named volumes with bind mounts in `docker-compose.yml`:

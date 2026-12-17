@@ -11,10 +11,10 @@ Enable the extension in the web UI under **Settings > Extensions** by toggling t
 
 ## How It Works
 
-1. MCP servers are configured via the web UI (Settings > MCP Servers page)
+1. MCP servers are configured on the **MCP Servers** page in the sidebar
 2. On sync, the extension connects to each enabled server and discovers its tools
-3. For each server, it generates a skill file (SKILL.md) and proxy scripts
-4. The agent sees these as regular skills and can invoke the tools via sandbox commands
+3. For each server, it generates a skill `mcp-<server>` with a SKILL.md and a sandbox command of the same name
+4. The agent sees these as regular skills and calls the tools with that command
 
 ## Settings
 
@@ -26,19 +26,23 @@ Without auto-sync, start a sync from the MCP Servers page.
 
 The extension registers an **MCP Servers** page in the sidebar where you can:
 
-- Add new MCP servers (command, args, env)
+- Add new MCP servers (stdio, streamable HTTP, or SSE)
+- Import servers from the JSON configuration of Claude Desktop, Cursor, or VS Code
 - Enable/disable individual servers
 - Trigger manual sync to regenerate skills
 - View connected server status and available tools
 
 ## Server Configuration
 
-Each MCP server entry consists of:
+Each MCP server entry has a **Name** (lowercase letters, digits and hyphens; it names the skill `mcp-<name>`), a **Type** (`stdio`, `streamable-http` or `sse`) and an **Enabled** switch (whether the server is connected on sync). A `stdio` server takes:
 
 - **Command** - The executable to run (e.g. `uvx`, `npx`)
 - **Args** - Command arguments (e.g. `["some-mcp-server@latest"]`)
 - **Env** - Environment variables passed to the server process
-- **Enabled** - Whether the server should be connected on sync
+- **Working directory** - Optional directory the process starts in
+
+The form edits command and args; env and working directory come from an
+import (or the API) and are kept when you edit the server in the form.
 
 HTTP and SSE servers take a **URL** and optional **Headers** (e.g. `Authorization: Bearer …`) instead of command, args and env, or a **Connection** (see [Remote Servers with Connections](#remote-servers-with-connections)).
 
@@ -90,6 +94,12 @@ The connection's test connects to the server with the access token and reports i
 After syncing, each server gets:
 
 - A `SKILL.md` describing available tools. Tool names and descriptions come from the remote server and are untrusted: a tool whose name breaks the MCP naming rule (`[A-Za-z0-9._-]`, at most 128 characters) is not listed, each description is flattened to one line of at most 300 characters, and the skill tells the agent to treat the descriptions as data, not instructions.
-- Proxy scripts in the skill's `scripts/` directory that the agent calls via `exec`
+- A sandbox command `mcp-<server>` that forwards tool calls to the server:
 
-The agent reads a server's skill with `skill read <server-name>` to discover what tools are available.
+```sh
+mcp-<server> --help                         # list the tools
+mcp-<server> <tool> --help                  # a tool's parameter schema
+mcp-<server> <tool> --args='{"key": "value"}'  # call a tool
+```
+
+The agent reads a server's skill with `skill read mcp-<server>` to discover what tools are available.

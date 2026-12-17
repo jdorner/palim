@@ -31,11 +31,23 @@ The extension exposes routes for programmatic access:
 
 ### POST /ext/wiki/search
 
-Search the wiki index by text query.
+Search the wiki index by text query. The JSON body takes:
+
+| Field | Description |
+|---|---|
+| `query` | Search text (required, not empty) |
+| `limit` | Maximum number of results, clamped to 1-50 (default 5) |
+| `mode` | `fulltext`, `vector` or `hybrid`. Defaults to `hybrid` when embeddings are loaded, otherwise `fulltext` |
+| `similarity` | Minimum similarity (0-1) for vector matches; defaults to the extension setting |
+
+The response holds `query`, `results`, the `mode` actually used and
+`vectorAvailable`. A `hybrid` request without loaded embeddings falls back to
+`fulltext`; a `vector` request without them fails with status 422.
 
 ### GET /ext/wiki/search?q=...
 
-Query-parameter search (bookmarkable URL).
+The same search with query parameters (bookmarkable URL): `q` (or `query`),
+`limit`, `mode` and `similarity`.
 
 ### GET /ext/wiki/docs
 

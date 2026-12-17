@@ -28,7 +28,7 @@ Each file watcher registration has:
 | `name`            | Human-readable label                                         |
 | `path`            | Directory to watch (relative to work directory)              |
 | `patterns`        | Glob patterns to match filenames (e.g. `["*.pdf", "*.jpg"]`) |
-| `events`          | Which file events to react to: `new`, `change`, `delete`     |
+| `events`          | Which file events to react to: `new`, `change`, `delete` (default `["new"]`) |
 | `recursive`       | Whether to watch subdirectories                              |
 | `processExisting` | Whether to process files already present on startup          |
 | `enabled`         | Toggle the watcher on/off                                    |
@@ -63,6 +63,8 @@ manages watchers. Run `filewatcher <command> --help` for per-subcommand details.
 - `filewatcher create "<slug>" "<name>" "<path>" "<patterns>" [--recursive] [--process-existing]` - Create a watcher. `patterns` is a comma-separated glob list (e.g. `*.png,*.pdf`); `--recursive` (alias `-r`) watches subdirectories; `--process-existing` fires events for files already present at startup.
 - `filewatcher delete "<slug>"` - Delete a watcher
 - `filewatcher update "<slug>" "<field>" "<value>"` - Update one field: `name`, `path`, `patterns`, `recursive`, `processExisting`, or `enabled`
+
+The command always watches for new files; to react to `change` or `delete` events, set `events` in the File Watchers page or the API.
 
 The watcher slug is what a workflow references as its `trigger.ref`.
 

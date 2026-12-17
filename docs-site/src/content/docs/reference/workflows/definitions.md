@@ -162,8 +162,8 @@ The deterministic step types of the Core Workflow Steps extension (`http-request
   "description": "What it does.",  // optional
   "group": "Finance",              // optional, organizes the workflow list
   "trigger": {
-    "type": "schedule",            // manual, webhook, schedule, filewatcher, portal
-    "ref": "daily-8am"             // required only for webhook, schedule, filewatcher
+    "type": "schedule",            // manual, webhook, schedule, filewatcher, portal, or an extension's type
+    "ref": "daily-8am"             // only for webhook, schedule, filewatcher and extension types with refs
   },
   "enabled": true,                 // optional, defaults to true; false skips the file at load
   "draft": true,                   // optional; runs only by hand until activated (see Drafts)
@@ -215,6 +215,10 @@ Analyze an unsaved workflow definition (the JSON body) without storing it. Retur
 
 Warnings include references to unknown fields on an iterator's loop variable (`{{item.<field>}}`) when the iterated array's element schema is known.
 
+### GET /ext/workflows/meta/tools and /meta/skills
+
+The names of the registered agent tools and skills, sorted. The editor offers them for an agent step's `tools` and `skills`.
+
 ### GET /ext/workflows/meta/connections
 
 List the [connections](/reference/connections/) without secrets: `{ name, type, description, capabilities, config, consumers, status, typeAvailable }` each. Backs `workflow connections`.
@@ -250,6 +254,10 @@ Delete a workflow definition (removes the JSON5 file).
 ### POST /ext/workflows/run/:name
 
 Trigger a manual workflow run. An optional JSON body becomes the trigger payload. Drafts can be run this way. Returns the run ID and per-step job IDs.
+
+### GET /ext/workflows/runs
+
+The status of every stored run, of all workflows, in one list (`{ runId, status }` each). The job list uses it for the run badges.
 
 ### GET /ext/workflows/runs/:runId
 

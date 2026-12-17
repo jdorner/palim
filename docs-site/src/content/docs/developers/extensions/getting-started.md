@@ -62,7 +62,11 @@ const extension: Extension = {
   manifest: {
     name: "my-extension", // lowercase, hyphens allowed: ^[a-z][a-z0-9-]*$
     version: "1.0.0",
+    description: "What it does", // optional - shown under Settings > Extensions
     dependencies: [], // optional - names of extensions that must load first
+    // settingsSchema: Type.Object({ ... }), // optional - see Settings Schema
+    // secretsSchema: [{ key: "API_TOKEN", description: "...", required: true }], // optional, at most 20
+    // ui: { navigation: [...], pages: [...] }, // optional - see Extension UI
     // core: true,          // optional - prevents disabling via UI/API
     // deprecated: "Use other-extension instead.", // optional - see Deprecating an Extension
   },

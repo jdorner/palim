@@ -14,9 +14,9 @@ managed in the web UI instead.
 | Variable                 | Purpose                                                                                                  | Default                     |
 | ------------------------ | -------------------------------------------------------------------------------------------------------- | --------------------------- |
 | `OPENAI_API_KEY`         | LLM provider API key                                                                                     | -                           |
-| `OPENAI_API_BASE_URL`    | LLM endpoint base URL                                                                                    | `http://localhost:11434/v1` |
-| `OPENAI_DEFAULT_MODEL`   | LLM default model                                                                                        | -                           |
-| `AGENT_WORK_DIR`         | Agent working directory (mounted into the sandbox; must not contain the project or `DATA_DIR`)           | `.work/`                    |
+| `OPENAI_API_BASE_URL`    | LLM endpoint base URL (required; `bun run setup` asks for it)                                            | -                           |
+| `OPENAI_DEFAULT_MODEL`   | Model used while none is selected under **Settings > Models**                                            | -                           |
+| `AGENT_WORK_DIR`         | Agent working directory (required; mounted into the sandbox; must not contain the project or `DATA_DIR`) | - (`.env.example`: `.work/`) |
 | `WEB_SCHEME`             | URL scheme (`http` or `https`)                                                                           | `http`                      |
 | `WEB_HOST`               | Web server bind address                                                                                  | `localhost`                 |
 | `WEB_PORT`               | Web server port                                                                                          | `3000`                      |
@@ -33,9 +33,9 @@ managed in the web UI instead.
 | `SECRETS_MASTER_KEY`     | Derivation key for SecretVault encryption                                                                | -                           |
 | `DEBUG`                  | Debug log filter (e.g. `DEBUG=*` shows all logs)                                                         | -                           |
 | `NODE_ENV`               | `development` (exactly) allows public webhooks without auth and turns off rate limits; dev machines only | - (production)              |
+| `PALIM_USER`, `PALIM_PASSWORD` | Login of the sandbox CLI (`bun run cli`); without them it asks, or without a terminal continues unauthenticated | -              |
 
 Extensions read their own settings from `EXT_<NAME>_<KEY>` variables; see [Extension Settings](#extension-settings) below.
-
 
 `DATA_DIR` and `AGENT_WORK_DIR` must not overlap, and `AGENT_WORK_DIR` must
 not contain the Palim project folder; Palim refuses to start otherwise. A
