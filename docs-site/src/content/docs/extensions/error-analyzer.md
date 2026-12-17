@@ -26,6 +26,7 @@ Controls which failure sources trigger automatic analysis. Palim has three indep
 | `agents`    | One-shot agent prompt jobs dispatched to the core agents queue | Scheduled tasks, telegram replies, file watcher triggers |
 | `chat`      | Interactive conversational sessions (streamed via WebSocket)   | User chat messages that fail during processing           |
 | `workflows` | Individual steps within multi-step workflow pipelines          | A failing step in `daily-wiki-lint` or `report-rotation` |
+| extension name | All job queues of that extension                           | `converter`                                              |
 
 These sources are mutually exclusive: a workflow step failure only appears under `workflows` (it runs on the workflow extension's own queue, not the core `agents` queue). Disabling `agents` does not suppress workflow step failures, and vice versa.
 
@@ -42,6 +43,7 @@ Only change this if you want to modify report structure or analysis behavior. Th
 - Analyze root causes using available tools
 - Write a structured markdown report
 - Never attempt to fix anything
+
 ## Report Structure
 
 Each generated report contains:

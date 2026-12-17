@@ -102,13 +102,16 @@ The `datatables` skill gives the agent a `datatable` command. It calls the exten
 datatable list
 datatable schema <table>
 datatable create '<json>'                # or --file def.json, or stdin
-datatable query <table> [--where col:op:value]... [--sort col] [--desc] [--limit n] [--json]
+datatable query <table> [--where col:op:value]... [--sort col] [--desc] [--limit n] [--offset n] [--json]
 datatable insert <table> '<json>'        # or --file data/rows.json, or stdin
 datatable upsert <table> '<json>' [--key col]
 datatable update <table> --where ... --set col=value [--set ...] [--all]
-datatable delete <table> --where ... | --id <id>
+datatable delete <table> --where ... | --id <id> [--id ...]
 datatable truncate <table>
 ```
+
+A `--where` condition is `column:op:value`, or `column=value` for `eq`.
+`query` returns 50 rows unless `--limit` says otherwise (at most 1000).
 
 `create` takes the same definition as `POST /tables`: `{ name, label?, description?, columns, keyColumn? }`. A column's `label` may be left out; it defaults to the key. The agent can't change columns or delete tables.
 

@@ -24,6 +24,7 @@ Enable the extension in the web UI under **Settings > Extensions** by toggling t
 A larger image size gives better results but costs more tokens and time. The
 timeout applies to the HTTP endpoint, the `convert` command, and the `convert`
 step alike.
+
 ## Workflow Step: convert
 
 Converts a file from the work directory to markdown, without an agent step in between.
@@ -65,6 +66,7 @@ Accepts JSON. Files are always passed as base64-encoded bytes; the endpoint does
 
 - `400` - Validation error (e.g. missing `data`)
 - `415` - Unsupported file type
+- `500` - The conversion failed or timed out
 
 ## Agent Skill
 

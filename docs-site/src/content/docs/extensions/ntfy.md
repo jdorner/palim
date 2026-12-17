@@ -3,11 +3,11 @@ title: ntfy
 description: Sends push notifications via ntfy.sh (or a self-hosted ntfy server), exposed as a workflow step type.
 ---
 
-The ntfy extension sends push notifications via [ntfy.sh](https://ntfy.sh) (or a self-hosted ntfy server) from your workflows. It registers a deterministic `notify-ntfy` workflow step type that publishes a notification to a topic by POSTing to the [ntfy HTTP API](https://docs.ntfy.sh/publish/). It does **not** register an agent tool - notifications are sent through the workflow step only.
+The ntfy extension sends push notifications via [ntfy.sh](https://ntfy.sh) (or a self-hosted ntfy server) from your workflows. It registers a deterministic `notify-ntfy` workflow step type that publishes a notification to a topic by POSTing JSON to the [ntfy HTTP API](https://docs.ntfy.sh/publish/#publish-as-json). It does **not** register an agent tool - notifications are sent through the workflow step only.
 
 ## Enabling
 
-Enable the extension in the web UI under **Settings > Extensions** by toggling the switch next to "ntfy". External extensions start disabled, so this step is required before the `notify-ntfy` step type appears in the workflow editor.
+Enable the extension in the web UI under **Settings > Extensions** by toggling the switch next to "ntfy". Optional extensions start disabled, so this step is required before the `notify-ntfy` step type appears in the workflow editor.
 
 ## Prerequisites
 
@@ -56,7 +56,7 @@ A deterministic (non-LLM) step that publishes a single notification. Because it 
 - `markdown` enables Markdown rendering of the body (bold, links, lists, etc.). This is currently honored by the ntfy web app only; other clients display the raw text. See the [ntfy Markdown docs](https://docs.ntfy.sh/publish/#markdown-formatting).
 - `priority` is a string in the editor (`"1"`-`"5"`); it is normalized to the numeric ntfy priority at run time. When omitted, the ntfy server default (3) applies.
 - The editor's tag input offers autocomplete for common emoji shortcodes (showing the emoji next to each, e.g. `warning`) and also accepts arbitrary custom tags that do not map to an emoji.
-- Fields map to ntfy headers: `title` -> `X-Title`, `click` -> `X-Click`, `markdown` -> `X-Markdown`, `priority` -> `X-Priority`, `tags` -> `X-Tags` (comma-separated); the message is the request body.
+- The step publishes [as JSON](https://docs.ntfy.sh/publish/#publish-as-json) to the server root: `topic`, `message`, `title`, `click`, `markdown`, `priority` and `tags` are fields of the request body, so emoji and other non-ASCII characters work in every field.
 - Any publish failure fails the step (and, following workflow fail-fast semantics, the run).
 
 ### Result

@@ -211,6 +211,7 @@ See [Skills](/developers/extensions/tools-and-data/#skills) for bundling skills 
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `ctx.stepTypes.register(type, handler)` | Register a custom workflow step type (see [Custom Workflow Step Types](/developers/extensions/workflow-step-types/)) |
 | `ctx.stepTypes.get(type)`               | Look up a registered step type handler by name                                                                            |
+| `ctx.stepTypes.list()`                  | Serialized metadata of all registered step types (without the engine's own `agent` and control-flow types)                |
 
 ## Trigger Types (`ctx.triggerTypes`)
 

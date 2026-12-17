@@ -28,9 +28,9 @@ Each schedule has:
 | `name`        | Human-readable label                                           |
 | `description` | What this schedule does                                        |
 | `pattern`     | Cron expression (e.g. `0 8 * * *` for daily at 8am)            |
-| `every`       | Interval in milliseconds (alternative to cron)                 |
+| `every`       | Interval in milliseconds, at least 1000 (alternative to cron)  |
 | `limit`       | Maximum number of executions (omit for infinite)               |
-| `tz`          | IANA timezone for cron patterns (e.g. `Europe/Berlin`)         |
+| `tz`          | IANA timezone for cron patterns (e.g. `Europe/Berlin`); default: server time zone |
 
 Provide either `pattern` (cron) or `every` (interval), not both.
 
