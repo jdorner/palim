@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Value } from "@sinclair/typebox/value";
 import { SecretsSchemaSchema } from "@src/extensions/types";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 /**
  * Property-based tests for SecretsSchema validation.

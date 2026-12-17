@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import type { TemplateVariableResolver } from "@src/variables";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { TemplateContext, TemplateSecretResolver } from "./template";
 import { resolveTemplates } from "./template";
 
@@ -423,7 +423,7 @@ describe("resolveTemplates", () => {
   test("Property 6: substitution replaces matches and preserves the rest", async () => {
     // Validates: Requirements 5.1, 5.2, 5.3, 5.4
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         // A map of stored variables.
         fc.dictionary(varKeyArb, varValueArb),
         // 1..100 keys to reference (all guaranteed to exist since drawn from the map).
@@ -468,7 +468,7 @@ describe("resolveTemplates", () => {
   test("Property 7: misses stay literal and warn once per distinct reference", async () => {
     // Validates: Requirement 5.5
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         // Existing variables in the store.
         fc.dictionary(varKeyArb, varValueArb),
         // Distinct keys that are guaranteed NOT to exist (prefixed to avoid collisions).

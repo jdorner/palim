@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import {
   analyzeExtensionPackage,
   type CorePackageJson,
@@ -920,7 +920,7 @@ describe("Feature: external-extension-deps, Property 9: Failed installation does
 
   test("resolveAll returns one result per extension and non-failing extensions get tsconfig generated", async () => {
     await fc.assert(
-      fc.asyncProperty(extensionSetArb, async ([validNames, malformedNames]) => {
+      fc.property(extensionSetArb, async ([validNames, malformedNames]) => {
         // Clean up from previous iteration
         rmSync(TMP_BASE, { recursive: true, force: true });
         mkdirSync(TMP_BASE, { recursive: true });
@@ -984,7 +984,7 @@ describe("Feature: external-extension-deps, Property 9: Failed installation does
 
   test("order of failing extensions does not affect results of non-failing extensions", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.uniqueArray(extNameArb, { minLength: 3, maxLength: 6 }), async (names) => {
+      fc.property(fc.uniqueArray(extNameArb, { minLength: 3, maxLength: 6 }), async (names) => {
         // Clean up from previous iteration
         rmSync(TMP_BASE, { recursive: true, force: true });
         mkdirSync(TMP_BASE, { recursive: true });

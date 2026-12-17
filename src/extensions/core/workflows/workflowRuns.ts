@@ -81,8 +81,7 @@ export interface StartedRun {
 
 /** Outcome of {@link WorkflowRuns.rerun}. */
 export type RerunResult =
-  | ({ ok: true } & StartedRun)
-  | { ok: false; reason: "run_not_found" | "not_finished" | "workflow_not_found" };
+  ({ ok: true } & StartedRun) | { ok: false; reason: "run_not_found" | "not_finished" | "workflow_not_found" };
 
 /** Outcome of {@link WorkflowRuns.cancel}. */
 export type CancelRunResult = { ok: true } | { ok: false; reason: "run_not_found" | "not_active" };

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { OutputSchemaContext } from "@ext/types";
 import { type TSchema, Type } from "@sinclair/typebox";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { compileOutputSchema } from "./outputSchemaCompiler";
 import type { DagWorkflowDefinition, OutputSchemaShorthand } from "./schemas";
 import { buildOutputSchemas } from "./workflowAnalysis";

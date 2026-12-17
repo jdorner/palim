@@ -8,8 +8,7 @@ import { translateCore as t } from "../i18nCore";
 
 /** Result of parsing the shorthand textarea. */
 export type ShorthandParseResult =
-  | { ok: true; value: OutputSchemaShorthand | undefined }
-  | { ok: false; error: string };
+  { ok: true; value: OutputSchemaShorthand | undefined } | { ok: false; error: string };
 
 /**
  * Checks a shorthand value: a string, a nested map, or a one-element array.

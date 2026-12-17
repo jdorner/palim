@@ -127,7 +127,7 @@ describe("EncryptionService", () => {
   });
 });
 
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 /**
  * Property-based tests for EncryptionService.
@@ -140,7 +140,7 @@ describe("EncryptionService (property-based)", () => {
     const service = await EncryptionService.create(key);
 
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc
           .string({ minLength: 1, maxLength: 4096, unit: "grapheme-ascii" })
           .chain((s) => fc.constant(s).filter((v) => v.length >= 1)),
@@ -159,7 +159,7 @@ describe("EncryptionService (property-based)", () => {
     const service = await EncryptionService.create(key);
 
     await fc.assert(
-      fc.asyncProperty(fc.string({ minLength: 1, maxLength: 4096, unit: "grapheme" }), async (plaintext) => {
+      fc.property(fc.string({ minLength: 1, maxLength: 4096, unit: "grapheme" }), async (plaintext) => {
         const encrypted = await service.encrypt(plaintext);
         const decrypted = await service.decrypt(encrypted.iv, encrypted.encryptedValue);
         expect(decrypted).toBe(plaintext);
@@ -174,7 +174,7 @@ describe("EncryptionService (property-based)", () => {
     const N = 10;
 
     await fc.assert(
-      fc.asyncProperty(fc.string({ minLength: 1, maxLength: 256 }), async (plaintext) => {
+      fc.property(fc.string({ minLength: 1, maxLength: 256 }), async (plaintext) => {
         const results = await Promise.all(Array.from({ length: N }, () => service.encrypt(plaintext)));
         const ivs = results.map((r) => r.iv);
         const uniqueIvs = new Set(ivs);
@@ -189,7 +189,7 @@ describe("EncryptionService (property-based)", () => {
     const service = await EncryptionService.create(key);
 
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.uint8Array({ minLength: 12, maxLength: 12 }),
         fc.uint8Array({ minLength: 16, maxLength: 128 }),
         async (ivBytes, cipherBytes) => {
@@ -205,7 +205,7 @@ describe("EncryptionService (property-based)", () => {
 
   test("Feature: web-secret-management, Property 4: Master key length validation", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.integer({ min: 0, max: 31 }), async (length) => {
+      fc.property(fc.integer({ min: 0, max: 31 }), async (length) => {
         const shortKey = Buffer.alloc(length, 0xaa);
         expect(EncryptionService.create(shortKey)).rejects.toThrow();
       }),
@@ -213,7 +213,7 @@ describe("EncryptionService (property-based)", () => {
     );
 
     await fc.assert(
-      fc.asyncProperty(fc.integer({ min: 32, max: 64 }), async (length) => {
+      fc.property(fc.integer({ min: 32, max: 64 }), async (length) => {
         const validKey = Buffer.alloc(length, 0xbb);
         const service = await EncryptionService.create(validKey);
         expect(service).not.toBeNull();
@@ -255,7 +255,7 @@ describe("SecretVault (property-based)", () => {
     const vault = await SecretVault.create({ database: db, masterKey });
 
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         scopeArb,
         keyArb,
         valueArb,
@@ -302,7 +302,7 @@ describe("SecretVault (property-based)", () => {
     const vault = await SecretVault.create({ database: db, masterKey });
 
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         scopeArb,
         keyArb,
         valueArb,
@@ -334,7 +334,7 @@ describe("SecretVault (property-based)", () => {
     const vault = await SecretVault.create({ database: db, masterKey });
 
     await fc.assert(
-      fc.asyncProperty(scopeArb, keyArb, consumerIdentityArb, async (scope, key, consumer) => {
+      fc.property(scopeArb, keyArb, consumerIdentityArb, async (scope, key, consumer) => {
         // Do NOT store anything — just resolve a non-existent key
         const result = await vault.resolve(scope, key, consumer);
 

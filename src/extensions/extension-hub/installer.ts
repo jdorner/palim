@@ -54,9 +54,7 @@ export interface StagedTree {
 
 /** Outcome of waiting for the registry. */
 export type LoadOutcome =
-  | { status: "loaded"; version: string }
-  | { status: "failed"; error: string }
-  | { status: "timeout" };
+  { status: "loaded"; version: string } | { status: "failed"; error: string } | { status: "timeout" };
 
 /**
  * Validates an extension name from a request.

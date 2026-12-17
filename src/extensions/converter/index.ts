@@ -144,8 +144,7 @@ async function writeBytesToTempFile(bytes: Uint8Array, mimeType: string): Promis
 
 /** Structured outcome of resolving a single conversion input. */
 type ResolveResult =
-  | { ok: true; input: ConvertInput; tempFile: string }
-  | { ok: false; status: number; body: Record<string, unknown> };
+  { ok: true; input: ConvertInput; tempFile: string } | { ok: false; status: number; body: Record<string, unknown> };
 
 /**
  * Resolves file bytes by detecting their type and writing them to a temp file.

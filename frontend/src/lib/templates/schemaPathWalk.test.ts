@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { type OutputSchema, walkSchemaPath } from "$shared/workflows";
 import { getOutputSchemaSuggestions, getSuggestions, type ScopeConfig, type Suggestion } from "./templateScope";
 

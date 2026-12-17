@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { OutputSchema } from "@shared/workflows";
 import { walkSchemaPath } from "@shared/workflows";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { compileOutputSchema } from "./outputSchemaCompiler";
 import type { OutputSchemaShorthand } from "./schemas";
 
