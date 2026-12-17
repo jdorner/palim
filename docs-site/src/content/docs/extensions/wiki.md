@@ -19,32 +19,11 @@ Enable the extension in the web UI under **Settings > Extensions** by toggling t
 
 ## Settings
 
-All settings are configurable in the web UI under **Settings > Extensions > Wiki**.
+<!-- generated:settings wiki -->
 
-### Inject Instructions into System Prompt
-
-When enabled, adds instructions to the system prompt that tell the agent to read the wiki at the start of every conversation before answering.
-
-Default: `true`
-
-### Wiki Directory
-
-Subdirectory within the work directory where wiki markdown files are stored.
-
-Default: `data/wiki`
-
-Changing this rebuilds the search index from the new directory.
-
-### Semantic search
-
-Configure an embedding model to enable semantic or hybrid retrieval. `similarityThreshold` controls how close a semantic match must be, and `maxEmbeddingChars` caps source text sent per chunk to the embedding model. The embedding cache persists across restarts; when embeddings are unavailable, these settings do not prevent ordinary full-text search.
-
-## Environment Variable Override
-
-| Setting        | Environment Variable     |
-| -------------- | ------------------------ |
-| Inject Prompt  | `EXT_WIKI_INJECT_PROMPT` |
-| Wiki Directory | `EXT_WIKI_WIKI_PATH`     |
+Changing the wiki directory rebuilds the search index from the new directory.
+Semantic search needs an embedding model; the embedding cache persists across
+restarts. Without embeddings, ordinary full-text search keeps working.
 
 ## HTTP API
 

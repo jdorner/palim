@@ -87,7 +87,7 @@ To be notified of new versions, create a workflow with the trigger type **Extens
 - Drafts and disabled workflows don't start. If a workflow can't be started, the server log says why; the check itself isn't affected.
 - Runs started by the periodic check have no initiating user, so they are visible to admins. A check you start with **Check for updates** attributes the runs to you.
 
-The workflow receives this trigger payload; the editor knows its fields, so you don't declare an output schema:
+The workflow receives this trigger payload; the editor knows its fields, so you don't declare an output schema. The reference page [Extension update](/reference/trigger-types/extension-update/) describes each field:
 
 ```json5
 {
@@ -126,11 +126,7 @@ Example with the [Telegram](/extensions/telegram/) notify step:
 
 ## Settings
 
-| Setting                         | Default | Description                                                |
-| ------------------------------- | ------- | ---------------------------------------------------------- |
-| Include prereleases             | off     | Offer prerelease versions as the latest version            |
-| Update check interval (minutes) | 360     | How often sources are fetched; 0 turns periodic checks off |
-| Update notifications            | on      | Start workflows with the Extension update trigger          |
+<!-- generated:settings extension-hub -->
 
 ## Coexistence with hand-placed extensions
 

@@ -1,11 +1,14 @@
 /**
- * Collects the workflow step types exactly as a running Palim serves them.
+ * Collects what the reference pages describe exactly as a running Palim
+ * serves it: the workflow step types, the trigger types extensions register,
+ * and every bundled extension with its settings schema.
  *
  * Starts Palim as a child process in throwaway directories, against a stub
  * OpenAI-compatible endpoint (Palim needs one to boot, the docs need no
  * model), enables the built-in optional extensions, and reads
- * `GET /ext/workflows/meta/step-types`. Nothing from the user's `.env` or data
- * is used: the child runs in a temp directory with its own environment.
+ * `GET /api/extensions`, `GET /ext/workflows/meta/step-types` and
+ * `GET /ext/workflows/meta/trigger-types`. Nothing from the user's `.env` or
+ * data is used: the child runs in a temp directory with its own environment.
  *
  * @module
  */
@@ -13,9 +16,9 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { StepTypeInfo } from "../../shared/extensions";
+import type { StepTypeInfo, TriggerTypeInfo } from "../../shared/extensions";
 
-/** Repository root (this file is `docs-site/scripts/collectStepTypes.ts`). */
+/** Repository root (this file is `docs-site/scripts/collectReference.ts`). */
 const REPO_ROOT = path.resolve(import.meta.dir, "../..");
 
 /** How long Palim may take to start before collection gives up. */
@@ -27,9 +30,25 @@ export interface CollectedStepType extends StepTypeInfo {
   optional: boolean;
 }
 
-/** What {@link collectStepTypes} returns. */
-export interface StepTypeCollection {
+/** A bundled extension as `GET /api/extensions` lists it. */
+export interface CollectedExtension {
+  /** Manifest name, e.g. `converter`. */
+  name: string;
+  /** Manifest description. */
+  description: string;
+  /** True for core extensions, which are always on. */
+  core: boolean;
+  /** The settings JSON Schema, or null when the extension has no settings. */
+  settingsSchema: Record<string, unknown> | null;
+}
+
+/** What {@link collectReference} returns. */
+export interface ReferenceCollection {
   stepTypes: CollectedStepType[];
+  /** Trigger types registered by extensions (the built-in ones are not included). */
+  triggerTypes: TriggerTypeInfo[];
+  /** Every bundled extension, sorted by name. */
+  extensions: CollectedExtension[];
   /** Optional extensions that could not be enabled, with the reason. */
   skipped: { name: string; reason: string }[];
 }
@@ -68,14 +87,14 @@ async function waitForHealth(origin: string, child: Bun.Subprocess): Promise<voi
 }
 
 /**
- * Boots Palim, enables its optional built-in extensions, and returns every
- * step type it then serves.
+ * Boots Palim, enables its optional built-in extensions, and returns the step
+ * types, trigger types and extensions it then serves.
  *
  * @param options.log - Receives Palim's output, for troubleshooting
- * @returns The step types and the optional extensions that stayed off
+ * @returns The collected reference data and the optional extensions that stayed off
  * @throws When Palim does not start or an API call fails
  */
-export async function collectStepTypes(options: { log?: (line: string) => void } = {}): Promise<StepTypeCollection> {
+export async function collectReference(options: { log?: (line: string) => void } = {}): Promise<ReferenceCollection> {
   const tmp = mkdtempSync(path.join(tmpdir(), "palim-docs-"));
   // Palim serves the operator UI from `frontend/dist` below its working
   // directory; the API works with an empty one.
@@ -137,10 +156,10 @@ export async function collectStepTypes(options: { log?: (line: string) => void }
 
     const extRes = await api("/api/extensions");
     if (!extRes.ok) throw new Error(`GET /api/extensions: HTTP ${extRes.status}`);
-    const extensions = (await extRes.json()) as { name: string; core?: boolean; enabled?: boolean }[];
+    const extensions = (await extRes.json()) as (CollectedExtension & { enabled?: boolean; source?: string })[];
     const optional = new Set(extensions.filter((e) => !e.core).map((e) => e.name));
 
-    const skipped: StepTypeCollection["skipped"] = [];
+    const skipped: ReferenceCollection["skipped"] = [];
     for (const ext of extensions) {
       if (ext.core || ext.enabled) continue;
       const res = await api(`/api/extensions/${encodeURIComponent(ext.name)}`, {
@@ -159,7 +178,22 @@ export async function collectStepTypes(options: { log?: (line: string) => void }
       ...st,
       optional: optional.has(st.extensionName),
     }));
-    return { stepTypes, skipped };
+    const ttRes = await api("/ext/workflows/meta/trigger-types");
+    if (!ttRes.ok) throw new Error(`GET /ext/workflows/meta/trigger-types: HTTP ${ttRes.status}`);
+    const triggerTypes = (await ttRes.json()) as TriggerTypeInfo[];
+
+    // Only what ships with Palim: an extension the throwaway data dir picked
+    // up from elsewhere would not belong in the docs.
+    const bundled = extensions
+      .filter((e) => e.source !== "external")
+      .map(({ name, description, core, settingsSchema }) => ({
+        name,
+        description: description ?? "",
+        core: core ?? false,
+        settingsSchema: settingsSchema ?? null,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return { stepTypes, triggerTypes, extensions: bundled, skipped };
   } finally {
     child.kill();
     await child.exited;
@@ -170,7 +204,7 @@ export async function collectStepTypes(options: { log?: (line: string) => void }
 
 if (import.meta.main) {
   const lines: string[] = [];
-  const result = await collectStepTypes({ log: (l) => lines.push(l) }).catch((err) => {
+  const result = await collectReference({ log: (l) => lines.push(l) }).catch((err) => {
     console.error(lines.join(""));
     throw err;
   });
@@ -178,6 +212,11 @@ if (import.meta.main) {
     console.log(
       `${st.extensionName.padEnd(16)} ${st.type.padEnd(20)} ${st.optional ? "optional" : "core    "} docs=${st.docs?.length ?? "-"} config=${st.configSchema ? "y" : "-"} out=${st.outputSchema ? "y" : "-"} ${st.label}`,
     );
+  }
+  for (const tt of result.triggerTypes) console.log(`trigger ${tt.extensionName.padEnd(16)} ${tt.type} ${tt.label}`);
+  for (const ext of result.extensions) {
+    const keys = Object.keys((ext.settingsSchema?.properties as object | undefined) ?? {});
+    console.log(`ext ${ext.name.padEnd(16)} ${ext.core ? "core" : "    "} settings=${keys.join(",") || "-"}`);
   }
   console.log("skipped:", result.skipped);
 }

@@ -18,19 +18,9 @@ Enable the extension in the web UI under **Settings > Extensions** by toggling t
 
 ## Settings
 
-All settings are configurable in the web UI under **Settings > Extensions > MCP**.
+<!-- generated:settings mcp -->
 
-### Auto-sync on Boot
-
-When enabled, the extension automatically connects to all enabled MCP servers and regenerates skills on startup. When disabled, you must manually trigger a sync from the MCP Servers page.
-
-Default: `false`
-
-## Environment Variable Override
-
-| Setting   | Environment Variable |
-| --------- | -------------------- |
-| Auto-sync | `EXT_MCP_AUTO_SYNC`  |
+Without auto-sync, start a sync from the MCP Servers page.
 
 ## Web UI
 

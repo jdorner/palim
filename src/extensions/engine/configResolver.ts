@@ -8,6 +8,7 @@
  * @module
  */
 
+import { envKeyToCamelCase, settingEnvVar } from "@shared/extensions";
 import { schema } from "@src/db";
 import { eq } from "drizzle-orm";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
@@ -83,7 +84,7 @@ export function createConfigResolver(deps: ConfigResolverDeps) {
    */
   function get(key: string, defaultValue?: ConfigValue): ConfigValue | undefined {
     // 1. Check environment variable (highest precedence)
-    const envKey = `EXT_${extensionName.toUpperCase().replace(/-/g, "_")}_${key}`;
+    const envKey = settingEnvVar(extensionName, key);
     const val = process.env[envKey];
     if (typeof val !== "undefined") {
       return coerceEnvValue(val, defaultValue);
@@ -140,15 +141,4 @@ function coerceEnvValue(val: string, defaultValue?: ConfigValue): ConfigValue | 
   }
 
   return val;
-}
-
-/**
- * Convert an UPPER_SNAKE_CASE key (e.g. "MAX_PAYLOAD_SIZE") to camelCase
- * (e.g. "maxPayloadSize") for matching against schema property names.
- *
- * @param key - The UPPER_SNAKE_CASE key
- * @returns The camelCase equivalent
- */
-function envKeyToCamelCase(key: string): string {
-  return key.toLowerCase().replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 }

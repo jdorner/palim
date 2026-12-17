@@ -19,29 +19,11 @@ Enable the extension in the web UI under **Settings > Extensions** by toggling t
 
 ## Settings
 
-All settings are configurable in the web UI under **Settings > Extensions > Converter**.
+<!-- generated:settings converter -->
 
-### Image Size
-
-Maximum pixel dimension to resize images to before sending to the vision model. Larger values produce better results but consume more tokens and processing time.
-
-Default: `800`
-
-### Timeout
-
-Maximum time in milliseconds to wait for a conversion to complete before timing out the HTTP request.
-
-Default: `300000` (5 minutes)
-
-## Environment Variable Override
-
-Each setting can also be overridden via environment variable (highest precedence):
-
-| Setting    | Environment Variable                  |
-| ---------- | ------------------------------------- |
-| Image Size | `EXT_CONVERTER_RESIZE_IMAGE_PX`       |
-| Timeout    | `EXT_CONVERTER_CONVERSION_TIMEOUT_MS` |
-
+A larger image size gives better results but costs more tokens and time. The
+timeout applies to the HTTP endpoint, the `convert` command, and the `convert`
+step alike.
 ## Workflow Step: convert
 
 Converts a file from the work directory to markdown, without an agent step in between.

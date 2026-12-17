@@ -336,3 +336,39 @@ export interface ExtensionSchemasChangedEvent {
   /** Extension manifest name, or `connections` when a connection changed (step-type connection fields). */
   name: string;
 }
+
+/**
+ * Converts an UPPER_SNAKE_CASE settings key (e.g. `MAX_PAYLOAD_SIZE`) to the
+ * camelCase name of its settings schema property (e.g. `maxPayloadSize`).
+ *
+ * @param key - The UPPER_SNAKE_CASE key an extension passes to `ctx.config.get`
+ * @returns The camelCase property name
+ */
+export function envKeyToCamelCase(key: string): string {
+  return key.toLowerCase().replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+}
+
+/**
+ * Converts a camelCase settings property name (e.g. `maxPayloadSize`) to the
+ * UPPER_SNAKE_CASE key its environment variable uses (e.g. `MAX_PAYLOAD_SIZE`).
+ * The inverse of {@link envKeyToCamelCase} for names whose capitals each start
+ * a word; check with {@link envKeyToCamelCase} that a name round-trips.
+ *
+ * @param name - The camelCase property name
+ * @returns The UPPER_SNAKE_CASE key
+ */
+export function camelCaseToEnvKey(name: string): string {
+  return name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase();
+}
+
+/**
+ * The environment variable that overrides an extension setting:
+ * `EXT_<EXTENSION>_<KEY>`, the extension name upper-cased with `-` as `_`.
+ *
+ * @param extension - Extension name, e.g. `error-workflow`
+ * @param key - The UPPER_SNAKE_CASE key, e.g. `MONITORED_QUEUES`
+ * @returns E.g. `EXT_ERROR_WORKFLOW_MONITORED_QUEUES`
+ */
+export function settingEnvVar(extension: string, key: string): string {
+  return `EXT_${extension.toUpperCase().replace(/-/g, "_")}_${key}`;
+}

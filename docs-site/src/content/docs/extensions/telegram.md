@@ -59,42 +59,18 @@ Photos and images sent as files (uncompressed) are downloaded and passed to the 
 
 ## Settings
 
-All settings are configurable in the web UI under **Settings > Extensions > Telegram**.
+<!-- generated:settings telegram -->
 
-### Default Telegram Chat ID
+Without a default chat ID, the `send_telegram_message` tool and the
+`notify-telegram` step need a chat ID in every call. The default chat is useful
+for proactive notifications, e.g. from scheduled tasks. See
+[Who Can Talk to the Bot](#who-can-talk-to-the-bot) for the allowed chats.
 
-The default chat ID used by the `send_telegram_message` tool and the `notify-telegram` step when no explicit chat ID is provided. Useful for proactive notifications (e.g. from scheduled tasks). The bot also accepts messages from this chat.
+Images above 20 MB are rejected whatever the setting says, since Telegram's Bot
+API does not let bots download larger files.
 
-Default: none (must be provided per-call if not configured)
-
-### Allowed Chat IDs
-
-Chats the bot accepts messages from, besides the default chat. See [Who Can Talk to the Bot](#who-can-talk-to-the-bot).
-
-Default: none (only the default chat is allowed)
-
-### Max Image Size (MB)
-
-Incoming images larger than this are rejected. Telegram's Bot API does not allow bots to download files above 20 MB, so values above 20 are capped.
-
-Default: `20`
-
-### Message Format
-
-How outgoing messages are rendered: `markdown` (rich messages with plain-text fallback) or `plain`.
-
-Default: `markdown`
-
-## Environment Variable Override
-
-| Setting             | Environment Variable             |
-| ------------------- | -------------------------------- |
-| Default Chat ID     | `EXT_TELEGRAM_CHAT_ID`           |
-| Allowed Chat IDs    | `EXT_TELEGRAM_ALLOWED_CHAT_IDS`  |
-| Max Image Size (MB) | `EXT_TELEGRAM_MAX_IMAGE_SIZE_MB` |
-| Message Format      | `EXT_TELEGRAM_FORMAT`            |
-
-`EXT_TELEGRAM_ALLOWED_CHAT_IDS` takes a comma-separated list (`123456789,-1001234567890`) or a JSON array.
+`EXT_TELEGRAM_ALLOWED_CHAT_IDS` also takes a comma-separated list
+(`123456789,-1001234567890`).
 
 ## Agent Tool
 
