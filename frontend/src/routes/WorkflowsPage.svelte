@@ -868,7 +868,9 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
 }
 /* Groups are sorted by name, so the library's insert-position lines would mislead. */
 :global(.wf-drop-zone.drop-before::before),
-:global(.wf-drop-zone.drop-after::after) {
+:global(.wf-drop-zone.drop-after::after),
+:global(.wf-new-group-zone.drop-before::before),
+:global(.wf-new-group-zone.drop-after::after) {
   display: none;
 }
 .wf-new-group-zone {
