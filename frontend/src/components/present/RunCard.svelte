@@ -37,6 +37,12 @@ let { entry }: PresenterProps = $props();
 const note = cardNoter(() => entry);
 
 const ref = $derived(parseRunRef(entry.ref));
+/**
+ * The run ID as a string of its own: `ref` is a new object on every parse, and
+ * a card in a streaming message gets a new `entry` on every delta, so an
+ * effect on `ref` would reload the run once per token.
+ */
+const runId = $derived(ref.runId);
 
 let loaded = $state<Omit<LoadedRun, "detail"> | null>(null);
 let runState = $state<RunState | null>(null);
@@ -104,7 +110,6 @@ let destroyed = false;
  */
 async function load(silent = false) {
   if (destroyed) return;
-  const runId = ref.runId;
   const id = ++request;
   if (!silent) loading = true;
   pending = [];
@@ -134,13 +139,13 @@ async function load(silent = false) {
 }
 
 $effect(() => {
-  void ref.runId;
+  void runId;
   // Only the ref triggers a load; the state load() reads must not.
   untrack(() => load());
 });
 
 const unsubscribe = workflowStore.subscribe((msg) => {
-  if (!("workflowRunId" in msg) || msg.workflowRunId !== ref.runId) return;
+  if (!("workflowRunId" in msg) || msg.workflowRunId !== runId) return;
   if (msg.type === "workflow_run_removed") {
     gone = true;
     return;
@@ -162,10 +167,10 @@ onDestroy(() => {
 </script>
 
 <PresentCard
-  title={workflowName ? `${workflowName} · ${ref.runId.slice(0, 8)}` : ref.runId}
+  title={workflowName ? `${workflowName} · ${runId.slice(0, 8)}` : runId}
   summary={entry.summary}
   icon={PlayCircleIcon}
-  href={workflowName ? runHref(workflowName, ref.runId) : undefined}
+  href={workflowName ? runHref(workflowName, runId) : undefined}
   loading={loading && !run}
   {gone}
   parent={ref.workflowName ? { href: workflowHref(ref.workflowName), label: ref.workflowName } : undefined}
