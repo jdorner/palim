@@ -11,9 +11,9 @@ It offers workflows only: no chat, files, Data Tables, or editing of workflows.
 The [MCP](/extensions/mcp/) extension works the other way round: it connects Palim's agent to other MCP servers. You can use both, or only one of them.
 :::
 
-## Installation
+## Enabling
 
-The extension (`mcp-server`) is an external extension: it is not part of Palim. Install it from a repository that offers it with the [Extension Hub](/guide/extensions/#the-extension-hub), or put its folder into `<DATA_DIR>/extensions/` (see [External Extensions](/developers/extensions/external-extensions/)). Then switch on **mcp-server** under **Settings > Extensions**.
+Enable the extension in the web UI under **Settings > Extensions** by toggling the switch next to "mcp-server". Until it is set up, it refuses all requests.
 
 ## Setup
 
@@ -112,19 +112,15 @@ The list suggests `workflow:*` and every existing workflow; type a prefix patter
 
 ## Settings
 
-Open them under **Settings > Extensions** with a click on **mcp-server**:
+<!-- generated:settings mcp-server -->
 
-| Setting           | Description                                                          |
-| ----------------- | -------------------------------------------------------------------- |
-| Run as user       | The account all MCP calls act as                                     |
-| Allowed workflows | Patterns of the workflows clients may use; empty allows all          |
-| Result size limit | How many characters of step results one `get_run` answer may contain |
+The links to run pages use `WEB_PUBLIC_URL` when it is set (see [Configuration](/reference/configuration/)).
+
+## Secrets
 
 | Secret      | Description                        |
 | ----------- | ---------------------------------- |
 | `MCP_TOKEN` | Token that clients send to sign in |
-
-The links to run pages use `WEB_PUBLIC_URL` when it is set (see [Configuration](/reference/configuration/)).
 
 ## Security
 
