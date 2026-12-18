@@ -60,6 +60,17 @@ you can fix a failed step right away.
 Only the user who started a run and admins see its results and input. Others
 see that a step finished, but not what it returned.
 
+### Several runs at once
+
+Runs do not wait for each other, and neither do the branches of a workflow
+that do not depend on one another. Only agent steps may have to wait: how many
+of them work at once depends on your model server.
+
+If several runs of a workflow collect data in one place, use a
+[data table](/guide/data-tables/), not a shared Excel or text file: two runs
+that change the same file at the same moment can lose data. More on this in
+[Parallel steps and shared data](/reference/workflows/definitions/#parallel-steps-and-shared-data).
+
 ### Waiting runs
 
 A run can pause:

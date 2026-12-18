@@ -1,10 +1,26 @@
 /**
- * Helpers for reading DAG step jobs from the steps queue.
+ * Options of the steps queue and helpers for reading its DAG step jobs.
  *
  * @module
  */
 
+import type { ManagedQueueOptions } from "@ext/types";
 import type { DagStepJobData } from "./dagEngine";
+
+/**
+ * Options of the steps queue. Every dispatched step starts at once: a limit
+ * would let long steps (an agent waiting for the LLM) hold up the steps of
+ * every other run. How many LLM requests run at a time is up to the inference
+ * endpoint. Steps of different branches and runs therefore overlap, and nothing
+ * orders their access to shared files.
+ */
+export const STEPS_QUEUE_OPTIONS: ManagedQueueOptions = {
+  concurrency: Number.POSITIVE_INFINITY,
+  removeOnComplete: false,
+  removeOnFail: false,
+  useLocks: false,
+  stallConfig: { stallInterval: 1000 * 60 * 5, maxStalls: 1, gracePeriod: 15000, enabled: true },
+};
 
 /** Extract DAG workflow step data from a queue job. */
 export function stepData(job: {

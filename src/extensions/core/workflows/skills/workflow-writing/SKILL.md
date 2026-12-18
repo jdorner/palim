@@ -561,6 +561,15 @@ One pass per ticket: classify it, label it, then report the count per category.
 }
 ```
 
+### Shared data
+
+Steps of parallel branches and of different runs execute at the same time. Palim guarantees no order between them and does not protect shared files: two runs that append to the same Excel, CSV, or JSON file can lose each other's changes without an error.
+
+- Collect data of several runs (rows, counters, "already processed" lists) in a **data table**: each write step is one transaction. Never in a shared file.
+- If each run needs a file of its own, put `{{run.id}}` in its name.
+- Steps of one run that must happen in order need an edge between them.
+- Reading in one step and writing back in a later one is not safe across runs, in a data table either: another run can write in between. Use one write step that does not depend on the value read.
+
 ## Execution model
 
 - Root steps dispatch in parallel at run start; every other step dispatches once all its incoming edges resolve (`satisfied`/`dead`, at least one `satisfied`). Independent branches run concurrently.
