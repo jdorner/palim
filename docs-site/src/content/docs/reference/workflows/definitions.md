@@ -12,9 +12,28 @@ This is a core extension and cannot be disabled.
 1. Workflow definitions are loaded from `workflows/*.json5` in the work directory
 2. The directory is watched for changes and definitions are hot-reloaded automatically
 3. Workflows are triggered by events (webhooks, schedules, file watchers) or manually
-4. When a run starts, all root steps (no incoming edges) are dispatched in parallel on a dedicated queue
-5. A step runs once all its incoming edges are resolved (join barrier); independent branches run concurrently
+4. When a run starts, all root steps (no incoming edges) start at the same time
+5. A step runs once all its incoming edges are resolved (join barrier); independent branches and different runs execute in parallel (see [Parallel steps and shared data](#parallel-steps-and-shared-data))
 6. Real-time status updates are pushed to the web UI via WebSocket
+
+### Parallel steps and shared data
+
+Palim does not limit how many steps run at the same time. A long step, such as an agent waiting for its model, never holds up other branches or runs. The passes of an `iterator` still run one after the other.
+
+Agent steps all send their requests to the inference endpoint, which decides how many it works on at once. When it lets a request wait without any reply, the connection ends after some minutes and the request is sent again, twice at most. An endpoint that refuses requests when it is busy (status `429`) also gets two quick retries; after that the step fails. Prefer an endpoint that queues requests.
+
+**Palim guarantees no order between steps that run in parallel, and does not protect data they share.** That is up to the workflow:
+
+| Where the data lives | Writing from several steps or runs at once |
+| --- | --- |
+| [Data Tables](/guide/data-tables/) | Safe: each write step is one transaction |
+| An external database or API | As safe as that system makes it |
+| One file that several runs change (Excel, CSV, JSON) | Not safe: a run can overwrite the changes of another without an error |
+| A file of its own per run, e.g. with `{{run.id}}` in its name | Safe: nothing is shared |
+
+- Steps of one run that must happen in order need an edge between them.
+- Reading a value in one step and writing it back in a later one is not safe in a data table either: another run can change the value in between.
+- When a step fails, the run stops its other running steps. A parallel branch may already have done something by then, such as sending a message.
 
 ## Web UI
 

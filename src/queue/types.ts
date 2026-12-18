@@ -61,7 +61,7 @@ export interface StallConfig {
 
 /** Options for creating a managed queue. */
 export interface ManagedQueueOptions {
-  /** Number of concurrent workers (default: 1). */
+  /** Maximum number of jobs processed at the same time (default: 1). `Infinity` sets no limit. */
   concurrency?: number;
   /** Whether the worker starts processing immediately (default: true). Set to `false` to leave jobs waiting. */
   autorun?: boolean;

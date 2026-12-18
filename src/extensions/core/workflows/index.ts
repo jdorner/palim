@@ -48,6 +48,7 @@ import { createReloadScheduler, type ReloadScheduler } from "./reloadScheduler";
 import { registerWorkflowRoutes } from "./routes";
 import type { DagWorkflowDefinition } from "./schemas";
 import { initSignalStore } from "./signalStore";
+import { STEPS_QUEUE_OPTIONS } from "./stepJobs";
 import { setDefaultTimeZone } from "./templateFunctions";
 import { createWorkflowAnalyzer } from "./workflowAnalysis";
 import { watchWorkflowDir } from "./workflowDirWatcher";
@@ -60,7 +61,7 @@ import { createWorkflowRuns, type WorkflowRuns } from "./workflowRuns";
 
 const manifest = {
   name: "workflows",
-  version: "4.5.0",
+  version: "4.6.0",
   description: "DAG job pipelines defined in JSON5",
   dependencies: [],
   core: true,
@@ -174,13 +175,7 @@ export function createExtension(): Extension {
           log: logger,
           getStepHandler: (type) => ctx.stepTypes.get(type),
         }),
-        {
-          concurrency: 1,
-          removeOnComplete: false,
-          removeOnFail: false,
-          useLocks: false,
-          stallConfig: { stallInterval: 1000 * 60 * 5, maxStalls: 1, gracePeriod: 15000, enabled: true },
-        },
+        STEPS_QUEUE_OPTIONS,
       );
 
       const hitl = ctx.internal?.hitl;
