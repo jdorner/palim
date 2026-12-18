@@ -55,6 +55,10 @@ have by default. Everyone can see the list and the hub's catalog.
 | [Web Fetch](/extensions/web-fetch/)           | Lets the agent read web pages and call web APIs                        |
 | [Wiki](/extensions/wiki/)                     | A knowledge base the agent can search and read                         |
 
+One external extension is documented here too: the
+[MCP Server](/extensions/mcp-server/) lets MCP clients such as Claude Code
+list, start, and follow your workflows.
+
 ## The Extension Hub
 
 The Extension Hub installs extensions from git repositories, keeps track of

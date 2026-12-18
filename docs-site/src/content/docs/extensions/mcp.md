@@ -5,6 +5,8 @@ description: Bridges Model Context Protocol servers into Palim's skill system.
 
 The MCP extension bridges [Model Context Protocol](https://modelcontextprotocol.io/) servers into Palim's skill system. It connects to configured MCP servers, introspects their tools, and generates skill files so the agent can use external tools without any MCP-specific awareness.
 
+To use Palim from an MCP client such as Claude Code instead, see [MCP Server](/extensions/mcp-server/).
+
 ## Enabling
 
 Enable the extension in the web UI under **Settings > Extensions** by toggling the switch next to "mcp".
