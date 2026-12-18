@@ -49,6 +49,7 @@ have by default. Everyone can see the list and the hub's catalog.
 | [Error Workflow](/extensions/error-workflow/) | Starts a workflow of your choice for every failure                     |
 | [Extension Hub](#the-extension-hub)           | Installs and updates extensions from git repositories                  |
 | [MCP](/extensions/mcp/)                       | Connects MCP servers, whose tools the agent can then use               |
+| [MCP Server](/extensions/mcp-server/)         | Lets MCP clients such as Claude Code start and follow your workflows   |
 | [ntfy](/extensions/ntfy/)                     | A workflow step that sends push notifications                          |
 | [Steering](/extensions/steering/)             | Your own instructions, added to every agent run                        |
 | [Telegram](/extensions/telegram/)             | A Telegram bot that talks to the agent, and a step that sends messages |

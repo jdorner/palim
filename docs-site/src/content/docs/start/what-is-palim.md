@@ -26,7 +26,8 @@ composable as you grow your setup.
   getting structured markdown back.
 - **Automate routines** with scheduled tasks and multi-step workflows that run
   in the background.
-- **Connect services** through webhooks, a Telegram bot, or any MCP server.
+- **Connect services** through webhooks, a Telegram bot, or any MCP server, and
+  start workflows from MCP clients such as Claude Code.
 - **Use Data Tables** (an optional extension) to keep typed JSON rows available
   to workflows and agents.
 - **Involve people when needed** with the experimental portal and human tasks

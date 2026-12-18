@@ -54,7 +54,7 @@ After first start, check Settings > Extensions in the web UI to enable the capab
 - **Conversational AI** - Multi-turn sessions with streamed responses and persistent chat history
 - **Local LLM support** - Use any inference engine with an OpenAI-compatible API (llama.cpp, llama-swap, vLLM, etc.)
 - **Workflows** - DAG pipelines in JSON5 with parallel steps, joins, branching, per-item loops, signals, and `{{...}}` template expressions. Build them in the visual editor or describe them in chat and let the agent write them
-- **Extension system** - 15 built-in extensions covering webhooks, scheduling, Telegram, workflows, data tables, wiki, MCP bridging, ntfy notifications, and more. Extensions can add their own Svelte pages to the web UI, and external extensions can be installed from git repositories
+- **Extension system** - 17 built-in extensions covering webhooks, scheduling, Telegram, workflows, data tables, wiki, MCP in both directions, ntfy notifications, and more. Extensions can add their own Svelte pages to the web UI, and external extensions can be installed from git repositories
 - **Connections** - Set up access to outside services once (HTTP APIs, OAuth2 accounts at Google, Microsoft, GitHub, mail accounts) and refer to them by name in workflows and MCP servers; credentials stay in the encrypted vault
 - **Sandboxed execution** - The agent's shell runs inside a virtual filesystem where only `AGENT_WORK_DIR` is mounted - file operations are real, but the agent cannot access anything outside that directory
 - **Multi-user** - Per-user logins with role-based permissions; agent jobs run as the user who started them
@@ -69,7 +69,7 @@ After first start, check Settings > Extensions in the web UI to enable the capab
 
 ## Extensions
 
-Palim ships with 15 built-in extensions (10 optional, 5 core):
+Palim ships with 17 built-in extensions (12 optional, 5 core):
 
 | Extension        | Type     | Purpose                                                                                                                                          |
 | ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -84,6 +84,7 @@ Palim ships with 15 built-in extensions (10 optional, 5 core):
 | `error-workflow` | Optional | Starts workflows with the trigger Job failed for every failed job or workflow step                                                               |
 | `extension-hub`  | Optional | Install, update, and remove external extensions from git repositories                                                                            |
 | `mcp`            | Optional | Bridges MCP (Model Context Protocol) servers into the skill system; http/sse servers can use a connection (bearer, basic, API key, or OAuth 2.1) |
+| `mcp-server`     | Optional | Offers Palim's workflows to MCP clients such as Claude Code: list, start, follow, and resume runs                                                |
 | `ntfy`           | Optional | Sends push notifications via ntfy.sh, exposed as a workflow step type                                                                            |
 | `steering`       | Optional | Injects additional system prompt text to steer agent behavior                                                                                    |
 | `telegram`       | Optional | Telegram bot integration                                                                                                                         |
@@ -224,7 +225,7 @@ src/
 ├── queue/         # ManagedQueue abstraction over bunqueue
 ├── present/       # Chat cards: card type registry and the sandbox program `present`
 ├── web/           # Elysia HTTP server, WebSocket, REST routes, extension router
-├── extensions/    # Plugin system (15 built-in extensions: 10 optional, 5 core)
+├── extensions/    # Plugin system (17 built-in extensions: 12 optional, 5 core)
 │   ├── engine/    # Registry, discovery, lifecycle, UI builder, watcher
 │   └── core/      # Non-deactivatable infrastructure extensions
 ├── auth/          # Users, roles, permissions (RBAC), identity API

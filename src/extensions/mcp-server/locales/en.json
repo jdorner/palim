@@ -1,0 +1,22 @@
+{
+  "description": "Offers Palim workflows to MCP clients: list and inspect workflows, start runs, follow them, and resume waiting steps",
+  "secrets": {
+    "MCP_TOKEN": {
+      "description": "Bearer token MCP clients send to authenticate"
+    }
+  },
+  "settings": {
+    "allowedWorkflows": {
+      "description": "Patterns of the workflows MCP clients may see and use, e.g. workflow:* or workflow:manual-motd-message (a trailing * matches by prefix). Empty allows all workflows.",
+      "title": "Allowed workflows"
+    },
+    "maxResultChars": {
+      "description": "Maximum characters of step results returned by one get_run call; larger results are truncated.",
+      "title": "Result size limit"
+    },
+    "runAsUser": {
+      "description": "Operator account all MCP calls act as. Its permissions apply, and it owns the runs MCP starts. Use a dedicated account with only the rights it needs.",
+      "title": "Run as user"
+    }
+  }
+}

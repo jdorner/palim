@@ -1,0 +1,22 @@
+{
+  "description": "Stellt Palim-Workflows für MCP-Clients bereit: Workflows auflisten und ansehen, Läufe starten und verfolgen, wartende Schritte fortsetzen",
+  "secrets": {
+    "MCP_TOKEN": {
+      "description": "Bearer-Token, mit dem sich MCP-Clients anmelden"
+    }
+  },
+  "settings": {
+    "allowedWorkflows": {
+      "description": "Muster der Workflows, die MCP-Clients sehen und nutzen dürfen, z. B. workflow:* oder workflow:manual-motd-message (ein * am Ende passt als Präfix). Leer erlaubt alle Workflows.",
+      "title": "Erlaubte Workflows"
+    },
+    "maxResultChars": {
+      "description": "Maximale Zeichenzahl der Schrittergebnisse pro get_run-Aufruf; größere Ergebnisse werden gekürzt.",
+      "title": "Größenlimit für Ergebnisse"
+    },
+    "runAsUser": {
+      "description": "Operator-Konto, als das alle MCP-Aufrufe laufen. Dessen Berechtigungen gelten, und ihm gehören die über MCP gestarteten Läufe. Am besten ein eigenes Konto mit nur den nötigen Rechten.",
+      "title": "Ausführen als Benutzer"
+    }
+  }
+}
