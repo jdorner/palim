@@ -15,6 +15,13 @@
 
 import type { Extension, ExtensionContext, ExtensionManifest, IdentityApi, Logger } from "@ext/types";
 import { Type } from "@sinclair/typebox";
+// biome-ignore lint/style/noRestrictedImports: Built-in extension limits refused callers with the core limiter
+import { IS_DEV } from "@src/config";
+// biome-ignore lint/style/noRestrictedImports: Built-in extension limits refused callers with the core limiter
+import { clientAddress } from "@src/web/auth";
+// biome-ignore lint/style/noRestrictedImports: Built-in extension limits refused callers with the core limiter
+import { FailureLimiter } from "@src/web/failureLimiter";
+import type { Context } from "elysia";
 import { allowsAll, createAllowCheck, normalizePatterns, patternSuggestions } from "./allowList";
 import { handleMcpRequest } from "./endpoint";
 import { createWorkflowsClient } from "./workflowsClient";
@@ -40,9 +47,12 @@ const USER_TOKEN_REFRESH_MARGIN_MS = 5 * 60 * 1000;
 /** Default budget for step results in one `get_run` reply. */
 const DEFAULT_MAX_RESULT_CHARS = 20000;
 
+/** Requests with a missing or wrong token per minute and client address (no limit in development). */
+const MAX_REFUSED_PER_MINUTE = 60;
+
 const manifest = {
   name: "mcp-server",
-  version: "0.5.0",
+  version: "0.6.0",
   description:
     "Offers Palim workflows to MCP clients: list and inspect workflows, start runs, follow them, and resume waiting steps",
   dependencies: ["workflows"],
@@ -90,6 +100,7 @@ export function createExtension(): Extension {
   let logger: Logger;
   let token: string | null = null;
   let unregisterOwner: (() => void) | null = null;
+  const failures = new FailureLimiter({ max: IS_DEV ? Number.POSITIVE_INFINITY : MAX_REFUSED_PER_MINUTE });
 
   return {
     manifest,
@@ -183,11 +194,13 @@ export function createExtension(): Extension {
 
       const allowedOrigins = [...new Set([ctx.urls.origin, new URL(ctx.urls.public).origin])];
 
-      const handler = (reqCtx: { request: Request }) =>
+      const handler = (reqCtx: Context) =>
         handleMcpRequest(
           reqCtx.request,
           {
             token,
+            clientAddress: clientAddress(reqCtx.request, reqCtx.server),
+            failures,
             allowedOrigins,
             toolDeps: () => {
               if (!identity)
@@ -218,7 +231,7 @@ export function createExtension(): Extension {
         );
 
       for (const method of ["POST", "GET", "DELETE"] as const) {
-        ctx.routes.register(method, "/mcp", handler, { public: true, parse: "none" });
+        ctx.routes.register(method, "/mcp", handler, { public: true, parse: "none", rateLimit: false });
       }
       logger.info(`MCP endpoint ready at ${ctx.urls.base}/mcp`);
     },

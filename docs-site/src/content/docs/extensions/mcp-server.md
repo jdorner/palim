@@ -136,7 +136,7 @@ The links to run pages use `WEB_PUBLIC_URL` when it is set (see [Configuration](
 | `401 Unauthorized`       | The token is missing or wrong. The header must be `Authorization: Bearer <MCP_TOKEN>`                                                                  |
 | `403 Origin not allowed` | The request comes from a web page on another address. Only Palim's own address is accepted; clients outside a browser are not affected                 |
 | `405 Method not allowed` | The address was opened in a browser, or the client uses the old SSE transport. The server only takes `POST`                                            |
-| `429`                    | More than 60 requests per minute from one IP address (see [Request rate limits](/reference/api-security-model/#request-rate-limits))                   |
+| `429`                    | More than 60 requests with a missing or wrong token within a minute from one IP address (see [Request rate limits](/reference/api-security-model/#request-rate-limits)) |
 | `503`                    | The token or the run-as user is missing, or the user is disabled, a portal account, or an admin. The message and the warning in the settings say which |
 | "Workflow not found"     | There is no workflow of that name, or **Allowed workflows** does not include it                                                                        |
 

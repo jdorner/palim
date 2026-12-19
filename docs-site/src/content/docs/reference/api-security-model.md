@@ -116,11 +116,14 @@ All `/api/`, `/ext/` and `/ws` requests are rate limited per minute:
 | --------------------------------------------------------------------------------------------------- | ------------- | ----- |
 | Valid bearer token                                                                                  | Per token     | 1000  |
 | Webhook calls and their status addresses                                                            | Per client IP | 60 refused requests; accepted ones are not limited |
+| MCP server (`/ext/mcp-server/mcp`)                                                                  | Per client IP | 60 requests with a missing or wrong token; those with the right token are not limited |
 | Everyone else (login, other public extension routes, WebSocket upgrades, invalid tokens)            | Per client IP | 60    |
 
 Buckets are per token rather than per user, so a user's browser session and the internal token their agent jobs run with (see [Internal calls](#internal-calls)) are counted separately. A runaway agent loop gets `429` responses without slowing down the user's web UI. These request limits (not the login throttle) are disabled when `NODE_ENV=development`.
 
 For webhooks, every refused request counts: a wrong token or signature, an unknown or disabled webhook, a body that is too large, an unknown status address. After 60 of them within a minute, the address gets `429` with a `Retry-After` header until the minute is over, also for calls with the right secret. Otherwise guessing could go on until one attempt succeeds. How many valid calls Palim can process is up to the server and the workflows.
+
+The [MCP server](/extensions/mcp-server/) works the same way, but counts only requests with a missing or wrong token. Other refusals, such as a missing run-as user, don't count. Its tools call the workflow API with a token of the run-as user, so all MCP clients together share that token's 1000 requests per minute.
 
 ### Size limits
 

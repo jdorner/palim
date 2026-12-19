@@ -14,6 +14,8 @@ import {
   McpServer,
   WebStandardStreamableHTTPServerTransport,
 } from "@modelcontextprotocol/server";
+// biome-ignore lint/style/noRestrictedImports: Built-in extension limits refused callers with the core limiter
+import type { FailureLimiter } from "@src/web/failureLimiter";
 import { callTool, TOOL_DEFINITIONS, type ToolDeps } from "./tools";
 
 /** Server name and version announced to clients (`server/discover`, or the `initialize` reply of older clients). */
@@ -26,6 +28,10 @@ export interface ServerInfo {
 export interface EndpointState {
   /** The configured MCP token, or null when unset. */
   token: string | null;
+  /** The caller's address, under which a missing or wrong token is counted. */
+  clientAddress: string;
+  /** Limits requests with a missing or wrong token, across requests. */
+  failures: FailureLimiter;
   /** Origins a browser may call from (the server's own); requests without Origin always pass. */
   allowedOrigins: string[];
   /** Builds the tool dependencies, or returns why the endpoint is unavailable. */
@@ -71,7 +77,26 @@ function createServer(deps: ToolDeps, info: ServerInfo): McpServer {
 }
 
 /**
+ * Checks the bearer token of a request.
+ *
+ * @param request - The incoming request
+ * @param token - The configured MCP token
+ * @returns True when the token is right, otherwise the refusal
+ */
+function checkToken(request: Request, token: string): true | Response {
+  const auth = request.headers.get("authorization") ?? "";
+  const presented = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (presented && safeEqual(presented, token)) return true;
+  return errorResponse(401, "Unauthorized", { "WWW-Authenticate": "Bearer" });
+}
+
+/**
  * Handles one HTTP request to the MCP endpoint.
+ *
+ * Only a missing or wrong token counts towards the request limit. The other
+ * refusals say nothing about the token, and counting them would lock out
+ * legitimate clients: older ones probe with GET on every connection, and a
+ * foreign web page could use up the limit of the user visiting it.
  *
  * @param request - The incoming request (body unread)
  * @param state - Token, origins, and tool dependencies
@@ -89,12 +114,10 @@ export async function handleMcpRequest(request: Request, state: EndpointState, i
     return errorResponse(403, "Origin not allowed");
   }
 
-  if (!state.token) return errorResponse(503, "MCP server is not configured (MCP_TOKEN secret missing)");
-  const auth = request.headers.get("authorization") ?? "";
-  const presented = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
-  if (!presented || !safeEqual(presented, state.token)) {
-    return errorResponse(401, "Unauthorized", { "WWW-Authenticate": "Bearer" });
-  }
+  const { token } = state;
+  if (!token) return errorResponse(503, "MCP server is not configured (MCP_TOKEN secret missing)");
+  const authenticated = await state.failures.guard(state.clientAddress, () => checkToken(request, token));
+  if (authenticated instanceof Response) return authenticated;
 
   const deps = state.toolDeps();
   if ("unavailable" in deps) return errorResponse(503, deps.unavailable);
