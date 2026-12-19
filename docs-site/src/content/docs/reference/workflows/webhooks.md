@@ -45,6 +45,10 @@ The receiver answers:
 | `403`  | The webhook is disabled, or uses `none` outside development mode  |
 | `404`  | No webhook with this slug                                         |
 | `413`  | The body is larger than the **Max Payload Size** setting          |
+| `429`  | Too many refused calls from this IP address                       |
+
+Accepted calls are not limited. Only refused ones count, see
+[Request rate limits](/reference/api-security-model/#request-rate-limits).
 
 If a workflow answers the call, the answer replaces the `202`: see
 [Answering the caller](#answering-the-caller).

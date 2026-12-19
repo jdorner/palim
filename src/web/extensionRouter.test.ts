@@ -74,6 +74,15 @@ describe("ExtensionRouter matching", () => {
     expect(router.isPublic("GET", "/ext/imap/oauth/callback")).toBe(false);
   });
 
+  test("only routes registered with rateLimit: false are exempt from the request limit", () => {
+    const router = new ExtensionRouter();
+    router.add("POST", "/ext/hooks/receive/:slug", ok, { public: true, rateLimit: false });
+    router.add("GET", "/ext/imap/oauth/callback", ok, { public: true });
+    expect(router.isRateLimitExempt("POST", "/ext/hooks/receive/a")).toBe(true);
+    expect(router.isRateLimitExempt("GET", "/ext/hooks/receive/a")).toBe(false);
+    expect(router.isRateLimitExempt("GET", "/ext/imap/oauth/callback")).toBe(false);
+  });
+
   test("add() replaces an existing route with the same method and path", () => {
     const router = new ExtensionRouter();
     const first = () => new Response("1");

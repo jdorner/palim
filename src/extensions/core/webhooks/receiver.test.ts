@@ -46,7 +46,10 @@ async function loadWebhooks(config: Record<string, unknown> = {}) {
   }
   /** Requests the status of a call. */
   async function status(token: string): Promise<Response> {
-    return routes.get("GET /status/:token")!({ params: { token } });
+    return routes.get("GET /status/:token")!({
+      params: { token },
+      request: new Request(`http://localhost/ext/webhooks/status/${token}`),
+    });
   }
   return { receive, status, events };
 }
@@ -260,5 +263,31 @@ describe("webhook receiver: calls a workflow answers", () => {
     const { receive } = await loadWebhooks();
     expect((await receive("hook", "{}")).status).toBe(401);
     expect(calls).toEqual([]);
+  });
+});
+
+describe("webhook receiver: request limit", () => {
+  const right = { Authorization: `Bearer ${SECRET}` };
+
+  test("accepts any number of authentic calls", async () => {
+    addWebhook({});
+    const { receive, events } = await loadWebhooks();
+    for (let i = 0; i < 200; i++) expect((await receive("hook", "{}", right)).status).toBe(202);
+    expect(events).toHaveLength(200);
+  });
+
+  test("blocks a client after 60 refused calls, whatever was wrong, and starts nothing for it", async () => {
+    addWebhook({});
+    const { receive, status, events } = await loadWebhooks();
+    for (let i = 0; i < 20; i++) {
+      expect((await receive("hook", "{}", { Authorization: "Bearer guess" })).status).toBe(401);
+      expect((await receive(`guess-${i}`, "{}", right)).status).toBe(404);
+      expect((await status("guess")).status).toBe(404);
+    }
+    const blocked = await receive("hook", "{}", right);
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect((await status("guess")).status).toBe(429);
+    expect(events).toEqual([]);
   });
 });
