@@ -319,6 +319,13 @@ export interface RouteOptions {
    * extension are still rejected.
    */
   public?: boolean;
+  /**
+   * Set to `false` to exempt the route from the server's request limit (60 per
+   * minute and IP for callers without a Palim login). Use only for a public
+   * route that limits refused callers itself, or its credentials can be guessed
+   * at full speed.
+   */
+  rateLimit?: false;
 }
 
 // ---------------------------------------------------------------------------

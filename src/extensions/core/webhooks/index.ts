@@ -24,8 +24,11 @@ import type { Extension, ExtensionContext, ExtensionManifest, Logger } from "@ex
 import { Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import { IS_DEV, MAX_REQUEST_BODY_BYTES } from "@src/config";
+import { clientAddress } from "@src/web/auth";
+import { FailureLimiter } from "@src/web/failureLimiter";
 import { registerTriggerOwnerCounter } from "@src/web/triggerOwnership";
 import { webhookWorkflows } from "@src/web/webhookWorkflows";
+import type { Context } from "elysia";
 import { verifyAuth } from "./auth";
 import { callStateResponse } from "./callResponse";
 import { registerWebhookPresentType } from "./presentType";
@@ -40,9 +43,12 @@ import type { WebhookAuthType, WebhookRegistration } from "./types";
 /** Seconds a call waits for a workflow's answer unless configured otherwise. */
 const DEFAULT_RESPONSE_TIMEOUT_S = 30;
 
+/** Refused calls and status requests per minute and client address (no limit in development). */
+const MAX_REFUSED_PER_MINUTE = 60;
+
 const manifest = {
   name: "webhooks",
-  version: "1.3.0",
+  version: "1.4.0",
   description: "Authenticated HTTP endpoints for receiving external service events",
   dependencies: [],
   core: true,
@@ -88,6 +94,50 @@ export function createExtension(): Extension {
   let unregisterPresentType: (() => void) | undefined;
   let maxPayloadSize = 1024 * 1024; // 1 MB default
   let responseTimeoutMs = DEFAULT_RESPONSE_TIMEOUT_S * 1000;
+  const failures = new FailureLimiter({ max: IS_DEV ? Number.POSITIVE_INFINITY : MAX_REFUSED_PER_MINUTE });
+
+  /**
+   * Checks that a call may use the webhook it names.
+   *
+   * @param reqCtx - The request
+   * @returns The webhook and the raw body, or the refusal
+   */
+  async function authenticate(
+    reqCtx: Context,
+  ): Promise<{ registration: WebhookRegistration; rawBody: string } | Response> {
+    const slug = (reqCtx.params as Record<string, string>).slug;
+    if (!slug) return Response.json({ error: "Missing slug" }, { status: 400 });
+
+    const registration = findWebhook(slug);
+    if (!registration) return Response.json({ error: "Webhook not found" }, { status: 404 });
+    if (!registration.enabled) return Response.json({ error: "Webhook is disabled" }, { status: 403 });
+
+    // Deny unauthenticated webhooks in non-development environments
+    if (registration.authType === "none" && !IS_DEV) {
+      logger.warn(`Blocked unauthenticated webhook "${slug}" - authType "none" is only allowed in development`);
+      return Response.json(
+        { error: "Unauthenticated webhooks are only available in development mode" },
+        { status: 403 },
+      );
+    }
+
+    // Read raw body directly from request (body parsing is disabled)
+    const rawBody = await reqCtx.request.text();
+
+    if (rawBody.length > maxPayloadSize) {
+      return Response.json({ error: "Payload too large" }, { status: 413 });
+    }
+
+    // Verify authentication
+    const headerValue = reqCtx.headers[registration.headerName.toLowerCase()] ?? null;
+    const authentic = await verifyAuth(registration, headerValue, rawBody);
+    if (!authentic) {
+      logger.warn(`Auth failed for webhook "${slug}"`);
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    return { registration, rawBody };
+  }
 
   return {
     manifest,
@@ -129,36 +179,13 @@ export function createExtension(): Extension {
         "POST",
         "/receive/:slug",
         async (reqCtx) => {
-          const slug = (reqCtx.params as Record<string, string>).slug;
-          if (!slug) return Response.json({ error: "Missing slug" }, { status: 400 });
-
-          const registration = findWebhook(slug);
-          if (!registration) return Response.json({ error: "Webhook not found" }, { status: 404 });
-          if (!registration.enabled) return Response.json({ error: "Webhook is disabled" }, { status: 403 });
-
-          // Deny unauthenticated webhooks in non-development environments
-          if (registration.authType === "none" && !IS_DEV) {
-            logger.warn(`Blocked unauthenticated webhook "${slug}" - authType "none" is only allowed in development`);
-            return Response.json(
-              { error: "Unauthenticated webhooks are only available in development mode" },
-              { status: 403 },
-            );
-          }
-
-          // Read raw body directly from request (body parsing is disabled)
-          const rawBody = await reqCtx.request.text();
-
-          if (rawBody.length > maxPayloadSize) {
-            return Response.json({ error: "Payload too large" }, { status: 413 });
-          }
-
-          // Verify authentication
-          const headerValue = reqCtx.headers[registration.headerName.toLowerCase()] ?? null;
-          const authentic = await verifyAuth(registration, headerValue, rawBody);
-          if (!authentic) {
-            logger.warn(`Auth failed for webhook "${slug}"`);
-            return Response.json({ error: "Unauthorized" }, { status: 401 });
-          }
+          // Only refused calls are limited, so this replaces the server's request limit.
+          const checked = await failures.guard(clientAddress(reqCtx.request, reqCtx.server), () =>
+            authenticate(reqCtx),
+          );
+          if (checked instanceof Response) return checked;
+          const { registration, rawBody } = checked;
+          const { slug } = registration;
 
           // Parse payload
           let payload: unknown;
@@ -200,7 +227,7 @@ export function createExtension(): Extension {
             statusUrl: `${ctx.urls.public}/ext/webhooks/status/${outcome.token}`,
           });
         },
-        { parse: "none", public: true },
+        { parse: "none", public: true, rateLimit: false },
       );
 
       // ---------------------------------------------------------------
@@ -212,11 +239,15 @@ export function createExtension(): Extension {
         "GET",
         "/status/:token",
         async (reqCtx) => {
-          const state = webhookWorkflows()?.status((reqCtx.params as Record<string, string>).token ?? "");
-          if (!state) return Response.json({ error: "Not found" }, { status: 404 });
-          return callStateResponse(state);
+          const state = await failures.guard(
+            clientAddress(reqCtx.request, reqCtx.server),
+            () =>
+              webhookWorkflows()?.status((reqCtx.params as Record<string, string>).token ?? "") ??
+              Response.json({ error: "Not found" }, { status: 404 }),
+          );
+          return state instanceof Response ? state : callStateResponse(state);
         },
-        { public: true },
+        { public: true, rateLimit: false },
       );
 
       // ---------------------------------------------------------------

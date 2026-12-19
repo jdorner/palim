@@ -57,7 +57,7 @@ See [Tools, Sub-Agents & Data](/developers/extensions/tools-and-data/) for a ful
 
 | Method                                       | Description                                           |
 | -------------------------------------------- | ----------------------------------------------------- |
-| `ctx.routes.register(method, path, handler, options?)` | Register an HTTP route (auto-prefixed `/ext/{name}/`). `options.parse` selects body parsing; `options.public: true` skips token auth for self-authenticating callbacks (webhooks, OAuth redirects) |
+| `ctx.routes.register(method, path, handler, options?)` | Register an HTTP route (auto-prefixed `/ext/{name}/`). `options.parse` selects body parsing; `options.public: true` skips token auth for self-authenticating callbacks (webhooks, OAuth redirects); `options.rateLimit: false` exempts a public route from the limit of 60 requests per minute and IP, and only suits a route that limits refused callers itself |
 
 ### Route Naming Convention
 

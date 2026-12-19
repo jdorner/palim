@@ -227,6 +227,18 @@ export class ExtensionRouter {
   }
 
   /**
+   * Checks whether a request targets a route registered with
+   * `{ rateLimit: false }`, which limits its callers itself.
+   *
+   * @param method - The request's HTTP method
+   * @param path - The request's URL pathname
+   * @returns True when the matching route is exempt from the request limit
+   */
+  isRateLimitExempt(method: string, path: string): boolean {
+    return this.match(method, path)?.route.options?.rateLimit === false;
+  }
+
+  /**
    * Handles a request from the `/ext/*` mount: matches it, parses the body per
    * the route's options, and invokes the extension handler with `params` and
    * `body` filled in.

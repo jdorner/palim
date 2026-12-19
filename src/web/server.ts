@@ -66,8 +66,9 @@ const AUTHENTICATED_RATE_LIMIT = 1000;
 
 /**
  * Requests per minute per client IP for unauthenticated traffic (login, public
- * extension routes such as webhooks, WebSocket upgrades, rejected tokens).
- * Login additionally has its own failure throttle ({@link LoginThrottle}).
+ * extension routes, WebSocket upgrades, rejected tokens). Login additionally
+ * has its own failure throttle ({@link LoginThrottle}). Extension routes with
+ * `{ rateLimit: false }` (webhooks) are exempt and limit refused callers themselves.
  */
 const UNAUTHENTICATED_RATE_LIMIT = 60;
 
@@ -181,7 +182,8 @@ export async function createWebServer(deps: WebServerDeps) {
         },
         skip: (request) => {
           const path = new URL(request.url).pathname;
-          return !path.startsWith("/api/") && !path.startsWith("/ext/") && !path.startsWith("/ws");
+          if (path.startsWith("/ext/")) return extensionRouter.isRateLimitExempt(request.method, path);
+          return !path.startsWith("/api/") && !path.startsWith("/ws");
         },
       }),
     )
