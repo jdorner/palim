@@ -4,6 +4,7 @@
  * step on an edge. Clicking outside or pressing Escape (handled by the picker)
  * dismisses it.
  */
+import { backdropDismiss } from "$lib/ui/backdropDismiss";
 import type { StepTypeInfo } from "$shared/extensions";
 import StepTypePicker from "./StepTypePicker.svelte";
 
@@ -37,15 +38,13 @@ $effect(() => {
 });
 </script>
 
-<div class="fixed inset-0 z-9999" onclick={onclose} role="presentation">
+<div class="fixed inset-0 z-9999" use:backdropDismiss={onclose} role="presentation">
   <div
     class="fixed z-9999 rounded-xl border border-border bg-background p-1.5 shadow-lg text-sm"
     bind:this={menuEl}
     style={placement
       ? `left: ${placement.left}px; top: ${placement.top}px;`
       : `left: ${position.x}px; top: ${position.y}px; transform: translateX(-50%);`}
-    onclick={(e) => e.stopPropagation()}
-    role="presentation"
   >
     <StepTypePicker {customStepTypes} {onselect} {onclose} />
   </div>

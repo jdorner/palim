@@ -66,7 +66,8 @@ function closeMenu() {
   buttonRef?.focus();
 }
 
-function handleClickOutside(e: MouseEvent) {
+/** Closes on the press, not the click: a text selection that ends outside the menu must not close it. */
+function handlePointerDownOutside(e: PointerEvent) {
   if (!menuOpen) return;
   const target = e.target as HTMLElement;
   if (buttonRef?.contains(target)) return;
@@ -85,7 +86,7 @@ function portal(node: HTMLElement) {
 }
 </script>
 
-<svelte:document onclick={handleClickOutside} />
+<svelte:document onpointerdowncapture={handlePointerDownOutside} />
 
 <div class="relative" style="width: 32px; height: 32px;">
   <button

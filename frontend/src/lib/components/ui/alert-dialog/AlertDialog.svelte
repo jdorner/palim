@@ -2,6 +2,7 @@
 import { tick } from "svelte";
 import { Button } from "$lib/components/ui/button";
 import { useI18n } from "$lib/kitI18n";
+import { backdropDismiss } from "$lib/ui/backdropDismiss";
 import {
   DEFAULT_DIALOG_TONE,
   DESTRUCTIVE_DIALOG_TONE,
@@ -55,12 +56,6 @@ $effect(() => {
   }
 });
 
-function handleBackdropClick(e: MouseEvent) {
-  if (e.target === e.currentTarget) {
-    onCancel?.();
-  }
-}
-
 function handleKeydown(e: KeyboardEvent) {
   if (e.key === "Escape") {
     onCancel?.();
@@ -76,7 +71,7 @@ function handleKeydown(e: KeyboardEvent) {
     role="dialog"
     aria-modal="true"
     aria-labelledby="alert-dialog-title"
-    onclick={handleBackdropClick}
+    use:backdropDismiss={() => onCancel?.()}
     onkeydown={handleKeydown}
   >
     <!-- text-left: the dialog may be rendered inside right-aligned content (e.g. a table actions cell). -->
