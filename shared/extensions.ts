@@ -91,6 +91,7 @@ export interface ExtensionUiContribution {
  * Each name corresponds to a `phosphor-svelte` icon component.
  */
 export const STEP_ICON_NAMES = [
+  "ArrowBendUpLeftIcon",
   "BracketsCurlyIcon",
   "BroadcastIcon",
   "ChatTextIcon",

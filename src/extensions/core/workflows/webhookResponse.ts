@@ -100,7 +100,7 @@ export function createWebhookResponseHandler(): StepTypeHandler {
     label: "Webhook Response",
     description:
       "Answers the webhook call that started the workflow. The caller waits for this step; the workflow then continues.",
-    icon: "PaperPlaneTiltIcon",
+    icon: "ArrowBendUpLeftIcon",
 
     async execute(stepDef: Record<string, unknown>, ctx: StepExecutionContext) {
       const { slug: _slug, type: _type, outputSchema: _os, ...configFields } = stepDef;
