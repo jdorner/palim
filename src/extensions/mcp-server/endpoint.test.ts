@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Client, StreamableHTTPClientTransport, type VersionNegotiationOptions } from "@modelcontextprotocol/client";
+import { FailureLimiter } from "@src/web/failureLimiter";
 import { createAllowCheck } from "./allowList";
 import { type EndpointState, handleMcpRequest, safeEqual } from "./endpoint";
 import type { ToolDeps } from "./tools";
@@ -39,7 +40,14 @@ function state(overrides: Partial<EndpointState> = {}): EndpointState {
     maxResultChars: 1000,
     runUrl: (wf, id) => `http://localhost:3000/#/workflows/${wf}/runs/${id}`,
   };
-  return { token: "s3cret", allowedOrigins: ["http://localhost:3000"], toolDeps: () => deps, ...overrides };
+  return {
+    token: "s3cret",
+    clientAddress: "10.0.0.1",
+    failures: new FailureLimiter({ max: 60 }),
+    allowedOrigins: ["http://localhost:3000"],
+    toolDeps: () => deps,
+    ...overrides,
+  };
 }
 
 function post(headers: Record<string, string>, body: unknown = { jsonrpc: "2.0", id: 1, method: "tools/list" }) {
@@ -82,6 +90,37 @@ describe("handleMcpRequest guards", () => {
     const res = await handleMcpRequest(new Request(URL_, { method: "GET" }), state(), INFO);
     expect(res.status).toBe(405);
     expect(res.headers.get("allow")).toBe("POST");
+  });
+});
+
+describe("handleMcpRequest request limit", () => {
+  const right = { Authorization: "Bearer s3cret" };
+
+  test("a client with wrong tokens is blocked, also with the right one; others are not", async () => {
+    const failures = new FailureLimiter({ max: 2 });
+    const guess = () => handleMcpRequest(post({ Authorization: "Bearer nope" }), state({ failures }), INFO);
+    expect((await guess()).status).toBe(401);
+    expect((await guess()).status).toBe(401);
+
+    const blocked = await handleMcpRequest(post(right), state({ failures }), INFO);
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
+    const other = await handleMcpRequest(post(right), state({ failures, clientAddress: "10.0.0.2" }), INFO);
+    expect(other.status).toBe(200);
+  });
+
+  test("refusals that are not about the token do not count", async () => {
+    const failures = new FailureLimiter({ max: 1 });
+    const refused: [number, Request, Partial<EndpointState>][] = [
+      [405, new Request(URL_, { method: "GET" }), {}],
+      [403, post({ Origin: "http://evil.example" }), {}],
+      [503, post(right), { token: null }],
+      [503, post(right), { toolDeps: () => ({ unavailable: "no run-as user" }) }],
+    ];
+    for (const [status, request, overrides] of refused) {
+      expect((await handleMcpRequest(request, state({ failures, ...overrides }), INFO)).status).toBe(status);
+    }
+    expect((await handleMcpRequest(post(right), state({ failures }), INFO)).status).toBe(200);
   });
 });
 

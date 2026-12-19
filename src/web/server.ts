@@ -68,7 +68,7 @@ const AUTHENTICATED_RATE_LIMIT = 1000;
  * Requests per minute per client IP for unauthenticated traffic (login, public
  * extension routes, WebSocket upgrades, rejected tokens). Login additionally
  * has its own failure throttle ({@link LoginThrottle}). Extension routes with
- * `{ rateLimit: false }` (webhooks) are exempt and limit refused callers themselves.
+ * `{ rateLimit: false }` (webhooks, MCP server) are exempt and limit refused callers themselves.
  */
 const UNAUTHENTICATED_RATE_LIMIT = 60;
 
