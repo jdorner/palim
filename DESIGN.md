@@ -272,7 +272,7 @@ A card in chat shows one Palim object, or a proposal for one, inside the convers
 
 - Every interactive element is reachable by keyboard and shows a visible focus ring (`focus-visible:ring-2 focus-visible:ring-ring`).
 - Icon-only controls have an accessible name (`IconAction` or `aria-label`).
-- Dialogs use `role="dialog"`, `aria-modal` and a labelled title, close on Escape and set focus on open. This is built into `Dialog`/`AlertDialog`.
+- Dialogs use `role="dialog"`, `aria-modal` and a labelled title, close on Escape and on a click on the backdrop (pressed and released there, so a text selection that ends outside keeps the dialog open), and set focus on open. This is built into `Dialog`/`AlertDialog`.
 - Errors that come from an action use `role="alert"`. `Toaster` gives success and info toasts `role="status"` and error toasts `role="alert"`.
 - Never rely on color alone. Pair status colors with text, an icon or a tooltip.
 - Text contrast follows the tokens. Check light mode for amber/green text (see `.warning-text`).

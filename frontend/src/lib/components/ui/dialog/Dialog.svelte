@@ -3,6 +3,7 @@ import XIcon from "phosphor-svelte/lib/XIcon";
 import type { Component, Snippet } from "svelte";
 import { tick } from "svelte";
 import { useI18n } from "$lib/kitI18n";
+import { backdropDismiss } from "$lib/ui/backdropDismiss";
 import {
   DEFAULT_DIALOG_TONE,
   DIALOG_TONE_VAR,
@@ -70,10 +71,6 @@ $effect(() => {
   }
 });
 
-function handleBackdropClick(e: MouseEvent) {
-  if (e.target === e.currentTarget) onClose?.();
-}
-
 function handleKeydown(e: KeyboardEvent) {
   if (e.key === "Escape") onClose?.();
   if (onSave && (e.key === "s" || e.key === "Enter") && (e.ctrlKey || e.metaKey)) {
@@ -91,7 +88,7 @@ function handleKeydown(e: KeyboardEvent) {
     role="dialog"
     aria-modal="true"
     aria-labelledby={titleId}
-    onclick={handleBackdropClick}
+    use:backdropDismiss={() => onClose?.()}
     onkeydown={handleKeydown}
   >
     <div
