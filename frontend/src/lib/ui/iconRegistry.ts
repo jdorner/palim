@@ -1,3 +1,4 @@
+import ArrowBendUpLeftIcon from "phosphor-svelte/lib/ArrowBendUpLeftIcon";
 import BracketsCurlyIcon from "phosphor-svelte/lib/BracketsCurlyIcon";
 import BroadcastIcon from "phosphor-svelte/lib/BroadcastIcon";
 import ChatTextIcon from "phosphor-svelte/lib/ChatTextIcon";
@@ -46,6 +47,7 @@ import type { StepIconName } from "$shared/extensions";
  * for navigation-only icons (e.g. GlobeIcon).
  */
 const iconRegistry: Record<StepIconName, Component> & Record<string, Component> = {
+  ArrowBendUpLeftIcon,
   BracketsCurlyIcon,
   BroadcastIcon,
   ChatTextIcon,

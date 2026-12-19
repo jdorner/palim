@@ -90,6 +90,7 @@ These endpoints need no token:
 | `GET /health`                                       | Health checks                                                                         |
 | `POST /api/auth/login`                              | Login                                                                                 |
 | `POST /ext/webhooks/receive/:slug`                  | External webhook delivery, authenticated per webhook (see below)                      |
+| `GET /ext/webhooks/status/:token`                   | Answer of a webhook call, protected by a random token (see below)                     |
 | Extension routes registered with `{ public: true }` | Browser or machine callbacks (e.g. OAuth redirects) that verify the caller themselves |
 | Static files (`/`, `/assets/...`)                   | Frontend bundle                                                                       |
 
@@ -312,6 +313,8 @@ Webhook receive endpoints are public but authenticate **per webhook**, independe
 - `none`: no authentication (only for trusted internal sources)
 
 Signatures and tokens are compared in constant time. Each webhook's secret is stored in the database, not in environment variables.
+
+A caller whose workflow did not answer in time gets a status address with a random 256-bit token. It shows only whether the workflow is still running, or the answer meant for the caller, never details of the run. The database holds a hash of the token. Answers are sent with `Content-Security-Policy: sandbox` and cannot set cookies, because they can contain outside data and come from the same origin as the Palim UI.
 
 ## Secrets
 

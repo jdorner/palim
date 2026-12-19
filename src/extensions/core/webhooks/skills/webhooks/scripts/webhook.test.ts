@@ -47,9 +47,13 @@ describe("webhook command", () => {
   /** In-memory webhook store - the mock server reads from this for GET /:slug. */
   let webhookStore: Map<string, WebhookResponse>;
 
+  /** What the mock receiver answers a call with. */
+  let receiverAnswer: () => Response;
+
   beforeEach(() => {
     received = [];
     webhookStore = new Map();
+    receiverAnswer = () => Response.json({ ok: true });
 
     // Mock API server
     server = Bun.serve({
@@ -96,7 +100,7 @@ describe("webhook command", () => {
 
         // Route: POST /receive/:slug (test endpoint)
         if (path.startsWith("/receive/") && req.method === "POST") {
-          return Response.json({ ok: true });
+          return receiverAnswer();
         }
 
         // Route: GET /:slug (single webhook with secret - used by test subcommand)
@@ -454,6 +458,25 @@ describe("webhook command", () => {
 
       const result = await command(["test", "open", '{"ping":true}'], makeCtx());
       expect(result.exitCode).toBe(0);
+    });
+
+    test("shows the answer of a workflow, which need not be JSON", async () => {
+      webhookStore.set("open", {
+        slug: "open",
+        name: "Open",
+        authType: "none",
+        secret: "",
+        headerName: "",
+        enabled: true,
+      });
+
+      receiverAnswer = () => new Response("Order 42 is ready", { status: 201 });
+      const ok = await command(["test", "open", "{}"], makeCtx());
+      expect(ok).toMatchObject({ exitCode: 0, stdout: "Test successful (201)\nOrder 42 is ready" });
+
+      receiverAnswer = () => new Response("sold out", { status: 409 });
+      const failed = await command(["test", "open", "{}"], makeCtx());
+      expect(failed).toMatchObject({ exitCode: 1, stderr: "Test failed (409): sold out" });
     });
 
     test("rejects invalid JSON payload", async () => {

@@ -35,6 +35,16 @@ export type WebhookResponse = {
 /** An error response body from the webhook admin API. */
 export type ApiError = { error: string };
 
+/** The message of an error response body: its `error` field, or the body itself. */
+function errorText(text: string): string {
+  try {
+    const { error } = JSON.parse(text) as Partial<ApiError>;
+    return typeof error === "string" ? error : text;
+  } catch {
+    return text;
+  }
+}
+
 /**
  * Builds the `webhook` command handler function.
  *
@@ -346,17 +356,16 @@ function buildTestHandler(scriptCtx: SkillScriptContext) {
         body: payloadStr,
       });
 
-      const body = (await resp.json()) as ApiError;
+      // The answer comes from the workflow when it has a webhook-response
+      // step, so it can be anything, not just the receiver's JSON.
+      const text = await resp.text();
 
       if (resp.ok) {
-        return { exitCode: 0, stdout: `Test successful (${resp.status})`, stderr: "" };
+        const answer = text === "" || text === '{"ok":true}' ? "" : `\n${text}`;
+        return { exitCode: 0, stdout: `Test successful (${resp.status})${answer}`, stderr: "" };
       }
 
-      return {
-        exitCode: 1,
-        stdout: "",
-        stderr: `Test failed (${resp.status}): ${body.error ?? JSON.stringify(body)}`,
-      };
+      return { exitCode: 1, stdout: "", stderr: `Test failed (${resp.status}): ${errorText(text)}` };
     } catch (error) {
       return { exitCode: 1, stdout: "", stderr: formatFetchError(error as Error) };
     }

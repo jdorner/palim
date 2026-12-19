@@ -7,6 +7,10 @@
     "maxPayloadSize": {
       "description": "Maximum allowed webhook payload size in bytes (at most the server's request body limit, 64 MB)",
       "title": "Max Payload Size"
+    },
+    "responseTimeout": {
+      "description": "How long a call waits for the Webhook Response step of its workflow. After that the caller gets a 202 with an address to fetch the answer from. Reverse proxies in front of Palim must allow requests of this length.",
+      "title": "Response Timeout (seconds)"
     }
   }
 }

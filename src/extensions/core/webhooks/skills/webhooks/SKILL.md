@@ -8,7 +8,7 @@ description: Manage webhook endpoints that let external services trigger workflo
 
 ## Overview
 
-Webhooks are HTTP ingress endpoints that accept POST requests from external services (GitHub, Stripe, CRMs, CI/CD pipelines, etc.). When a webhook receives a request, it verifies authentication and emits a `webhook:received` event on the event bus. Workflows subscribe to these events via their `trigger.ref` field to start runs automatically.
+Webhooks are HTTP ingress endpoints that accept POST requests from external services (GitHub, Stripe, CRMs, CI/CD pipelines, etc.). When a webhook receives a request, it verifies authentication and starts the workflows whose `trigger.ref` is the webhook's slug. The caller gets an immediate `202`, unless a workflow has a `webhook-response` step: then the call waits for that step and gets its answer.
 
 ## When to use
 
@@ -84,7 +84,7 @@ Updatable fields: `name`, `authType`, `secret`, `enabled`
 webhook test "<slug>" "<jsonPayload>"
 ```
 
-Sends a properly authenticated test request to the webhook endpoint and shows the result. Ask the user before testing - it may trigger workflows with side-effects.
+Sends a properly authenticated test request to the webhook endpoint and shows the status and, when a workflow answers the call, its answer. Ask the user before testing - it may trigger workflows with side-effects.
 
 ## Examples
 
@@ -116,7 +116,7 @@ webhook delete "old-webhook"
 
 ## Connecting webhooks to workflows
 
-Webhooks emit events - workflows consume them via `trigger.ref`. To create a webhook-triggered workflow, both resources must be created together. See the `workflows` skill for the full pattern and JSON5 schema.
+Workflows name the webhook in `trigger.ref`. To create a webhook-triggered workflow, both resources must be created together. See the `workflows` skill for the full pattern and JSON5 schema.
 
 Key rule: `trigger.ref` in the workflow definition must match the webhook slug exactly, or the workflow will not start.
 
@@ -127,5 +127,5 @@ Key rule: `trigger.ref` in the workflow definition must match the webhook slug e
 - Bearer token webhooks expect the token in the `Authorization` header
 - Webhooks with authType `none` accept requests without authentication
 - Registrations are persisted to `webhooks.json`
-- Webhooks do not dispatch jobs directly - they emit events that workflows subscribe to
+- To send a result back to the caller, add a `webhook-response` step to the workflow (`workflow step-types webhook-response`)
 - Multiple workflows can listen to the same webhook slug

@@ -17,6 +17,24 @@
       },
       "description": "Sendet ein Signal an Läufe, die in einem „Auf Signal warten“-Schritt darauf warten.",
       "label": "Signal senden"
+    },
+    "webhook-response": {
+      "config": {
+        "body": {
+          "description": "Body der Antwort. Unterstützt {{template}}-Ausdrücke.",
+          "title": "Body"
+        },
+        "headers": {
+          "description": "Header der Antwort (Schlüssel/Wert). Werte unterstützen {{template}}-Ausdrücke.",
+          "title": "Header"
+        },
+        "status": {
+          "description": "HTTP-Statuscode der Antwort.",
+          "title": "Statuscode"
+        }
+      },
+      "description": "Beantwortet den Webhook-Aufruf, der den Workflow gestartet hat. Der Aufrufer wartet auf diesen Schritt, danach läuft der Workflow weiter.",
+      "label": "Webhook-Antwort"
     }
   }
 }

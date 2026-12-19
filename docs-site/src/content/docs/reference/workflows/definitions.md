@@ -171,6 +171,8 @@ The payload is validated against the `waitFor` step's `inputSchema` on every del
 
 ### Other Step Types
 
+`webhook-response` answers the webhook call that started the workflow: see [Answering the Caller](/reference/workflows/webhooks/#answering-the-caller).
+
 The deterministic step types of the Core Workflow Steps extension (`http-request`, `chunk`, `set-variables`, `noop`, `fail`, `start-workflow`) and those of optional extensions such as Data Tables are listed, with their configuration and result, under [Step Types](/reference/step-types/). `workflow step-types` lists every type available on your installation.
 
 ## Definition Schema

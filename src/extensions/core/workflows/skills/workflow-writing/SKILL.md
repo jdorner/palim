@@ -261,7 +261,7 @@ Triggered via the UI or API (`POST /ext/workflows/run/<name>`).
 
 ### Webhook
 
-Triggered when a matching webhook receives a POST request. The webhook emits a `webhook:received` event, and the workflow engine matches `trigger.ref` against the webhook slug.
+Triggered when the webhook whose slug is `trigger.ref` receives a POST request.
 
 ```json5
 "trigger": { "type": "webhook", "ref": "my-webhook-slug" }
@@ -302,6 +302,17 @@ workflow write --draft "deploy-pipeline" '{
 ```
 
 Multiple workflows can listen to the same webhook slug.
+
+By default the caller gets an immediate `202` and never sees a result. When the caller needs the result ("return", "reply with", "an API that answers ..."), add a `webhook-response` step: the call then waits for it.
+
+```json5
+"reply": { "type": "webhook-response", "status": 200, "body": "{{steps.check-order.result}}" }
+```
+
+- Put it directly after the step that produces the answer. Work the caller does not need (notifications, logging) goes behind it: the workflow continues after the answer.
+- To answer differently per case, put one on each branch of an `if` or `case`. Only the first one that runs answers.
+- Do not put `waitFor` or `humanTask` before it. After the time limit (30 s by default) the caller gets a `202` with a `statusUrl` and fetches the answer there; slow agent steps can also cause this, so tell the user.
+- Only one workflow per webhook should answer.
 
 ### Schedule
 

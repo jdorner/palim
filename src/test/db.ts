@@ -38,6 +38,8 @@ import { webhooks as extWebhooksRegistrations } from "@src/extensions/core/webho
 import { initDagRunStore } from "@src/extensions/core/workflows/dagRunStore";
 import { workflowRuns as extWorkflowRuns } from "@src/extensions/core/workflows/runSchema";
 import { initSignalStore } from "@src/extensions/core/workflows/signalStore";
+import { workflowWebhookCalls as extWorkflowWebhookCalls } from "@src/extensions/core/workflows/webhookCallSchema";
+import { initWebhookCallStore } from "@src/extensions/core/workflows/webhookCalls";
 import {
   dataTableRows as extDatatablesRows,
   dataTables as extDatatablesTables,
@@ -67,6 +69,7 @@ const schema = {
   extFilewatcherWatchers,
   extWebhooksRegistrations,
   extWorkflowRuns,
+  extWorkflowWebhookCalls,
   extMcpServers,
   extWikiEmbeddings,
   extDatatablesTables,
@@ -102,12 +105,13 @@ export function createTestDb(): ReturnType<typeof drizzle<typeof schema>> {
 /**
  * Creates a test DB with workflow-specific store initialization.
  *
- * Calls `initDagRunStore` and `initSignalStore` so that the workflow modules
- * use this database instance for their queries.
+ * Initializes the run, signal, and webhook call stores so that the workflow
+ * modules use this database instance for their queries.
  */
 export function createWorkflowTestDb(): ReturnType<typeof drizzle<typeof schema>> {
   const db = createTestDb();
   initDagRunStore(db);
   initSignalStore(db);
+  initWebhookCallStore(db);
   return db;
 }

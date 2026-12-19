@@ -17,6 +17,24 @@
       },
       "description": "Sends a signal to runs that are waiting for it in a Wait For step.",
       "label": "Emit Signal"
+    },
+    "webhook-response": {
+      "config": {
+        "body": {
+          "description": "Response body. Supports {{template}} expressions.",
+          "title": "Body"
+        },
+        "headers": {
+          "description": "Response headers (key-value). Values support {{template}} expressions.",
+          "title": "Headers"
+        },
+        "status": {
+          "description": "HTTP status code of the response.",
+          "title": "Status Code"
+        }
+      },
+      "description": "Answers the webhook call that started the workflow. The caller waits for this step; the workflow then continues.",
+      "label": "Webhook Response"
     }
   }
 }
