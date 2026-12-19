@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
 import type { ExtensionContext } from "@ext/types";
 import { createTestDb, type TestDb } from "@src/auth/testDb";
+import { type ReceivedWebhookCall, registerWebhookWorkflows, type WebhookCallState } from "@src/web/webhookWorkflows";
 import { createExtension } from "./index";
 import { initStore, insertWebhook } from "./store";
 import type { WebhookRegistration } from "./types";
@@ -28,6 +29,7 @@ async function loadWebhooks(config: Record<string, unknown> = {}) {
     events: { emit: (event: { type: string; context: Record<string, unknown> }) => events.push(event) },
     auth: { requestUserId: () => undefined },
     messaging: { broadcast() {} },
+    urls: { public: "https://palim.example" },
   } as unknown as ExtensionContext;
   const extension = createExtension();
   await extension.initialize(ctx);
@@ -42,7 +44,11 @@ async function loadWebhooks(config: Record<string, unknown> = {}) {
       headers: lower,
     });
   }
-  return { receive, events };
+  /** Requests the status of a call. */
+  async function status(token: string): Promise<Response> {
+    return routes.get("GET /status/:token")!({ params: { token } });
+  }
+  return { receive, status, events };
 }
 
 /** Registers a webhook directly in the store. */
@@ -178,5 +184,81 @@ describe("webhook receiver: limits and gates", () => {
     const { receive, events } = await loadWebhooks();
     expect((await receive("hook", "plain text", { Authorization: `Bearer ${SECRET}` })).status).toBe(202);
     expect(events[0]?.context.payload).toBe("plain text");
+  });
+});
+
+describe("webhook receiver: calls a workflow answers", () => {
+  const signIn = { Authorization: `Bearer ${SECRET}` };
+  let uninstall = () => {};
+  afterEach(() => uninstall());
+
+  /** Registers a workflows side that reports `state` for every call. */
+  function answerWith(state: WebhookCallState) {
+    const calls: ReceivedWebhookCall[] = [];
+    uninstall = registerWebhookWorkflows({
+      answers: () => true,
+      receive: async (call) => {
+        calls.push(call);
+        return { kind: "call", token: "t0k3n", runId: "run-1", state };
+      },
+      status: (token) => (token === "t0k3n" ? state : null),
+    });
+    return calls;
+  }
+
+  test("sends the answer, sandboxed, on the call and on its status URL", async () => {
+    const calls = answerWith({
+      kind: "answered",
+      response: { status: 201, headers: { "content-type": "text/html", "x-id": "7" }, body: "<b>hi</b>" },
+    });
+    addWebhook({});
+    const { receive, status } = await loadWebhooks({ RESPONSE_TIMEOUT: 5 });
+
+    for (const res of [await receive("hook", '{"a":1}', signIn), await status("t0k3n")]) {
+      expect(res.status).toBe(201);
+      expect(await res.text()).toBe("<b>hi</b>");
+      expect(res.headers.get("x-id")).toBe("7");
+      expect(res.headers.get("content-security-policy")).toBe("sandbox");
+    }
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ slug: "hook", payload: { a: 1 }, initiatorUserId: "alice", timeoutMs: 5000 });
+  });
+
+  test("names the run and the status URL only on the call itself", async () => {
+    answerWith({ kind: "running" });
+    addWebhook({});
+    const { receive, status } = await loadWebhooks();
+    const res = await receive("hook", "{}", signIn);
+    expect(res.status).toBe(202);
+    expect(await res.json()).toEqual({
+      ok: true,
+      status: "running",
+      runId: "run-1",
+      statusUrl: "https://palim.example/ext/webhooks/status/t0k3n",
+    });
+    const poll = await status("t0k3n");
+    expect(poll.status).toBe(202);
+    expect(poll.headers.get("retry-after")).toBe("5");
+    expect(await poll.json()).toEqual({ ok: true, status: "running" });
+    expect((await status("wrong")).status).toBe(404);
+  });
+
+  test.each([
+    [{ kind: "failed" } as const, 500],
+    [{ kind: "unanswered" } as const, 200],
+    [{ kind: "answered", response: { status: 204, headers: {}, body: "ignored" } } as const, 204],
+  ])("reports %p with the right status", async (state, expected) => {
+    answerWith(state);
+    addWebhook({});
+    const { receive } = await loadWebhooks();
+    expect((await receive("hook", "{}", signIn)).status).toBe(expected);
+  });
+
+  test("starts nothing for a refused call", async () => {
+    const calls = answerWith({ kind: "running" });
+    addWebhook({});
+    const { receive } = await loadWebhooks();
+    expect((await receive("hook", "{}")).status).toBe(401);
+    expect(calls).toEqual([]);
   });
 });

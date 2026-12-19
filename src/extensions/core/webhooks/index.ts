@@ -1,10 +1,12 @@
 /**
  * Webhooks extension - exposes authenticated HTTP endpoints that external
  * services (GitHub, Stripe, CRMs, etc.) can POST to, emitting domain events
- * on the shared event bus for downstream consumers (e.g. workflows).
+ * on the shared event bus and starting the workflows they trigger. A workflow
+ * with a `webhook-response` step answers the caller itself.
  *
  * Exposes:
  * - Receiver route: `POST /ext/webhooks/receive/:slug`
+ * - Status route: `GET /ext/webhooks/status/:token`, for answers that took too long
  * - REST CRUD routes under `/ext/webhooks`
  * - Agent tool: `manage_webhooks` for create/list/delete/get
  *
@@ -23,7 +25,9 @@ import { Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import { IS_DEV, MAX_REQUEST_BODY_BYTES } from "@src/config";
 import { registerTriggerOwnerCounter } from "@src/web/triggerOwnership";
+import { webhookWorkflows } from "@src/web/webhookWorkflows";
 import { verifyAuth } from "./auth";
+import { callStateResponse } from "./callResponse";
 import { registerWebhookPresentType } from "./presentType";
 import { CreateWebhookPayload, UpdateWebhookPayload } from "./schemas";
 import { deleteWebhook, findWebhook, initStore, insertWebhook, loadAll, updateWebhookRecord } from "./store";
@@ -33,9 +37,12 @@ import type { WebhookAuthType, WebhookRegistration } from "./types";
 // Factory
 // ---------------------------------------------------------------------------
 
+/** Seconds a call waits for a workflow's answer unless configured otherwise. */
+const DEFAULT_RESPONSE_TIMEOUT_S = 30;
+
 const manifest = {
   name: "webhooks",
-  version: "1.2.0",
+  version: "1.3.0",
   description: "Authenticated HTTP endpoints for receiving external service events",
   dependencies: [],
   core: true,
@@ -46,6 +53,14 @@ const manifest = {
       default: 1048576,
       minimum: 1024,
       maximum: MAX_REQUEST_BODY_BYTES,
+    }),
+    responseTimeout: Type.Integer({
+      title: "Response Timeout (seconds)",
+      description:
+        "How long a call waits for the Webhook Response step of its workflow. After that the caller gets a 202 with an address to fetch the answer from. Reverse proxies in front of Palim must allow requests of this length.",
+      default: DEFAULT_RESPONSE_TIMEOUT_S,
+      minimum: 1,
+      maximum: 3600,
     }),
   }),
   ui: {
@@ -72,6 +87,7 @@ export function createExtension(): Extension {
   let unregisterOwnerCounter: (() => void) | undefined;
   let unregisterPresentType: (() => void) | undefined;
   let maxPayloadSize = 1024 * 1024; // 1 MB default
+  let responseTimeoutMs = DEFAULT_RESPONSE_TIMEOUT_S * 1000;
 
   return {
     manifest,
@@ -86,6 +102,9 @@ export function createExtension(): Extension {
         const parsed = typeof maxSizeCfg === "number" ? maxSizeCfg : Number.parseInt(String(maxSizeCfg), 10);
         if (!Number.isNaN(parsed) && parsed > 0) maxPayloadSize = parsed;
       }
+
+      const responseTimeout = Number(ctx.config.get("RESPONSE_TIMEOUT"));
+      if (responseTimeout > 0) responseTimeoutMs = responseTimeout * 1000;
 
       // Load registrations
       const all = loadAll();
@@ -149,8 +168,7 @@ export function createExtension(): Extension {
             payload = rawBody;
           }
 
-          // Emit domain event for downstream consumers (e.g. workflow engine).
-          // Carry the creator's id so a triggered run acts with their authority.
+          // Domain event for other extensions; workflows are started below.
           ctx.events.emit({
             type: "webhook:received",
             context: {
@@ -162,10 +180,43 @@ export function createExtension(): Extension {
             },
           });
 
-          logger.info(`Webhook "${slug}" received -> event emitted`);
-          return Response.json({ ok: true }, { status: 202 });
+          logger.info(`Webhook "${slug}" received`);
+
+          const workflows = webhookWorkflows();
+          // The server closes a connection without traffic after 30 seconds;
+          // this one is answered at the latest when the response timeout ends.
+          if (workflows?.answers(slug)) reqCtx.server?.timeout(reqCtx.request, 0);
+          // Carry the creator's id so a triggered run acts with their authority.
+          const outcome = await workflows?.receive({
+            slug,
+            payload,
+            initiatorUserId: registration.createdByUserId ?? undefined,
+            timeoutMs: responseTimeoutMs,
+            signal: reqCtx.request.signal,
+          });
+          if (outcome?.kind !== "call") return Response.json({ ok: true }, { status: 202 });
+          return callStateResponse(outcome.state, {
+            runId: outcome.runId,
+            statusUrl: `${ctx.urls.public}/ext/webhooks/status/${outcome.token}`,
+          });
         },
         { parse: "none", public: true },
+      );
+
+      // ---------------------------------------------------------------
+      // Status route: GET /ext/webhooks/status/:token
+      // Public: the caller of a webhook has no Palim account. The random token
+      // is the credential, and only the answer meant for the caller is shown.
+      // ---------------------------------------------------------------
+      ctx.routes.register(
+        "GET",
+        "/status/:token",
+        async (reqCtx) => {
+          const state = webhookWorkflows()?.status((reqCtx.params as Record<string, string>).token ?? "");
+          if (!state) return Response.json({ error: "Not found" }, { status: 404 });
+          return callStateResponse(state);
+        },
+        { public: true },
       );
 
       // ---------------------------------------------------------------

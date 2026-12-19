@@ -392,3 +392,22 @@ describe("ManagedQueue job.log", () => {
     await fresh.close();
   });
 });
+
+describe("ManagedQueue.close", () => {
+  test("a closed queue no longer reacts to jobs of a new queue with the same name", async () => {
+    const seen: string[] = [];
+    const open = (label: string) => {
+      const mq = new ManagedQueue("test-close", async () => {}, { dataPath: null });
+      mq.onEvent("completed", () => void seen.push(label));
+      return mq;
+    };
+    await open("old").close();
+
+    const mq = open("new");
+    await mq.add("job", {});
+    for (let i = 0; i < 200 && seen.length === 0; i++) await Bun.sleep(5);
+    await Bun.sleep(20);
+    expect(seen).toEqual(["new"]);
+    await mq.close();
+  });
+});

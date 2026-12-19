@@ -7,6 +7,10 @@
     "maxPayloadSize": {
       "description": "Maximal erlaubte Größe der Webhook-Nutzdaten in Bytes (höchstens das Request-Limit des Servers, 64 MB)",
       "title": "Maximale Nutzdatengröße"
+    },
+    "responseTimeout": {
+      "description": "Wie lange ein Aufruf auf den Schritt „Webhook-Antwort“ seines Workflows wartet. Danach bekommt der Aufrufer ein 202 mit einer Adresse, unter der er die Antwort abholen kann. Reverse Proxys vor Palim müssen so lange Anfragen zulassen.",
+      "title": "Zeitlimit für Antworten (Sekunden)"
     }
   }
 }

@@ -524,6 +524,9 @@ export class ManagedQueue<T = unknown, R = unknown> implements ManagedQueuePort<
     this.closed = true;
 
     await this.worker.close();
+    // Events are delivered by queue name: left open, the handlers would also
+    // react to the jobs of a later queue with the same name.
+    await this.events.close();
     this.queue.close();
     logger.debug(`Closed managed queue "${this.queue.name}"`);
   }

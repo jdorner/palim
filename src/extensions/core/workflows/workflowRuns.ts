@@ -1,8 +1,9 @@
 /**
  * Owner of the workflow run lifecycle.
  *
- * A run's state lives in five places: the steps queue (its jobs), the run
- * store, the signal store, the in-memory signal timers, and open human tasks.
+ * A run's state lives in six places: the steps queue (its jobs), the run
+ * store, the signal store, the in-memory signal timers, open human tasks, and
+ * the webhook call it may answer.
  * {@link createWorkflowRuns} is the only code that touches all of them
  * together: it starts, re-runs, and cancels runs, describes them, tears them down, and
  * feeds queue events into the coordinator. Routes and the host's queue
@@ -32,6 +33,7 @@ import type { DagWorkflowDefinition } from "./schemas";
 import * as signalStore from "./signalStore";
 import * as signalTimers from "./signalTimers";
 import { buildStepJobIdMap, runJobs, stepData } from "./stepJobs";
+import * as webhookCalls from "./webhookCalls";
 
 /** The queue operations the run lifecycle needs from the steps queue. */
 export type StepsQueue = Pick<
@@ -168,10 +170,11 @@ export interface WorkflowRuns {
    * @param wf - The workflow definition
    * @param payload - The trigger payload (`undefined` is stored as `null`)
    * @param initiatorUserId - The user the run acts for, if any
+   * @param runId - The new run's ID, when the caller needs to know it before the run starts
    * @returns The run ID and the IDs of the enqueued root jobs
    * @throws DispatchDepthError when the chain of runs it is started from is too deep
    */
-  start(wf: DagWorkflowDefinition, payload: unknown, initiatorUserId?: string): Promise<StartedRun>;
+  start(wf: DagWorkflowDefinition, payload: unknown, initiatorUserId?: string, runId?: string): Promise<StartedRun>;
   /**
    * Starts a fresh run of a finished (completed or failed) run's workflow
    * with the same trigger payload. The original run stays unchanged.
@@ -228,7 +231,7 @@ export interface WorkflowRuns {
   remove(runId: string): Promise<RemoveRunResult>;
   /**
    * Releases everything a run holds outside the queue: signal timers, open
-   * human tasks, signal records, and the run record, then announces
+   * human tasks, signal records, its webhook call, and the run record, then announces
    * `workflow_run_removed`. For runs whose jobs were already removed
    * elsewhere (the queue monitor's clean).
    *
@@ -317,6 +320,10 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
         cancelRunTasks(hitl, event.workflowRunId, `Workflow run failed: ${event.error}`);
         withdrawWaits(event.workflowRunId);
       }
+      // A webhook call must not wait for a run that can no longer answer it.
+      if (event.type === "workflow_failed" || event.type === "workflow_completed") {
+        webhookCalls.wakeCallsOf(event.workflowRunId);
+      }
       deps.broadcast(event);
     },
     getWorkflowDefinition: deps.getWorkflowDefinition,
@@ -398,9 +405,14 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
 
   // --- Lifecycle operations ---
 
-  async function start(wf: DagWorkflowDefinition, payload: unknown, initiatorUserId?: string): Promise<StartedRun> {
+  async function start(
+    wf: DagWorkflowDefinition,
+    payload: unknown,
+    initiatorUserId?: string,
+    runId?: string,
+  ): Promise<StartedRun> {
     const dispatchDepth = childDispatchDepth(wf.name);
-    return startRun(wf, payload ?? null, coordinatorDeps, initiatorUserId, dispatchDepth);
+    return startRun(wf, payload ?? null, coordinatorDeps, initiatorUserId, dispatchDepth, runId);
   }
 
   function forget(runs: ReadonlyMap<string, string | undefined>): void {
@@ -411,7 +423,9 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
       cancelRunTasks(hitl, runId, "Workflow run deleted");
     }
     signalStore.deleteByRunIds(ids);
+    webhookCalls.deleteByRunIds(ids);
     dagRunStore.deleteByIds(ids);
+    for (const runId of ids) webhookCalls.wakeCallsOf(runId);
     // Workflow views (run list, counts) drop the run, which no longer exists in the store.
     for (const [runId, workflowName] of runs) {
       deps.broadcast({ type: "workflow_run_removed", workflowRunId: runId, workflowName });

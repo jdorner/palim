@@ -29,6 +29,7 @@ import type { DagAggregatorStep, DagHumanTaskStep, DagWorkflowDefinition, Output
 import { getSkillCommandWarnings, type SkillPrograms } from "./skillCommandCheck";
 import type { TemplateSecretResolver } from "./template";
 import { getTriggerRefWarnings, type TriggerRefLookup } from "./triggerRefs";
+import { getWebhookResponseWarnings } from "./webhookResponse";
 
 /**
  * The resolved `outputSchemas` payload together with any warnings accumulated
@@ -392,15 +393,15 @@ export interface WorkflowAnalysis {
  * so the three cannot diverge. It resolves a workflow's output schemas and
  * collects every advisory warning (trigger refs, templates, step dependencies,
  * skill commands, undeclared config keys, iterator pairing, human task outcome coverage,
- * design, schema compiler).
+ * webhook responses, design, schema compiler).
  *
  * @param ctx - Extension context (step types, secrets, variables)
- * @param lookupWorkflow - Returns the loaded workflow of a name; enables the draft-target warnings
+ * @param loaded - The loaded workflows by name; enables the warnings that depend on other workflows
  * @returns The analyze function
  */
 export function createWorkflowAnalyzer(
   ctx: ExtensionContext,
-  lookupWorkflow?: (name: string) => DagWorkflowDefinition | undefined,
+  loaded?: ReadonlyMap<string, DagWorkflowDefinition>,
 ): (def: DagWorkflowDefinition, triggerRefs: TriggerRefLookup) => Promise<WorkflowAnalysis> {
   // Read per analysis: skills come and go with their extensions.
   const skillPrograms = (): SkillPrograms[] =>
@@ -475,7 +476,8 @@ export function createWorkflowAnalyzer(
           (name) => ctx.connections.get(name),
         ),
         ...getUndeclaredConfigKeyWarnings(def, (type) => ctx.stepTypes.get(type)?.schema),
-        ...(lookupWorkflow ? getDraftTargetWarnings(def, lookupWorkflow) : []),
+        ...(loaded ? getDraftTargetWarnings(def, (name) => loaded.get(name)) : []),
+        ...getWebhookResponseWarnings(def, loaded?.values() ?? []),
         ...pairingWarnings,
         ...getOutcomeCoverageWarnings(def),
         ...getDesignWarnings(def, (slug) => outputSchemas.steps[slug] ?? null),

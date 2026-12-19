@@ -126,6 +126,12 @@ must be able to reach your Palim server.
 
 Palim answers `202` when it accepted a call, `401` when the signature or token
 is wrong, and `413` when the body is larger than the limit (1 MB by default).
+If the caller needs a result, add a **Webhook Response** step to the workflow.
+The call then waits for that step and gets its status, headers and body as the
+answer. If it takes longer than 30 seconds, the caller gets an address instead
+where it can fetch the answer later. See
+[Answering the caller](/reference/workflows/webhooks/#answering-the-caller).
+
 The copy icon in the **Actions** column duplicates a webhook, the pencil edits
 it, and the switch turns it off and on.
 

@@ -33,6 +33,7 @@ import { WORKFLOW_TIMEZONE } from "@src/config";
 import { setTriggerFireFn, setWorkflowDispatchFn, setWorkflowNamesFn } from "@src/extensions/engine/extensionContext";
 import { resolveAmbientUserId } from "@src/utils/fetch";
 import { registerTriggerOwnerCounter } from "@src/web/triggerOwnership";
+import { registerWebhookWorkflows } from "@src/web/webhookWorkflows";
 import { registerWorkflowRunHooks } from "@src/web/workflowRunHooks";
 import type { FSWatcher } from "chokidar";
 import { resolveDispatchTarget, workflowsForTrigger } from "./autoStart";
@@ -50,6 +51,8 @@ import type { DagWorkflowDefinition } from "./schemas";
 import { initSignalStore } from "./signalStore";
 import { STEPS_QUEUE_OPTIONS } from "./stepJobs";
 import { setDefaultTimeZone } from "./templateFunctions";
+import { initWebhookCallStore } from "./webhookCalls";
+import { createWebhookResponseHandler, createWebhookWorkflows, WEBHOOK_RESPONSE_STEP } from "./webhookResponse";
 import { createWorkflowAnalyzer } from "./workflowAnalysis";
 import { watchWorkflowDir } from "./workflowDirWatcher";
 import { createWorkflowFileIndex, type WorkflowFileIndex } from "./workflowFileIndex";
@@ -61,7 +64,7 @@ import { createWorkflowRuns, type WorkflowRuns } from "./workflowRuns";
 
 const manifest = {
   name: "workflows",
-  version: "4.6.0",
+  version: "4.7.0",
   description: "DAG job pipelines defined in JSON5",
   dependencies: [],
   core: true,
@@ -99,6 +102,7 @@ export function createExtension(): Extension {
     workflowsDir: string;
     runs: WorkflowRuns | null;
     uninstallRunHooks: (() => void) | null;
+    uninstallWebhooks: (() => void) | null;
     uninstallPortal: (() => void) | null;
     uninstallPresentTypes: (() => void) | null;
   } = {
@@ -107,6 +111,7 @@ export function createExtension(): Extension {
     workflowsDir: "",
     runs: null,
     uninstallRunHooks: null,
+    uninstallWebhooks: null,
     uninstallPortal: null,
     uninstallPresentTypes: null,
   };
@@ -147,6 +152,7 @@ export function createExtension(): Extension {
       // Initialize data stores with the shared database instance
       initDagRunStore(ctx.db);
       initSignalStore(ctx.db);
+      initWebhookCallStore(ctx.db);
 
       // Load workflow definitions
       state.workflowsDir = path.join(ctx.paths.work, "workflows");
@@ -204,6 +210,10 @@ export function createExtension(): Extension {
       ctx.stepTypes.register("emit", {
         ...createDagEmitHandler({ coordinatorDeps: runs.coordinatorDeps }),
         docs: await readStepDocs("emit"),
+      });
+      ctx.stepTypes.register(WEBHOOK_RESPONSE_STEP, {
+        ...createWebhookResponseHandler(),
+        docs: await readStepDocs(WEBHOOK_RESPONSE_STEP),
       });
 
       // Register the dispatch function so all extension contexts can use ctx.workflows.dispatch()
@@ -264,7 +274,7 @@ export function createExtension(): Extension {
         logger.warn("Could not start workflow file watcher:", err);
       }
 
-      // --- Shared trigger event handler ---
+      // --- Shared trigger handlers ---
 
       /**
        * Matches a trigger event against loaded workflow definitions and dispatches
@@ -275,6 +285,7 @@ export function createExtension(): Extension {
        * @param payload - The trigger payload
        * @param sourceLabel - Human-readable label for log messages
        * @param initiatorUserId - User the runs are attributed to
+       * @param runIds - IDs for the runs of some of the workflows, when they must be known in advance
        * @returns The started runs
        */
       async function matchAndDispatch(
@@ -283,12 +294,13 @@ export function createExtension(): Extension {
         payload: unknown,
         sourceLabel: string,
         initiatorUserId?: string,
+        runIds?: ReadonlyMap<DagWorkflowDefinition, string>,
       ): Promise<WorkflowDispatchResult[]> {
         const source = slug === undefined ? sourceLabel : `${sourceLabel} "${slug}"`;
         const started: WorkflowDispatchResult[] = [];
         for (const wf of workflowsForTrigger(store.values(), triggerType, slug)) {
           try {
-            const result = await runs.start(wf, payload, initiatorUserId);
+            const result = await runs.start(wf, payload, initiatorUserId, runIds?.get(wf));
             started.push(result);
             logger.info(`${source} triggered workflow "${wf.name}" -> run ${result.workflowRunId}`);
           } catch (err) {
@@ -311,12 +323,14 @@ export function createExtension(): Extension {
         ),
       );
 
-      ctx.events.on("webhook:received", async (event) => {
-        const slug = event.context?.slug as string | undefined;
-        if (!slug) return;
-        const initiatorUserId = event.context?.initiatorUserId as string | undefined;
-        await matchAndDispatch("webhook", slug, event.context?.payload, "Webhook", initiatorUserId);
-      });
+      // Webhook calls come in directly, not as an event: a workflow may answer them.
+      state.uninstallWebhooks = registerWebhookWorkflows(
+        createWebhookWorkflows({
+          workflowsFor: (slug) => workflowsForTrigger(store.values(), "webhook", slug),
+          dispatch: ({ slug, payload, initiatorUserId }, runIds) =>
+            matchAndDispatch("webhook", slug, payload, "Webhook", initiatorUserId, runIds),
+        }),
+      );
 
       ctx.events.on("filewatcher:detected", async (event) => {
         const slug = event.context?.slug as string | undefined;
@@ -343,7 +357,7 @@ export function createExtension(): Extension {
         runs,
         hitlEnabled: hitl !== undefined,
         scheduleReload: (filename) => state.reloads?.schedule(filename),
-        analyzeWorkflow: createWorkflowAnalyzer(ctx, (target) => store.get(target)),
+        analyzeWorkflow: createWorkflowAnalyzer(ctx, store),
       });
     },
 
@@ -357,6 +371,8 @@ export function createExtension(): Extension {
       state.reloads = null;
       state.uninstallRunHooks?.();
       state.uninstallRunHooks = null;
+      state.uninstallWebhooks?.();
+      state.uninstallWebhooks = null;
       state.runs?.dispose();
       state.runs = null;
       state.uninstallPortal?.();

@@ -157,6 +157,7 @@ export { connections } from "@src/connections/schema";
 export { fileWatchers as extFilewatcherWatchers } from "@src/extensions/core/filewatcher/schema";
 export { webhooks as extWebhooksRegistrations } from "@src/extensions/core/webhooks/schema";
 export { workflowRuns as extWorkflowRuns } from "@src/extensions/core/workflows/runSchema";
+export { workflowWebhookCalls as extWorkflowWebhookCalls } from "@src/extensions/core/workflows/webhookCallSchema";
 export {
   dataTableRows as extDatatablesRows,
   dataTables as extDatatablesTables,
