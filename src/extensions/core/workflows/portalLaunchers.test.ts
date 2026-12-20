@@ -25,7 +25,7 @@ describe("toPortalLauncher", () => {
       accept: null,
       fileRequired: true,
       maxSizeMb: PORTAL_UPLOAD_DEFAULT_MB,
-      fields: null,
+      form: null,
       roles: [],
       runAsUserId: "u1",
     });
@@ -45,7 +45,7 @@ describe("toPortalLauncher", () => {
       accept: "image/*",
       fileRequired: false,
       maxSizeMb: 5,
-      fields,
+      form: { version: 1, schema: fields },
       roles: ["acc"],
       runAsUserId: null,
     });

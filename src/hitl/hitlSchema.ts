@@ -31,7 +31,7 @@ export const hitlTasks = sqliteTable(
     context: text("context"),
     /** JSON-encoded outcomes array. */
     outcomes: text("outcomes").notNull(),
-    /** JSON-encoded form JSON Schema (nullable). */
+    /** JSON-encoded form (nullable): a `FormSpec`, or a plain JSON Schema in older rows. */
     formSchema: text("form_schema"),
     /** Whether a comment is required (0/1). */
     requireComment: integer("require_comment", { mode: "boolean" }).notNull().default(false),

@@ -1,0 +1,137 @@
+---
+title: Forms
+description: The format of portal forms, with every field type, its options, and how answers are checked.
+---
+
+:::caution[Experimental feature]
+Forms belong to the portal and human tasks, which are experimental and require
+`HITL_ENABLED=true`.
+:::
+
+A form describes what a person fills in. The same format is used in two places:
+
+- `form` of a [Human Task step](/reference/workflows/definitions/#human-tasks)
+- `fields` of a [portal trigger](/reference/workflows/definitions/#portal-triggers-and-human-tasks), next to the upload
+
+In the workflow editor you build a form as a list of fields. **Edit as JSON**
+shows the notation described here.
+
+## Structure
+
+```json5
+"form": {
+  "version": 1,
+  "schema": {
+    "type": "object",
+    "required": ["amount"],
+    "properties": {
+      "amount": { "type": "number", "title": "Amount", "minimum": 0 },
+      "due": { "type": "string", "format": "date", "title": "Due date" },
+      "tags": {
+        "type": "array",
+        "title": "Tags",
+        "items": { "enum": ["travel", "food", "other"] }
+      }
+    }
+  }
+}
+```
+
+`schema` is a JSON Schema object with one property per field, shown in this
+order. `required` lists the fields that must be filled in. A form has at most
+100 fields.
+
+### Without a version
+
+You can also write the JSON Schema object directly, without `version` and
+`schema` around it. Existing workflows use this notation, and it keeps working.
+The difference is how mistakes are treated:
+
+| Notation         | A field type or keyword that forms do not support                       |
+| ---------------- | ----------------------------------------------------------------------- |
+| With `version`   | The workflow is refused, and the error names the place and what to use  |
+| Without          | The workflow loads, the editor shows a warning, the keyword is ignored  |
+
+A field of an unsupported type cannot be filled in. It yields its `default`.
+
+## Field types
+
+| Field           | Schema                                                        | Value in the answer                                        |
+| --------------- | ------------------------------------------------------------- | ---------------------------------------------------------- |
+| Text            | `type: "string"`                                              | Text                                                       |
+| Multi-line text | `type: "string"`, `multiline: true` (or `maxLength` over 200) | Text                                                       |
+| E-mail          | `type: "string"`, `format: "email"`                           | Text                                                       |
+| Web address     | `type: "string"`, `format: "uri"`                             | Text starting with `https://` or `http://`                 |
+| Date            | `type: "string"`, `format: "date"`                            | `2026-12-20`                                               |
+| Date and time   | `type: "string"`, `format: "date-time"`                       | `2026-12-20T14:30+01:00`, with the person's time zone      |
+| Number          | `type: "number"`                                              | Number                                                     |
+| Whole number    | `type: "integer"`                                             | Number                                                     |
+| Yes or no       | `type: "boolean"`                                             | `true` or `false`                                          |
+| Choice          | `enum`, or `anyOf` / `oneOf` of `const` and `title`           | The chosen value                                           |
+| Multiple choice | `type: "array"` whose `items` are a choice                    | List of the chosen values                                  |
+
+With `anyOf`, a choice shows a label that differs from the stored value:
+
+```json5
+"type": {
+  "title": "Kind",
+  "anyOf": [
+    { "const": "debit", "title": "Expense" },
+    { "const": "credit", "title": "Income" }
+  ]
+}
+```
+
+Every field takes `title` (the label), `description` (help text), and
+`default`. These keywords limit the value:
+
+| Field type      | Keywords                                                                          |
+| --------------- | --------------------------------------------------------------------------------- |
+| Text            | `minLength`, `maxLength`, `pattern` (regular expression, at most 200 characters)  |
+| Number          | `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`        |
+| Multiple choice | `minItems`, `maxItems`                                                            |
+
+## The answer
+
+The portal checks the input before sending it, and the server checks it again
+with the same rules. The data a workflow gets always has exactly the declared
+fields:
+
+- An empty field is `null`, so `{{steps.review.result.data.note}}` resolves to an empty text.
+- A multiple choice without a selection is `[]`, so an iterator can run over it.
+- Anything the form does not declare is dropped.
+
+An answer may have at most 256 KB.
+
+## Answers that do not need the form
+
+Rejecting a task should not require a complete form. Two options of an outcome
+control this:
+
+```json5
+"outcomes": [
+  { "id": "approve", "label": "Approve", "style": "primary" },
+  { "id": "reject", "label": "Reject", "style": "danger", "requiresForm": false, "requiresComment": true }
+]
+```
+
+- `requiresForm: false`: required fields and limits do not apply to this answer. Values that were entered must still have the right type. The default is `true`.
+- `requiresComment: true`: this answer needs a comment. `requireComment` on the step asks for one with every answer.
+
+## Error codes
+
+When an answer is refused, the API responds with `422`. `details` lists each
+refused value with a JSON pointer, a code, and the details for a message:
+
+```json
+{
+  "error": "Form data is invalid",
+  "details": [
+    { "path": "/amount", "code": "minimum", "params": { "limit": 0 } },
+    { "path": "/due", "code": "format", "params": { "format": "date" } }
+  ]
+}
+```
+
+The codes are `required`, `type`, `option` (not one of the choices), `format`,
+`pattern`, `tooLarge`, and the name of the violated limit, e.g. `maxLength`.

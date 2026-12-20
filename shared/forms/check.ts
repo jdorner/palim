@@ -1,0 +1,167 @@
+/**
+ * Checks a form definition when it is saved. The format is a closed list:
+ * whatever a form cannot do is reported instead of being ignored.
+ *
+ * Messages are English and name the right notation, because authors (people
+ * and language models) correct a form by them.
+ *
+ * @module
+ */
+
+import { evaluateForm } from "./evaluate";
+import { enumOptions, formFields, isRecord } from "./fields";
+import { isVersionedForm, normalizeForm } from "./normalize";
+import { FORM_VERSION, type FormField, type FormProblem, type JsonSchema } from "./types";
+
+/** Most fields of a form. */
+export const MAX_FORM_FIELDS = 100;
+
+/** Longest `pattern`. */
+export const MAX_PATTERN_LENGTH = 200;
+
+/** Parts of the format that are specified but not available yet. */
+const PLANNED_KEYS = new Set(["initial", "rules", "checks", "layout"]);
+
+const ROOT_KEYS = new Set(["type", "title", "description", "properties", "required", "additionalProperties"]);
+const COMMON_KEYS = ["type", "title", "description", "default"];
+const TEXT_KEYS = ["format", "multiline", "minLength", "maxLength", "pattern"];
+const NUMBER_KEYS = ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"];
+const CHOICE_KEYS = ["enum", "anyOf", "oneOf"];
+
+/** Formats a text field may have. */
+const TEXT_FORMATS = ["date", "date-time", "email", "uri"];
+
+/** What a field may look like, for messages. */
+const FIELD_TYPES =
+  'use type "string" (optionally with multiline or format), "number", "integer", "boolean", a choice (enum, or anyOf of const + title), or an array whose items are a choice';
+
+/** The keywords a field of a kind may use. */
+function allowedKeys(field: FormField): string[] {
+  switch (field.kind) {
+    case "number":
+    case "integer":
+      return [...COMMON_KEYS, ...NUMBER_KEYS];
+    case "boolean":
+      return COMMON_KEYS;
+    case "select":
+      return [...COMMON_KEYS, ...CHOICE_KEYS];
+    case "multiselect":
+      return [...COMMON_KEYS, "items", "minItems", "maxItems", "uniqueItems"];
+    default:
+      return [...COMMON_KEYS, ...TEXT_KEYS];
+  }
+}
+
+/** Checks the choices of a field. */
+function checkOptions(node: JsonSchema, path: string, report: (path: string, message: string) => void): void {
+  const options = enumOptions(node) ?? [];
+  const declared = (node.enum ?? node.anyOf ?? node.oneOf) as unknown[];
+  if (options.length === 0 || options.length !== declared.length) {
+    report(path, "a choice needs at least one option, and every option must be a text or a number");
+  }
+  if (new Set(options.map((o) => o.value)).size !== options.length) report(path, "the options must be unique");
+}
+
+/** Checks one field. */
+function checkField(field: FormField, report: (path: string, message: string) => void): void {
+  const path = `schema.properties.${field.key}`;
+  const { schema } = field;
+  if (field.kind === "unsupported") {
+    const type = schema.type === undefined ? "no type" : `type ${JSON.stringify(schema.type)}`;
+    report(path, `this field type is not supported (${type}); ${FIELD_TYPES}`);
+    return;
+  }
+
+  const allowed = allowedKeys(field);
+  for (const key of Object.keys(schema)) {
+    if (!allowed.includes(key)) report(path, `"${key}" is not supported here; allowed: ${allowed.join(", ")}`);
+  }
+  if (field.kind === "select") checkOptions(schema, path, report);
+  if (field.kind === "multiselect") checkOptions(schema.items as JsonSchema, `${path}.items`, report);
+  if (schema.format !== undefined && !TEXT_FORMATS.includes(schema.format as string)) {
+    report(path, `unknown format ${JSON.stringify(schema.format)}; allowed: ${TEXT_FORMATS.join(", ")}`);
+  }
+  for (const key of [...NUMBER_KEYS, "minLength", "maxLength", "minItems", "maxItems"]) {
+    if (schema[key] !== undefined && typeof schema[key] !== "number") report(path, `"${key}" must be a number`);
+  }
+  if (typeof schema.multipleOf === "number" && schema.multipleOf <= 0) {
+    report(path, '"multipleOf" must be greater than 0');
+  }
+  if (schema.pattern !== undefined) {
+    if (typeof schema.pattern !== "string" || schema.pattern.length > MAX_PATTERN_LENGTH) {
+      report(path, `"pattern" must be a text of at most ${MAX_PATTERN_LENGTH} characters`);
+    } else {
+      try {
+        new RegExp(schema.pattern);
+      } catch {
+        report(path, '"pattern" is not a valid regular expression');
+      }
+    }
+  }
+  if (schema.default !== undefined) {
+    const form = { version: FORM_VERSION, schema: { properties: { [field.key]: schema } } } as const;
+    if (!evaluateForm(form, { [field.key]: schema.default }).valid) {
+      report(path, `the default ${JSON.stringify(schema.default)} is not a valid value of this field`);
+    }
+  }
+}
+
+/**
+ * Checks a form definition.
+ *
+ * @param form - The form as authored (versioned, or a plain JSON Schema)
+ * @returns The problems found (empty when the form is fine)
+ */
+export function checkForm(form: unknown): FormProblem[] {
+  const problems: FormProblem[] = [];
+  const report = (path: string, message: string) => void problems.push({ path, message });
+  if (!isRecord(form)) return [{ path: "", message: "a form must be an object" }];
+
+  if (isVersionedForm(form)) {
+    if (form.version !== FORM_VERSION) {
+      report("version", `unknown version ${JSON.stringify(form.version)}; use ${FORM_VERSION}`);
+    }
+    for (const key of Object.keys(form)) {
+      if (key === "version" || key === "schema") continue;
+      report(key, PLANNED_KEYS.has(key) ? "not supported yet" : "unknown key; a form has version and schema");
+    }
+    if (!isRecord(form.schema)) {
+      report("schema", 'missing; use { "type": "object", "properties": { ... } }');
+      return problems;
+    }
+  }
+
+  const spec = normalizeForm(form)!;
+  const { schema } = spec;
+  if (schema.type !== undefined && schema.type !== "object") report("schema.type", 'must be "object"');
+  for (const key of Object.keys(schema)) {
+    if (!ROOT_KEYS.has(key)) report("schema", `"${key}" is not supported here; allowed: ${[...ROOT_KEYS].join(", ")}`);
+  }
+  if (schema.properties !== undefined && !isRecord(schema.properties)) {
+    report("schema.properties", "must be an object with one entry per field");
+    return problems;
+  }
+
+  const properties = (schema.properties ?? {}) as Record<string, unknown>;
+  const keys = Object.keys(properties);
+  if (keys.length > MAX_FORM_FIELDS) {
+    report("schema.properties", `a form has at most ${MAX_FORM_FIELDS} fields, this one has ${keys.length}`);
+  }
+  if (schema.required !== undefined) {
+    if (!Array.isArray(schema.required)) {
+      report("schema.required", "must be a list of field names");
+    } else {
+      for (const key of schema.required) {
+        if (typeof key !== "string" || !Object.hasOwn(properties, key)) {
+          report("schema.required", `${JSON.stringify(key)} is not a field of the form`);
+        }
+      }
+    }
+  }
+  const fields = formFields(spec);
+  for (const key of keys) {
+    if (!fields.some((f) => f.key === key)) report(`schema.properties.${key}`, "is not a valid field");
+  }
+  for (const field of fields) checkField(field, report);
+  return problems;
+}

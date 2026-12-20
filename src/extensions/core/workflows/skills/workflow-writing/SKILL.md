@@ -382,7 +382,7 @@ Started by a person in the portal (`portal:start` permission), usually by upload
 }
 ```
 
-The payload: `{{trigger.payload.file.path}}` (uploaded file, relative to WORK_DIR, e.g. for `convert --file`), `file.name`, `file.mimeType`, `file.size`, `{{trigger.payload.data.<field>}}` (empty optional fields are null), and `{{trigger.payload.submittedBy.username}}`. The run executes as the operator who last saved the workflow in the editor, so a workflow written as a file must be saved once in the editor before the portal can start it.
+The payload: `{{trigger.payload.file.path}}` (uploaded file, relative to WORK_DIR, e.g. for `convert --file`), `file.name`, `file.mimeType`, `file.size`, `{{trigger.payload.data.<field>}}` (empty optional fields are null, an empty multiple choice is `[]`; `fields` takes the same field types as the form of a `humanTask` step, see `workflow step-types humanTask`), and `{{trigger.payload.submittedBy.username}}`. The run executes as the operator who last saved the workflow in the editor, so a workflow written as a file must be saved once in the editor before the portal can start it.
 
 ### Extension trigger types
 

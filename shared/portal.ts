@@ -15,6 +15,8 @@
  * @module
  */
 
+import type { FormSpec } from "./forms";
+
 /** Lifecycle status of a human task. */
 export type HumanTaskStatus = "open" | "completed" | "expired" | "cancelled";
 
@@ -35,6 +37,13 @@ export interface HumanTaskOutcome {
   label: string;
   /** Button style (default `default`). */
   style?: HumanTaskOutcomeStyle;
+  /**
+   * Whether the form must be complete for this answer (default true). With
+   * false, required fields and limits do not apply, e.g. for "Reject".
+   */
+  requiresForm?: boolean;
+  /** Whether this answer needs a comment (default false; `requireComment` of the task applies to all answers). */
+  requiresComment?: boolean;
 }
 
 /** The outcomes a task gets when none are declared. */
@@ -94,8 +103,8 @@ export interface HumanTask {
   context: Record<string, unknown> | null;
   /** The answers the person can choose from. */
   outcomes: HumanTaskOutcome[];
-  /** JSON Schema of the form to fill in (null = no form). */
-  formSchema: Record<string, unknown> | null;
+  /** The form to fill in (null = no form). */
+  form: FormSpec | null;
   /** Whether a comment is required. */
   requireComment: boolean;
   /** Priority. */
@@ -181,8 +190,8 @@ export interface PortalWorkflow {
   fileRequired: boolean;
   /** Maximum upload size in MB. */
   maxSizeMb: number;
-  /** JSON Schema (object) of the optional form fields; null when there are none. */
-  fields: Record<string, unknown> | null;
+  /** The form next to the upload; null when there is none. */
+  form: FormSpec | null;
 }
 
 /** Response of `POST /api/portal/workflows/:name/start`. */

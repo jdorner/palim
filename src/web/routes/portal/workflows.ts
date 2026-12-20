@@ -17,11 +17,11 @@
 
 import { rm } from "node:fs/promises";
 import path from "node:path";
+import { evaluateForm } from "@shared/forms";
 import { matchesAccept, type PortalWorkflowStartResult } from "@shared/portal";
 import type { ResolvedPrincipal } from "@src/auth";
 import { WORK_DIR } from "@src/config";
 import { PortalLauncherError, type PortalLauncherRegistry, type PortalLauncherViewer } from "@src/portal";
-import { validateJsonSchema } from "@src/utils/jsonSchema";
 import { mainLogger as log } from "@src/utils/logger";
 import { Elysia } from "elysia";
 import { fileTypeFromBuffer } from "file-type";
@@ -47,21 +47,6 @@ export function sanitizeUploadName(name: string): string {
     .trim()
     .slice(-MAX_FILENAME_LENGTH);
   return cleaned || "upload";
-}
-
-/**
- * Adds every property declared by an object schema that the data lacks, as `null`.
- *
- * @param schema - The fields schema
- * @param data - The validated form data
- * @returns The data with all declared properties present
- */
-function withDeclaredFields(schema: Record<string, unknown>, data: Record<string, unknown>): Record<string, unknown> {
-  const properties = schema.properties;
-  if (typeof properties !== "object" || properties === null) return data;
-  const filled: Record<string, unknown> = {};
-  for (const key of Object.keys(properties)) filled[key] = null;
-  return { ...filled, ...data };
 }
 
 /** Builds the launcher viewer for a principal. */
@@ -113,7 +98,9 @@ export function portalWorkflowRoutes(
           return status(400, { error: "Expected a multipart form" });
         }
 
-        // Form fields: a JSON object, validated against the launcher's schema.
+        // Form data: a JSON object, checked against the launcher's form. Empty
+        // fields come back as null, so `{{trigger.payload.data.<field>}}`
+        // resolves (to "") instead of failing.
         let data: unknown = {};
         const rawData = form.get("data");
         if (typeof rawData === "string" && rawData.trim() !== "") {
@@ -126,12 +113,10 @@ export function portalWorkflowRoutes(
         if (typeof data !== "object" || data === null || Array.isArray(data)) {
           return status(400, { error: "Field data must be a JSON object" });
         }
-        if (def.fields) {
-          const result = validateJsonSchema(def.fields, data);
+        if (def.form) {
+          const result = evaluateForm(def.form, data);
           if (!result.valid) return status(422, { error: "Invalid form data", details: result.errors });
-          // Optional fields left empty are omitted by the form; give them null so
-          // `{{trigger.payload.data.<field>}}` resolves (to "") instead of failing.
-          data = withDeclaredFields(def.fields, data as Record<string, unknown>);
+          data = result.data;
         } else {
           data = {};
         }

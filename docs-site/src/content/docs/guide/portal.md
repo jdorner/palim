@@ -119,9 +119,9 @@ fields:
 | **Title**           | Short title in the inbox                                                         |
 | **Description**     | Text shown with the task (Markdown)                                              |
 | **Assignees**       | Who may answer: **Users** and **Roles**                                          |
-| **Outcomes**        | The answer buttons; without any, the task offers approve and reject              |
+| **Outcomes**        | The answer buttons; without any, the task offers approve and reject. Each button can allow an incomplete form and ask for a comment |
 | **Context**         | Extra details shown with the task, e.g. the amount                               |
-| **Form**            | Fields the person fills in: text, date, number, yes/no, or a choice              |
+| **Form**            | Fields the person fills in: text, e-mail, web address, date, number, yes/no, or a choice. See [Forms](/reference/workflows/forms/) |
 | **Require comment** | The person must write a comment with the answer                                  |
 | **Priority**        | Shown in the inbox                                                               |
 | **Timeout (ms)**    | How long the task stays open; empty means it waits indefinitely                  |

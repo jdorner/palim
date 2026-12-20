@@ -2,9 +2,9 @@
  * Row models for the workflow editor's field builder (`FieldListEditor`), and
  * their conversion to and from what is stored in the workflow definition:
  *
- * - **Form mode**: a flat JSON Schema object (portal trigger `fields`,
- *   `humanTask` `form`), limited to what the portal form renderer supports
- *   (`portal/src/lib/form.ts`).
+ * - **Form mode**: a form (portal trigger `fields`, `humanTask` `form`), either
+ *   versioned (`{ version, schema }`) or a plain JSON Schema object, limited to
+ *   the field types of `shared/forms`.
  * - **Shape mode**: the `outputSchema` shorthand (leaf type names, nested
  *   maps, `[item]` arrays).
  *
@@ -12,11 +12,24 @@
  * yields `ok: false`, and the editor falls back to raw JSON instead of
  * dropping keywords. Pure (no browser dependencies) so it can be unit-tested.
  */
+import { type FieldKind, FORM_VERSION, isVersionedForm } from "$shared/forms";
 import type { OutputSchemaShorthand, OutputSchemaShorthandValue } from "$shared/workflows";
 import { translateCore as t } from "../i18nCore";
 
-/** Input kinds of a form field (matching the portal renderer). */
-export const FORM_FIELD_TYPES = ["text", "textarea", "date", "number", "integer", "boolean", "select"] as const;
+/** Input kinds of a form field (the field kinds of `shared/forms`). */
+export const FORM_FIELD_TYPES = [
+  "text",
+  "textarea",
+  "email",
+  "url",
+  "date",
+  "datetime",
+  "number",
+  "integer",
+  "boolean",
+  "select",
+  "multiselect",
+] as const satisfies readonly FieldKind[];
 
 /** Input kind of a form field. */
 export type FormFieldType = (typeof FORM_FIELD_TYPES)[number];
@@ -41,9 +54,9 @@ export interface FormFieldRow {
   description: string;
   /** Whether a value is required. */
   required: boolean;
-  /** Default value as typed ("" = none); converted per type on output. */
+  /** Default value as typed ("" = none; always for `datetime` and `multiselect`); converted per type on output. */
   default: string;
-  /** Options of a `select` field. */
+  /** Options of a `select` or `multiselect` field. */
   options: FormFieldOption[];
 }
 
@@ -73,7 +86,17 @@ type JsonObject = Record<string, unknown>;
 /** Root keywords of a form schema the rows can represent. */
 const FORM_ROOT_KEYS = new Set(["type", "properties", "required"]);
 /** Property keywords of a form field the rows can represent. */
-const FORM_FIELD_KEYS = new Set(["type", "title", "description", "default", "format", "multiline", "enum", "anyOf"]);
+const FORM_FIELD_KEYS = new Set([
+  "type",
+  "title",
+  "description",
+  "default",
+  "format",
+  "multiline",
+  "enum",
+  "anyOf",
+  "items",
+]);
 
 /** Creates an empty form row. */
 export function emptyFormRow(): FormFieldRow {
@@ -130,6 +153,44 @@ export function isPlainKey(key: string): boolean {
   return /^[A-Za-z_$][\w$]*$/.test(key);
 }
 
+/** Text formats with their own field type. */
+const FORMAT_TYPES: Record<string, FormFieldType> = {
+  date: "date",
+  "date-time": "datetime",
+  email: "email",
+  uri: "url",
+};
+
+/** Reads the options of an enumeration of texts, or null when the node is anything else. */
+function readOptions(node: JsonObject): FormFieldOption[] | null {
+  if (node.enum !== undefined && node.anyOf !== undefined) return null;
+  const { enum: values, anyOf: variants } = node;
+  if (Array.isArray(values) && values.length > 0 && values.every((v) => typeof v === "string")) {
+    return (values as string[]).map((value) => ({ value, label: "" }));
+  }
+  if (
+    Array.isArray(variants) &&
+    variants.length > 0 &&
+    variants.every(
+      (v) =>
+        isObject(v) &&
+        typeof v.const === "string" &&
+        (v.title === undefined || typeof v.title === "string") &&
+        Object.keys(v).every((k) => k === "const" || k === "title"),
+    )
+  ) {
+    return (variants as { const: string; title?: string }[]).map((v) => ({ value: v.const, label: v.title ?? "" }));
+  }
+  return null;
+}
+
+/** Writes options as `enum`, or as `anyOf` when one has a label. */
+function writeOptions(options: FormFieldOption[]): JsonObject {
+  return options.some((o) => o.label !== "")
+    ? { anyOf: options.map((o) => (o.label ? { const: o.value, title: o.label } : { const: o.value })) }
+    : { enum: options.map((o) => o.value) };
+}
+
 /** Converts one property schema into a form row, or returns why it cannot. */
 function propertyToRow(key: string, node: unknown, required: boolean): FormFieldRow | string {
   const unsupported = t("fieldBuilder.unsupportedField", { key });
@@ -146,30 +207,27 @@ function propertyToRow(key: string, node: unknown, required: boolean): FormField
     required,
   };
 
+  if (node.type === "array") {
+    const { items } = node;
+    if (!isObject(items) || Object.keys(node).some((k) => !["type", "title", "description", "items"].includes(k))) {
+      return unsupported;
+    }
+    if (Object.keys(items).some((k) => !["type", "enum", "anyOf"].includes(k))) return unsupported;
+    if (items.type !== undefined && items.type !== "string") return unsupported;
+    const options = readOptions(items);
+    if (!options) return unsupported;
+    row.type = "multiselect";
+    row.options = options;
+    return row;
+  }
+  if (node.items !== undefined) return unsupported;
+
   if (node.enum !== undefined || node.anyOf !== undefined) {
     if (node.type !== undefined && node.type !== "string") return unsupported;
     if (node.format !== undefined || node.multiline !== undefined) return unsupported;
-    if (node.enum !== undefined && node.anyOf !== undefined) return unsupported;
-    if (Array.isArray(node.enum) && node.enum.length > 0 && node.enum.every((v) => typeof v === "string")) {
-      row.options = (node.enum as string[]).map((value) => ({ value, label: "" }));
-    } else if (
-      Array.isArray(node.anyOf) &&
-      node.anyOf.length > 0 &&
-      node.anyOf.every(
-        (v) =>
-          isObject(v) &&
-          typeof v.const === "string" &&
-          (v.title === undefined || typeof v.title === "string") &&
-          Object.keys(v).every((k) => k === "const" || k === "title"),
-      )
-    ) {
-      row.options = (node.anyOf as { const: string; title?: string }[]).map((v) => ({
-        value: v.const,
-        label: v.title ?? "",
-      }));
-    } else {
-      return unsupported;
-    }
+    const options = readOptions(node);
+    if (!options) return unsupported;
+    row.options = options;
     if (node.default !== undefined && typeof node.default !== "string") return unsupported;
     row.type = "select";
     row.default = (node.default as string | undefined) ?? "";
@@ -178,11 +236,13 @@ function propertyToRow(key: string, node: unknown, required: boolean): FormField
 
   switch (node.type) {
     case "string": {
-      if (node.format !== undefined && node.format !== "date") return unsupported;
+      const formatType = typeof node.format === "string" ? FORMAT_TYPES[node.format] : undefined;
+      if (node.format !== undefined && !formatType) return unsupported;
+      if (formatType === "datetime" && node.default !== undefined) return unsupported;
       if (node.multiline !== undefined && node.multiline !== true) return unsupported;
       if (node.format !== undefined && node.multiline !== undefined) return unsupported;
       if (node.default !== undefined && typeof node.default !== "string") return unsupported;
-      row.type = node.format === "date" ? "date" : node.multiline ? "textarea" : "text";
+      row.type = formatType ?? (node.multiline ? "textarea" : "text");
       row.default = (node.default as string | undefined) ?? "";
       return row;
     }
@@ -205,14 +265,20 @@ function propertyToRow(key: string, node: unknown, required: boolean): FormField
 }
 
 /**
- * Converts a form schema (portal `fields`, humanTask `form`) into rows.
+ * Converts a form (portal `fields`, humanTask `form`) into rows.
  *
- * @param schema - The JSON Schema object, or undefined for none
+ * @param schema - The versioned form or plain JSON Schema object, or undefined for none
  * @returns The rows, or why the schema cannot be edited as rows
  */
 export function schemaToFormRows(schema: unknown): RowsResult<FormFieldRow> {
   if (schema === undefined || schema === null) return { ok: true, rows: [] };
   if (!isObject(schema)) return { ok: false, reason: t("fieldBuilder.notObjectSchema") };
+  if (isVersionedForm(schema)) {
+    const { version, schema: inner, ...rest } = schema;
+    const keyword = version === FORM_VERSION ? Object.keys(rest)[0] : "version";
+    if (keyword) return { ok: false, reason: t("fieldBuilder.unsupportedKeyword", { keyword }) };
+    return isObject(inner) ? schemaToFormRows(inner) : { ok: false, reason: t("fieldBuilder.notObjectSchema") };
+  }
   const extra = Object.keys(schema).find((k) => !FORM_ROOT_KEYS.has(k));
   if (extra) return { ok: false, reason: t("fieldBuilder.unsupportedKeyword", { keyword: extra }) };
   if (schema.type !== undefined && schema.type !== "object") {
@@ -242,13 +308,14 @@ function typedDefault(row: FormFieldRow): unknown {
 }
 
 /**
- * Converts form rows into a JSON Schema object. Rows with an empty key are
- * skipped; call {@link validateFormRows} first to report them.
+ * Converts form rows into a form. Rows with an empty key are skipped; call
+ * {@link validateFormRows} first to report them.
  *
  * @param rows - The rows
- * @returns The schema, or undefined when there are no fields
+ * @param versioned - Whether to write a versioned form instead of a plain JSON Schema object
+ * @returns The form, or undefined when there are no fields
  */
-export function formRowsToSchema(rows: FormFieldRow[]): JsonObject | undefined {
+export function formRowsToSchema(rows: FormFieldRow[], versioned = false): JsonObject | undefined {
   const properties: JsonObject = {};
   const required: string[] = [];
   for (const row of rows) {
@@ -264,16 +331,18 @@ export function formRowsToSchema(rows: FormFieldRow[]): JsonObject | undefined {
         node.multiline = true;
         break;
       case "date":
+      case "datetime":
+      case "email":
+      case "url":
         node.type = "string";
-        node.format = "date";
+        node.format = Object.keys(FORMAT_TYPES).find((format) => FORMAT_TYPES[format] === row.type);
         break;
       case "select":
-        node.type = "string";
-        if (row.options.some((o) => o.label !== "")) {
-          node.anyOf = row.options.map((o) => (o.label ? { const: o.value, title: o.label } : { const: o.value }));
-        } else {
-          node.enum = row.options.map((o) => o.value);
-        }
+        Object.assign(node, { type: "string" }, writeOptions(row.options));
+        break;
+      case "multiselect":
+        node.type = "array";
+        node.items = { type: "string", ...writeOptions(row.options) };
         break;
       default:
         node.type = row.type;
@@ -286,7 +355,8 @@ export function formRowsToSchema(rows: FormFieldRow[]): JsonObject | undefined {
     if (row.required) required.push(key);
   }
   if (Object.keys(properties).length === 0) return undefined;
-  return required.length > 0 ? { type: "object", properties, required } : { type: "object", properties };
+  const schema = required.length > 0 ? { type: "object", properties, required } : { type: "object", properties };
+  return versioned ? { version: FORM_VERSION, schema } : schema;
 }
 
 /**
@@ -304,7 +374,7 @@ export function validateFormRows(rows: FormFieldRow[]): string | null {
     if (!key) return t("fieldBuilder.errors.emptyKey", { index: i + 1 });
     if (seen.has(key)) return t("fieldBuilder.errors.duplicateKey", { key });
     seen.add(key);
-    if (row.type === "select") {
+    if (row.type === "select" || row.type === "multiselect") {
       if (row.options.length === 0) return t("fieldBuilder.errors.noOptions", { key });
       const values = new Set<string>();
       for (const option of row.options) {

@@ -64,7 +64,7 @@ describe("portal workflow API", () => {
       accept: "image/*",
       fileRequired: true,
       maxSizeMb: 1,
-      fields: null,
+      form: null,
       roles: [],
       runAsUserId: store.getUserByUsername("owner")!.id,
       ...overrides,
@@ -192,23 +192,28 @@ describe("portal workflow API", () => {
     expect(started).toHaveLength(0);
   });
 
-  test("validates form data against the fields schema", async () => {
+  test("validates form data against the form", async () => {
     launchers = [
       launcher({
         fileRequired: false,
-        fields: {
-          type: "object",
-          properties: { amount: { type: "number" }, note: { type: "string" } },
-          required: ["amount"],
+        form: {
+          version: 1,
+          schema: {
+            type: "object",
+            properties: { amount: { type: "number" }, note: { type: "string" } },
+            required: ["amount"],
+          },
         },
       }),
     ];
     const token = await login("sam");
     expect((await app.handle(startReq(token, "receipts", { data: "{" }))).status).toBe(400);
     expect((await app.handle(startReq(token, "receipts", { data: "[]" }))).status).toBe(400);
-    expect((await app.handle(startReq(token, "receipts", { data: '{"amount":"x"}' }))).status).toBe(422);
+    const invalid = await app.handle(startReq(token, "receipts", { data: '{"amount":"x"}' }));
+    expect(invalid.status).toBe(422);
+    expect(((await invalid.json()) as { details: unknown }).details).toEqual([{ path: "/amount", code: "type" }]);
 
-    const ok = await app.handle(startReq(token, "receipts", { data: '{"amount":12.5}' }));
+    const ok = await app.handle(startReq(token, "receipts", { data: '{"amount":12.5,"admin":true}' }));
     expect(ok.status).toBe(202);
     expect((started[0]!.payload as { file: unknown; data: unknown }).file).toBeNull();
     // Declared optional fields left empty arrive as null, so templates resolve them.

@@ -1,0 +1,187 @@
+{
+  "description": "Every field type accepts its values and refuses others.",
+  "form": {
+    "version": 1,
+    "schema": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "title": "Name", "minLength": 2, "maxLength": 5 },
+        "code": { "type": "string", "pattern": "^[A-Z]+$" },
+        "mail": { "type": "string", "format": "email" },
+        "link": { "type": "string", "format": "uri" },
+        "day": { "type": "string", "format": "date" },
+        "at": { "type": "string", "format": "date-time" },
+        "amount": { "type": "number", "minimum": 0, "maximum": 100, "multipleOf": 0.1 },
+        "count": { "type": "integer", "exclusiveMinimum": 0, "exclusiveMaximum": 10 },
+        "ok": { "type": "boolean" },
+        "level": { "enum": ["low", "high"] },
+        "size": { "oneOf": [{ "const": 1, "title": "Small" }, { "const": 2, "title": "Large" }] },
+        "tags": { "type": "array", "items": { "enum": ["a", "b", "c"] }, "minItems": 1, "maxItems": 2 }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "valid values are kept",
+      "input": {
+        "name": "Ann",
+        "code": "AB",
+        "mail": "a.b@example.com",
+        "link": "https://example.com/x?y=1",
+        "day": "2028-02-29",
+        "at": "2026-12-20T14:30+01:00",
+        "amount": 0.3,
+        "count": 9,
+        "ok": false,
+        "level": "high",
+        "size": 2,
+        "tags": ["a", "b"]
+      },
+      "data": {
+        "name": "Ann",
+        "code": "AB",
+        "mail": "a.b@example.com",
+        "link": "https://example.com/x?y=1",
+        "day": "2028-02-29",
+        "at": "2026-12-20T14:30+01:00",
+        "amount": 0.3,
+        "count": 9,
+        "ok": false,
+        "level": "high",
+        "size": 2,
+        "tags": ["a", "b"]
+      },
+      "errors": []
+    },
+    {
+      "name": "empty fields become null, an empty multiple choice an empty list, unknown keys are dropped",
+      "input": { "name": "Ann", "code": "", "day": null, "extra": 1 },
+      "data": {
+        "name": "Ann",
+        "code": null,
+        "mail": null,
+        "link": null,
+        "day": null,
+        "at": null,
+        "amount": null,
+        "count": null,
+        "ok": null,
+        "level": null,
+        "size": null,
+        "tags": []
+      },
+      "errors": []
+    },
+    {
+      "name": "a missing required field is refused",
+      "input": { "name": "" },
+      "errors": [{ "path": "/name", "code": "required" }]
+    },
+    {
+      "name": "wrong types are refused, also numbers sent as text",
+      "input": {
+        "name": 5,
+        "mail": 1,
+        "amount": "12",
+        "count": 1.5,
+        "ok": "true",
+        "level": "medium",
+        "size": "2",
+        "tags": "a"
+      },
+      "errors": [
+        { "path": "/name", "code": "type" },
+        { "path": "/mail", "code": "type" },
+        { "path": "/amount", "code": "type" },
+        { "path": "/count", "code": "type" },
+        { "path": "/ok", "code": "type" },
+        { "path": "/level", "code": "option" },
+        { "path": "/size", "code": "option" },
+        { "path": "/tags", "code": "type" }
+      ]
+    },
+    {
+      "name": "lower limits",
+      "input": { "name": "A", "amount": -1, "count": 0 },
+      "errors": [
+        { "path": "/name", "code": "minLength", "params": { "limit": 2 } },
+        { "path": "/amount", "code": "minimum", "params": { "limit": 0 } },
+        { "path": "/count", "code": "exclusiveMinimum", "params": { "limit": 0 } }
+      ]
+    },
+    {
+      "name": "upper limits",
+      "input": { "name": "Annabel", "amount": 100.1, "count": 10, "tags": ["a", "b", "c"] },
+      "errors": [
+        { "path": "/name", "code": "maxLength", "params": { "limit": 5 } },
+        { "path": "/amount", "code": "maximum", "params": { "limit": 100 } },
+        { "path": "/count", "code": "exclusiveMaximum", "params": { "limit": 10 } },
+        { "path": "/tags", "code": "maxItems", "params": { "limit": 2 } }
+      ]
+    },
+    {
+      "name": "formats, patterns and steps",
+      "input": {
+        "name": "Ann",
+        "code": "ab",
+        "mail": "a@b",
+        "link": "javascript:alert(1)",
+        "day": "2026-02-30",
+        "at": "2026-12-20T14:30",
+        "amount": 0.35,
+        "tags": ["a", "x"]
+      },
+      "errors": [
+        { "path": "/code", "code": "pattern" },
+        { "path": "/mail", "code": "format", "params": { "format": "email" } },
+        { "path": "/link", "code": "format", "params": { "format": "uri" } },
+        { "path": "/day", "code": "format", "params": { "format": "date" } },
+        { "path": "/at", "code": "format", "params": { "format": "date-time" } },
+        { "path": "/amount", "code": "multipleOf", "params": { "limit": 0.1 } },
+        { "path": "/tags", "code": "option" }
+      ]
+    },
+    {
+      "name": "repeated choices count once",
+      "input": { "name": "Ann", "tags": ["a", "a", "a"] },
+      "data": {
+        "name": "Ann",
+        "code": null,
+        "mail": null,
+        "link": null,
+        "day": null,
+        "at": null,
+        "amount": null,
+        "count": null,
+        "ok": null,
+        "level": null,
+        "size": null,
+        "tags": ["a"]
+      },
+      "errors": []
+    },
+    {
+      "name": "the answer must be an object",
+      "input": [],
+      "data": {},
+      "errors": [{ "path": "", "code": "type" }]
+    },
+    {
+      "name": "an incomplete answer needs no required fields and ignores limits",
+      "complete": false,
+      "input": { "code": "ab", "mail": "half@", "amount": -1 },
+      "errors": []
+    },
+    {
+      "name": "an incomplete answer still needs the right types",
+      "complete": false,
+      "input": { "amount": "x", "day": "tomorrow", "level": "medium" },
+      "errors": [
+        { "path": "/day", "code": "format", "params": { "format": "date" } },
+        { "path": "/amount", "code": "type" },
+        { "path": "/level", "code": "option" }
+      ]
+    }
+  ]
+}

@@ -119,6 +119,7 @@ export default defineConfig({
               label: "Workflows",
               items: [
                 { label: "Workflow Definitions", slug: "reference/workflows/definitions" },
+                { label: "Forms", slug: "reference/workflows/forms" },
                 { label: "Template Functions", slug: "reference/workflows/template-functions" },
                 { label: "Scheduler", slug: "reference/workflows/scheduler" },
                 { label: "File Watcher", slug: "reference/workflows/filewatcher" },

@@ -15,6 +15,7 @@
  */
 
 import { bitwiseOperatorHint, findBitwiseOperator, isPlainPath, maskStringLiterals } from "@shared/templateExpression";
+import { TEMPLATE_FUNCTION_NAMES } from "@shared/templateFunctions";
 import {
   DEFAULT_ENV_ALLOWLIST,
   type OutputSchema,
@@ -29,7 +30,6 @@ import type { DagStepDef, DagWorkflowDefinition } from "./schemas";
 import { findHyphenatedStepRefs, quoteHyphenatedStepRefs } from "./stepRefs";
 import type { TemplateSecretResolver } from "./template";
 import { findMutatingOperator, mutatingOperatorHint, referencesForbiddenKey } from "./templateEval";
-import { TEMPLATE_FUNCTION_NAMES } from "./templateFunctions";
 
 /**
  * A single template validation warning.

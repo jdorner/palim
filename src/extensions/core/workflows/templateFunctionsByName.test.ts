@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { evaluateExpression } from "../templateEval";
-import { TEMPLATE_FUNCTIONS } from ".";
+import { TEMPLATE_FUNCTIONS } from "@shared/templateFunctions";
+import { evaluateExpression } from "./templateEval";
 
 /** Evaluates an expression against the given scope and returns its value. */
 function ev(expr: string, scope: Record<string, unknown> = {}): unknown {

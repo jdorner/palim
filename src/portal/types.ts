@@ -6,6 +6,8 @@
  * @module
  */
 
+import type { FormSpec } from "../../shared/forms";
+
 /** A launcher as declared by its provider (a workflow with a `portal` trigger). */
 export interface PortalLauncherDef {
   /** Workflow name (the launcher id). */
@@ -20,8 +22,8 @@ export interface PortalLauncherDef {
   fileRequired: boolean;
   /** Maximum upload size in MB. */
   maxSizeMb: number;
-  /** JSON Schema (object) of the optional form fields; null when there are none. */
-  fields: Record<string, unknown> | null;
+  /** The form next to the upload; null when there is none. */
+  form: FormSpec | null;
   /** Role names that may use the launcher; empty = everyone holding `portal:start`. */
   roles: string[];
   /** Id of the operator account the run executes as; null when not bound. */

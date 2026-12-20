@@ -1,0 +1,204 @@
+import { describe, expect, test } from "bun:test";
+import path from "node:path";
+import { validateJsonSchema } from "@src/utils/jsonSchema";
+import { checkForm, errorFieldKey, evaluateForm, type FormError, formFields, MAX_FORM_DATA_KB, normalizeForm } from ".";
+import formSchema from "./spec/form.schema.json";
+
+/** A file in `spec/cases`: one form and how it treats several inputs. */
+interface CaseFile {
+  description: string;
+  form: unknown;
+  cases: { name: string; input: unknown; complete?: boolean; data?: unknown; errors: FormError[] }[];
+}
+
+const caseFiles = [...new Bun.Glob("*.json").scanSync(path.join(import.meta.dir, "spec/cases"))].sort();
+
+for (const file of caseFiles) {
+  const content = (await Bun.file(path.join(import.meta.dir, "spec/cases", file)).json()) as CaseFile;
+  describe(`spec/cases/${file}`, () => {
+    for (const c of content.cases) {
+      test(c.name, () => {
+        const result = evaluateForm(normalizeForm(content.form)!, c.input, { complete: c.complete });
+        expect(result.errors).toEqual(c.errors);
+        expect(result.valid).toBe(c.errors.length === 0);
+        if (c.data !== undefined) expect(result.data).toEqual(c.data as Record<string, unknown>);
+      });
+    }
+  });
+}
+
+const form = (properties: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
+  version: 1,
+  schema: { type: "object", properties, ...extra },
+});
+const messages = (value: unknown) => checkForm(value).map((p) => `${p.path}: ${p.message}`);
+
+describe("evaluateForm", () => {
+  test("refuses an answer above the size limit", () => {
+    const spec = normalizeForm(form({ note: { type: "string" } }))!;
+    const { errors } = evaluateForm(spec, { note: "x".repeat(MAX_FORM_DATA_KB * 1024) });
+    expect(errors).toEqual([{ path: "", code: "tooLarge", params: { limit: MAX_FORM_DATA_KB } }]);
+  });
+
+  test("does not match a pattern against very long texts", () => {
+    const spec = normalizeForm(form({ code: { type: "string", pattern: "^(a+)+$" } }))!;
+    const { errors } = evaluateForm(spec, { code: `${"a".repeat(5000)}!` });
+    expect(errors.map((e) => e.code)).toEqual(["maxLength"]);
+  });
+
+  test("reads only own properties of the input and never sets a prototype", () => {
+    const spec = normalizeForm({
+      type: "object",
+      properties: JSON.parse('{"toString":{"type":"string"},"__proto__":{"type":"string"}}'),
+    })!;
+    const { data, errors } = evaluateForm(spec, JSON.parse('{"__proto__":{"admin":true}}'));
+    expect(errors).toEqual([]);
+    expect(Object.keys(data)).toEqual(["toString"]);
+    expect((data as { admin?: boolean }).admin).toBeUndefined();
+  });
+
+  test("error paths are JSON pointers that lead back to the field", () => {
+    const spec = normalizeForm(form({ "a/b~c": { type: "string" } }, { required: ["a/b~c"] }))!;
+    const [error] = evaluateForm(spec, {}).errors;
+    expect(error!.path).toBe("/a~1b~0c");
+    expect(errorFieldKey(error!)).toBe("a/b~c");
+    expect(errorFieldKey({ path: "", code: "tooLarge" })).toBeNull();
+  });
+});
+
+describe("normalizeForm and formFields", () => {
+  test("wraps a plain JSON Schema and keeps a versioned form", () => {
+    const schema = { type: "object", properties: {} };
+    expect(normalizeForm(schema)).toEqual({ version: 1, schema });
+    expect(normalizeForm({ version: 1, schema })).toEqual({ version: 1, schema });
+    expect(normalizeForm(null)).toBeNull();
+    expect(normalizeForm(undefined)).toBeNull();
+  });
+
+  test("maps properties to field kinds", () => {
+    const spec = normalizeForm({
+      type: "object",
+      required: ["a"],
+      properties: {
+        a: { type: "string", title: "Cost center" },
+        b: { type: "string", maxLength: 2000 },
+        c: { type: "string", multiline: true },
+        d: { type: "string", format: "date-time" },
+        e: { type: "array", items: { anyOf: [{ const: 1, title: "One" }] } },
+        f: { type: "array", items: { type: "string" } },
+        g: { type: ["string", "null"] },
+      },
+    });
+    const fields = formFields(spec);
+    expect(fields.map((f) => [f.key, f.kind, f.required])).toEqual([
+      ["a", "text", true],
+      ["b", "textarea", false],
+      ["c", "textarea", false],
+      ["d", "datetime", false],
+      ["e", "multiselect", false],
+      ["f", "unsupported", false],
+      ["g", "unsupported", false],
+    ]);
+    expect(fields[0]!.label).toBe("Cost center");
+    expect(fields[4]!.options).toEqual([{ value: 1, label: "One" }]);
+    expect(formFields(null)).toEqual([]);
+    expect(formFields({ version: 1, schema: { type: "string" } })).toEqual([]);
+  });
+});
+
+describe("checkForm", () => {
+  test("accepts the forms of the spec cases", async () => {
+    const fields = (await Bun.file(path.join(import.meta.dir, "spec/cases/fields.json")).json()) as CaseFile;
+    expect(checkForm(fields.form)).toEqual([]);
+    expect(checkForm({ type: "object", properties: { a: { type: "string" } } })).toEqual([]);
+  });
+
+  test("reports unknown versions, planned parts, and unknown keys", () => {
+    expect(messages({ version: 2, schema: {} })).toEqual(["version: unknown version 2; use 1"]);
+    expect(messages({ ...form({}), rules: {}, colour: "red" })).toEqual([
+      "rules: not supported yet",
+      "colour: unknown key; a form has version and schema",
+    ]);
+    expect(messages({ version: 1 })[0]).toStartWith("schema: missing");
+    expect(messages([])).toEqual([": a form must be an object"]);
+  });
+
+  test("reports unsupported types, keywords and formats", () => {
+    const found = messages(
+      form({
+        obj: { type: "object" },
+        list: { type: "array", items: { type: "string" } },
+        n: { type: "number", multiline: true },
+        t: { type: "string", format: "time" },
+      }),
+    );
+    expect(found).toHaveLength(4);
+    expect(found[0]).toContain('schema.properties.obj: this field type is not supported (type "object")');
+    expect(found[1]).toContain("schema.properties.list: this field type is not supported");
+    expect(found[2]).toContain('"multiline" is not supported here');
+    expect(found[3]).toContain('unknown format "time"');
+  });
+
+  test("reports mistakes in choices, defaults, patterns and required", () => {
+    const found = messages(
+      form(
+        {
+          empty: { enum: [] },
+          twice: { enum: ["a", "a"] },
+          mixed: { enum: ["a", null] },
+          def: { enum: ["a"], default: "b" },
+          num: { type: "number", default: "1" },
+          re: { type: "string", pattern: "(" },
+          long: { type: "string", pattern: "a".repeat(201) },
+          step: { type: "number", multipleOf: 0 },
+        },
+        { required: ["missing"] },
+      ),
+    );
+    expect(found.map((m) => m.split(":")[0])).toEqual([
+      "schema.required",
+      "schema.properties.empty",
+      "schema.properties.twice",
+      "schema.properties.mixed",
+      "schema.properties.def",
+      "schema.properties.num",
+      "schema.properties.re",
+      "schema.properties.long",
+      "schema.properties.step",
+    ]);
+  });
+
+  test("limits the number of fields", () => {
+    const properties = Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`f${i}`, { type: "string" }]));
+    expect(messages(form(properties))).toEqual(["schema.properties: a form has at most 100 fields, this one has 101"]);
+  });
+});
+
+describe("independence", () => {
+  test("imports nothing from outside this directory", async () => {
+    const allowed = /^(\.\/|\.$)/;
+    for (const file of new Bun.Glob("**/*.ts").scanSync(import.meta.dir)) {
+      if (file.endsWith(".test.ts")) continue;
+      const source = await Bun.file(path.join(import.meta.dir, file)).text();
+      for (const [, specifier] of source.matchAll(/from\s+"([^"]+)"/g)) {
+        expect({ file, specifier, ok: allowed.test(specifier!) }).toEqual({ file, specifier: specifier!, ok: true });
+      }
+    }
+  });
+
+  test("the published JSON Schema agrees with checkForm", async () => {
+    const fields = (await Bun.file(path.join(import.meta.dir, "spec/cases/fields.json")).json()) as CaseFile;
+    expect(validateJsonSchema(formSchema, fields.form).valid).toBe(true);
+    const wrong = [
+      form({ a: { type: "object" } }),
+      form({ a: { type: "number", multiline: true } }),
+      form({ a: { type: "string", format: "time" } }),
+      { version: 2, schema: { properties: {} } },
+      { ...form({}), rules: {} },
+    ];
+    for (const value of wrong) {
+      expect(checkForm(value)).not.toEqual([]);
+      expect(validateJsonSchema(formSchema, value).valid).toBe(false);
+    }
+  });
+});

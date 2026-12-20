@@ -7,6 +7,15 @@
 @source "../../frontend/src/lib/components";
 
 @layer base {
+  /* Native controls (date picker icon, select popup, scrollbars) follow the theme. */
+  html {
+    color-scheme: light;
+    /* Focused fields and their labels stay clear of the sticky header and the bottom bars. */
+    scroll-padding-block: 6rem 9rem;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
   * {
     border-color: var(--color-border);
   }

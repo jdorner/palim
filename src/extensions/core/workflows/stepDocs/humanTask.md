@@ -8,13 +8,24 @@ Creates a task for people in the portal and pauses its own branch until one of t
   "body": "Amount: {{steps.extract.result.amount}}",
   // Who may answer: usernames and/or role names (at least one)
   "assignees": { "roles": ["accounting"], "users": ["joe"] },
-  // Optional answer buttons (default: approve / reject)
+  // Optional answer buttons (default: approve / reject). requiresForm: false = the form may stay
+  // incomplete for this answer; requiresComment: true = this answer needs a comment
   "outcomes": [
     { "id": "approve", "label": "Approve", "style": "primary" },
-    { "id": "reject", "label": "Reject", "style": "danger" },
+    { "id": "reject", "label": "Reject", "style": "danger", "requiresForm": false, "requiresComment": true },
   ],
-  // Optional JSON Schema of a form to fill in
-  "form": { "type": "object", "properties": { "costCenter": { "type": "string" } }, "required": ["costCenter"] },
+  // Optional form to fill in (field types below)
+  "form": {
+    "version": 1,
+    "schema": {
+      "type": "object",
+      "required": ["costCenter"],
+      "properties": {
+        "costCenter": { "type": "string", "title": "Cost center" },
+        "tags": { "type": "array", "title": "Tags", "items": { "enum": ["travel", "food"] } },
+      },
+    },
+  },
   // Optional: comment required, priority (low | normal | high), extra key/value context
   "requireComment": false,
   "priority": "high",
@@ -25,10 +36,12 @@ Creates a task for people in the portal and pauses its own branch until one of t
 }
 ```
 
+Field types of a form: `string` (with `multiline: true`, or `format`: `date`, `date-time`, `email`, `uri`), `number`, `integer`, `boolean`, a choice (`enum`, or `anyOf` of `const` + `title`), and a multiple choice (`array` whose `items` are a choice). Limits: `minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, `multipleOf`, `minItems`, `maxItems`. Nested objects, tables and files are not supported; `workflow validate` reports them.
+
 The step result (`{{steps.review.result.*}}`):
 
 - `outcome` - the chosen outcome id, or `"expired"` when the task timed out with `onTimeout: "expire"`
-- `data` - the form data (null without a form)
+- `data` - the form data (null without a form). Every declared field is present: empty fields are null, an empty multiple choice is `[]`
 - `comment` - the comment (null if none)
 - `respondedBy` - `{ id, username, displayName }` of the person who answered (null when expired)
 - `respondedAt`, `taskId`

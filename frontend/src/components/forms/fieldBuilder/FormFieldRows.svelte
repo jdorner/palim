@@ -41,16 +41,18 @@ function update(row: FormRowState, patch: Partial<FormFieldRow>) {
   onchange();
 }
 
+const hasOptions = (type: FormFieldRow["type"]) => type === "select" || type === "multiselect";
+
 function setType(row: FormRowState, type: FormFieldRow["type"]) {
   // A default only carries over between the text-like types.
-  const textLike = (k: string) => k === "text" || k === "textarea" || k === "date";
+  const textLike = (k: string) => ["text", "textarea", "email", "url", "date"].includes(k);
   const keepDefault = textLike(row.type) && textLike(type);
   update(row, {
     type,
     default: keepDefault ? row.default : "",
-    options: type === "select" && row.options.length === 0 ? [{ value: "", label: "" }] : row.options,
+    options: hasOptions(type) && row.options.length === 0 ? [{ value: "", label: "" }] : row.options,
   });
-  if (type === "select") row.open = true;
+  if (hasOptions(type)) row.open = true;
 }
 
 function move(index: number, delta: number) {
@@ -152,8 +154,12 @@ function remove(index: number) {
             oninput={(e) => update(row, { description: e.currentTarget.value })}
             size="sm"
           />
-          <label for="{id}-default" class="text-[11px] text-muted-foreground">{t("fieldBuilder.default")}</label>
-          {#if row.type === "boolean"}
+          {#if row.type !== "datetime" && row.type !== "multiselect"}
+            <label for="{id}-default" class="text-[11px] text-muted-foreground">{t("fieldBuilder.default")}</label>
+          {/if}
+          {#if row.type === "datetime" || row.type === "multiselect"}
+            <!-- No default: the form starts empty (a default can be written as JSON). -->
+          {:else if row.type === "boolean"}
             <NativeSelect
               id="{id}-default"
               class="py-1"
@@ -191,7 +197,7 @@ function remove(index: number) {
           {/if}
         </div>
 
-        {#if row.type === "select"}
+        {#if hasOptions(row.type)}
           <div class="flex flex-col gap-1">
             <span class="text-[11px] text-muted-foreground">{t("fieldBuilder.options")}</span>
             {#each row.options as option, oi (oi)}

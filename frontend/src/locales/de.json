@@ -72,6 +72,14 @@
         },
         "style": {
           "title": "Stil"
+        },
+        "requiresForm": {
+          "title": "Formular muss vollständig sein",
+          "description": "Auf false setzen für Antworten, die das Formular nicht brauchen, z. B. Ablehnen. Standard: true."
+        },
+        "requiresComment": {
+          "title": "Kommentar nötig",
+          "description": "Ob diese Antwort einen Kommentar braucht."
         }
       },
       "context": {
@@ -743,11 +751,15 @@
     "types": {
       "boolean": "Checkbox",
       "date": "Datum",
+      "datetime": "Datum und Uhrzeit",
+      "email": "E-Mail",
       "integer": "Ganzzahl",
+      "multiselect": "Mehrfachauswahl",
       "number": "Zahl",
       "select": "Auswahl",
       "text": "Text",
-      "textarea": "Mehrzeiliger Text"
+      "textarea": "Mehrzeiliger Text",
+      "url": "Webadresse"
     },
     "unsupportedEmptyObject": "„{path}“ ist ein leeres Objekt",
     "unsupportedField": "Feld „{key}“ nutzt Einstellungen, die der Editor nicht unterstützt",

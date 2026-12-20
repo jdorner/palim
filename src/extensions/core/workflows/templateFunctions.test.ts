@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { TEMPLATE_FUNCTION_META, TEMPLATE_FUNCTION_NAME_LIST } from "../../../../shared/templateFunctionMeta";
 import {
   after,
   base64Decode,
@@ -14,7 +13,9 @@ import {
   TEMPLATE_FUNCTION_NAMES,
   TEMPLATE_FUNCTIONS,
   trim,
-} from "./templateFunctions";
+} from "@shared/templateFunctions";
+import * as fc from "fast-check";
+import { TEMPLATE_FUNCTION_META, TEMPLATE_FUNCTION_NAME_LIST } from "../../../../shared/templateFunctionMeta";
 
 describe("stripDataUri", () => {
   describe("data URI prefixes", () => {
@@ -134,6 +135,30 @@ describe("nowIso", () => {
     setClock(() => 0);
     expect(nowIso()).toBe(nowIso());
     expect(nowIso()).toBe("1970-01-01T00:00:00.000Z");
+  });
+});
+
+describe("base64 without Buffer", () => {
+  test("gives the same results as Buffer", () => {
+    fc.assert(
+      fc.property(fc.string({ unit: "binary", maxLength: 40 }), (text) => {
+        const encoded = Buffer.from(text, "utf-8").toString("base64");
+        expect(base64Encode(text)).toBe(encoded);
+        expect(base64Decode(encoded)).toBe(Buffer.from(encoded, "base64").toString("utf-8"));
+      }),
+    );
+    fc.assert(
+      fc.property(fc.uint8Array({ maxLength: 40 }), fc.constantFrom("base64", "base64url"), (bytes, encoding) => {
+        const encoded = Buffer.from(bytes).toString(encoding);
+        expect(base64Decode(encoded)).toBe(Buffer.from(bytes).toString("utf-8"));
+      }),
+    );
+  });
+
+  test("ignores line breaks and a truncated end", () => {
+    expect(base64Decode("SGVs\nbG8=")).toBe("Hello");
+    expect(base64Decode("SGVsbG8")).toBe("Hello");
+    expect(base64Decode("SGVsb")).toBe("Hel");
   });
 });
 

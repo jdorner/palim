@@ -72,6 +72,14 @@
         },
         "style": {
           "title": "Style"
+        },
+        "requiresForm": {
+          "title": "Form must be complete",
+          "description": "Set to false for answers that do not need the form, e.g. Reject. Default: true."
+        },
+        "requiresComment": {
+          "title": "Requires a comment",
+          "description": "Whether this answer needs a comment."
         }
       },
       "context": {
@@ -743,11 +751,15 @@
     "types": {
       "boolean": "Checkbox",
       "date": "Date",
+      "datetime": "Date and time",
+      "email": "E-mail",
       "integer": "Whole number",
+      "multiselect": "Multiple choice",
       "number": "Number",
       "select": "Choice",
       "text": "Text",
-      "textarea": "Multi-line text"
+      "textarea": "Multi-line text",
+      "url": "Web address"
     },
     "unsupportedEmptyObject": "\"{path}\" is an empty object",
     "unsupportedField": "field \"{key}\" uses settings the builder does not support",

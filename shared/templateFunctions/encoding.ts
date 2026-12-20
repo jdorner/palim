@@ -19,13 +19,22 @@ export function stripDataUri(value: unknown): string {
 }
 
 /**
- * Decode a base64 string to its UTF-8 text form.
+ * Decode a base64 string to its UTF-8 text form. Lenient: accepts the URL-safe
+ * alphabet, skips other characters, and stops at the padding.
  *
  * @param value - A base64-encoded string
  * @returns The decoded UTF-8 text
  */
 export function base64Decode(value: unknown): string {
-  return Buffer.from(toStr(value), "base64").toString("utf-8");
+  const digits = toStr(value)
+    .split("=", 1)[0]!
+    .replaceAll("-", "+")
+    .replaceAll("_", "/")
+    .replace(/[^A-Za-z0-9+/]/g, "");
+  // A single leftover digit carries less than a byte.
+  const usable = digits.length % 4 === 1 ? digits.slice(0, -1) : digits;
+  const bytes = Uint8Array.from(atob(usable), (char) => char.charCodeAt(0));
+  return new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
 }
 
 /**
@@ -35,7 +44,9 @@ export function base64Decode(value: unknown): string {
  * @returns The base64-encoded text
  */
 export function base64Encode(value: unknown): string {
-  return Buffer.from(toStr(value), "utf-8").toString("base64");
+  let binary = "";
+  for (const byte of new TextEncoder().encode(toStr(value))) binary += String.fromCharCode(byte);
+  return btoa(binary);
 }
 
 /**

@@ -132,7 +132,7 @@ function toWire(def: PortalLauncherDef): PortalWorkflow {
     accept: def.accept,
     fileRequired: def.fileRequired,
     maxSizeMb: def.maxSizeMb,
-    fields: def.fields,
+    form: def.form,
   };
 }
 

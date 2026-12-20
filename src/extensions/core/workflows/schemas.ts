@@ -76,7 +76,7 @@ const PortalTriggerConfigSchema = Type.Object(
     fileRequired: Type.Optional(Type.Boolean()),
     /** Upload size limit in MB (default 20). */
     maxSizeMb: Type.Optional(Type.Number({ exclusiveMinimum: 0, maximum: PORTAL_UPLOAD_MAX_MB })),
-    /** JSON Schema (object) of additional form fields, passed as `trigger.payload.data`. */
+    /** Form (a JSON Schema object) next to the upload, passed as `trigger.payload.data`. */
     fields: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
   },
   { additionalProperties: false },
@@ -245,6 +245,10 @@ const HumanTaskOutcomeSchema = Type.Object(
     id: Type.String({ minLength: 1, maxLength: 64, pattern: "^[a-z][a-z0-9_-]*$" }),
     label: Type.String({ minLength: 1, maxLength: 64 }),
     style: Type.Optional(Type.Union([Type.Literal("primary"), Type.Literal("danger"), Type.Literal("default")])),
+    /** Whether the form must be complete for this answer (default true). */
+    requiresForm: Type.Optional(Type.Boolean()),
+    /** Whether this answer needs a comment. */
+    requiresComment: Type.Optional(Type.Boolean()),
   },
   { additionalProperties: false },
 );
@@ -281,6 +285,7 @@ export const DagHumanTaskStepSchema = Type.Object(
     context: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
     assignees: HumanTaskAssigneesSchema,
     outcomes: Type.Optional(Type.Array(HumanTaskOutcomeSchema, { minItems: 1, maxItems: 10 })),
+    /** A `FormSpec` (`shared/forms`) or a plain JSON Schema object; checked by `workflowForms.ts`. */
     form: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
     requireComment: Type.Optional(Type.Boolean()),
     priority: Type.Optional(Type.Union([Type.Literal("low"), Type.Literal("normal"), Type.Literal("high")])),

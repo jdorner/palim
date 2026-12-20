@@ -8,7 +8,8 @@
  * @module
  */
 
-import type { HumanTaskOutcome, HumanTaskOutcomeStyle, HumanTaskPriority, HumanTaskStatus } from "../../shared/portal";
+import type { FormSpec } from "../../shared/forms";
+import type { HumanTaskOutcome, HumanTaskPriority, HumanTaskStatus } from "../../shared/portal";
 
 /** Who a task is assigned to: user IDs and role names. */
 export interface TaskAssignees {
@@ -36,7 +37,7 @@ export interface TaskRecord {
   body: string;
   context: Record<string, unknown> | null;
   outcomes: HumanTaskOutcome[];
-  formSchema: Record<string, unknown> | null;
+  form: FormSpec | null;
   requireComment: boolean;
   priority: HumanTaskPriority;
   status: HumanTaskStatus;
@@ -64,8 +65,8 @@ export interface CreateTaskInput {
   /** Additional key/value context shown next to the body. */
   context?: Record<string, unknown> | null;
   /** The answers to offer (default: approve / reject). */
-  outcomes?: { id: string; label: string; style?: HumanTaskOutcomeStyle }[];
-  /** JSON Schema of a form to fill in. */
+  outcomes?: HumanTaskOutcome[];
+  /** A form to fill in, as authored: a `FormSpec`, or a plain JSON Schema object. */
   form?: Record<string, unknown> | null;
   /** Whether a comment is required. */
   requireComment?: boolean;

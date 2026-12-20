@@ -1,7 +1,7 @@
 <!--
   Field builder for the schemas the workflow editor used to take as raw JSON:
-  `mode="form"` edits a flat JSON Schema object (portal trigger fields,
-  humanTask form), `mode="shape"` an output-schema shorthand. An "Edit as
+  `mode="form"` edits a form (portal trigger fields, humanTask form; the
+  notation, versioned or plain JSON Schema, is kept), `mode="shape"` an output-schema shorthand. An "Edit as
   JSON" toggle keeps the raw view; values the rows cannot represent exactly
   open in it automatically, so no keyword is dropped. Only valid values are
   emitted; the current error (or null) is reported through `onError`.
@@ -28,6 +28,7 @@ import {
   validateShapeRows,
 } from "$lib/schema/fieldBuilder";
 import { formatShorthand, parseShorthand } from "$lib/schema/outputSchemaShorthand";
+import { isVersionedForm } from "$shared/forms";
 import type { OutputSchemaShorthand } from "$shared/workflows";
 import ExpandButton from "../../forms/ExpandButton.svelte";
 import ExpandedTextEditor from "../../forms/ExpandedTextEditor.svelte";
@@ -38,7 +39,7 @@ import ShapeFieldTree from "../../forms/fieldBuilder/ShapeFieldTree.svelte";
 type Value = Record<string, unknown> | undefined;
 
 interface Props {
-  /** `form`: flat JSON Schema object; `shape`: output-schema shorthand. */
+  /** `form`: form with flat fields; `shape`: output-schema shorthand. */
   mode: "form" | "shape";
   /** The current value (undefined = none). */
   value: Value;
@@ -134,7 +135,7 @@ function emitRows() {
   rowError = error;
   report(error);
   if (error) return;
-  commit(mode === "form" ? formRowsToSchema(formRows) : shapeRowsToShorthand(shapeRows));
+  commit(mode === "form" ? formRowsToSchema(formRows, isVersionedForm(current)) : shapeRowsToShorthand(shapeRows));
 }
 
 function onJsonInput(text: string) {

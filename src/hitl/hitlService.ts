@@ -17,6 +17,7 @@
  * @module
  */
 
+import { checkForm, evaluateForm, type FormError, isVersionedForm, normalizeForm } from "@shared/forms";
 import {
   DEFAULT_HUMAN_TASK_OUTCOMES,
   type HumanTask,
@@ -27,7 +28,6 @@ import {
 } from "@shared/portal";
 import { type Static, Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
-import { validateJsonSchema } from "@src/utils/jsonSchema";
 import createLogger from "logging";
 import { type TaskAssignees, type TaskRecord, TaskStore, type TaskVisibility } from "./taskStore";
 import type { CreateTaskInput, HitlSourceHandler } from "./types";
@@ -74,12 +74,12 @@ export class HitlError extends Error {
   /**
    * @param status - 400 invalid input, 403 not allowed, 404 not found/visible, 409 conflict, 422 invalid answer
    * @param message - Human-readable reason
-   * @param details - Optional validation details
+   * @param details - Refused form values
    */
   constructor(
     readonly status: 400 | 403 | 404 | 409 | 422,
     message: string,
-    readonly details?: { path: string; message: string }[],
+    readonly details?: FormError[],
   ) {
     super(message);
     this.name = "HitlError";
@@ -109,6 +109,8 @@ const CreateTaskInputSchema = Type.Object(
             style: Type.Optional(
               Type.Union([Type.Literal("primary"), Type.Literal("danger"), Type.Literal("default")]),
             ),
+            requiresForm: Type.Optional(Type.Boolean()),
+            requiresComment: Type.Optional(Type.Boolean()),
           },
           { additionalProperties: false },
         ),
@@ -303,7 +305,7 @@ export function createHitlService(deps: HitlServiceDeps) {
       body: task.body,
       context: task.context,
       outcomes: task.outcomes,
-      formSchema: task.formSchema,
+      form: task.form,
       requireComment: task.requireComment,
       priority: task.priority,
       status: task.status,
@@ -373,6 +375,9 @@ export function createHitlService(deps: HitlServiceDeps) {
       const outcomes = input.outcomes ?? [...DEFAULT_HUMAN_TASK_OUTCOMES];
       const ids = outcomes.map((o) => o.id);
       if (new Set(ids).size !== ids.length) throw new HitlError(400, "Outcome IDs must be unique");
+      // A plain JSON Schema is accepted as is: what a form cannot show was never an error there.
+      const problem = isVersionedForm(input.form) ? checkForm(input.form)[0] : undefined;
+      if (problem) throw new HitlError(400, `Invalid form: ${problem.path} ${problem.message}`);
 
       const task = store.insert(
         {
@@ -381,7 +386,7 @@ export function createHitlService(deps: HitlServiceDeps) {
           body: input.body ?? "",
           context: input.context ?? null,
           outcomes,
-          formSchema: input.form ?? null,
+          form: normalizeForm(input.form),
           requireComment: input.requireComment ?? false,
           priority: input.priority ?? "normal",
           dueAt: input.dueAt ?? null,
@@ -473,18 +478,18 @@ export function createHitlService(deps: HitlServiceDeps) {
       if (task.status !== "open") throw new HitlError(409, `Task is already ${task.status}`);
       if (!canRespond(task, viewer)) throw new HitlError(403, "You are not assigned to this task");
 
-      if (!task.outcomes.some((o) => o.id === input.outcome)) {
-        throw new HitlError(422, `Unknown outcome "${input.outcome}"`);
-      }
+      const outcome = task.outcomes.find((o) => o.id === input.outcome);
+      if (!outcome) throw new HitlError(422, `Unknown outcome "${input.outcome}"`);
       const comment = typeof input.comment === "string" && input.comment.trim() !== "" ? input.comment.trim() : null;
-      if (task.requireComment && comment === null) throw new HitlError(422, "A comment is required");
+      if ((task.requireComment || outcome.requiresComment) && comment === null)
+        throw new HitlError(422, "A comment is required");
       if (comment !== null && comment.length > 5000) throw new HitlError(422, "Comment is too long");
 
       let data: unknown = null;
-      if (task.formSchema) {
-        data = input.data ?? {};
-        const validation = validateJsonSchema(task.formSchema, data);
-        if (!validation.valid) throw new HitlError(422, "Form data is invalid", validation.errors);
+      if (task.form) {
+        const result = evaluateForm(task.form, input.data ?? {}, { complete: outcome.requiresForm !== false });
+        if (!result.valid) throw new HitlError(422, "Form data is invalid", result.errors);
+        data = result.data;
       }
 
       const completed = store.complete(id, input.version ?? task.version, {

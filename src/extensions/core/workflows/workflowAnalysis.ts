@@ -8,6 +8,7 @@
 
 import type { ExtensionContext, OutputSchemaContext, StepConfigIssue } from "@ext/types";
 import { resolvedSelfFields } from "@shared/extensions";
+import { normalizeForm } from "@shared/forms";
 import { isBuiltinStepType, type OutputSchema, type OutputSchemas, walkSchemaPath } from "@shared/workflows";
 import type { TSchema } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
@@ -30,6 +31,7 @@ import { getSkillCommandWarnings, type SkillPrograms } from "./skillCommandCheck
 import type { TemplateSecretResolver } from "./template";
 import { getTriggerRefWarnings, type TriggerRefLookup } from "./triggerRefs";
 import { getWebhookResponseWarnings } from "./webhookResponse";
+import { getFormWarnings } from "./workflowForms";
 
 /**
  * The resolved `outputSchemas` payload together with any warnings accumulated
@@ -156,16 +158,11 @@ export function buildOutputSchemas(
       registered ? serializeHandlerSchema(registered) : undefined,
     );
     const { trigger: triggerDef } = definition;
-    const fields = triggerDef.type === "portal" ? triggerDef.portal?.fields : undefined;
-    if (
-      builtinTrigger &&
-      fields &&
-      typeof builtinTrigger.properties === "object" &&
-      builtinTrigger.properties !== null
-    ) {
+    const form = triggerDef.type === "portal" ? normalizeForm(triggerDef.portal?.fields) : null;
+    if (builtinTrigger && form && typeof builtinTrigger.properties === "object" && builtinTrigger.properties !== null) {
       builtinTrigger = {
         ...builtinTrigger,
-        properties: { ...(builtinTrigger.properties as Record<string, unknown>), data: fields },
+        properties: { ...(builtinTrigger.properties as Record<string, unknown>), data: form.schema },
       };
     }
   } catch {
@@ -392,7 +389,7 @@ export interface WorkflowAnalysis {
  * Creates the analyzer shared by the list, detail, and draft-analysis routes,
  * so the three cannot diverge. It resolves a workflow's output schemas and
  * collects every advisory warning (trigger refs, templates, step dependencies,
- * skill commands, undeclared config keys, iterator pairing, human task outcome coverage,
+ * skill commands, undeclared config keys, iterator pairing, human task outcome coverage, forms,
  * webhook responses, design, schema compiler).
  *
  * @param ctx - Extension context (step types, secrets, variables)
@@ -480,6 +477,7 @@ export function createWorkflowAnalyzer(
         ...getWebhookResponseWarnings(def, loaded?.values() ?? []),
         ...pairingWarnings,
         ...getOutcomeCoverageWarnings(def),
+        ...getFormWarnings(def),
         ...getDesignWarnings(def, (slug) => outputSchemas.steps[slug] ?? null),
         ...schemaWarnings,
       ],

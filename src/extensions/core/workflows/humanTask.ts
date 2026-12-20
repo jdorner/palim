@@ -12,6 +12,7 @@
  */
 
 import type { HitlApi, HitlTaskRecord } from "@ext/types";
+import { normalizeForm } from "@shared/forms";
 import { DEFAULT_HUMAN_TASK_OUTCOMES } from "@shared/portal";
 import type { OutputSchema } from "@shared/workflows";
 import type { DagHumanTaskStep } from "./schemas";
@@ -151,7 +152,7 @@ export function humanTaskOutcomeIds(step: Pick<DagHumanTaskStep, "outcomes" | "t
 /**
  * The built-in output schema of a `humanTask` step, for template validation
  * and autocomplete. `outcome` enumerates the declared outcomes (plus
- * `expired` with a `timeout` and `onTimeout: "expire"`); `data` follows the form schema.
+ * `expired` with a `timeout` and `onTimeout: "expire"`); `data` follows the form.
  *
  * @param step - The step definition
  * @returns The JSON Schema of the step result
@@ -162,7 +163,7 @@ export function humanTaskOutputSchema(step: DagHumanTaskStep): OutputSchema {
     type: "object",
     properties: {
       outcome: { type: "string", enum: outcomeIds },
-      data: step.form ?? {},
+      data: normalizeForm(step.form)?.schema ?? {},
       comment: { type: "string" },
       respondedBy: {
         type: "object",
