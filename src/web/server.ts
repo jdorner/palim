@@ -5,7 +5,6 @@
 
 import path from "node:path";
 import { cors } from "@elysia/cors";
-import { staticPlugin } from "@elysiajs/static";
 import { isPortalPath } from "@shared/auth";
 import { OAUTH_CALLBACK_PATH, OAUTH_CLIENT_METADATA_PATH } from "@shared/connections";
 import { type AuthService, hashToken, type UserStore } from "@src/auth";
@@ -56,6 +55,7 @@ import { sessionRoutes } from "./routes/sessions";
 import { userRoutes } from "./routes/users";
 import { workFileRoutes } from "./routes/workFiles";
 import { securityHeaders } from "./securityHeaders";
+import { staticFiles } from "./staticFiles";
 
 /**
  * Requests per minute for each authenticated token. Keyed by token rather than
@@ -159,12 +159,7 @@ export async function createWebServer(deps: WebServerDeps) {
     .use(compression())
     // The portal (end-user app), when built and HITL is enabled, at /portal/ (before the operator UI's catch-all).
     .use(deps.hitlService ? await portalStatic() : new Elysia({ name: "portal-static" }))
-    .use(
-      await staticPlugin({
-        assets: "./frontend/dist",
-        prefix: "/",
-      }),
-    )
+    .use(await staticFiles(path.join(PROJECT_DIR, "frontend", "dist")))
     .use(cors({ origin: true }))
     .use(
       rateLimit({
@@ -257,14 +252,13 @@ async function portalStatic(): Promise<Elysia> {
   const plugin = new Elysia({ name: "portal-static" });
   if (!(await Bun.file(path.join(dir, "index.html")).exists())) return plugin;
   log.info(`Serving the portal from ${dir} at /portal/`);
-  // Typed as a plain Elysia instance so the server's route chain keeps its inference.
   return plugin
     .onRequest(({ request }) => {
       // Before routing: the static plugin would otherwise answer /portal itself.
       const url = new URL(request.url);
       if (url.pathname === "/portal") return Response.redirect(new URL(`/portal/${url.search}`, url).toString(), 302);
     })
-    .use(await staticPlugin({ assets: dir, prefix: "/portal" })) as unknown as Elysia;
+    .use(await staticFiles(dir, "/portal")) as unknown as Elysia;
 }
 
 /**
