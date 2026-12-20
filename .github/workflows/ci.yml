@@ -103,8 +103,12 @@ jobs:
       - uses: actions/cache@v5
         with:
           path: ~/.bun/install/cache
-          key: bun-portal-${{ runner.os }}-${{ hashFiles('frontend/bun.lock', 'portal/bun.lock') }}
+          key: bun-portal-${{ runner.os }}-${{ hashFiles('bun.lock', 'frontend/bun.lock', 'portal/bun.lock') }}
           restore-keys: bun-portal-${{ runner.os }}-
+
+      # shared/ is type-checked with the portal and imports root packages (date-fns).
+      - name: Install backend dependencies
+        run: bun install --frozen-lockfile
 
       # The portal reuses the frontend's UI kit ($lib), whose sources import
       # their packages from frontend/node_modules.
