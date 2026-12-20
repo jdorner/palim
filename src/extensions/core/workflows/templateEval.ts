@@ -90,6 +90,33 @@ export function buildEvalScope(namespaces: Record<string, unknown>): Record<stri
   return scope;
 }
 
+/**
+ * Finds the first operation in an expression's syntax tree that matches.
+ *
+ * @param expr - The expression body (without braces)
+ * @param matches - Receives an operation's operator and its operands
+ * @returns The operator of the first match, or null when there is none or the
+ *   expression does not parse
+ */
+function findOperation(expr: string, matches: (operator: string, operands: unknown[]) => boolean): string | null {
+  const search = (node: unknown): string | null => {
+    // Names are strings; a literal is an array without an operator.
+    if (!Array.isArray(node) || typeof node[0] !== "string") return null;
+    const [operator, ...operands] = node;
+    if (matches(operator, operands)) return operator;
+    for (const operand of operands) {
+      const found = search(operand);
+      if (found) return found;
+    }
+    return null;
+  };
+  try {
+    return search(parse(expr));
+  } catch {
+    return null;
+  }
+}
+
 /** Operators that write to their operand instead of only reading it. */
 const MUTATING_OPERATORS = new Set("= += -= *= /= %= **= |= &= ^= <<= >>= >>>= ||= &&= ??= ++ -- delete".split(" "));
 
@@ -105,21 +132,23 @@ const MUTATING_OPERATORS = new Set("= += -= *= /= %= **= |= &= ^= <<= >>= >>>= |
  *   expression does not parse
  */
 export function findMutatingOperator(expr: string): string | null {
-  const search = (node: unknown): string | null => {
-    // Names are strings; a literal is an array without an operator.
-    if (!Array.isArray(node) || typeof node[0] !== "string") return null;
-    if (MUTATING_OPERATORS.has(node[0])) return node[0];
-    for (const operand of node.slice(1)) {
-      const found = search(operand);
-      if (found) return found;
-    }
-    return null;
-  };
-  try {
-    return search(parse(expr));
-  } catch {
-    return null;
-  }
+  return findOperation(expr, (operator) => MUTATING_OPERATORS.has(operator));
+}
+
+/** Call operators: `f()`, `f?.()`, and a tagged template. */
+const CALL_OPERATORS = new Set(["()", "?.()", "``"]);
+
+/**
+ * Whether an expression calls anything other than a function by its name, such
+ * as `list.sort()` or `list["push"](1)`. Such a method can change the data it
+ * is called on, so the caller evaluates the expression on a copy. The built-in
+ * functions (`sort(list)`) never change their arguments.
+ *
+ * @param expr - The expression body (without braces)
+ * @returns True when the expression may call a method
+ */
+export function callsMethod(expr: string): boolean {
+  return findOperation(expr, (op, [callee]) => CALL_OPERATORS.has(op) && typeof callee !== "string") !== null;
 }
 
 /**

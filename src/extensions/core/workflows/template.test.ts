@@ -702,5 +702,41 @@ describe("resolveTemplates", () => {
         expect(resolved).not.toContain("TOP_SECRET");
       });
     });
+
+    describe("methods that work in place", () => {
+      const data = () => ({ list: ["b", "a"], nested: [[2, 1]] });
+
+      test.each([
+        ["steps.my-step.result.list.sort()", '["a","b"]'],
+        ["steps.my-step.result.list?.reverse()", '["a","b"]'],
+        ["steps.my-step.result.list.push('c')", "3"],
+        ['steps.my-step.result.list["sort"]()', '["a","b"]'],
+        ["steps.my-step.result.nested.map(x => x.sort())", "[[1,2]]"],
+        ["trigger.payload.list.sort()", '["a","b"]'],
+        ["steps.my-step.config.list.sort()", '["a","b"]'],
+        ["entry.list.sort()", '["a","b"]'],
+        ['join(entry.list.sort(), "-") + var.SUFFIX', "a-b!"],
+      ])("%s leaves the data unchanged", async (expr, expected) => {
+        ctx.triggerPayload = data();
+        ctx.stepResults = { "my-step": data() };
+        ctx.stepConfigs = { "my-step": data() };
+        ctx.iterationContext = { item: data(), itemIndex: 0, as: "entry" };
+        ctx.variableStore = { has: (key: string) => key === "SUFFIX", resolve: () => "!" } as TemplateVariableResolver;
+
+        expect(await resolveTemplates(`{{ ${expr} }}`, ctx)).toEqual({ resolved: expected, warnings: [] });
+
+        expect(ctx.triggerPayload).toEqual(data());
+        expect(ctx.stepResults).toEqual({ "my-step": data() });
+        expect(ctx.stepConfigs).toEqual({ "my-step": data() });
+        expect(ctx.iterationContext.item).toEqual(data());
+      });
+
+      test("data that cannot be copied leaves the template unresolved with a warning", async () => {
+        ctx.stepResults = { a: { list: [1], fn: () => 1 } };
+        const { resolved, warnings } = await resolveTemplates("{{ steps.a.result.list.sort() }}", ctx);
+        expect(resolved).toBe("{{steps.a.result.list.sort()}}");
+        expect(warnings).toEqual([expect.stringContaining("Failed to copy the data")]);
+      });
+    });
   });
 });

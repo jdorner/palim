@@ -422,6 +422,10 @@ Things to watch:
   value `{{ steps.<slug>.result.count + 1 }}`. Inside the step, a
   self-reference resolves to the variable's current value (zero on the first
   pass).
+- **Prefer functions to methods.** Methods such as `list.sort()` work on a copy,
+  so the step result stays as it is. `list.sort()` compares numbers as text,
+  though: `[10, 9, 1]` becomes `[1, 10, 9]`. The function `sort(list)` gives
+  `[1, 9, 10]`.
 
 Expressions can call built-in functions for math, text, lists, logic, JSON and encoding, and dates. See [Template Functions](/reference/workflows/template-functions/) for the full list.
 
