@@ -200,7 +200,7 @@ Template expressions support function calls to transform values inline, in addit
 "body": "{\"data\": \"{{ jsonEscape(stripDataUri(image.dataUrl)) }}\"}"
 ```
 
-There is no pipe/filter syntax: write `join(steps.a.result.list, ", ")`, not `steps.a.result.list | join(", ")`. Bitwise operators (`|`, `&`, `^`, `~`, `<<`, `>>`) are rejected; use `||` and `&&` for logic.
+There is no pipe/filter syntax: write `join(steps.a.result.list, ", ")`, not `steps.a.result.list | join(", ")`. Bitwise operators (`|`, `&`, `^`, `~`, `<<`, `>>`) are rejected; use `||` and `&&` for logic. Compare with `==`: `=`, `+=`, `++` and `delete` are rejected, because templates only read values.
 
 Common functions (the editor's _Available data_ panel lists all of them):
 

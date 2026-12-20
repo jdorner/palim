@@ -37,6 +37,51 @@ describe("buildEvalScope", () => {
 });
 
 describe("evaluateExpression", () => {
+  describe("operators that change a value", () => {
+    test.each([
+      ["data.n = 1", "="],
+      ["data.n += 1", "+="],
+      ["data.n **= 2", "**="],
+      ["data.n |= 2", "|="],
+      ["data.n >>>= 2", ">>>="],
+      ["data.n ??= 2", "??="],
+      ["data.n++", "++"],
+      ["--data.n", "--"],
+      ["delete data.n", "delete"],
+      ["data.n == 5 ? (data.n = 1) : 2", "="],
+      ["{ a: data.n = 1 }", "="],
+      ["trim(data.n = 1)", "="],
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: an expression under test
+      ["`n: ${data.n = 1}`", "="],
+    ])("rejects %s and leaves the data unchanged", (expr, operator) => {
+      const data = { n: 5 };
+      const r = evaluateExpression(expr, { data });
+      expect(r.ok).toBe(false);
+      expect(r.warning).toContain(`"${operator}"`);
+      expect(data).toEqual({ n: 5 });
+    });
+
+    test("names == when = was written", () => {
+      expect(evaluateExpression("data.n = 1", { data: { n: 5 } }).warning).toContain('use "==" to compare');
+    });
+
+    test.each([
+      ["data.n == 5", true],
+      ["data.n === 5", true],
+      ["data.n != 5", false],
+      ["data.n <= 5", true],
+      ["data.n >= 6", false],
+      ["data.n - -1", 6],
+      ['"a = b"', "a = b"],
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: an expression under test
+      ["`a = ${data.n}`", "a = 5"],
+      ['["=", "++"]', ["=", "++"]],
+      ["[5, 6].map(x => x == data.n)", [true, false]],
+    ])("still evaluates %s", (expr, expected) => {
+      expect(evaluateExpression(expr, { data: { n: 5 } })).toEqual({ ok: true, value: expected });
+    });
+  });
+
   describe("bitwise operators", () => {
     test("rejects pipe syntax instead of silently evaluating to 0", () => {
       const r = evaluateExpression('list | join(", ")', { list: ["a", "b"] });
