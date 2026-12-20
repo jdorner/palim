@@ -28,7 +28,7 @@ import { definitionTopology } from "./definitionTopology";
 import type { DagStepDef, DagWorkflowDefinition } from "./schemas";
 import { findHyphenatedStepRefs, quoteHyphenatedStepRefs } from "./stepRefs";
 import type { TemplateSecretResolver } from "./template";
-import { referencesForbiddenKey } from "./templateEval";
+import { findMutatingOperator, mutatingOperatorHint, referencesForbiddenKey } from "./templateEval";
 import { TEMPLATE_FUNCTION_NAMES } from "./templateFunctions";
 
 /**
@@ -402,6 +402,15 @@ export async function validateDagWorkflowTemplates(
               stepSlug: slug,
               field: fieldName,
               message: `Invalid expression "{{${expr}}}": ${syntaxError}`,
+            });
+            continue;
+          }
+          const mutating = findMutatingOperator(quoteHyphenatedStepRefs(expr, slugs));
+          if (mutating) {
+            warnings.push({
+              stepSlug: slug,
+              field: fieldName,
+              message: `Unsupported operator in "{{${expr}}}": ${mutatingOperatorHint(mutating)}`,
             });
             continue;
           }

@@ -415,7 +415,9 @@ Things to watch:
 - **Missing values.** Arithmetic on a missing value yields `NaN`, which is
   inserted as is, and a warning is logged. Use `??` for a fallback:
   `{{ (steps.vars.result.count ?? 0) + 1 }}`.
-- **Assignments are not expressions.** To update a value, for example a counter
+- **Assignments are not expressions.** Compare with `==`. Operators that
+  change a value (`=`, `+=`, `++`, `--`, `delete`) are rejected: the editor
+  warns about them, and at run time the template stays unresolved. To update a value, for example a counter
   in an iterator body, use a `set-variables` step with type `number` and the
   value `{{ steps.<slug>.result.count + 1 }}`. Inside the step, a
   self-reference resolves to the variable's current value (zero on the first

@@ -19,5 +19,20 @@ declare module "subscript/justin" {
    */
   const justin: (source: string) => Evaluator;
 
+  /**
+   * A syntax tree node: an identifier name, or an array of operator and
+   * operands. A literal is an array whose operator is undefined.
+   */
+  export type AstNode = string | null | undefined | [operator: string | undefined, ...operands: unknown[]];
+
+  /**
+   * Parse an expression string into its syntax tree without evaluating it.
+   *
+   * @param source - The expression source
+   * @returns The root node
+   * @throws {SyntaxError} When the expression is malformed
+   */
+  export const parse: (source: string) => AstNode;
+
   export default justin;
 }

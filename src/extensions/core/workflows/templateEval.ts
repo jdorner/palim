@@ -22,7 +22,7 @@
  */
 
 import { bitwiseOperatorHint, findBitwiseOperator } from "@shared/templateExpression";
-import justin from "subscript/justin";
+import justin, { parse } from "subscript/justin";
 import { TEMPLATE_FUNCTIONS } from "./templateFunctions";
 
 /**
@@ -90,6 +90,50 @@ export function buildEvalScope(namespaces: Record<string, unknown>): Record<stri
   return scope;
 }
 
+/** Operators that write to their operand instead of only reading it. */
+const MUTATING_OPERATORS = new Set("= += -= *= /= %= **= |= &= ^= <<= >>= >>>= ||= &&= ??= ++ -- delete".split(" "));
+
+/**
+ * Finds an operator that changes a value (an assignment, `++`, `--`, or
+ * `delete`). Templates may only read: `steps.a.result.status = "ok"`, easily
+ * written by mistake for `==`, would overwrite the step result and evaluate to
+ * the new value. Searches the syntax tree, so `=` inside a string is fine and
+ * an assignment inside a template literal is found.
+ *
+ * @param expr - The expression body (without braces)
+ * @returns The first such operator, or null when there is none or the
+ *   expression does not parse
+ */
+export function findMutatingOperator(expr: string): string | null {
+  const search = (node: unknown): string | null => {
+    // Names are strings; a literal is an array without an operator.
+    if (!Array.isArray(node) || typeof node[0] !== "string") return null;
+    if (MUTATING_OPERATORS.has(node[0])) return node[0];
+    for (const operand of node.slice(1)) {
+      const found = search(operand);
+      if (found) return found;
+    }
+    return null;
+  };
+  try {
+    return search(parse(expr));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Explains why an operator that changes a value is rejected.
+ *
+ * @param operator - The operator returned by {@link findMutatingOperator}
+ * @returns A sentence for warnings and validation messages
+ */
+export function mutatingOperatorHint(operator: string): string {
+  return operator === "="
+    ? `"=" assigns a value, use "==" to compare. To store a value, use a set-variables step`
+    : `"${operator}" changes a value, but templates can only read values. To store a value, use a set-variables step`;
+}
+
 /** Result of a safe expression evaluation. */
 export interface EvalResult {
   /** True when the expression was evaluated to a value. */
@@ -108,7 +152,8 @@ export interface EvalResult {
  * reported as `{ ok: false, warning }` so the caller can leave the expression
  * literal. Bitwise operators are rejected the same way (see
  * {@link findBitwiseOperator}), so a mistaken `list | join(", ")` stays
- * literal instead of silently evaluating to `0`.
+ * literal instead of silently evaluating to `0`. So are operators that change
+ * a value (see {@link findMutatingOperator}).
  *
  * @param expr - The expression text (without surrounding braces)
  * @param namespaces - Whitelisted, non-sensitive scope values
@@ -117,6 +162,14 @@ export interface EvalResult {
 export function evaluateExpression(expr: string, namespaces: Record<string, unknown>): EvalResult {
   if (referencesForbiddenKey(expr)) {
     return { ok: false, warning: `Forbidden key reference in template expression: ${expr}` };
+  }
+  // Before the bitwise check, which would match the first half of "|=".
+  const mutating = findMutatingOperator(expr);
+  if (mutating) {
+    return {
+      ok: false,
+      warning: `Unsupported operator in template expression "${expr}": ${mutatingOperatorHint(mutating)}`,
+    };
   }
   const bitwise = findBitwiseOperator(expr);
   if (bitwise) {

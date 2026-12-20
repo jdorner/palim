@@ -670,6 +670,17 @@ describe("validateDagWorkflowTemplates - operator expressions", () => {
     expect(warnings[0]!.message).toContain('join(list, ", ")');
   });
 
+  test("rejects = and other operators that change a value", async () => {
+    const assignment = await validateDagWorkflowTemplates(linearWf('{{ steps.vars.result = "ok" }}'));
+    expect(assignment.map((w) => w.message)).toEqual([expect.stringContaining('use "==" to compare')]);
+    for (const op of ["+=", "|=", "++"]) {
+      const expr = op === "++" ? "steps.vars.result++" : `steps.vars.result ${op} 1`;
+      const warnings = await validateDagWorkflowTemplates(linearWf(`{{ ${expr} }}`));
+      expect(warnings.map((w) => w.message)).toEqual([expect.stringContaining(`"${op}" changes a value`)]);
+    }
+    expect(await validateDagWorkflowTemplates(linearWf('{{ steps.vars.result == "a = b" }}'))).toEqual([]);
+  });
+
   test("rejects the other bitwise operators", async () => {
     for (const op of ["&", "^", "<<", ">>"]) {
       const warnings = await validateDagWorkflowTemplates(linearWf(`{{ steps.vars.result ${op} 1 }}`));
