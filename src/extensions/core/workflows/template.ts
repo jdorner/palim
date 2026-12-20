@@ -15,7 +15,7 @@ import { isPlainPath, maskStringLiterals } from "@shared/templateExpression";
 import { DEFAULT_ENV_ALLOWLIST, RUN_TEMPLATE_FIELDS, type RunTemplateInfo } from "@shared/workflows";
 import type { TemplateVariableResolver } from "@src/variables";
 import { quoteHyphenatedStepRefs } from "./stepRefs";
-import { evaluateExpression, isForbiddenKey, referencesForbiddenKey } from "./templateEval";
+import { callsMethod, evaluateExpression, isForbiddenKey, referencesForbiddenKey } from "./templateEval";
 
 /**
  * Minimal interface for secret resolution within templates.
@@ -364,9 +364,18 @@ function evaluateTemplateExpression(
       warning: `"${guarded[1]}" cannot be used inside an expression, only as a plain {{${guarded[1]}.<NAME>}} reference: ${trimmed}`,
     };
   }
-  const evalScope = buildExpressionScopeNamespaces(ctx);
-  const knownSlugs = Object.keys(evalScope.steps as Record<string, unknown>);
-  const result = evaluateExpression(quoteHyphenatedStepRefs(trimmed, knownSlugs), evalScope);
+  const knownSlugs = Object.keys({ ...ctx.stepResults, ...ctx.stepConfigs });
+  const expr = quoteHyphenatedStepRefs(trimmed, knownSlugs);
+  let data = ctx;
+  if (callsMethod(expr)) {
+    try {
+      data = copyTemplateData(ctx);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return { ok: false, warning: `Failed to copy the data for template expression "${trimmed}": ${message}` };
+    }
+  }
+  const result = evaluateExpression(expr, buildExpressionScopeNamespaces(data));
   if (!result.ok) {
     return { ok: false, warning: result.warning ?? `Unrecognized template expression: ${trimmed}` };
   }
@@ -378,6 +387,20 @@ function evaluateTemplateExpression(
     };
   }
   return { ok: true, text: stringify(result.value) };
+}
+
+/**
+ * Copies the data an expression can reach, so a method that works in place
+ * (`list.sort()`, `list.push(1)`) does not change step results or the trigger
+ * payload for later templates. Variables are text and need no copy.
+ *
+ * @param ctx - The template resolution context
+ * @returns The context with its data copied
+ * @throws {DataCloneError} When a value cannot be copied, e.g. a function
+ */
+function copyTemplateData(ctx: TemplateContext): TemplateContext {
+  const { triggerPayload, stepResults, stepConfigs, iterationContext } = ctx;
+  return { ...ctx, ...structuredClone({ triggerPayload, stepResults, stepConfigs, iterationContext }) };
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildEvalScope, evaluateExpression, referencesForbiddenKey } from "./templateEval";
+import { buildEvalScope, callsMethod, evaluateExpression, referencesForbiddenKey } from "./templateEval";
 
 describe("referencesForbiddenKey", () => {
   test("flags constructor / prototype / __proto__ / dunders", () => {
@@ -79,6 +79,19 @@ describe("evaluateExpression", () => {
       ["[5, 6].map(x => x == data.n)", [true, false]],
     ])("still evaluates %s", (expr, expected) => {
       expect(evaluateExpression(expr, { data: { n: 5 } })).toEqual({ ok: true, value: expected });
+    });
+  });
+
+  describe("callsMethod", () => {
+    test.each(["a.sort()", "a?.sort()", "a.sort?.()", 'a["sort"]()', "(a.sort)()", "trim(a.pop())"])(
+      "%s: yes",
+      (expr) => {
+        expect(callsMethod(expr)).toBe(true);
+      },
+    );
+
+    test.each(["sort(a.b)", "a.b + 1", '"a.sort()"', "a.sort", "join(sort(a.b), c.d)"])("%s: no", (expr) => {
+      expect(callsMethod(expr)).toBe(false);
     });
   });
 
