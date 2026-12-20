@@ -28,6 +28,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { Extension, ExtensionContext, ExtensionManifest, Logger, WorkflowDispatchResult } from "@ext/types";
 import type { AgentEvent } from "@mariozechner/pi-agent-core";
+import { setDefaultTimeZone } from "@shared/templateFunctions";
 import type { WorkflowLoadError } from "@shared/workflows";
 import { WORKFLOW_TIMEZONE } from "@src/config";
 import { setTriggerFireFn, setWorkflowDispatchFn, setWorkflowNamesFn } from "@src/extensions/engine/extensionContext";
@@ -50,7 +51,6 @@ import { registerWorkflowRoutes } from "./routes";
 import type { DagWorkflowDefinition } from "./schemas";
 import { initSignalStore } from "./signalStore";
 import { STEPS_QUEUE_OPTIONS } from "./stepJobs";
-import { setDefaultTimeZone } from "./templateFunctions";
 import { initWebhookCallStore } from "./webhookCalls";
 import { createWebhookResponseHandler, createWebhookWorkflows, WEBHOOK_RESPONSE_STEP } from "./webhookResponse";
 import { createWorkflowAnalyzer } from "./workflowAnalysis";
@@ -64,7 +64,7 @@ import { createWorkflowRuns, type WorkflowRuns } from "./workflowRuns";
 
 const manifest = {
   name: "workflows",
-  version: "4.7.0",
+  version: "4.8.0",
   description: "DAG job pipelines defined in JSON5",
   dependencies: [],
   core: true,

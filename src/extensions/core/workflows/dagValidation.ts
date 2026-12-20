@@ -7,6 +7,7 @@
  * - Cycle detection (topological sort)
  * - Root node existence (at least one step with no incoming edges)
  * - Connected graph (all steps reachable from a root)
+ * - Forms in the versioned format (portal trigger, human tasks)
  *
  * Pure functions — no I/O, deterministic results.
  *
@@ -16,6 +17,7 @@
 import { analyzeWorkflowGraph } from "@shared/workflowTopology";
 import type { DagWorkflowDefinition, Edge } from "./schemas";
 import { DAG_CF_TYPES } from "./schemas";
+import { findFormProblems } from "./workflowForms";
 
 /** Validation error with a human-readable message. */
 export interface DagValidationError {
@@ -35,28 +37,40 @@ export interface DagValidationError {
     | "iterator_missing_aggregator"
     | "aggregator_missing_iterator"
     | "iterator_aggregator_mismatch"
-    | "aggregator_unreachable";
+    | "aggregator_unreachable"
+    | "invalid_form";
   /** Human-readable error message. */
   message: string;
+}
+
+/** Reports the problems of versioned forms; plain JSON Schemas only get warnings (`getFormWarnings`). */
+function validateForms(definition: DagWorkflowDefinition): DagValidationError[] {
+  return findFormProblems(definition)
+    .filter((p) => p.versioned)
+    .map((p) => ({
+      code: "invalid_form",
+      message: `${p.stepSlug ? `Step "${p.stepSlug}"` : "Trigger"}: ${p.message}`,
+    }));
 }
 
 /**
  * Validates a DAG workflow definition.
  *
  * Performs all structural checks: edge reference integrity, cycle detection,
- * root node existence, and connected graph validation.
+ * root node existence, and connected graph validation. Also checks versioned
+ * forms, so every caller refuses a workflow whose form cannot work.
  *
  * @param definition - The parsed DAG workflow definition (already schema-validated)
  * @returns Array of validation errors (empty means valid)
  */
 export function validateDag(definition: DagWorkflowDefinition): DagValidationError[] {
-  const errors: DagValidationError[] = [];
+  const errors = validateForms(definition);
   const { steps, edges } = definition;
   const slugs = new Set(Object.keys(steps));
 
   // Single-step workflows with no edges are valid (just a root that's also a terminal)
   if (slugs.size === 1 && edges.length === 0) {
-    return [];
+    return errors;
   }
 
   // 1. Edge reference integrity

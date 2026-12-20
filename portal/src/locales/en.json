@@ -44,7 +44,30 @@
     "required": "Required",
     "choose": "Choose…",
     "unsupportedField": "This field cannot be edited here.",
-    "missingFields": "Please fill in: {fields}"
+    "missingFields": "Please fill in: {fields}",
+    "invalidFields": "Please check: {fields}",
+    "errors": {
+      "required": "Please fill in this field.",
+      "type": "This value is not valid.",
+      "option": "Please choose one of the options.",
+      "format": {
+        "date": "Please enter a valid date.",
+        "date-time": "Please enter a valid date and time.",
+        "email": "Please enter a valid e-mail address.",
+        "uri": "Please enter a web address starting with https:// or http://."
+      },
+      "pattern": "This value does not have the expected format.",
+      "minLength": "Please enter at least {limit} characters.",
+      "maxLength": "Please enter at most {limit} characters.",
+      "minimum": "The value must be at least {limit}.",
+      "maximum": "The value must be at most {limit}.",
+      "exclusiveMinimum": "The value must be greater than {limit}.",
+      "exclusiveMaximum": "The value must be less than {limit}.",
+      "multipleOf": "The value must be a multiple of {limit}.",
+      "minItems": "Please choose at least {limit}.",
+      "maxItems": "Please choose at most {limit}.",
+      "tooLarge": "Your input is too large (at most {limit} KB)."
+    }
   },
   "tasks": {
     "title": "Tasks",
@@ -75,6 +98,7 @@
     "commentRequired": "Comment (required)",
     "commentPlaceholder": "Optional note for the record",
     "commentMissing": "Please add a comment.",
+    "commentMissingFor": "Please add a comment for \"{outcome}\".",
     "submitting": "Sending…",
     "answered": "Answer sent.",
     "alreadyHandled": "This task was already handled.",

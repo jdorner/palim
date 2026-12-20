@@ -226,7 +226,7 @@ The [portal](/guide/portal/) uses these routes; a portal account can call nothin
 | `GET`   | `/api/portal/tasks`                 | Tasks visible to you (`scope=mine\|completed\|all`, `status`, `limit`, `cursor`)                                                                        |
 | `GET`   | `/api/portal/tasks/counts`          | Open and due-soon counts                                                                                                                                |
 | `GET`   | `/api/portal/tasks/:id`             | Task with history (`404` when not visible to you)                                                                                                       |
-| `POST`  | `/api/portal/tasks/:id/complete`    | Answer: `outcome`, `data`, `comment`, `version` (`409` already answered or changed, `422` invalid answer)                                               |
+| `POST`  | `/api/portal/tasks/:id/complete`    | Answer: `outcome`, `data`, `comment`, `version` (`409` already answered or changed, `422` invalid answer, with [error codes](/reference/workflows/forms/#error-codes)) |
 | `POST`  | `/api/portal/tasks/:id/cancel`      | Cancel (`hitl:manage`)                                                                                                                                  |
 | `PATCH` | `/api/portal/tasks/:id/assignees`   | Reassign (`hitl:manage`)                                                                                                                                |
 | `GET`   | `/api/portal/events`                | Server-sent events: `ready`, `task_created`, `task_updated`, `task_removed`                                                                             |

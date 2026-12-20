@@ -7,6 +7,7 @@
  * @module
  */
 
+import type { FormError } from "$shared/forms";
 import { apiUrl } from "./config";
 
 const TOKEN_KEY = "palim.portal.token";
@@ -47,12 +48,12 @@ export class ApiError extends Error {
   /**
    * @param status - HTTP status (0 for network errors)
    * @param message - Server error message or a generic one
-   * @param details - Validation details, when the server sent them
+   * @param details - Refused form values, when the server sent them
    */
   constructor(
     readonly status: number,
     message: string,
-    readonly details?: { path: string; message: string }[],
+    readonly details?: FormError[],
   ) {
     super(message);
     this.name = "ApiError";
@@ -100,9 +101,7 @@ async function send<T>(path: string, method: string, body?: string | FormData): 
     throw new ApiError(0, err instanceof Error ? err.message : "Network error");
   }
 
-  const data = (await res.json().catch(() => null)) as
-    | (T & { error?: string; details?: { path: string; message: string }[] })
-    | null;
+  const data = (await res.json().catch(() => null)) as (T & { error?: string; details?: FormError[] }) | null;
   if (!res.ok) {
     if (res.status === 401 && path !== "/api/auth/login") onUnauthorized?.();
     throw new ApiError(res.status, data?.error ?? `Request failed (${res.status})`, data?.details);

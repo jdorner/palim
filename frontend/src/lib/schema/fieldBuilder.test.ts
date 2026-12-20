@@ -19,6 +19,33 @@ import {
 const row = (patch: Partial<FormFieldRow>): FormFieldRow => ({ ...emptyFormRow(), ...patch });
 
 describe("form rows", () => {
+  test("text formats and multiple choices survive a round trip", () => {
+    const schema = {
+      type: "object",
+      properties: {
+        mail: { type: "string", format: "email" },
+        link: { type: "string", format: "uri" },
+        at: { type: "string", format: "date-time" },
+        tags: { type: "array", items: { type: "string", enum: ["a", "b"] } },
+        sizes: { type: "array", items: { type: "string", anyOf: [{ const: "s", title: "Small" }] } },
+      },
+    };
+    const result = schemaToFormRows(schema);
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.rows.map((r) => r.type)).toEqual(["email", "url", "datetime", "multiselect", "multiselect"]);
+    expect(formRowsToSchema(result.rows)).toEqual(schema);
+  });
+
+  test("keeps the versioned notation and leaves what it cannot edit to JSON", () => {
+    const schema = { type: "object", properties: { n: { type: "number" } } };
+    const result = schemaToFormRows({ version: 1, schema });
+    if (!result.ok) throw new Error(result.reason);
+    expect(formRowsToSchema(result.rows, true)).toEqual({ version: 1, schema });
+    expect(schemaToFormRows({ version: 1, schema, rules: {} }).ok).toBe(false);
+    expect(schemaToFormRows({ version: 2, schema }).ok).toBe(false);
+    expect(schemaToFormRows({ version: 1 }).ok).toBe(false);
+  });
+
   test("empty schema means no rows and back", () => {
     expect(schemaToFormRows(undefined)).toEqual({ ok: true, rows: [] });
     expect(formRowsToSchema([])).toBeUndefined();
@@ -102,7 +129,7 @@ describe("form rows", () => {
       { properties: { a: { type: "array", items: { type: "string" } } } },
       { properties: { a: { type: "string", pattern: "^x" } } },
       { properties: { a: { type: "string", maxLength: 300 } } },
-      { properties: { a: { type: "string", format: "email" } } },
+      { properties: { a: { type: "string", format: "time" } } },
       { properties: { a: { enum: [1, 2] } } },
       { properties: { a: { oneOf: [{ const: "x" }] } } },
       { properties: { a: { type: "number", default: "1" } } },
@@ -135,8 +162,11 @@ describe("form rows", () => {
           required: r.required,
           options: [] as FormFieldRow["options"],
         };
+        if (r.type === "multiselect") return { ...base, default: "", options: r.options };
         if (!r.defaultPick) return { ...base, default: "", options: r.type === "select" ? r.options : [] };
         switch (r.type) {
+          case "datetime":
+            return { ...base, default: "" };
           case "number":
           case "integer":
             return { ...base, default: String(r.num) };

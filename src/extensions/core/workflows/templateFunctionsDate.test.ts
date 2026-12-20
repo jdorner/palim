@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { evaluateExpression } from "../templateEval";
-import { setClock, setDefaultTimeZone } from "./date";
+import { setClock, setDefaultTimeZone } from "@shared/templateFunctions/date";
+import { evaluateExpression } from "./templateEval";
 
 /** Evaluates an expression against the given scope and returns its value. */
 function ev(expr: string, scope: Record<string, unknown> = {}): unknown {

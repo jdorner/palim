@@ -148,6 +148,16 @@ const HumanTaskConfigSchema: Record<string, unknown> = {
             anyOf: [{ const: "default" }, { const: "primary" }, { const: "danger" }],
             default: "default",
           },
+          requiresForm: {
+            type: "boolean",
+            title: "Form must be complete",
+            description: "Set to false for answers that do not need the form, e.g. Reject. Default: true.",
+          },
+          requiresComment: {
+            type: "boolean",
+            title: "Requires a comment",
+            description: "Whether this answer needs a comment.",
+          },
         },
       },
     },

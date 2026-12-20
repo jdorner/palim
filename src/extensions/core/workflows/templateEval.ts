@@ -22,8 +22,8 @@
  */
 
 import { bitwiseOperatorHint, findBitwiseOperator } from "@shared/templateExpression";
+import { TEMPLATE_FUNCTIONS } from "@shared/templateFunctions";
 import justin, { parse } from "subscript/justin";
-import { TEMPLATE_FUNCTIONS } from "./templateFunctions";
 
 /**
  * Keys that must never be reachable through an expression, as they enable

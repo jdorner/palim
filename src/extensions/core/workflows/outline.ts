@@ -9,6 +9,7 @@
  * @module
  */
 
+import { formFields, normalizeForm } from "@shared/forms";
 import { analyzeWorkflowGraph, type TopologyEdge } from "@shared/workflowTopology";
 import { humanTaskOutcomeIds } from "./humanTask";
 import type { DagWorkflowDefinition } from "./schemas";
@@ -84,8 +85,8 @@ function describeDetails(step: Record<string, unknown>): string {
     outcomes: Array.isArray(step.outcomes) ? (step.outcomes as { id: string; label: string }[]) : undefined,
   });
   parts.push(`outcomes: ${outcomes.join(", ")}`);
-  const fields = (step.form as { properties?: unknown } | undefined)?.properties;
-  if (fields && typeof fields === "object") parts.push(`form: ${Object.keys(fields).join(", ")}`);
+  const fields = formFields(normalizeForm(step.form));
+  if (fields.length > 0) parts.push(`form: ${fields.map((f) => f.key).join(", ")}`);
   if (step.onTimeout === "expire") {
     parts.push(typeof step.timeout === "number" ? "on timeout: expired" : "on timeout: expired (no timeout set)");
   } else if (typeof step.timeout === "number") {

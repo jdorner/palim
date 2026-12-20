@@ -260,6 +260,42 @@ describe("completeTask", () => {
     expect(err.message).toContain("changed");
   });
 
+  test("an outcome decides whether the form must be complete and a comment is needed", async () => {
+    const task = service.createTask(
+      input({
+        outcomes: [
+          { id: "approve", label: "Approve" },
+          { id: "reject", label: "Reject", requiresForm: false, requiresComment: true },
+        ],
+        form: {
+          version: 1,
+          schema: {
+            type: "object",
+            properties: { amount: { type: "number", minimum: 1 }, note: { type: "string" } },
+            required: ["amount"],
+          },
+        },
+      }),
+    );
+
+    const incomplete = await expectStatus(() => service.completeTask(task.id, alice, { outcome: "approve" }), 422);
+    expect(incomplete.details).toEqual([{ path: "/amount", code: "required" }]);
+    await expectStatus(() => service.completeTask(task.id, alice, { outcome: "reject" }), 422);
+    await expectStatus(
+      () => service.completeTask(task.id, alice, { outcome: "reject", comment: "no", data: { amount: "x" } }),
+      422,
+    );
+
+    const done = await service.completeTask(task.id, alice, { outcome: "reject", comment: "no", data: { extra: 1 } });
+    expect(done.completion?.data).toEqual({ amount: null, note: null });
+  });
+
+  test("stores forms in one format and refuses an invalid versioned form", () => {
+    const schema = { type: "object", properties: { n: { type: "number" } } };
+    expect(service.createTask(input({ form: schema })).form).toEqual({ version: 1, schema });
+    expect(() => service.createTask(input({ form: { version: 1, schema, rules: {} } }))).toThrow("not supported yet");
+  });
+
   test("validates outcome, comment, and form data", async () => {
     const task = service.createTask(
       input({

@@ -2,7 +2,7 @@
  * Built-in functions callable from workflow template expressions.
  *
  * These are pure, deterministic, side-effect-free helpers exposed to the
- * expression evaluator (see {@link ../templateEval}). They perform text, math,
+ * expression evaluator (`templateEval.ts` of the workflows extension). They perform text, math,
  * list, logic, encoding, and date transformations only - never I/O, network,
  * filesystem, or any environment/secret access. The registry is the single
  * source of truth for which function names are valid, shared by the runtime
@@ -15,13 +15,13 @@
  * inherited host objects such as `constructor`.
  *
  * The set of valid names is derived from the shared, pure metadata table
- * ({@link ../../../../../shared/templateFunctionMeta}) so the evaluator, the
+ * ({@link ../templateFunctionMeta}) so the evaluator, the
  * load-time validator, and the editor autocomplete all agree on which functions
  * exist. This module asserts at load time that the implemented functions match
  * that table exactly (no drift in either direction).
  */
 
-import { TEMPLATE_FUNCTION_NAME_LIST } from "../../../../../shared/templateFunctionMeta";
+import { TEMPLATE_FUNCTION_NAME_LIST } from "../templateFunctionMeta";
 import {
   addDays,
   addHours,
@@ -105,7 +105,7 @@ export * from "./string";
  * Note: this is a plain object literal (with an `Object` prototype). It is NOT
  * used directly as the evaluation scope - the evaluator copies these entries
  * into a null-prototype scope so that prototype-chain lookups cannot reach host
- * objects. See {@link ../templateEval}.
+ * objects. See `templateEval.ts` of the workflows extension.
  */
 export const TEMPLATE_FUNCTIONS: Record<string, (...args: unknown[]) => unknown> = {
   // math

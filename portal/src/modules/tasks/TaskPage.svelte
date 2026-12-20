@@ -3,12 +3,15 @@
 import { Markdown } from "@comark/svelte";
 import { Badge, Button } from "@palim/ui";
 import ArrowLeftIcon from "phosphor-svelte/lib/ArrowLeftIcon";
+import { tick } from "svelte";
 import { ApiError } from "$app/api";
-import FormFields from "$app/FormFields.svelte";
-import { collectData, formFields, initialValues } from "$app/form";
+import { checkAnswer, describeErrors, displayValue, focusFirstError } from "$app/form/answer";
+import FormFields from "$app/form/FormFields.svelte";
+import { initialValues } from "$app/form/values";
 import { i18n, t } from "$app/i18n.svelte";
 import { Textarea } from "$lib/components/ui/textarea";
 import { createMarkdownPlugins, MARKDOWN_PARSER_OPTIONS } from "$lib/ui/markdownPlugins";
+import { type FormError, formFields } from "$shared/forms";
 import type { HumanTaskDetail, HumanTaskOutcome } from "$shared/portal";
 import { dueText, isUrgent, outcomeLabel, userName } from "./labels";
 import { tasks } from "./store.svelte";
@@ -26,16 +29,16 @@ let message = $state<{ kind: "error" | "info"; text: string } | null>(null);
 // Task bodies come from workflow definitions and runs: no raw HTML, `security` last.
 const plugins = createMarkdownPlugins();
 
-const fields = $derived(formFields(task?.formSchema ?? null));
+const fields = $derived(formFields(task?.form ?? null));
 
 /** Loads the task; keeps entered values unless the form changed shape. */
 async function load(id: string, keepInput = false) {
   try {
     const next = await tasks.fetchTask(id);
-    const formChanged = JSON.stringify(next.formSchema) !== JSON.stringify(task?.formSchema);
+    const formChanged = JSON.stringify(next.form) !== JSON.stringify(task?.form);
     task = next;
     loadError = null;
-    if (!keepInput || formChanged) values = initialValues(formFields(next.formSchema));
+    if (!keepInput || formChanged) values = initialValues(formFields(next.form));
   } catch (err) {
     task = null;
     loadError =
@@ -59,27 +62,38 @@ $effect(() => {
   if (change && change.id === params.id && !submitting) void load(change.id, true);
 });
 
+/** Shows refused values, from the own check or the server's. */
+async function showErrors(errors: ReturnType<typeof describeErrors>) {
+  fieldErrors = errors.fields;
+  message = { kind: "error", text: errors.summary };
+  await tick();
+  focusFirstError(fields, fieldErrors);
+}
+
 async function answer(outcome: HumanTaskOutcome) {
   if (!task) return;
   message = null;
   fieldErrors = {};
-  const { data, missing } = collectData(fields, values);
-  if (missing.length > 0) {
-    const labels = fields.filter((f) => missing.includes(f.key)).map((f) => f.label);
-    for (const key of missing) fieldErrors[key] = t("form.required");
-    message = { kind: "error", text: t("form.missingFields", { fields: labels.join(", ") }) };
+  const { data, errors } = checkAnswer(task.form, values, outcome.requiresForm !== false);
+  if (errors) {
+    await showErrors(errors);
     return;
   }
-  if (task.requireComment && comment.trim() === "") {
-    message = { kind: "error", text: t("tasks.commentMissing") };
+  if ((task.requireComment || outcome.requiresComment) && comment.trim() === "") {
+    message = {
+      kind: "error",
+      text: task.requireComment ? t("tasks.commentMissing") : t("tasks.commentMissingFor", { outcome: outcome.label }),
+    };
+    document.getElementById("task-comment")?.focus();
     return;
   }
 
   submitting = true;
+  let refused: FormError[] | undefined;
   try {
     await tasks.complete(task, {
       outcome: outcome.id,
-      ...(task.formSchema ? { data } : {}),
+      ...(task.form ? { data } : {}),
       comment: comment.trim() || null,
     });
     message = { kind: "info", text: t("tasks.answered") };
@@ -91,9 +105,7 @@ async function answer(outcome: HumanTaskOutcome) {
     } else if (err instanceof ApiError && err.status === 404) {
       message = { kind: "error", text: t("tasks.notAvailable") };
     } else if (err instanceof ApiError && err.status === 422 && err.details?.length) {
-      for (const detail of err.details)
-        fieldErrors[detail.path.replace(/^\//, "").split("/")[0] ?? ""] = detail.message;
-      message = { kind: "error", text: err.message };
+      refused = err.details;
     } else {
       message = {
         kind: "error",
@@ -103,6 +115,8 @@ async function answer(outcome: HumanTaskOutcome) {
   } finally {
     submitting = false;
   }
+  // After the inputs are enabled again, so the first one can take the focus.
+  if (refused) await showErrors(describeErrors(fields, refused));
 }
 
 /** Renders a context value. */
@@ -217,8 +231,12 @@ const outcomeVariant = (o: HumanTaskOutcome) =>
           {#if task.completion.data && typeof task.completion.data === "object"}
             <dl class="grid grid-cols-[minmax(0,auto)_1fr] gap-x-4 gap-y-1">
               {#each Object.entries(task.completion.data as Record<string, unknown>) as [key, value] (key)}
-                <dt class="text-muted-foreground">{fields.find((f) => f.key === key)?.label ?? key}</dt>
-                <dd class="min-w-0 break-words">{contextValue(value)}</dd>
+                {@const field = fields.find((f) => f.key === key)}
+                {@const text = displayValue(field, value)}
+                {#if text}
+                  <dt class="text-muted-foreground">{field?.label ?? key}</dt>
+                  <dd class="min-w-0 break-words whitespace-pre-wrap">{text}</dd>
+                {/if}
               {/each}
             </dl>
           {/if}

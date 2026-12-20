@@ -19,6 +19,7 @@ import type { TaskAssignees, TaskRecord } from "./types";
 
 export type { TaskAssignees, TaskRecord } from "./types";
 
+import { normalizeForm } from "@shared/forms";
 import { and, asc, desc, eq, inArray, lt, or, type SQL, sql } from "drizzle-orm";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
 import { nanoid } from "nanoid";
@@ -32,7 +33,7 @@ export type NewTask = Pick<
   | "body"
   | "context"
   | "outcomes"
-  | "formSchema"
+  | "form"
   | "requireComment"
   | "priority"
   | "dueAt"
@@ -128,7 +129,7 @@ export class TaskStore {
           body: task.body,
           context: task.context ? JSON.stringify(task.context) : null,
           outcomes: JSON.stringify(task.outcomes),
-          formSchema: task.formSchema ? JSON.stringify(task.formSchema) : null,
+          formSchema: task.form ? JSON.stringify(task.form) : null,
           requireComment: task.requireComment,
           priority: task.priority,
           status: "open",
@@ -476,7 +477,7 @@ export class TaskStore {
       body: row.body,
       context: parseJson<Record<string, unknown>>(row.context),
       outcomes: parseJson<HumanTaskOutcome[]>(row.outcomes) ?? [],
-      formSchema: parseJson<Record<string, unknown>>(row.formSchema),
+      form: normalizeForm(parseJson(row.formSchema)),
       requireComment: row.requireComment,
       priority: row.priority as HumanTaskPriority,
       status: row.status as HumanTaskStatus,

@@ -139,14 +139,20 @@ A `humanTask` step asks a person: it creates a task in the [portal](/guide/porta
   "title": "Approve invoice {{trigger.payload.number}}",
   "body": "Amount: {{steps.extract.result.amount}}",
   "assignees": { "roles": ["accounting"] },
-  "outcomes": [{ "id": "approve", "label": "Approve" }, { "id": "reject", "label": "Reject" }],
-  "form": { "type": "object", "properties": { "costCenter": { "type": "string" } } },
+  "outcomes": [
+    { "id": "approve", "label": "Approve" },
+    { "id": "reject", "label": "Reject", "requiresForm": false, "requiresComment": true }
+  ],
+  "form": {
+    "version": 1,
+    "schema": { "type": "object", "required": ["costCenter"], "properties": { "costCenter": { "type": "string" } } }
+  },
   "timeout": 172800000,
   "onTimeout": "expire"
 }
 ```
 
-`form` is a JSON Schema object in the subset the portal renders: text, multi-line text (`multiline: true`), date (`format: "date"`), number, integer, boolean, and choices (`enum`, or `anyOf` of `const` + `title`), each with optional `title`, `description`, `default`, plus the `required` list. The editor edits it as a field list; **Edit as JSON** shows the schema, and a schema with other keywords opens as JSON so nothing is lost.
+`form` describes the fields to fill in; see [Forms](/reference/workflows/forms/) for the field types and limits. The editor edits it as a field list; **Edit as JSON** shows the notation, and a form the list cannot represent opens as JSON so nothing is lost. An outcome with `requiresForm: false` can be chosen without completing the form, and one with `requiresComment: true` needs a comment.
 
 `title`, `body`, `context` values and assignee entries support `{{template}}` expressions. Without `outcomes`, the task offers approve / reject. On timeout the run fails, or with `onTimeout: "expire"` it continues with `outcome: "expired"`. A task cancelled by a manager fails the run, and a run that fails or is deleted cancels its open tasks. The run page shows the waiting task and, with `hitl:manage`, lets you cancel it.
 
@@ -465,7 +471,7 @@ roles, an upload policy, and form fields. All of its `portal` settings are optio
     "maxSizeMb": 10,                      // default 20, at most 50
     "fileRequired": true,                 // default true
     "roles": ["uploaders"],               // default: everyone with portal:start
-    "fields": {                           // optional JSON Schema object
+    "fields": {                           // optional form
       "type": "object",
       "properties": { "note": { "type": "string", "title": "Note" } }
     }
@@ -473,7 +479,7 @@ roles, an upload policy, and form fields. All of its `portal` settings are optio
 }
 ```
 
-`fields` uses the same form subset as a [human task form](#human-tasks). In the
+`fields` is a [form](/reference/workflows/forms/), like that of a human task. In the
 workflow editor you add them as a field list (name, type, required, label, help
 text, default, options); **Edit as JSON** shows the schema.
 
@@ -482,7 +488,7 @@ The upload is saved under `uploads/portal/<id>/` in the work directory. The run 
 | Path                          | Value                                                                                              |
 | ----------------------------- | -------------------------------------------------------------------------------------------------- |
 | `trigger.payload.file`        | `{ path, name, mimeType, size }` (`path` relative to the work directory), or `null` without a file |
-| `trigger.payload.data`        | The form fields; empty optional fields are `null`                                                  |
+| `trigger.payload.data`        | The form fields; empty optional fields are `null`, an empty multiple choice is `[]`                |
 | `trigger.payload.submittedBy` | `{ id, username, displayName }` of the portal user                                                 |
 | `trigger.payload.submittedAt` | ISO timestamp                                                                                      |
 

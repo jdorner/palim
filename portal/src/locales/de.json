@@ -44,7 +44,30 @@
     "required": "Erforderlich",
     "choose": "Auswählen…",
     "unsupportedField": "Dieses Feld kann hier nicht bearbeitet werden.",
-    "missingFields": "Bitte ausfüllen: {fields}"
+    "missingFields": "Bitte ausfüllen: {fields}",
+    "invalidFields": "Bitte prüfen: {fields}",
+    "errors": {
+      "required": "Bitte fülle dieses Feld aus.",
+      "type": "Dieser Wert ist ungültig.",
+      "option": "Bitte wähle eine der Möglichkeiten.",
+      "format": {
+        "date": "Bitte gib ein gültiges Datum ein.",
+        "date-time": "Bitte gib ein gültiges Datum mit Uhrzeit ein.",
+        "email": "Bitte gib eine gültige E-Mail-Adresse ein.",
+        "uri": "Bitte gib eine Webadresse ein, die mit https:// oder http:// beginnt."
+      },
+      "pattern": "Dieser Wert hat nicht das erwartete Format.",
+      "minLength": "Bitte gib mindestens {limit} Zeichen ein.",
+      "maxLength": "Bitte gib höchstens {limit} Zeichen ein.",
+      "minimum": "Der Wert muss mindestens {limit} sein.",
+      "maximum": "Der Wert darf höchstens {limit} sein.",
+      "exclusiveMinimum": "Der Wert muss größer als {limit} sein.",
+      "exclusiveMaximum": "Der Wert muss kleiner als {limit} sein.",
+      "multipleOf": "Der Wert muss ein Vielfaches von {limit} sein.",
+      "minItems": "Bitte wähle mindestens {limit} aus.",
+      "maxItems": "Bitte wähle höchstens {limit} aus.",
+      "tooLarge": "Deine Eingaben sind zu groß (höchstens {limit} KB)."
+    }
   },
   "tasks": {
     "title": "Aufgaben",
@@ -75,6 +98,7 @@
     "commentRequired": "Kommentar (erforderlich)",
     "commentPlaceholder": "Optionale Notiz für die Akte",
     "commentMissing": "Bitte einen Kommentar angeben.",
+    "commentMissingFor": "Bitte füge für „{outcome}“ einen Kommentar hinzu.",
     "submitting": "Wird gesendet…",
     "answered": "Antwort gesendet.",
     "alreadyHandled": "Diese Aufgabe wurde bereits bearbeitet.",

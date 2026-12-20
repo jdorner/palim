@@ -63,6 +63,8 @@ portal/src/           # End-user portal (separate package; `$lib` = frontend/src
 - A portal workflow's run-as binding lives in `app_config` (`portalRunAs.ts`), never in the workflow JSON5, because the sandbox can write that file.
 - Template functions must be total (never throw; bad input yields `""`, `null`, `[]`, or `NaN`) and read data fields through `ownProp`. Their names and categories come only from `shared/templateFunctionMeta.ts`, which backend, validator, and frontend autocomplete all share.
 - `secret` and `env` are resolved only as plain references and must never enter the evaluator scope.
+- Forms (fields, checks, normalization) live only in `shared/forms/`, which imports nothing from outside itself. Server and portal both call `evaluateForm`; never validate form data another way. A new field type needs cases in `spec/cases/`.
+- `shared/templateFunctions/` must run in the browser too: no `Buffer`, `Bun` or `node:*`.
 - `humanTask`, portal triggers, and the portal are experimental and active only with `HITL_ENABLED=true`.
 
 ### Documentation

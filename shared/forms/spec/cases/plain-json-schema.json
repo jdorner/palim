@@ -1,0 +1,26 @@
+{
+  "description": "A plain JSON Schema object, the notation from before the format had versions.",
+  "form": {
+    "type": "object",
+    "required": ["costCenter"],
+    "properties": {
+      "costCenter": { "type": "string" },
+      "nested": { "type": "object", "default": { "fixed": true } },
+      "list": { "type": "array" },
+      "strange": { "type": "string", "pattern": "(", "format": "time" }
+    }
+  },
+  "cases": [
+    {
+      "name": "a field of an unsupported type yields its default, whatever was sent",
+      "input": { "costCenter": "CC-7", "nested": { "fixed": false }, "list": [1], "strange": "x" },
+      "data": { "costCenter": "CC-7", "nested": { "fixed": true }, "list": null, "strange": "x" },
+      "errors": []
+    },
+    {
+      "name": "required fields are checked",
+      "input": {},
+      "errors": [{ "path": "/costCenter", "code": "required" }]
+    }
+  ]
+}

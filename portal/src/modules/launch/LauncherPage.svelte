@@ -6,10 +6,13 @@ import CameraIcon from "phosphor-svelte/lib/CameraIcon";
 import CheckCircleIcon from "phosphor-svelte/lib/CheckCircleIcon";
 import FileIcon from "phosphor-svelte/lib/FileIcon";
 import PaperclipIcon from "phosphor-svelte/lib/PaperclipIcon";
+import { tick } from "svelte";
 import { ApiError } from "$app/api";
-import FormFields from "$app/FormFields.svelte";
-import { collectData, formFields, initialValues } from "$app/form";
+import { checkAnswer, describeErrors, focusFirstError } from "$app/form/answer";
+import FormFields from "$app/form/FormFields.svelte";
+import { initialValues } from "$app/form/values";
 import { i18n, t } from "$app/i18n.svelte";
+import { type FormError, formFields } from "$shared/forms";
 import { matchesAccept } from "$shared/portal";
 import { launchers } from "./store.svelte";
 
@@ -26,7 +29,7 @@ let started = $state(false);
 if (!launchers.loaded) void launchers.load();
 
 const launcher = $derived(launchers.items.find((item) => item.name === params.name) ?? null);
-const fields = $derived(formFields(launcher?.fields ?? null));
+const fields = $derived(formFields(launcher?.form ?? null));
 /** Whether a camera capture makes sense for the accepted types. */
 const acceptsImages = $derived(!launcher?.accept || matchesAccept(launcher.accept, "image/jpeg", "photo.jpg"));
 
@@ -75,6 +78,14 @@ function formatSize(bytes: number): string {
     : `${i18n.current.format.number(Math.max(1, Math.round(bytes / 1024)))} KB`;
 }
 
+/** Shows refused values, from the own check or the server's. */
+async function showErrors(errors: ReturnType<typeof describeErrors>) {
+  fieldErrors = errors.fields;
+  message = errors.summary;
+  await tick();
+  focusFirstError(fields, fieldErrors);
+}
+
 async function submit() {
   if (!launcher) return;
   message = null;
@@ -83,15 +94,14 @@ async function submit() {
     message = t("launch.fileMissing");
     return;
   }
-  const { data, missing } = collectData(fields, values);
-  if (missing.length > 0) {
-    const labels = fields.filter((f) => missing.includes(f.key)).map((f) => f.label);
-    for (const key of missing) fieldErrors[key] = t("form.required");
-    message = t("form.missingFields", { fields: labels.join(", ") });
+  const { data, errors } = checkAnswer(launcher.form, values);
+  if (errors) {
+    await showErrors(errors);
     return;
   }
 
   submitting = true;
+  let refused: FormError[] | undefined;
   try {
     await launchers.start(launcher.name, file, data);
     started = true;
@@ -102,15 +112,15 @@ async function submit() {
       message = t("launch.fileTooLarge", { size: launcher.maxSizeMb });
     else if (err instanceof ApiError && err.status === 415) message = t("launch.fileType");
     else if (err instanceof ApiError && err.status === 422 && err.details?.length) {
-      for (const detail of err.details)
-        fieldErrors[detail.path.replace(/^\//, "").split("/")[0] ?? ""] = detail.message;
-      message = err.message;
+      refused = err.details;
     } else {
       message = t("launch.submitFailed", { message: err instanceof Error ? err.message : String(err) });
     }
   } finally {
     submitting = false;
   }
+  // After the inputs are enabled again, so the first one can take the focus.
+  if (refused) await showErrors(describeErrors(fields, refused));
 }
 
 function again() {
