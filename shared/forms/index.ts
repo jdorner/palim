@@ -21,6 +21,7 @@ export {
   MAX_FILE_SIZE_MB,
   matchesAccept,
 } from "./files";
+export { type Prefill, prefill } from "./initial";
 export { isVersionedForm, normalizeForm } from "./normalize";
 export type {
   FieldKind,

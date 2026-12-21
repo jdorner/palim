@@ -1,0 +1,52 @@
+{
+  "description": "Prefilled values are converted to their field's type; a value that does not fit becomes a hint and leaves the field empty.",
+  "form": {
+    "version": 1,
+    "schema": {
+      "type": "object",
+      "properties": {
+        "vendor": { "type": "string", "default": "unknown" },
+        "note": { "type": "string", "default": "kept" },
+        "amount": { "type": "number", "minimum": 0 },
+        "rounded": { "type": "number" },
+        "count": { "type": "integer" },
+        "paid": { "type": "boolean" },
+        "day": { "type": "string", "format": "date" },
+        "kind": { "oneOf": [{ "const": 1, "title": "Debit" }, { "const": 2, "title": "Credit" }] },
+        "tags": { "type": "array", "items": { "enum": ["a", "b"] } },
+        "picked": { "type": "array", "items": { "enum": ["a", "b"] } },
+        "empty": { "type": "string" },
+        "receipt": { "type": "object", "format": "file" }
+      }
+    },
+    "initial": {
+      "vendor": "ACME",
+      "amount": "ca. 250",
+      "rounded": "12,50",
+      "count": "3",
+      "paid": "true",
+      "day": "12.02.2025",
+      "kind": "2",
+      "tags": "[\"a\"]",
+      "picked": ["b", "c"],
+      "empty": " "
+    }
+  },
+  "prefill": {
+    "values": {
+      "vendor": "ACME",
+      "note": "kept",
+      "rounded": 12.5,
+      "count": 3,
+      "paid": true,
+      "kind": 2,
+      "tags": ["a"]
+    },
+    "hints": {
+      "amount": "ca. 250",
+      "day": "12.02.2025",
+      "picked": "[\"b\",\"c\"]"
+    }
+  },
+  "cases": []
+}

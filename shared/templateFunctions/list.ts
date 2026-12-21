@@ -97,6 +97,19 @@ export function pluck(list: unknown, key: unknown): unknown[] {
 }
 
 /**
+ * Joins the lists in a list into one, one level deep
+ * (`flatten([[1, 2], [3]])` → `[1, 2, 3]`). Elements that are not lists are
+ * kept as they are, so `flatten(pluck(results, "rows"))` also works when a
+ * result has a single row instead of a list.
+ *
+ * @param list - The list of lists
+ * @returns The joined list
+ */
+export function flatten(list: unknown): unknown[] {
+  return toList(list).flatMap((item) => (Array.isArray(item) ? item : [item]));
+}
+
+/**
  * The elements whose field equals a value (`where(rows, "status", "paid")`).
  * Combine it with `count` or `sum` to count or total per category without an
  * agent: `count(where(rows, "category", "bug"))`.

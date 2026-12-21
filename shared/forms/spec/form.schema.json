@@ -295,6 +295,29 @@
           }
         }
       }
+    },
+    "initial": {
+      "description": "Prefilled values by field key; a value that does not fit its field is shown as a hint. File fields cannot be prefilled.",
+      "type": "object",
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          },
+          {
+            "type": "array"
+          }
+        ]
+      }
     }
   }
 }

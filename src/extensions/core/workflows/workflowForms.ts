@@ -9,9 +9,50 @@
  * @module
  */
 
-import { checkForm, isVersionedForm } from "@shared/forms";
+import { checkForm, isVersionedForm, normalizeForm, prefill } from "@shared/forms";
 import type { TemplateWarning } from "./dagTemplateValidation";
+import { guardedReference } from "./humanTask";
 import type { DagWorkflowDefinition } from "./schemas";
+
+/** Whether a value contains a template expression. */
+const hasTemplate = (value: unknown) => (JSON.stringify(value) ?? "").includes("{{");
+
+/**
+ * Problems of a form's `initial` values. A portal form has no run yet, so its
+ * values are fixed; a task's values may be templates, but never `secret` or
+ * `env`, because prefilled values end up in the browser. A fixed value must fit
+ * its field (a template's result is only known when the task is created).
+ *
+ * @param form - The form as authored
+ * @param field - Where the form is (for messages)
+ * @param templates - Whether templates are available
+ * @returns The messages
+ */
+function initialProblems(form: unknown, field: string, templates: boolean): string[] {
+  const spec = normalizeForm(form);
+  const initial = spec?.initial;
+  if (!initial || typeof initial !== "object" || Array.isArray(initial)) return [];
+  const messages: string[] = [];
+  const fixed: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(initial)) {
+    const place = `${field}.initial.${key}`;
+    const guarded = guardedReference(JSON.stringify(value) ?? "");
+    if (!templates && hasTemplate(value)) {
+      messages.push(`${place}: templates are not available here, there is no run yet; use a fixed value`);
+    } else if (guarded) {
+      messages.push(`${place}: "${guarded}" cannot be used in a form, its values are shown in the browser`);
+    } else if (!hasTemplate(value)) {
+      fixed[key] = value;
+    }
+  }
+  const { hints } = prefill({ ...spec, initial: fixed });
+  for (const key of Object.keys(hints)) {
+    if (Object.hasOwn(fixed, key)) {
+      messages.push(`${field}.initial.${key}: ${JSON.stringify(fixed[key])} is not a valid value of this field`);
+    }
+  }
+  return messages;
+}
 
 /** A problem of one form. */
 interface WorkflowFormProblem {
@@ -33,9 +74,10 @@ interface WorkflowFormProblem {
  */
 export function findFormProblems(definition: DagWorkflowDefinition): WorkflowFormProblem[] {
   const problems: WorkflowFormProblem[] = [];
-  const check = (stepSlug: string, field: string, form: unknown) => {
+  const check = (stepSlug: string, field: string, form: unknown, templates: boolean) => {
     if (form === undefined) return;
-    for (const problem of checkForm(form)) {
+    const found = checkForm(form);
+    for (const problem of found) {
       const place = problem.path ? `${field}.${problem.path}` : field;
       problems.push({
         stepSlug,
@@ -44,10 +86,16 @@ export function findFormProblems(definition: DagWorkflowDefinition): WorkflowFor
         blocking: isVersionedForm(form),
       });
     }
+    if (found.length > 0) return;
+    for (const message of initialProblems(form, field, templates)) {
+      problems.push({ stepSlug, field, message, blocking: true });
+    }
   };
-  if (definition.trigger.type === "portal") check("", "trigger.portal.form", definition.trigger.portal?.form);
+  if (definition.trigger.type === "portal") {
+    check("", "trigger.portal.form", definition.trigger.portal?.form, false);
+  }
   for (const [slug, step] of Object.entries(definition.steps)) {
-    if (step.type === "humanTask") check(slug, "form", (step as { form?: unknown }).form);
+    if (step.type === "humanTask") check(slug, "form", (step as { form?: unknown }).form, true);
   }
   return problems;
 }

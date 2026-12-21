@@ -39,6 +39,23 @@ describe("workflow forms", () => {
     ]);
   });
 
+  test("checks the initial values of a portal form and of a task", () => {
+    const schema = { type: "object", properties: { n: { type: "number" }, s: { type: "string" } } };
+    const withInitial = (initial: Record<string, unknown>) => ({ version: 1, schema, initial });
+    const messages = (def: DagWorkflowDefinition) => validateDag(def).map((e) => e.message);
+
+    expect(validateDag(workflow(withInitial({ n: "{{steps.x.result}}", s: "fixed" }), withInitial({ n: 5 })))).toEqual(
+      [],
+    );
+    expect(messages(workflow({ version: 1, schema }, withInitial({ s: "{{run.id}}" })))).toEqual([
+      expect.stringContaining("trigger.portal.form.initial.s: templates are not available here"),
+    ]);
+    expect(messages(workflow(withInitial({ s: "{{env.HOME}}", n: "x" })))).toEqual([
+      expect.stringContaining('form.initial.s: "env" cannot be used in a form'),
+      expect.stringContaining('form.initial.n: "x" is not a valid value of this field'),
+    ]);
+  });
+
   test("valid forms in both notations are fine", () => {
     const def = workflow({ version: 1, schema: good }, good);
     expect(validateDag(def)).toEqual([]);

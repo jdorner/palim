@@ -131,6 +131,52 @@ single file when there is never more than one: its path is then simply
 To process several files, run an iterator over the list, e.g. over
 `{{trigger.payload.data.receipts}}`.
 
+## Prefilled values
+
+`initial` fills in fields before the person sees the form, for example with
+what an agent step read from a receipt. It replaces a field's `default`.
+
+```json5
+"form": {
+  "version": 1,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "vendor": { "type": "string", "title": "Vendor" },
+      "amount": { "type": "number", "title": "Amount" },
+      "rows": { "type": "array", "title": "Tags", "items": { "enum": ["travel", "food"] } }
+    }
+  },
+  "initial": {
+    "vendor": "{{steps.extract.result.vendor}}",
+    "amount": "{{steps.extract.result.total}}"
+  }
+}
+```
+
+- In a [Human Task step](/reference/workflows/definitions/#human-tasks),
+  values may be `{{template}}` expressions. They are resolved when the task is
+  created, so the task keeps them even if the run changes later. `secret` and
+  `env` are not allowed: prefilled values are shown in the browser.
+- In a portal trigger there is no run yet, so values are fixed.
+- A template yields text. It is converted to the field's type: `"12,50"` and
+  `"12.50"` become a number, `"true"` a yes/no, a JSON list a multiple choice.
+- **A value that does not fit stays out of the field.** If the extraction
+  delivers `"ca. 250"` for a number field, the field starts empty and shows
+  *Recognized, but not usable here: ca. 250* below it, so the person can enter
+  the right value. The task is still created, and the server log gets a
+  warning. A fixed value that does not fit is an error when the workflow is
+  saved.
+- File fields cannot be prefilled.
+
+## Drafts
+
+What a person types into a task is kept in their browser until they send the
+answer, so a reload or a closed tab does not lose it. Drafts belong to the
+account and the task, leave files out, and are removed when the answer is sent,
+when the task is closed, when the person signs out, or after 14 days without a
+change.
+
 ## The answer
 
 The portal checks the input before sending it, and the server checks it again

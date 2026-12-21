@@ -18,11 +18,13 @@ interface Props {
   uploads: FormUploads;
   /** Field errors by key (bound: picking a file clears the error of its field). */
   errors?: Record<string, string>;
+  /** Prefilled values that did not fit their field, by key: shown as "Recognized: …". */
+  hints?: Record<string, string>;
   /** Disable all inputs. */
   disabled?: boolean;
 }
 
-let { fields, values = $bindable(), uploads, errors = $bindable({}), disabled = false }: Props = $props();
+let { fields, values = $bindable(), uploads, errors = $bindable({}), hints = {}, disabled = false }: Props = $props();
 
 /** Adds or removes a choice, keeping the order of the options. */
 function toggleChoice(field: FormField, value: string | number, checked: boolean) {
@@ -39,7 +41,9 @@ function toggleChoice(field: FormField, value: string | number, checked: boolean
     {@const described = {
       "aria-invalid": invalid || undefined,
       "aria-describedby":
-        [field.description && `${id}-help`, invalid && `${id}-error`].filter(Boolean).join(" ") || undefined,
+        [field.description && `${id}-help`, field.key in hints && `${id}-hint`, invalid && `${id}-error`]
+          .filter(Boolean)
+          .join(" ") || undefined,
     }}
     <div class="space-y-1">
       {#if field.kind === "multiselect"}
@@ -141,6 +145,9 @@ function toggleChoice(field: FormField, value: string | number, checked: boolean
       {/if}
       {#if field.description}
         <p id="{id}-help" class="text-xs text-muted-foreground">{field.description}</p>
+      {/if}
+      {#if field.key in hints}
+        <p id="{id}-hint" class="warning-box px-2 py-1 text-xs">{t("form.recognized", { value: hints[field.key]! })}</p>
       {/if}
       {#if errors[field.key]}
         <p id="{id}-error" class="text-xs text-destructive" role="alert">{errors[field.key]}</p>

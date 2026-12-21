@@ -11,7 +11,7 @@ import { FormUploads } from "$app/form/uploads.svelte";
 import { carryOver, initialValues } from "$app/form/values";
 import { t } from "$app/i18n.svelte";
 import { randomId } from "$app/randomId";
-import type { FormError, FormField } from "$shared/forms";
+import { type FormError, type FormField, prefill } from "$shared/forms";
 import { PORTAL_FORM_CHANGED } from "$shared/portal";
 import { launchers } from "./store.svelte";
 
@@ -32,6 +32,7 @@ if (!launchers.loaded) void launchers.load();
 
 const launcher = $derived(launchers.items.find((item) => item.name === params.name) ?? null);
 const fields = $derived(shownFields(launcher?.form ?? null));
+const prefilled = $derived(prefill(launcher?.form ?? null));
 const uploads = $derived(new FormUploads(`/api/portal/workflows/${encodeURIComponent(params.name ?? "")}`));
 
 // Unsent files go when the page closes.
@@ -46,7 +47,7 @@ $effect(() => {
   const next = { name: launcher.name, fields };
   untrack(() => {
     if (entered?.name === next.name) {
-      values = carryOver(entered.fields, next.fields, values);
+      values = carryOver(entered.fields, next.fields, values, prefilled.values);
       uploads.keepOnly(values);
     } else {
       startOver(next.fields);
@@ -59,7 +60,7 @@ $effect(() => {
 function startOver(next: FormField[]) {
   clientKey = randomId();
   started = false;
-  values = initialValues(next);
+  values = initialValues(next, prefilled.values);
   fieldErrors = {};
   message = null;
 }
@@ -153,7 +154,14 @@ async function submit() {
     >
       {#if fields.length > 0}
         <section class="space-y-4 rounded-lg border p-4">
-          <FormFields {fields} bind:values {uploads} bind:errors={fieldErrors} disabled={submitting} />
+          <FormFields
+            {fields}
+            bind:values
+            {uploads}
+            bind:errors={fieldErrors}
+            hints={prefilled.hints}
+            disabled={submitting}
+          />
         </section>
       {/if}
 

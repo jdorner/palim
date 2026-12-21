@@ -150,6 +150,39 @@ describe("humanTask node", () => {
     expect(deps.dispatched).not.toContain("book");
   });
 
+  test("resolves the templates of initial and warns about values that do not fit", async () => {
+    const form = {
+      version: 1,
+      schema: { type: "object", properties: { number: { type: "string" }, amount: { type: "number" } } },
+      initial: { number: "{{trigger.payload.number}}", amount: "{{steps.extract.result}}" },
+    };
+    const def = approvalDef({ form });
+    const deps = createDeps(def);
+    const warnings: string[] = [];
+    deps.log = { ...deps.log, warn: (message: string) => void warnings.push(message) } as never;
+    install(deps);
+    const run = await reachReview(def, deps);
+
+    const [task] = service.listOpenBySource("workflow", run.id);
+    expect(task!.form).toMatchObject({ initial: { number: "INV-42", amount: "120 EUR" } });
+    expect(warnings).toEqual([expect.stringContaining('prefilled value "120 EUR" does not fit field "amount"')]);
+  });
+
+  test("fails the step when initial refers to a secret or env", async () => {
+    const form = {
+      version: 1,
+      schema: { type: "object", properties: { key: { type: "string" } } },
+      initial: { key: "{{secret.API_KEY}}" },
+    };
+    const def = approvalDef({ form });
+    const deps = createDeps(def);
+    install(deps);
+    const run = await reachReview(def, deps);
+
+    expect(service.listOpenBySource("workflow", run.id)).toEqual([]);
+    expect(dagRunStore.get(run.id)!.stepStatuses.review).toBe("failed");
+  });
+
   test("an answer resumes the run with the answer as the step result", async () => {
     const def = approvalDef();
     const deps = createDeps(def);

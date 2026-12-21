@@ -627,6 +627,12 @@ async function registerHumanTaskNode(
     return;
   }
 
+  for (const [key, value] of Object.entries(fields.unfitInitial)) {
+    deps.log.warn(
+      `DAG humanTask node "${slug}" in run ${runId}: prefilled value ${JSON.stringify(value)} does not fit field "${key}"; the field starts empty and shows the value as a hint`,
+    );
+  }
+
   // As for waitFor: no await from this check to the kernel's transition.
   if (!stillRunning(runId, slug)) return;
 
@@ -670,7 +676,7 @@ async function registerHumanTaskNode(
       body: fields.body,
       context: fields.context,
       ...(stepDef.outcomes ? { outcomes: stepDef.outcomes } : {}),
-      form: stepDef.form ?? null,
+      form: fields.form,
       requireComment: stepDef.requireComment ?? false,
       priority: stepDef.priority ?? "normal",
       dueAt: stepDef.timeout ? signalRecord.createdAt + stepDef.timeout : null,
