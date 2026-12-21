@@ -115,10 +115,10 @@ const RULES: readonly AuthorizationRule[] = [
     action: "manage",
     subject: "HumanTask",
   },
-  // Portal workflow launchers: listing and starting need portal:start. Which
+  // Portal workflow launchers: listing, starting, and uploading files for a start need portal:start. Which
   // launchers a caller sees is decided by the launcher registry (roles).
   {
-    methods: ["GET", "POST"],
+    methods: ["GET", "POST", "DELETE"],
     pattern: /^\/api\/portal\/workflows(\/|$)/,
     action: "create",
     subject: "PortalWorkflow",

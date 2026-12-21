@@ -21,7 +21,7 @@ import type { ConnectionService } from "@src/connections/service";
 import type { ExtensionRegistry } from "@src/extensions";
 import type { HitlService } from "@src/hitl";
 import type { AgentJob, ChatJob } from "@src/jobs";
-import type { PortalLauncherRegistry } from "@src/portal";
+import type { PortalLauncherRegistry, PortalSubmissions, PortalUploads } from "@src/portal";
 import type { ManagedQueuePort } from "@src/queue";
 import type { SecretVault } from "@src/secrets/vault";
 import { getSessionStore } from "@src/session";
@@ -96,6 +96,10 @@ interface WebServerDeps {
   hitlService?: HitlService;
   /** Portal workflow launchers. Absent when HITL (and with it the portal) is disabled. */
   portalLaunchers?: PortalLauncherRegistry;
+  /** Files uploaded in the portal. */
+  portalUploads?: PortalUploads;
+  /** What portal users started. */
+  portalSubmissions?: PortalSubmissions;
 }
 
 /** Dependencies of the `/api` route modules: the server's own plus the parts it builds. */
@@ -309,11 +313,13 @@ export function apiRoutes(d: ApiRouteDeps) {
     )
     .use(connectionOAuthRoutes(() => d.connectionSignIn, publicBaseUrl, configuredPublicUrl))
     .use(
-      portalRoutes(
-        () => d.hitlService,
-        d.getPortalEventHub,
-        () => d.portalLaunchers,
-      ),
+      portalRoutes({
+        getService: () => d.hitlService,
+        getHub: d.getPortalEventHub,
+        getLaunchers: () => d.portalLaunchers,
+        getUploads: () => d.portalUploads,
+        getSubmissions: () => d.portalSubmissions,
+      }),
     )
     .use(
       userRoutes(

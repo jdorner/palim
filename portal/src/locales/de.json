@@ -66,7 +66,32 @@
       "multipleOf": "Der Wert muss ein Vielfaches von {limit} sein.",
       "minItems": "Bitte wähle mindestens {limit} aus.",
       "maxItems": "Bitte wähle höchstens {limit} aus.",
-      "tooLarge": "Deine Eingaben sind zu groß (höchstens {limit} KB)."
+      "tooLarge": "Deine Eingaben sind zu groß (höchstens {limit} KB).",
+      "file": "Eine Datei ist nicht mehr verfügbar. Bitte entferne sie und füge sie erneut hinzu."
+    },
+    "file": {
+      "file": "Datei",
+      "files": "Dateien",
+      "photo": "Foto",
+      "photos": "Fotos",
+      "takePhoto": "Foto aufnehmen",
+      "choose": "Datei auswählen",
+      "chooseMany": "Dateien auswählen",
+      "hint": "Bis {size} MB",
+      "hintMany": "Bis zu {limit} Dateien, je höchstens {size} MB",
+      "uploading": "{name} wird hochgeladen",
+      "retry": "Erneut versuchen",
+      "remove": "{name} entfernen",
+      "refused": "{name}: {reason}",
+      "tooMany": "Hier sind höchstens {limit} Dateien möglich.",
+      "tooLarge": "Die Datei ist größer als {size} MB.",
+      "wrongType": "Dieser Dateityp wird nicht akzeptiert.",
+      "empty": "Die Datei ist leer.",
+      "quota": "Es warten zu viele Dateien auf das Absenden. Bitte sende oder entferne zuerst einige.",
+      "notAvailable": "Hier können keine Dateien mehr hinzugefügt werden.",
+      "failed": "Das Hochladen ist fehlgeschlagen.",
+      "notUploaded": "Einige Dateien wurden nicht hochgeladen. Versuche es erneut oder entferne sie.",
+      "stillUploading": "Bitte warte, bis alle Dateien hochgeladen sind."
     }
   },
   "tasks": {
@@ -123,22 +148,11 @@
   },
   "launch": {
     "title": "Starten",
-    "subtitle": "Lade ein Foto oder eine Datei hoch, um einen Ablauf zu starten.",
+    "subtitle": "Wähle, was du starten möchtest.",
     "empty": "Im Moment kannst du nichts starten.",
     "loadFailed": "Konnte nicht geladen werden: {message}",
     "notAvailable": "Dieser Ablauf ist nicht (mehr) verfügbar.",
     "back": "Alle Abläufe",
-    "file": "Datei",
-    "photo": "Foto",
-    "takePhoto": "Foto aufnehmen",
-    "chooseFile": "Datei auswählen",
-    "replace": "Ersetzen",
-    "remove": "Entfernen",
-    "fileHint": "Bis {size} MB",
-    "fileMissing": "Bitte füge eine Datei hinzu.",
-    "fileTooLarge": "Die Datei ist größer als {size} MB.",
-    "fileType": "Dieser Dateityp wird nicht akzeptiert.",
-    "details": "Angaben",
     "submit": "Senden",
     "submitting": "Wird gesendet…",
     "submitFailed": "Konnte nicht gesendet werden: {message}",
@@ -146,6 +160,7 @@
     "started": "Gesendet",
     "startedDescription": "„{title}“ wurde gestartet.",
     "again": "Weitere senden",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "formChanged": "Das Formular hat sich inzwischen geändert. Bitte prüfe deine Angaben und sende sie erneut."
   }
 }

@@ -5,7 +5,9 @@
  * @module
  */
 
+import path from "node:path";
 import { staticPlugin } from "@elysiajs/static";
+import { mainLogger as log } from "@src/utils/logger";
 import { Elysia } from "elysia";
 
 /** Vite puts a content hash into these file names, so a changed file has a new URL. */
@@ -32,9 +34,13 @@ export function staticCacheControl(file: string): string {
  *
  * @param dir - The build output directory
  * @param prefix - URL path the app is served at, without a trailing slash ("" for the root)
- * @returns An Elysia plugin
+ * @returns An Elysia plugin; one without routes when the app is not built, so the API still starts
  */
 export async function staticFiles(dir: string, prefix = ""): Promise<Elysia> {
+  if (!(await Bun.file(path.join(dir, "index.html")).exists())) {
+    log.warn(`No built app in ${dir}: nothing is served at ${prefix || "/"}`);
+    return new Elysia({ name: "static-files", seed: prefix });
+  }
   return (
     new Elysia({ name: "static-files", seed: prefix })
       // Runs for files that exist only: a missing one throws and must not be cached.

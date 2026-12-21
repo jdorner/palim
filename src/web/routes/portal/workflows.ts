@@ -3,169 +3,141 @@
  *
  * Handles:
  * - `GET  /api/portal/workflows` - launchers (workflows with a `portal` trigger) the caller may start
- * - `POST /api/portal/workflows/:name/start` - start one (multipart: optional `file`, `data` as a JSON string)
+ * - `POST /api/portal/workflows/:name/start` - start one with the data of its form
  *
  * Coarse access (`portal:start`) is enforced by the central authorization
  * table; visibility of individual launchers (roles) by the launcher registry,
  * which hides launchers the caller may not use (404, like a missing one).
  *
- * An uploaded file is saved under `<WORK_DIR>/uploads/portal/<uuid>/` and
- * passed to the run by its work-dir-relative path, never inline.
+ * Files are uploaded beforehand (`./uploads.ts`) and passed to the run by
+ * their work-dir-relative path, never inline.
  *
  * @module
  */
 
-import { rm } from "node:fs/promises";
-import path from "node:path";
 import { evaluateForm } from "@shared/forms";
-import { matchesAccept, type PortalWorkflowStartResult } from "@shared/portal";
+import { PORTAL_FORM_CHANGED, type PortalWorkflowStartResult } from "@shared/portal";
+import { Type } from "@sinclair/typebox";
 import type { ResolvedPrincipal } from "@src/auth";
-import { WORK_DIR } from "@src/config";
-import { PortalLauncherError, type PortalLauncherRegistry, type PortalLauncherViewer } from "@src/portal";
+import {
+  formHash,
+  PortalLauncherError,
+  type PortalLauncherRegistry,
+  type PortalLauncherViewer,
+  type PortalSubmissions,
+  type PortalUploads,
+} from "@src/portal";
 import { mainLogger as log } from "@src/utils/logger";
 import { Elysia } from "elysia";
-import { fileTypeFromBuffer } from "file-type";
 import { getPrincipal } from "../../auth";
 
-/** Work-dir-relative directory that portal uploads are saved under. */
-const PORTAL_UPLOAD_DIR = "uploads/portal";
-
-/** Longest file name kept for a saved upload. */
-const MAX_FILENAME_LENGTH = 120;
-
-/**
- * Turns a client-supplied file name into a safe single path segment.
- *
- * @param name - The original file name
- * @returns A name without directories or unusual characters ("upload" when nothing is left)
- */
-export function sanitizeUploadName(name: string): string {
-  const base = path.basename(name.replaceAll("\\", "/"));
-  const cleaned = base
-    .replace(/[^\p{L}\p{N}._ -]/gu, "_")
-    .replace(/^[.\s]+/, "")
-    .trim()
-    .slice(-MAX_FILENAME_LENGTH);
-  return cleaned || "upload";
+/** Dependencies of {@link portalWorkflowRoutes}. */
+export interface PortalWorkflowRouteDeps {
+  /** Getter for the launcher registry (undefined when the portal is disabled). */
+  getLaunchers: () => PortalLauncherRegistry | undefined;
+  /** Getter for the upload store. */
+  getUploads: () => PortalUploads | undefined;
+  /** Getter for the submission records. */
+  getSubmissions: () => PortalSubmissions | undefined;
 }
 
-/** Builds the launcher viewer for a principal. */
-function viewerFor(principal: ResolvedPrincipal): PortalLauncherViewer {
+/**
+ * Builds the launcher viewer for a principal.
+ *
+ * @param principal - The authenticated principal
+ * @returns The viewer
+ */
+export function launcherViewerFor(principal: ResolvedPrincipal): PortalLauncherViewer {
   return { userId: principal.user.id, roleNames: principal.user.roles, isAdmin: principal.isAdmin };
 }
 
-/** Maps a thrown error to a response; launcher errors keep their status. */
-function errorResponse(err: unknown, status: (code: number, body: unknown) => unknown) {
-  if (err instanceof PortalLauncherError) return status(err.status, { error: err.message });
-  log.error("Portal workflow route failed:", err);
-  return status(500, { error: "Internal error" });
+/** Ends the submission with a response instead of a run. */
+class Refused extends Error {
+  constructor(
+    readonly status: number,
+    readonly body: Record<string, unknown>,
+  ) {
+    super(String(body.error));
+  }
+}
+
+/** Builds the trigger payload of a run. */
+function triggerPayload(data: Record<string, unknown>, principal: ResolvedPrincipal) {
+  const { id, username, displayName } = principal.user;
+  return {
+    data,
+    submittedBy: { id, username, displayName: displayName ?? null },
+    submittedAt: new Date().toISOString(),
+  };
 }
 
 /**
  * Creates the portal workflow launcher routes.
  *
- * @param getLaunchers - Getter for the launcher registry (undefined when the portal is disabled)
- * @param workDir - Root the uploads are saved under (the agent work dir)
+ * @param deps - Launcher registry, uploads, and submissions
  * @returns Elysia plugin
  */
-export function portalWorkflowRoutes(
-  getLaunchers: () => PortalLauncherRegistry | undefined,
-  workDir: string = WORK_DIR,
-) {
+export function portalWorkflowRoutes({ getLaunchers, getUploads, getSubmissions }: PortalWorkflowRouteDeps) {
   return new Elysia()
     .get("/api/portal/workflows", ({ request, status }) => {
       const launchers = getLaunchers();
       const principal = getPrincipal(request);
       if (!launchers) return status(503, { error: "Portal workflows unavailable" });
       if (!principal) return status(401, { error: "Unauthorized" });
-      return status(200, launchers.list(viewerFor(principal)));
+      return status(200, launchers.list(launcherViewerFor(principal)));
     })
     .post(
       "/api/portal/workflows/:name/start",
-      async ({ params, request, status }) => {
+      async ({ params, body, request, status }) => {
         const launchers = getLaunchers();
+        const uploads = getUploads();
+        const submissions = getSubmissions();
         const principal = getPrincipal(request);
-        if (!launchers) return status(503, { error: "Portal workflows unavailable" });
+        if (!launchers || !uploads || !submissions) return status(503, { error: "Portal workflows unavailable" });
         if (!principal) return status(401, { error: "Unauthorized" });
 
-        const def = launchers.get(params.name, viewerFor(principal));
+        const def = launchers.get(params.name, launcherViewerFor(principal));
         if (!def) return status(404, { error: "Workflow not found" });
-
-        let form: Awaited<ReturnType<Request["formData"]>>;
-        try {
-          form = await request.formData();
-        } catch {
-          return status(400, { error: "Expected a multipart form" });
-        }
-
-        // Form data: a JSON object, checked against the launcher's form. Empty
-        // fields come back as null, so `{{trigger.payload.data.<field>}}`
-        // resolves (to "") instead of failing.
-        let data: unknown = {};
-        const rawData = form.get("data");
-        if (typeof rawData === "string" && rawData.trim() !== "") {
-          try {
-            data = JSON.parse(rawData);
-          } catch {
-            return status(400, { error: "Field data is not valid JSON" });
-          }
-        }
-        if (typeof data !== "object" || data === null || Array.isArray(data)) {
-          return status(400, { error: "Field data must be a JSON object" });
-        }
-        if (def.form) {
-          const result = evaluateForm(def.form, data);
-          if (!result.valid) return status(422, { error: "Invalid form data", details: result.errors });
-          data = result.data;
-        } else {
-          data = {};
-        }
-
-        const upload = form.get("file");
-        const file = upload instanceof Blob && upload.size > 0 ? upload : null;
-        if (!file && def.fileRequired) return status(400, { error: "A file is required" });
-
-        let fileInfo: { path: string; name: string; mimeType: string; size: number } | null = null;
-        let uploadDir: string | null = null;
-        if (file) {
-          if (file.size > def.maxSizeMb * 1024 * 1024) {
-            return status(413, { error: `The file is larger than ${def.maxSizeMb} MB` });
-          }
-          const name = sanitizeUploadName(file instanceof File ? file.name : "upload");
-          const bytes = new Uint8Array(await file.arrayBuffer());
-          // Prefer the sniffed type over the client's claim; text formats fall back to it.
-          const claimed = file.type.split(";")[0]!.trim();
-          const mimeType = (await fileTypeFromBuffer(bytes))?.mime ?? (claimed || "application/octet-stream");
-          if (!matchesAccept(def.accept, mimeType, name)) {
-            return status(415, { error: `File type ${mimeType} is not accepted`, mimeType });
-          }
-          const relDir = `${PORTAL_UPLOAD_DIR}/${crypto.randomUUID()}`;
-          uploadDir = path.join(workDir, relDir);
-          await Bun.write(path.join(uploadDir, name), bytes);
-          fileInfo = { path: `${relDir}/${name}`, name, mimeType, size: file.size };
-        }
-
-        const payload = {
-          file: fileInfo,
-          data,
-          submittedBy: {
-            id: principal.user.id,
-            username: principal.user.username,
-            displayName: principal.user.displayName ?? null,
-          },
-          submittedAt: new Date().toISOString(),
-        };
+        const userId = principal.user.id;
 
         try {
-          const { runId } = await launchers.start(def, payload);
-          log.info(`Portal: ${principal.user.username} started workflow "${def.name}" (run ${runId})`);
-          const result: PortalWorkflowStartResult = { runId };
+          const result: PortalWorkflowStartResult = await submissions.once(
+            { userId, workflow: def.name, clientKey: body.clientKey },
+            async () => {
+              if (body.formHash !== formHash(def.form)) {
+                throw new Refused(409, { error: "The form has changed", code: PORTAL_FORM_CHANGED });
+              }
+              // Empty fields come back as null, so `{{trigger.payload.data.<field>}}`
+              // resolves (to "") instead of failing.
+              const checked = evaluateForm(def.form, body.data);
+              if (!checked.valid) throw new Refused(422, { error: "Invalid form data", details: checked.errors });
+              const files = await uploads.resolve(userId, { kind: "workflow", id: def.name }, def.form, checked.data);
+              if (!files.ok) throw new Refused(422, { error: "Invalid form data", details: files.errors });
+              try {
+                const run = await launchers.start(def, triggerPayload(files.data, principal));
+                log.info(`Portal: ${principal.user.username} started workflow "${def.name}" (run ${run.runId})`);
+                await files.commit();
+                return run;
+              } catch (err) {
+                await files.rollback();
+                throw err;
+              }
+            },
+          );
           return status(202, result);
         } catch (err) {
-          if (uploadDir) await rm(uploadDir, { recursive: true, force: true }).catch(() => {});
-          return errorResponse(err, status as never);
+          if (err instanceof Refused) return status(err.status as 409, err.body);
+          if (err instanceof PortalLauncherError) return status(err.status as 409, { error: err.message });
+          log.error("Portal workflow start failed:", err);
+          return status(500, { error: "Internal error" });
         }
       },
-      { parse: "none" },
+      {
+        body: Type.Object({
+          data: Type.Record(Type.String(), Type.Unknown()),
+          formHash: Type.String({ maxLength: 64 }),
+          clientKey: Type.String({ minLength: 8, maxLength: 64 }),
+        }),
+      },
     );
 }

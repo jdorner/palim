@@ -11,7 +11,7 @@ Forms belong to the portal and human tasks, which are experimental and require
 A form describes what a person fills in. The same format is used in two places:
 
 - `form` of a [Human Task step](/reference/workflows/definitions/#human-tasks)
-- `fields` of a [portal trigger](/reference/workflows/definitions/#portal-triggers-and-human-tasks), next to the upload
+- `form` of a [portal trigger](/reference/workflows/definitions/#portal-triggers-and-human-tasks)
 
 In the workflow editor you build a form as a list of fields. **Edit as JSON**
 shows the notation described here.
@@ -69,6 +69,8 @@ A field of an unsupported type cannot be filled in. It yields its `default`.
 | Yes or no       | `type: "boolean"`                                             | `true` or `false`                                          |
 | Choice          | `enum`, or `anyOf` / `oneOf` of `const` and `title`           | The chosen value                                           |
 | Multiple choice | `type: "array"` whose `items` are a choice                    | List of the chosen values                                  |
+| Single file     | `type: "object"`, `format: "file"`                            | `{ path, name, mimeType, size }`                           |
+| Multiple files  | `type: "array"` whose `items` are a file                      | List of such objects                                       |
 
 With `anyOf`, a choice shows a label that differs from the stored value:
 
@@ -83,13 +85,51 @@ With `anyOf`, a choice shows a label that differs from the stored value:
 ```
 
 Every field takes `title` (the label), `description` (help text), and
-`default`. These keywords limit the value:
+`default` (not for files). These keywords limit the value:
 
 | Field type      | Keywords                                                                          |
 | --------------- | --------------------------------------------------------------------------------- |
 | Text            | `minLength`, `maxLength`, `pattern` (regular expression, at most 200 characters)  |
 | Number          | `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`        |
 | Multiple choice | `minItems`, `maxItems`                                                            |
+| Single file     | `accept`, `maxSizeMb` (default 20, at most 50)                                    |
+| Multiple files  | `minItems`, `maxItems` (default 20, at most 50); `accept` and `maxSizeMb` in `items` |
+
+### Files
+
+```json5
+"receipts": {
+  "type": "array",
+  "title": "Receipts",
+  "maxItems": 10,
+  "items": { "type": "object", "format": "file", "accept": "image/*,application/pdf", "maxSizeMb": 10 }
+}
+```
+
+`accept` lists the allowed types like the HTML attribute: MIME types
+(`application/pdf`), groups (`image/*`), and extensions (`.csv`), separated by
+commas. Palim looks at the content of a file, not only at what the browser
+claims. When images are allowed, the portal also offers the camera.
+
+Each file is uploaded as soon as it is picked, with its own progress, and can
+be removed or tried again. It is stored outside the work directory until the
+answer is sent, so an agent never sees a file nobody submitted. Then the files
+of an answer are saved together under `uploads/portal/<id>/`, and the workflow
+gets this for each:
+
+```json
+{ "path": "uploads/portal/6f1c…/receipt.jpg", "name": "receipt.jpg", "mimeType": "image/jpeg", "size": 183204 }
+```
+
+Files that were never sent are deleted after 24 hours. One account can have at
+most 50 files or 300 MB waiting.
+
+A field for multiple files always yields a list, even with `maxItems: 1`. Use a
+single file when there is never more than one: its path is then simply
+`{{trigger.payload.data.<field>.path}}`.
+
+To process several files, run an iterator over the list, e.g. over
+`{{trigger.payload.data.receipts}}`.
 
 ## The answer
 
@@ -98,7 +138,7 @@ with the same rules. The data a workflow gets always has exactly the declared
 fields:
 
 - An empty field is `null`, so `{{steps.review.result.data.note}}` resolves to an empty text.
-- A multiple choice without a selection is `[]`, so an iterator can run over it.
+- A multiple choice without a selection and a list without files are `[]`, so an iterator can run over it.
 - Anything the form does not declare is dropped.
 
 An answer may have at most 256 KB.
@@ -134,4 +174,5 @@ refused value with a JSON pointer, a code, and the details for a message:
 ```
 
 The codes are `required`, `type`, `option` (not one of the choices), `format`,
-`pattern`, `tooLarge`, and the name of the violated limit, e.g. `maxLength`.
+`pattern`, `tooLarge`, `file` (an upload that is gone or belongs to someone else),
+and the name of the violated limit, e.g. `maxLength`.

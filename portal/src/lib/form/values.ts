@@ -7,7 +7,8 @@
  * @module
  */
 
-import type { FormField } from "$shared/forms";
+import { type FormField, isFileField } from "$shared/forms";
+import type { FileItem } from "./uploads.svelte";
 
 /**
  * Formats a date as the value of a `datetime-local` input, in the local zone.
@@ -40,6 +41,9 @@ export function fromLocalDateTime(local: string): string {
 function initialValue(field: FormField): unknown {
   const preset = field.schema.default;
   switch (field.kind) {
+    case "file":
+    case "files":
+      return [];
     case "multiselect":
       return Array.isArray(preset) ? [...preset] : [];
     case "boolean":
@@ -65,8 +69,31 @@ export function initialValues(fields: FormField[]): Record<string, unknown> {
 }
 
 /**
+ * Initial values for a form that was changed while it was being filled in:
+ * inputs of fields that still exist with the same type are kept.
+ *
+ * @param before - The fields so far
+ * @param after - The fields now
+ * @param values - The input values so far
+ * @returns The values for the new fields
+ */
+export function carryOver(
+  before: FormField[],
+  after: FormField[],
+  values: Record<string, unknown>,
+): Record<string, unknown> {
+  const next = initialValues(after);
+  for (const { key, kind } of after) {
+    if (key in values && before.some((f) => f.key === key && f.kind === kind)) next[key] = values[key];
+  }
+  return next;
+}
+
+/**
  * Converts input values into form data: empty fields are omitted, numbers
- * parsed, and dates with time get their zone offset.
+ * parsed, dates with time get their zone offset, and files become references
+ * to their uploads. A file that is not uploaded yet has a placeholder as its ID,
+ * so it counts as given; see `checkAnswer`.
  *
  * @param fields - The form fields
  * @param values - The input values
@@ -76,6 +103,12 @@ export function collectData(fields: FormField[], values: Record<string, unknown>
   const data: Record<string, unknown> = {};
   for (const field of fields) {
     const raw = values[field.key];
+    if (isFileField(field)) {
+      const refs = ((raw ?? []) as Pick<FileItem, "id" | "key">[]).map(({ id, key }) => ({ id: id ?? key }));
+      if (field.kind === "files") data[field.key] = refs;
+      else if (refs[0]) data[field.key] = refs[0];
+      continue;
+    }
     if (raw === "" || raw === undefined || raw === null || field.kind === "unsupported") continue;
     if (field.kind === "number" || field.kind === "integer") {
       const n = Number(raw);

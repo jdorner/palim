@@ -36,6 +36,8 @@ export type FieldKind =
   | "boolean"
   | "select"
   | "multiselect"
+  | "file"
+  | "files"
   | "unsupported";
 
 /** A choice of a `select` or `multiselect` field. */
@@ -65,7 +67,8 @@ export interface FormField {
 }
 
 /**
- * Why a value was refused. Clients translate the code; `params` fills in the
+ * Why a value was refused. `file` means an uploaded file is gone (expired, or
+ * not uploaded for this field). Clients translate the code; `params` fills in the
  * details (e.g. `{ limit: 10 }`).
  */
 export type FormErrorCode =
@@ -83,6 +86,7 @@ export type FormErrorCode =
   | "multipleOf"
   | "minItems"
   | "maxItems"
+  | "file"
   | "tooLarge";
 
 /** A refused value. */
@@ -101,7 +105,8 @@ export interface FormResult {
   valid: boolean;
   /**
    * The cleaned data: every declared field and nothing else. Empty fields are
-   * `null`, an empty multiple choice is `[]`.
+   * `null`, an empty list (multiple choice, files) is `[]`. Files are still
+   * references (`{ id }`); the server resolves them.
    */
   data: Record<string, unknown>;
   /** Refused values, in field order. */

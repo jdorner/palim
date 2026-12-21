@@ -3,7 +3,7 @@
  * PDF) to markdown with the vision LLM, without an agent step in between.
  *
  * The file is read through the step's work-dir-scoped filesystem, so paths
- * like `{{trigger.payload.file.path}}` or `inbox/scan.pdf` work and nothing
+ * like `{{trigger.payload.data.receipt.path}}` or `inbox/scan.pdf` work and nothing
  * outside the work directory can be read.
  *
  * @module

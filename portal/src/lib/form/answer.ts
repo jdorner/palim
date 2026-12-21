@@ -4,8 +4,19 @@
  * @module
  */
 
-import { errorFieldKey, evaluateForm, type FormError, type FormField, type FormSpec, formFields } from "$shared/forms";
+import {
+  errorFieldKey,
+  evaluateForm,
+  type FormError,
+  type FormField,
+  type FormFile,
+  type FormSpec,
+  fileRules,
+  formFields,
+  isFileField,
+} from "$shared/forms";
 import { i18n, t } from "../i18n.svelte";
+import type { FileItem } from "./uploads.svelte";
 import { collectData } from "./values";
 
 /** Refused values in the user's language. */
@@ -14,6 +25,24 @@ export interface AnswerErrors {
   fields: Record<string, string>;
   /** Summary for the whole form. */
   summary: string;
+}
+
+/**
+ * The fields of a form as shown: a file field without a title is called
+ * "Photo" or "File" instead of its key.
+ *
+ * @param form - The form (null = no form)
+ * @returns The fields
+ */
+export function shownFields(form: FormSpec | null): FormField[] {
+  return formFields(form).map((field) => {
+    if (!isFileField(field) || field.schema.title) return field;
+    const onlyImages = fileRules(field)
+      .accept?.split(",")
+      .every((type) => type.trim().startsWith("image/"));
+    const name = onlyImages ? "photo" : "file";
+    return { ...field, label: t(`form.file.${field.kind === "files" ? `${name}s` : name}`) };
+  });
 }
 
 /** The message for one refused value. */
@@ -63,10 +92,22 @@ export function checkAnswer(
   complete = true,
 ): { data: Record<string, unknown>; errors: AnswerErrors | null } {
   if (!form) return { data: {}, errors: null };
-  const fields = formFields(form);
+  const fields = shownFields(form);
   const data = collectData(fields, values);
   const { errors } = evaluateForm(form, data, { complete });
-  return { data, errors: errors.length > 0 ? describeErrors(fields, errors) : null };
+  return { data, errors: errors.length > 0 ? describeErrors(fields, errors) : checkUploads(fields, values) };
+}
+
+/** Refuses an answer whose files are not all uploaded. */
+function checkUploads(fields: FormField[], values: Record<string, unknown>): AnswerErrors | null {
+  const found: Record<string, string> = {};
+  for (const field of fields.filter(isFileField)) {
+    const states = ((values[field.key] ?? []) as FileItem[]).map((item) => item.status);
+    if (states.includes("failed")) found[field.key] = t("form.file.notUploaded");
+    else if (states.some((status) => status !== "done")) found[field.key] = t("form.file.stillUploading");
+  }
+  const messages = Object.values(found);
+  return messages.length > 0 ? { fields: found, summary: messages[0]! } : null;
 }
 
 /**
@@ -92,6 +133,10 @@ export function displayValue(field: FormField | undefined, value: unknown): stri
   const label = (v: unknown) => field?.options.find((o) => o.value === v)?.label ?? String(v);
   if (field?.kind === "multiselect" && Array.isArray(value)) return value.map(label).join(", ");
   if (field?.kind === "select") return label(value);
+  if (field && isFileField(field)) {
+    const files = (Array.isArray(value) ? value : [value]) as Partial<FormFile>[];
+    return files.map((file) => file.name ?? "").join("\n");
+  }
   if (typeof value === "boolean") return t(value ? "tasks.yes" : "tasks.no");
   if (typeof value === "number") return i18n.current.format.number(value, { maximumFractionDigits: 20 });
   if (field?.kind === "date") {

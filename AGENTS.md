@@ -34,7 +34,7 @@ src/
 │   └── <name>/       # Other extensions (index.ts default-exports an Extension)
 ├── auth/ secrets/ variables/   # RBAC + identity API, SecretVault, plaintext VariableStore
 ├── connections/      # Connections: core types (http), service (table + vault scope), type registry
-├── hitl/ portal/     # Human tasks service, portal workflow launchers
+├── hitl/ portal/     # Human tasks service, portal workflow launchers and uploads
 ├── skills/ tools/    # Skill loading, file tools + sandbox setup
 └── utils/
 shared/               # Types + pure helpers for backend and frontend; domain modules, no barrel
@@ -64,6 +64,7 @@ portal/src/           # End-user portal (separate package; `$lib` = frontend/src
 - Template functions must be total (never throw; bad input yields `""`, `null`, `[]`, or `NaN`) and read data fields through `ownProp`. Their names and categories come only from `shared/templateFunctionMeta.ts`, which backend, validator, and frontend autocomplete all share.
 - `secret` and `env` are resolved only as plain references and must never enter the evaluator scope.
 - Forms (fields, checks, normalization) live only in `shared/forms/`, which imports nothing from outside itself. Server and portal both call `evaluateForm`; never validate form data another way. A new field type needs cases in `spec/cases/`.
+- Form answers refer to files as `{ id }`; only `PortalUploads.resolve()` turns them into files in the work directory, and every caller ends it with `commit()` or `rollback()`.
 - `shared/templateFunctions/` must run in the browser too: no `Buffer`, `Bun` or `node:*`.
 - `humanTask`, portal triggers, and the portal are experimental and active only with `HITL_ENABLED=true`.
 

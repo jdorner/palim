@@ -2,7 +2,7 @@
  * Row models for the workflow editor's field builder (`FieldListEditor`), and
  * their conversion to and from what is stored in the workflow definition:
  *
- * - **Form mode**: a form (portal trigger `fields`, `humanTask` `form`), either
+ * - **Form mode**: a form (portal trigger or `humanTask` `form`), either
  *   versioned (`{ version, schema }`) or a plain JSON Schema object, limited to
  *   the field types of `shared/forms`.
  * - **Shape mode**: the `outputSchema` shorthand (leaf type names, nested
@@ -12,7 +12,7 @@
  * yields `ok: false`, and the editor falls back to raw JSON instead of
  * dropping keywords. Pure (no browser dependencies) so it can be unit-tested.
  */
-import { type FieldKind, FORM_VERSION, isVersionedForm } from "$shared/forms";
+import { type FieldKind, FORM_VERSION, isVersionedForm, MAX_FILE_COUNT, MAX_FILE_SIZE_MB } from "$shared/forms";
 import type { OutputSchemaShorthand, OutputSchemaShorthandValue } from "$shared/workflows";
 import { translateCore as t } from "../i18nCore";
 
@@ -29,6 +29,8 @@ export const FORM_FIELD_TYPES = [
   "boolean",
   "select",
   "multiselect",
+  "file",
+  "files",
 ] as const satisfies readonly FieldKind[];
 
 /** Input kind of a form field. */
@@ -54,11 +56,24 @@ export interface FormFieldRow {
   description: string;
   /** Whether a value is required. */
   required: boolean;
-  /** Default value as typed ("" = none; always for `datetime` and `multiselect`); converted per type on output. */
+  /** Default value as typed ("" = none; always for types without {@link hasDefault}); converted per type on output. */
   default: string;
   /** Options of a `select` or `multiselect` field. */
   options: FormFieldOption[];
+  /** Accepted types of a `file` or `files` field ("" = any). */
+  accept: string;
+  /** Size limit per file in MB as typed ("" = the default). */
+  maxSizeMb: string;
+  /** Most files of a `files` field as typed ("" = the default). */
+  maxFiles: string;
 }
+
+/** Whether a form field type takes files. */
+export const isFileType = (type: FormFieldType): boolean => type === "file" || type === "files";
+
+/** Whether the editor offers a default for a form field type (others can have one only as JSON, or not at all). */
+export const hasDefault = (type: FormFieldType): boolean =>
+  type !== "datetime" && type !== "multiselect" && !isFileType(type);
 
 /** Leaf types of the output-schema shorthand. */
 export const SHAPE_FIELD_TYPES = ["string", "number", "boolean", "object", "any"] as const;
@@ -100,7 +115,18 @@ const FORM_FIELD_KEYS = new Set([
 
 /** Creates an empty form row. */
 export function emptyFormRow(): FormFieldRow {
-  return { key: "", type: "text", label: "", description: "", required: false, default: "", options: [] };
+  return {
+    key: "",
+    type: "text",
+    label: "",
+    description: "",
+    required: false,
+    default: "",
+    options: [],
+    accept: "",
+    maxSizeMb: "",
+    maxFiles: "",
+  };
 }
 
 /** Creates an empty shape row. */
@@ -191,11 +217,32 @@ function writeOptions(options: FormFieldOption[]): JsonObject {
     : { enum: options.map((o) => o.value) };
 }
 
+/** Reads what a file field accepts into a row; false when the node is anything else. */
+function readFileNode(node: JsonObject, row: FormFieldRow, extraKeys: string[] = []): boolean {
+  const { accept, maxSizeMb } = node;
+  if (node.type !== "object" || node.format !== "file") return false;
+  if (Object.keys(node).some((k) => !["type", "format", "accept", "maxSizeMb", ...extraKeys].includes(k))) return false;
+  if (accept !== undefined && typeof accept !== "string") return false;
+  if (maxSizeMb !== undefined && typeof maxSizeMb !== "number") return false;
+  row.accept = accept ?? "";
+  row.maxSizeMb = maxSizeMb === undefined ? "" : String(maxSizeMb);
+  return true;
+}
+
+/** Writes what a file field accepts. */
+function writeFileNode(row: FormFieldRow): JsonObject {
+  return {
+    type: "object",
+    format: "file",
+    ...(row.accept.trim() ? { accept: row.accept.trim() } : {}),
+    ...(row.maxSizeMb.trim() ? { maxSizeMb: Number(row.maxSizeMb) } : {}),
+  };
+}
+
 /** Converts one property schema into a form row, or returns why it cannot. */
 function propertyToRow(key: string, node: unknown, required: boolean): FormFieldRow | string {
   const unsupported = t("fieldBuilder.unsupportedField", { key });
   if (!isObject(node)) return unsupported;
-  if (Object.keys(node).some((k) => !FORM_FIELD_KEYS.has(k))) return unsupported;
   const { title, description } = node;
   if (title !== undefined && typeof title !== "string") return unsupported;
   if (description !== undefined && typeof description !== "string") return unsupported;
@@ -206,6 +253,20 @@ function propertyToRow(key: string, node: unknown, required: boolean): FormField
     description: description ?? "",
     required,
   };
+
+  if (node.type === "object") {
+    row.type = "file";
+    return readFileNode(node, row, ["title", "description"]) ? row : unsupported;
+  }
+  if (node.type === "array" && isObject(node.items) && node.items.type === "object") {
+    const { items, maxItems, ...rest } = node;
+    if (Object.keys(rest).some((k) => !["type", "title", "description"].includes(k))) return unsupported;
+    if (maxItems !== undefined && typeof maxItems !== "number") return unsupported;
+    row.type = "files";
+    row.maxFiles = maxItems === undefined ? "" : String(maxItems);
+    return readFileNode(items as JsonObject, row) ? row : unsupported;
+  }
+  if (Object.keys(node).some((k) => !FORM_FIELD_KEYS.has(k))) return unsupported;
 
   if (node.type === "array") {
     const { items } = node;
@@ -265,7 +326,7 @@ function propertyToRow(key: string, node: unknown, required: boolean): FormField
 }
 
 /**
- * Converts a form (portal `fields`, humanTask `form`) into rows.
+ * Converts a form (portal trigger or humanTask `form`) into rows.
  *
  * @param schema - The versioned form or plain JSON Schema object, or undefined for none
  * @returns The rows, or why the schema cannot be edited as rows
@@ -344,6 +405,14 @@ export function formRowsToSchema(rows: FormFieldRow[], versioned = false): JsonO
         node.type = "array";
         node.items = { type: "string", ...writeOptions(row.options) };
         break;
+      case "file":
+        Object.assign(node, writeFileNode(row));
+        break;
+      case "files":
+        node.type = "array";
+        node.items = writeFileNode(row);
+        if (row.maxFiles.trim()) node.maxItems = Number(row.maxFiles);
+        break;
       default:
         node.type = row.type;
     }
@@ -361,7 +430,7 @@ export function formRowsToSchema(rows: FormFieldRow[], versioned = false): JsonO
 
 /**
  * Checks form rows: keys present and unique, select fields with options,
- * defaults matching the type. Blank rows are ignored.
+ * defaults matching the type, limits of file fields in range. Blank rows are ignored.
  *
  * @param rows - The rows
  * @returns The first error message, or null when valid
@@ -383,6 +452,16 @@ export function validateFormRows(rows: FormFieldRow[]): string | null {
         values.add(option.value);
       }
       if (row.default !== "" && !values.has(row.default)) return t("fieldBuilder.errors.badDefault", { key });
+    }
+    if (isFileType(row.type)) {
+      const size = row.maxSizeMb.trim() === "" ? 1 : Number(row.maxSizeMb);
+      if (!(size > 0 && size <= MAX_FILE_SIZE_MB)) {
+        return t("fieldBuilder.errors.badFileSize", { key, max: MAX_FILE_SIZE_MB });
+      }
+      const count = row.type === "file" || row.maxFiles.trim() === "" ? 1 : Number(row.maxFiles);
+      if (!Number.isInteger(count) || count < 1 || count > MAX_FILE_COUNT) {
+        return t("fieldBuilder.errors.badFileCount", { key, max: MAX_FILE_COUNT });
+      }
     }
     if ((row.type === "number" || row.type === "integer") && row.default.trim() !== "") {
       const n = Number(row.default);

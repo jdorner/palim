@@ -42,12 +42,11 @@ export const SCHEDULER_TRIGGER_SCHEMA: OutputSchemaShorthand = {
 /**
  * Output schema for portal triggers.
  *
- * Built by the portal start route: the uploaded file (saved in the work
- * directory; `null` when none was uploaded), the form fields, and the portal
- * user who started the run.
+ * Built by the portal start route: the form data (files in it are saved in the
+ * work directory) and the portal user who started the run. `buildOutputSchemas`
+ * describes `data` from the trigger's form.
  */
 export const PORTAL_TRIGGER_SCHEMA: OutputSchemaShorthand = {
-  file: { path: "string", name: "string", mimeType: "string", size: "number" },
   data: "object",
   submittedBy: { id: "string", username: "string", displayName: "string" },
   submittedAt: "string",

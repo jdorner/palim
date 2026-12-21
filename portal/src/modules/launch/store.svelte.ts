@@ -4,8 +4,8 @@
  * @module
  */
 
-import { request, upload } from "$app/api";
-import type { PortalWorkflow, PortalWorkflowStartResult } from "$shared/portal";
+import { request } from "$app/api";
+import type { PortalWorkflow, PortalWorkflowStartInput, PortalWorkflowStartResult } from "$shared/portal";
 
 /** Reactive launcher store. */
 class LauncherStore {
@@ -37,16 +37,12 @@ class LauncherStore {
    * Starts a workflow.
    *
    * @param name - Workflow name
-   * @param file - The file to upload, if any
-   * @param data - Form field values
+   * @param input - Form data, the form it was entered in, and the key of this submission
    * @returns The started run
    * @throws {ApiError} when the server refuses the start
    */
-  start(name: string, file: File | null, data: Record<string, unknown>): Promise<PortalWorkflowStartResult> {
-    const form = new FormData();
-    if (file) form.append("file", file, file.name);
-    form.append("data", JSON.stringify(data));
-    return upload<PortalWorkflowStartResult>(`/api/portal/workflows/${encodeURIComponent(name)}/start`, form);
+  start(name: string, input: PortalWorkflowStartInput): Promise<PortalWorkflowStartResult> {
+    return request(`/api/portal/workflows/${encodeURIComponent(name)}/start`, { method: "POST", body: input });
   }
 
   /** Clears all state (on sign-out). */

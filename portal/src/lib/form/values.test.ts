@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { evaluateForm, formFields, normalizeForm } from "../../../../shared/forms";
-import { collectData, fromLocalDateTime, initialValues, toLocalDateTime } from "./values";
+import { carryOver, collectData, fromLocalDateTime, initialValues, toLocalDateTime } from "./values";
 
 const form = normalizeForm({
   type: "object",
@@ -38,6 +38,44 @@ describe("initialValues and collectData", () => {
     const { errors, data } = evaluateForm(form, collectData(fields, values));
     expect(errors).toEqual([]);
     expect(data.nested).toEqual({ x: 1 });
+  });
+});
+
+describe("files", () => {
+  const file = { type: "object", format: "file" };
+  const fileFields = formFields(
+    normalizeForm({ type: "object", properties: { one: file, many: { type: "array", items: file } } }),
+  );
+
+  test("become references to their uploads", () => {
+    const values = initialValues(fileFields);
+    expect(values).toEqual({ one: [], many: [] });
+    expect(collectData(fileFields, values)).toEqual({ many: [] });
+
+    values.one = [{ key: "k1", id: "u1" }];
+    // The second file is not uploaded yet, but counts as given.
+    values.many = [
+      { key: "k2", id: "u2" },
+      { key: "k3", id: null },
+    ];
+    expect(collectData(fileFields, values)).toEqual({ one: { id: "u1" }, many: [{ id: "u2" }, { id: "k3" }] });
+  });
+});
+
+describe("carryOver", () => {
+  test("keeps inputs of fields that still exist with the same type", () => {
+    const after = formFields(
+      normalizeForm({
+        type: "object",
+        properties: {
+          costCenter: { type: "string" },
+          count: { type: "string" },
+          extra: { type: "number", default: 1 },
+        },
+      }),
+    );
+    const values = { ...initialValues(fields), costCenter: "CC-7", count: 5 };
+    expect(carryOver(fields, after, values)).toEqual({ costCenter: "CC-7", count: "", extra: 1 });
   });
 });
 

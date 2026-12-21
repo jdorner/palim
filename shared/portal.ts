@@ -7,7 +7,7 @@
  * filling a form and leaving a comment.
  *
  * The second module is workflow launchers: workflows with a `portal` trigger
- * that a person starts from the portal, typically by uploading a photo or file.
+ * that a person starts from the portal by filling in a form, e.g. with photos.
  *
  * Pure types and constants only, so this module is import-safe from both the
  * backend and frontends.
@@ -167,12 +167,6 @@ export type PortalEvent =
   | { type: "task_updated"; task: HumanTask; counts: HumanTaskCounts }
   | { type: "task_removed"; taskId: string; counts: HumanTaskCounts };
 
-/** Default upload size limit of a portal workflow launcher, in MB. */
-export const PORTAL_UPLOAD_DEFAULT_MB = 20;
-
-/** Largest upload size limit a portal workflow launcher may declare, in MB. */
-export const PORTAL_UPLOAD_MAX_MB = 50;
-
 /**
  * A workflow the viewer may start from the portal (`GET /api/portal/workflows`).
  * Derived from a workflow's `portal` trigger.
@@ -184,15 +178,24 @@ export interface PortalWorkflow {
   title: string;
   /** Optional explanation shown above the form. */
   description: string | null;
-  /** Accepted file types for the file input (`accept` attribute syntax, e.g. `image/*,application/pdf`); null = any. */
-  accept: string | null;
-  /** Whether a file must be uploaded. */
-  fileRequired: boolean;
-  /** Maximum upload size in MB. */
-  maxSizeMb: number;
-  /** The form next to the upload; null when there is none. */
-  form: FormSpec | null;
+  /** The form to fill in; may have no fields. */
+  form: FormSpec;
+  /** Identifies the form; sent back when starting, so a form changed in the meantime is noticed. */
+  formHash: string;
 }
+
+/** Body of `POST /api/portal/workflows/:name/start`. */
+export interface PortalWorkflowStartInput {
+  /** Form data; files as references to uploads (`{ id }`). */
+  data: Record<string, unknown>;
+  /** The {@link PortalWorkflow.formHash} of the form that was filled in. */
+  formHash: string;
+  /** Key of this submission, chosen by the client. Sending it again starts nothing new. */
+  clientKey: string;
+}
+
+/** Error code of a start refused because the form changed (409). */
+export const PORTAL_FORM_CHANGED = "formChanged";
 
 /** Response of `POST /api/portal/workflows/:name/start`. */
 export interface PortalWorkflowStartResult {
@@ -200,26 +203,14 @@ export interface PortalWorkflowStartResult {
   runId: string;
 }
 
-/**
- * Whether a file matches an `accept` list (HTML `accept` attribute syntax:
- * comma-separated MIME types, `type/*` wildcards, and `.ext` suffixes).
- *
- * @param accept - The accept list; null or blank accepts everything
- * @param mimeType - The file's MIME type
- * @param filename - The file's name (for `.ext` entries)
- * @returns True when the file is accepted
- */
-export function matchesAccept(accept: string | null, mimeType: string, filename: string): boolean {
-  const tokens = (accept ?? "")
-    .split(",")
-    .map((token) => token.trim().toLowerCase())
-    .filter(Boolean);
-  if (tokens.length === 0) return true;
-  const mime = mimeType.toLowerCase();
-  const name = filename.toLowerCase();
-  return tokens.some((token) => {
-    if (token.startsWith(".")) return name.endsWith(token);
-    if (token.endsWith("/*")) return mime.startsWith(token.slice(0, -1));
-    return mime === token;
-  });
+/** An uploaded file waiting to be submitted (`POST .../uploads`). */
+export interface PortalUpload {
+  /** Upload ID, submitted as `{ id }`. */
+  id: string;
+  /** File name. */
+  name: string;
+  /** Detected MIME type. */
+  mimeType: string;
+  /** Size in bytes. */
+  size: number;
 }

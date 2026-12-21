@@ -36,12 +36,12 @@ Creates a task for people in the portal and pauses its own branch until one of t
 }
 ```
 
-Field types of a form: `string` (with `multiline: true`, or `format`: `date`, `date-time`, `email`, `uri`), `number`, `integer`, `boolean`, a choice (`enum`, or `anyOf` of `const` + `title`), and a multiple choice (`array` whose `items` are a choice). Limits: `minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, `multipleOf`, `minItems`, `maxItems`. Nested objects, tables and files are not supported; `workflow validate` reports them.
+Field types of a form: `string` (with `multiline: true`, or `format`: `date`, `date-time`, `email`, `uri`), `number`, `integer`, `boolean`, a choice (`enum`, or `anyOf` of `const` + `title`), a multiple choice (`array` whose `items` are a choice), a file (`{ "type": "object", "format": "file", "accept": "image/*", "maxSizeMb": 10 }`; both limits optional), and several files (`array` whose `items` are a file, `maxItems` default 20). File fields have no `default`. Limits: `minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, `multipleOf`, `minItems`, `maxItems`. Nested objects and tables are not supported; `workflow validate` reports them.
 
 The step result (`{{steps.review.result.*}}`):
 
 - `outcome` - the chosen outcome id, or `"expired"` when the task timed out with `onTimeout: "expire"`
-- `data` - the form data (null without a form). Every declared field is present: empty fields are null, an empty multiple choice is `[]`
+- `data` - the form data (null without a form). Every declared field is present: empty fields are null, an empty multiple choice or file list is `[]`. A file is `{ path, name, mimeType, size }` with `path` relative to WORK_DIR; to process each of several files, use an `iterator` over `{{steps.review.result.data.<field>}}`
 - `comment` - the comment (null if none)
 - `respondedBy` - `{ id, username, displayName }` of the person who answered (null when expired)
 - `respondedAt`, `taskId`

@@ -7,6 +7,7 @@
  * @module
  */
 
+import type { FormSpec } from "@shared/forms";
 import type { PortalWorkflow } from "@shared/portal";
 import { SYSTEM_USERNAME } from "@src/auth/constants";
 import type { UserStore } from "@src/auth/userStore";
@@ -119,6 +120,16 @@ export function describeRunAsUser(
 }
 
 /**
+ * Identifies a form, to notice that it changed while someone filled it in.
+ *
+ * @param form - The form
+ * @returns A short hash
+ */
+export function formHash(form: FormSpec): string {
+  return Bun.hash(JSON.stringify(form)).toString(36);
+}
+
+/**
  * Converts a launcher to its wire shape (drops roles and `runAs`).
  *
  * @param def - The launcher
@@ -129,10 +140,8 @@ function toWire(def: PortalLauncherDef): PortalWorkflow {
     name: def.name,
     title: def.title,
     description: def.description,
-    accept: def.accept,
-    fileRequired: def.fileRequired,
-    maxSizeMb: def.maxSizeMb,
     form: def.form,
+    formHash: formHash(def.form),
   };
 }
 

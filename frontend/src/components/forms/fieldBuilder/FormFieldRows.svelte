@@ -1,7 +1,7 @@
 <!--
-  Row editor for a flat form schema (portal fields, humanTask form): one
+  Row editor for a flat form schema (portal trigger or humanTask form): one
   collapsible card per field with name, input type, and required flag; the
-  details hold label, help text, default, select options, and reordering.
+  details hold label, help text, default, select options, file limits, and reordering.
   Rows are mutated in place; `onchange` is called after every edit.
 -->
 <script lang="ts" module>
@@ -20,7 +20,9 @@ import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { t } from "$lib/i18n.svelte";
-import { FORM_FIELD_TYPES, isPlainKey } from "$lib/schema/fieldBuilder";
+import { FORM_FIELD_TYPES, hasDefault, isFileType, isPlainKey } from "$lib/schema/fieldBuilder";
+import { DEFAULT_FILE_COUNT, DEFAULT_FILE_SIZE_MB, MAX_FILE_COUNT, MAX_FILE_SIZE_MB } from "$shared/forms";
+import AcceptSelect from "../AcceptSelect.svelte";
 
 interface Props {
   /** The rows (mutated in place). */
@@ -154,10 +156,45 @@ function remove(index: number) {
             oninput={(e) => update(row, { description: e.currentTarget.value })}
             size="sm"
           />
-          {#if row.type !== "datetime" && row.type !== "multiselect"}
+          {#if hasDefault(row.type)}
             <label for="{id}-default" class="text-[11px] text-muted-foreground">{t("fieldBuilder.default")}</label>
           {/if}
-          {#if row.type === "datetime" || row.type === "multiselect"}
+          {#if isFileType(row.type)}
+            <label for="{id}-accept" class="text-[11px] text-muted-foreground">{t("fieldBuilder.accept")}</label>
+            <AcceptSelect
+              id="{id}-accept"
+              class="py-1"
+              value={row.accept}
+              onchange={(accept) => update(row, { accept })}
+            />
+            <label for="{id}-size" class="text-[11px] text-muted-foreground">{t("fieldBuilder.maxSizeMb")}</label>
+            <Input
+              id="{id}-size"
+              class="py-1"
+              type="number"
+              min="1"
+              max={MAX_FILE_SIZE_MB}
+              step="any"
+              placeholder={String(DEFAULT_FILE_SIZE_MB)}
+              value={row.maxSizeMb}
+              oninput={(e) => update(row, { maxSizeMb: e.currentTarget.value })}
+              size="sm"
+            />
+            {#if row.type === "files"}
+              <label for="{id}-count" class="text-[11px] text-muted-foreground">{t("fieldBuilder.maxFiles")}</label>
+              <Input
+                id="{id}-count"
+                class="py-1"
+                type="number"
+                min="1"
+                max={MAX_FILE_COUNT}
+                placeholder={String(DEFAULT_FILE_COUNT)}
+                value={row.maxFiles}
+                oninput={(e) => update(row, { maxFiles: e.currentTarget.value })}
+                size="sm"
+              />
+            {/if}
+          {:else if !hasDefault(row.type)}
             <!-- No default: the form starts empty (a default can be written as JSON). -->
           {:else if row.type === "boolean"}
             <NativeSelect

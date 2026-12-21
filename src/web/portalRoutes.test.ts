@@ -4,11 +4,15 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { BUILT_IN_ROLES, PERMISSIONS, ROLE_ADMIN, ROLE_PORTAL_USER, ROLE_USER } from "@shared/auth";
-import type { HumanTask, PortalEvent } from "@shared/portal";
+import type { HumanTask, PortalEvent, PortalUpload } from "@shared/portal";
 import { AuthService, UserStore } from "@src/auth";
 import { createTestDb, type TestDb } from "@src/auth/testDb";
 import { type CreateTaskInput, createHitlService, createUserDirectory, type HitlService, TaskStore } from "@src/hitl";
+import { PortalUploads } from "@src/portal";
 import { Elysia } from "elysia";
 import { PortalEventHub } from "./portalEvents";
 import { authRoutes } from "./routes/auth";
@@ -21,6 +25,8 @@ describe("portal API", () => {
   let auth: AuthService;
   let service: HitlService;
   let hub: PortalEventHub;
+  let uploads: PortalUploads;
+  let root: string;
   let app: ReturnType<typeof buildApp>;
 
   function buildApp() {
@@ -28,11 +34,13 @@ describe("portal API", () => {
       .onBeforeHandle((c) => authCheck(c as never, auth))
       .use(authRoutes(() => auth))
       .use(
-        portalRoutes(
-          () => service,
-          () => hub,
-          () => undefined,
-        ),
+        portalRoutes({
+          getService: () => service,
+          getHub: () => hub,
+          getLaunchers: () => undefined,
+          getUploads: () => uploads,
+          getSubmissions: () => undefined,
+        }),
       );
   }
 
@@ -79,14 +87,25 @@ describe("portal API", () => {
     await seed("alice", "operator", [ROLE_USER]);
     await seed("pat", "portal", [ROLE_PORTAL_USER]);
     await seed("carol", "operator", ["chatters"]);
-    service = createHitlService({ store: new TaskStore(ctx.db as never), directory: createUserDirectory(store) });
+    root = await mkdtemp(path.join(tmpdir(), "palim-tasks-"));
+    uploads = new PortalUploads({
+      db: ctx.db as never,
+      dir: path.join(root, "pending"),
+      workDir: path.join(root, "work"),
+    });
+    service = createHitlService({
+      store: new TaskStore(ctx.db as never),
+      directory: createUserDirectory(store),
+      uploads,
+    });
     hub = new PortalEventHub(service, auth);
     app = buildApp();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     hub.close();
     ctx.sqlite.close();
+    await rm(root, { recursive: true, force: true });
   });
 
   describe("task routes", () => {
@@ -165,6 +184,52 @@ describe("portal API", () => {
         req("POST", `/api/portal/tasks/${created.id}/complete`, token, { outcome: "reject", comment: "x" }),
       );
       expect(again.status).toBe(409);
+    });
+
+    test("an answer brings the files uploaded for its task", async () => {
+      const form = {
+        version: 1,
+        schema: { type: "object", required: ["scan"], properties: { scan: { type: "object", format: "file" } } },
+      };
+      const created = task({ form });
+      const hidden = task({ form, assignees: { users: ["alice"] } });
+      const token = await login("pat");
+      const upload = (taskId: string) => {
+        const body = new FormData();
+        body.append("field", "scan");
+        body.append("file", new File(["hello"], "scan.txt", { type: "text/plain" }));
+        return app.handle(
+          new Request(`http://localhost/api/portal/tasks/${taskId}/uploads`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+            body,
+          }),
+        );
+      };
+      const answer = (data: unknown, version?: number) =>
+        app.handle(
+          req("POST", `/api/portal/tasks/${created.id}/complete`, token, { outcome: "approve", data, version }),
+        );
+
+      expect((await upload(hidden.id)).status).toBe(404);
+      const { id } = (await (await upload(created.id)).json()) as PortalUpload;
+
+      const missing = await answer({ scan: { id: "nope" } });
+      expect(missing.status).toBe(422);
+      expect(await missing.json()).toMatchObject({ details: [{ path: "/scan", code: "file" }] });
+
+      // A refused answer leaves no copy and keeps the upload.
+      expect((await answer({ scan: { id } }, 99)).status).toBe(409);
+      expect(await readdir(path.join(root, "work/uploads/portal"))).toEqual([]);
+
+      const ok = await answer({ scan: { id } });
+      expect(ok.status).toBe(200);
+      const { task: done } = (await ok.json()) as { task: HumanTask };
+      const { scan } = done.completion!.data as { scan: { path: string } };
+      expect(scan).toMatchObject({ name: "scan.txt", mimeType: "text/plain", size: 5 });
+      expect(await Bun.file(path.join(root, "work", scan.path)).text()).toBe("hello");
+      expect(await readdir(path.join(root, "pending"))).toEqual([]);
+      expect((await upload(created.id)).status).toBe(404);
     });
 
     test("cancel and reassign need hitl:manage", async () => {

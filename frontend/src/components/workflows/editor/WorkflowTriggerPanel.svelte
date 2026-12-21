@@ -25,7 +25,7 @@ import {
 import type { WorkflowTrigger } from "$lib/workflows/workflowDetail";
 import type { TriggerRefs } from "$lib/workflows/workflowEditorMeta";
 import type { DraftTrigger } from "$lib/workflows/workflowValidation";
-import { PORTAL_UPLOAD_DEFAULT_MB, PORTAL_UPLOAD_MAX_MB } from "$shared/portal";
+import { FORM_VERSION } from "$shared/forms";
 import type { OutputSchema, PortalTriggerConfig } from "$shared/workflows";
 import ExpandButton from "../../forms/ExpandButton.svelte";
 import ExpandedTextEditor from "../../forms/ExpandedTextEditor.svelte";
@@ -41,7 +41,7 @@ interface Props {
   workflowName?: string;
   /** The draft trigger when editing; null in view mode. */
   draftTrigger: DraftTrigger | null;
-  /** Validation errors map (reads `trigger.type` / `trigger.ref` / `trigger.portal.fields`). */
+  /** Validation errors map (reads `trigger.type` / `trigger.ref` / `trigger.portal.form`). */
   validationErrors: Map<string, string>;
   /** The account portal-started runs execute as (null when unbound). */
   portalRunAs?: { username: string; usable: boolean } | null;
@@ -86,14 +86,6 @@ const shownExtensionType = $derived(extensionTriggerType(shownType, $extensions)
 /** How the shown trigger type takes a ref (`unknown`: no enabled extension registers it). */
 const shownRefMode = $derived(triggerRefMode(shownType, $extensions));
 
-/** Accept presets for portal uploads (value "" = any file). */
-const ACCEPT_PRESETS = [
-  { value: "image/*", labelKey: "triggerPanel.portalAcceptImages" },
-  { value: "image/*,application/pdf", labelKey: "triggerPanel.portalAcceptImagesPdf" },
-  { value: "", labelKey: "triggerPanel.portalAcceptAny" },
-] as const;
-const CUSTOM_ACCEPT = "__custom__";
-
 /** Role names offered as suggestions (only readable with user management; free entry otherwise). */
 let roleNames = $state<string[]>([]);
 $effect(() => {
@@ -108,13 +100,15 @@ $effect(() => {
 
 const portalConfig = $derived<PortalTriggerConfig>(draftTrigger?.portal ?? {});
 
-/** Whether the custom accept input is shown (set when picked, or when the value matches no preset). */
-let customAccept = $state(false);
-const acceptChoice = $derived(
-  customAccept || !ACCEPT_PRESETS.some((p) => p.value === (portalConfig.accept ?? ""))
-    ? CUSTOM_ACCEPT
-    : (portalConfig.accept ?? ""),
-);
+/** The form a new portal trigger starts with. */
+const NEW_PORTAL_FORM = {
+  version: FORM_VERSION,
+  schema: {
+    type: "object",
+    properties: { files: { type: "array", items: { type: "object", format: "file" } } },
+    required: ["files"],
+  },
+};
 
 /**
  * Applies a change to the portal configuration, dropping empty values.
@@ -224,67 +218,6 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
     {/if}
   </div>
   <div class="flex flex-col gap-1">
-    <label for="portal-accept" class="text-xs font-medium text-muted-foreground"
-      >{t("triggerPanel.portalAccept")}</label
-    >
-    <NativeSelect
-      id="portal-accept"
-      value={acceptChoice}
-      onchange={(e) => {
-        const value = (e.target as HTMLSelectElement).value;
-        customAccept = value === CUSTOM_ACCEPT;
-        if (!customAccept) updatePortal({ accept: value });
-      }}
-      size="sm"
-    >
-      {#each ACCEPT_PRESETS as preset (preset.value)}
-        <option value={preset.value}>{t(preset.labelKey)}</option>
-      {/each}
-      <option value={CUSTOM_ACCEPT}>{t("triggerPanel.portalAcceptCustom")}</option>
-    </NativeSelect>
-    {#if acceptChoice === CUSTOM_ACCEPT}
-      <Input
-        aria-label={t("triggerPanel.portalAccept")}
-        class="font-mono"
-        placeholder="image/*,application/pdf,.csv"
-        value={portalConfig.accept ?? ""}
-        oninput={(e) => updatePortal({ accept: (e.target as HTMLInputElement).value })}
-        size="sm"
-      />
-    {/if}
-  </div>
-  <div class="flex items-end gap-3">
-    <label class="flex items-center gap-2 text-xs pb-1.5">
-      <input
-        type="checkbox"
-        checked={portalConfig.fileRequired ?? true}
-        onchange={(e) => {
-          const checked = (e.target as HTMLInputElement).checked;
-          updatePortal({ fileRequired: checked ? undefined : false });
-        }}
-      >
-      {t("triggerPanel.portalFileRequired")}
-    </label>
-    <div class="flex flex-col gap-1 ml-auto w-28">
-      <label for="portal-max-size" class="text-xs font-medium text-muted-foreground"
-        >{t("triggerPanel.portalMaxSize")}</label
-      >
-      <Input
-        id="portal-max-size"
-        type="number"
-        min="1"
-        max={PORTAL_UPLOAD_MAX_MB}
-        placeholder={String(PORTAL_UPLOAD_DEFAULT_MB)}
-        value={portalConfig.maxSizeMb ?? ""}
-        oninput={(e) => {
-          const n = Number((e.target as HTMLInputElement).value);
-          updatePortal({ maxSizeMb: n > 0 ? Math.min(n, PORTAL_UPLOAD_MAX_MB) : undefined });
-        }}
-        size="sm"
-      />
-    </div>
-  </div>
-  <div class="flex flex-col gap-1">
     <label for="portal-roles" class="text-xs font-medium text-muted-foreground">{t("triggerPanel.portalRoles")}</label>
     <MultiSelect
       id="portal-roles"
@@ -301,20 +234,18 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
       <span id="portal-fields-label" class="text-xs font-medium text-muted-foreground"
         >{t("triggerPanel.portalFields")}</span
       >
-      <InfoTip text={t("triggerPanel.portalFieldsHint")} />
+      <InfoTip text={t("triggerPanel.portalFormHint")} />
     </span>
     <FieldListEditor
       id="portal-fields"
       labelledBy="portal-fields-label"
       mode="form"
-      value={portalConfig.fields}
-      jsonPlaceholder={'{ "type": "object", "properties": { "note": { "type": "string", "title": "Note" } } }'}
-      onChange={(fields) => updatePortal({ fields })}
+      value={portalConfig.form}
+      keepEmpty
+      jsonPlaceholder={'{ "version": 1, "schema": { "type": "object", "properties": { "note": { "type": "string" } } } }'}
+      onChange={(form) => updatePortal({ form })}
       onError={(error) => updatePortal({}, error ? { portalFieldsError: error } : {})}
     />
-    {#if validationErrors.get("trigger.portal.fields") && !draftTrigger?.portalFieldsError}
-      <span class="text-xs text-destructive">{validationErrors.get("trigger.portal.fields")}</span>
-    {/if}
   </div>
   {@render runAsInfo(true)}
 {/snippet}
@@ -324,19 +255,13 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
   <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
     <dt class="text-muted-foreground">{t("triggerPanel.portalTitle")}</dt>
     <dd class="min-w-0 break-words">{config.title || workflowName}</dd>
-    <dt class="text-muted-foreground">{t("triggerPanel.portalAccept")}</dt>
-    <dd class="font-mono">{config.accept || t("triggerPanel.portalAcceptAny")}</dd>
-    <dt class="text-muted-foreground">{t("triggerPanel.portalMaxSize")}</dt>
-    <dd>{config.maxSizeMb ?? PORTAL_UPLOAD_DEFAULT_MB}</dd>
     <dt class="text-muted-foreground">{t("triggerPanel.portalRoles")}</dt>
     <dd>{config.roles?.length ? config.roles.join(", ") : t("triggerPanel.portalRolesPlaceholder")}</dd>
   </dl>
-  {#if config.fields}
-    <div class="flex flex-col gap-1">
-      <span class="text-xs font-medium text-muted-foreground">{t("triggerPanel.portalFields")}</span>
-      <FieldListEditor id="portal-fields-view" mode="form" value={config.fields} readonly />
-    </div>
-  {/if}
+  <div class="flex flex-col gap-1">
+    <span class="text-xs font-medium text-muted-foreground">{t("triggerPanel.portalFields")}</span>
+    <FieldListEditor id="portal-fields-view" mode="form" value={config.form} readonly />
+  </div>
   {@render runAsInfo(false)}
 {/snippet}
 
@@ -361,7 +286,7 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
               ...rest,
               type: newType,
               ref: triggerRefMode(newType, $extensions) === "none" || newType !== oldType ? "" : draftTrigger.ref,
-              ...(newType === "portal" ? { portal: portal ?? {} } : {}),
+              ...(newType === "portal" ? { portal: portal ?? { form: NEW_PORTAL_FORM } } : {}),
             });
           }}
         >

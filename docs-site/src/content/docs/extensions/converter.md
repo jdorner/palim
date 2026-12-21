@@ -32,7 +32,7 @@ Converts a file from the work directory to markdown, without an agent step in be
 ```json5
 "read-receipt": {
   "type": "convert",
-  "file": "{{trigger.payload.file.path}}",         // path relative to the work directory
+  "file": "{{trigger.payload.data.receipt.path}}", // path relative to the work directory
   "prompt": "Extract date, vendor and total.",     // optional, replaces the OCR instructions
   "output": "receipts/{{run.id}}.md"               // optional, also saves the markdown
 }

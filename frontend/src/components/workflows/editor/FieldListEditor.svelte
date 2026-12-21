@@ -1,6 +1,6 @@
 <!--
   Field builder for the schemas the workflow editor used to take as raw JSON:
-  `mode="form"` edits a form (portal trigger fields, humanTask form; the
+  `mode="form"` edits a form (portal trigger or humanTask form; the
   notation, versioned or plain JSON Schema, is kept), `mode="shape"` an output-schema shorthand. An "Edit as
   JSON" toggle keeps the raw view; values the rows cannot represent exactly
   open in it automatically, so no keyword is dropped. Only valid values are
@@ -28,7 +28,7 @@ import {
   validateShapeRows,
 } from "$lib/schema/fieldBuilder";
 import { formatShorthand, parseShorthand } from "$lib/schema/outputSchemaShorthand";
-import { isVersionedForm } from "$shared/forms";
+import { FORM_VERSION, isVersionedForm } from "$shared/forms";
 import type { OutputSchemaShorthand } from "$shared/workflows";
 import ExpandButton from "../../forms/ExpandButton.svelte";
 import ExpandedTextEditor from "../../forms/ExpandedTextEditor.svelte";
@@ -47,6 +47,8 @@ interface Props {
   id: string;
   /** Id of the caller's caption element, naming the field list for assistive tech. */
   labelledBy?: string;
+  /** Form mode: without fields, emit an empty versioned form instead of undefined. */
+  keepEmpty?: boolean;
   /** Read-only display. */
   readonly?: boolean;
   /** Placeholder of the JSON view. */
@@ -57,7 +59,17 @@ interface Props {
   onError?: (error: string | null) => void;
 }
 
-let { mode, value, id, labelledBy, readonly = false, jsonPlaceholder, onChange, onError }: Props = $props();
+let {
+  mode,
+  value,
+  id,
+  labelledBy,
+  keepEmpty = false,
+  readonly = false,
+  jsonPlaceholder,
+  onChange,
+  onError,
+}: Props = $props();
 
 let formRows = $state<FormRowState[]>([]);
 let shapeRows = $state<ShapeFieldRow[]>([]);
@@ -110,7 +122,8 @@ function report(error: string | null) {
   onError?.(error);
 }
 
-function commit(next: Value) {
+function commit(value: Value) {
+  const next = value ?? (keepEmpty ? { version: FORM_VERSION, schema: { type: "object", properties: {} } } : undefined);
   current = next;
   lastSynced = JSON.stringify(next ?? null);
   onChange?.(next);

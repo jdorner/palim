@@ -5,13 +5,14 @@ import { Badge, Button } from "@palim/ui";
 import ArrowLeftIcon from "phosphor-svelte/lib/ArrowLeftIcon";
 import { tick } from "svelte";
 import { ApiError } from "$app/api";
-import { checkAnswer, describeErrors, displayValue, focusFirstError } from "$app/form/answer";
+import { checkAnswer, describeErrors, displayValue, focusFirstError, shownFields } from "$app/form/answer";
 import FormFields from "$app/form/FormFields.svelte";
-import { initialValues } from "$app/form/values";
+import { FormUploads } from "$app/form/uploads.svelte";
+import { carryOver, initialValues } from "$app/form/values";
 import { i18n, t } from "$app/i18n.svelte";
 import { Textarea } from "$lib/components/ui/textarea";
 import { createMarkdownPlugins, MARKDOWN_PARSER_OPTIONS } from "$lib/ui/markdownPlugins";
-import { type FormError, formFields } from "$shared/forms";
+import type { FormError } from "$shared/forms";
 import type { HumanTaskDetail, HumanTaskOutcome } from "$shared/portal";
 import { dueText, isUrgent, outcomeLabel, userName } from "./labels";
 import { tasks } from "./store.svelte";
@@ -29,16 +30,26 @@ let message = $state<{ kind: "error" | "info"; text: string } | null>(null);
 // Task bodies come from workflow definitions and runs: no raw HTML, `security` last.
 const plugins = createMarkdownPlugins();
 
-const fields = $derived(formFields(task?.form ?? null));
+const fields = $derived(shownFields(task?.form ?? null));
+const uploads = $derived(new FormUploads(`/api/portal/tasks/${encodeURIComponent(params.id ?? "")}`));
 
-/** Loads the task; keeps entered values unless the form changed shape. */
+// Unsent files go when the page closes.
+$effect(() => {
+  const current = uploads;
+  return () => current.clear();
+});
+
+/** Loads the task; `keepInput` keeps the entered values that still fit the form. */
 async function load(id: string, keepInput = false) {
   try {
     const next = await tasks.fetchTask(id);
-    const formChanged = JSON.stringify(next.form) !== JSON.stringify(task?.form);
+    // Another task was opened in the meantime.
+    if (id !== params.id) return;
+    const nextFields = shownFields(next.form);
+    values = keepInput ? carryOver(fields, nextFields, values) : initialValues(nextFields);
+    uploads.keepOnly(values);
     task = next;
     loadError = null;
-    if (!keepInput || formChanged) values = initialValues(formFields(next.form));
   } catch (err) {
     task = null;
     loadError =
@@ -96,6 +107,7 @@ async function answer(outcome: HumanTaskOutcome) {
       ...(task.form ? { data } : {}),
       comment: comment.trim() || null,
     });
+    uploads.sent();
     message = { kind: "info", text: t("tasks.answered") };
     await load(task.id, true);
   } catch (err) {
@@ -181,7 +193,7 @@ const outcomeVariant = (o: HumanTaskOutcome) =>
       <section class="space-y-4 rounded-lg border p-4">
         {#if fields.length > 0}
           <h3 class="text-sm font-semibold">{t("tasks.form")}</h3>
-          <FormFields {fields} bind:values errors={fieldErrors} disabled={submitting} />
+          <FormFields {fields} bind:values {uploads} bind:errors={fieldErrors} disabled={submitting} />
         {/if}
         <div class="space-y-1">
           <label class="text-xs font-medium text-muted-foreground" for="task-comment">

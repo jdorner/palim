@@ -3,7 +3,7 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { PORTAL_UPLOAD_MAX_MB } from "@shared/portal";
+import { MAX_FILE_SIZE_MB } from "@shared/forms";
 import { MAX_REQUEST_BODY_BYTES } from "@src/config";
 import { Elysia } from "elysia";
 import { startWebServer } from "./server";
@@ -38,6 +38,6 @@ describe("startWebServer request body cap", () => {
   });
 
   test("the default cap fits the largest portal upload with its form fields", () => {
-    expect(MAX_REQUEST_BODY_BYTES).toBeGreaterThan(PORTAL_UPLOAD_MAX_MB * 1024 * 1024 + 1024 * 1024);
+    expect(MAX_REQUEST_BODY_BYTES).toBeGreaterThan(MAX_FILE_SIZE_MB * 1024 * 1024 + 1024 * 1024);
   });
 });

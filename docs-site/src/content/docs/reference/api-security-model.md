@@ -221,6 +221,8 @@ The portal API itself needs `hitl:respond` for everything (reads included) and `
 
 The [portal](/guide/portal/) uses these routes; a portal account can call nothing else besides `/api/auth/*` and `/api/i18n/*`.
 
+An upload belongs to the account, the workflow or task, and the form field it was made for. Someone else's upload ID is refused like a missing one, and an upload needs the same access as the workflow or task itself (`404` otherwise).
+
 | Method  | Path                                | Purpose                                                                                                                                                 |
 | ------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET`   | `/api/portal/tasks`                 | Tasks visible to you (`scope=mine\|completed\|all`, `status`, `limit`, `cursor`)                                                                        |
@@ -231,7 +233,9 @@ The [portal](/guide/portal/) uses these routes; a portal account can call nothin
 | `PATCH` | `/api/portal/tasks/:id/assignees`   | Reassign (`hitl:manage`)                                                                                                                                |
 | `GET`   | `/api/portal/events`                | Server-sent events: `ready`, `task_created`, `task_updated`, `task_removed`                                                                             |
 | `GET`   | `/api/portal/workflows`             | Workflows you may start (`portal:start`)                                                                                                                |
-| `POST`  | `/api/portal/workflows/:name/start` | Start one: multipart `file` and `data` (JSON string). `413` too large, `415` file type not accepted, `422` invalid data, `409` no usable run-as account |
+| `POST`  | `/api/portal/workflows/:name/start` | Start one: JSON with `data`, `formHash` (from the list), and `clientKey` (your own key for this submission, 8 to 64 characters; repeating it returns the run already started). `422` invalid data, `409` with `code: "formChanged"` when the form changed, `409` without a usable run-as account |
+| `POST`  | `/api/portal/workflows/:name/uploads`, `/api/portal/tasks/:id/uploads` | Upload one file for a [file field](/reference/workflows/forms/#files): multipart `field` and `file`. Answers `{ id, name, mimeType, size }`; put `{ "id": "…" }` into `data`. `413` too large, `415` type not accepted, `429` too many files waiting |
+| `DELETE` | `/api/portal/workflows/:name/uploads/:uploadId`, `/api/portal/tasks/:id/uploads/:uploadId` | Discard a file you have not sent yet |
 
 All routes need a bearer token from `POST /api/auth/login`. The event stream also takes it in the `Authorization` header, so read it with a streaming `fetch` rather than `EventSource`.
 

@@ -10,8 +10,8 @@ access to any of that:
 
 - In the **task inbox** they answer what a workflow asks them: approve
   something, pick an option, or enter data.
-- Under **Start** they start a workflow, typically by uploading a photo or
-  a file, such as a receipt.
+- Under **Start** they start a workflow, typically by sending photos or
+  files, such as receipts.
 
 The portal is a small web app that also works well on a phone.
 
@@ -89,7 +89,7 @@ open, and the badge in the navigation counts the open tasks.
 A task shows:
 
 - its description and any details the workflow attached,
-- a form, when the workflow asks for data,
+- a form, when the workflow asks for data or files,
 - a comment field, required for some tasks,
 - one button per possible answer, e.g. **Approve** and **Reject**,
 - its history: when it was created, viewed, and answered.
@@ -121,7 +121,7 @@ fields:
 | **Assignees**       | Who may answer: **Users** and **Roles**                                          |
 | **Outcomes**        | The answer buttons; without any, the task offers approve and reject. Each button can allow an incomplete form and ask for a comment |
 | **Context**         | Extra details shown with the task, e.g. the amount                               |
-| **Form**            | Fields the person fills in: text, e-mail, web address, date, number, yes/no, or a choice. See [Forms](/reference/workflows/forms/) |
+| **Form**            | Fields the person fills in: text, e-mail, web address, date, number, yes/no, a choice, or files. See [Forms](/reference/workflows/forms/) |
 | **Require comment** | The person must write a comment with the answer                                  |
 | **Priority**        | Shown in the inbox                                                               |
 | **Timeout (ms)**    | How long the task stays open; empty means it waits indefinitely                  |
@@ -143,9 +143,14 @@ tells people there is something in the portal. See
 ## Starting workflows from the portal
 
 A workflow with a **Portal Trigger** appears under **Start** in the portal,
-for accounts with `portal:start`. People pick it, take a photo or choose a
-file, fill in the optional fields, and send. When there is only one such
-workflow, **Start** opens it directly.
+for accounts with `portal:start`. People pick it, fill in its form, and
+send. When there is only one such workflow, **Start** opens it directly.
+
+In a file field they take photos or choose files, also several at once.
+Each file is uploaded right away and shows its progress. When one fails,
+e.g. because the connection was lost, they can try it again without starting
+over. Sending twice, by tapping again or after a lost connection, starts only
+one run.
 
 The trigger's settings in the editor:
 
@@ -154,16 +159,18 @@ The trigger's settings in the editor:
 | **Title in the portal** | Defaults to the workflow name                              |
 | **Description**         | Shown above the form; defaults to the workflow description |
 | **Allowed roles**       | Who may start it; empty means everyone with `portal:start` |
-| **Accepted files**      | Any file, images, images and PDF, or your own list         |
-| **File required**       | Whether a file must be uploaded                            |
-| **Max. size (MB)**      | 20 by default, at most 50                                  |
-| **Form fields**         | Extra fields next to the upload, e.g. a note               |
+| **Form fields**         | What people fill in; a new trigger starts with one field for files |
 
-The upload lands in the work folder under `uploads/portal/`. The workflow
-gets its path as `{{trigger.payload.file.path}}`, the form values as
-`{{trigger.payload.data}}`, and who sent it as
-`{{trigger.payload.submittedBy}}`. An agent step can then, for example,
-convert a photographed receipt with the converter.
+A field of type **Single file** or **Multiple files** sets which types are accepted, the
+size limit per file (20 MB by default, at most 50), and how many files are
+possible (20 by default, at most 50).
+
+Sent files land in the work folder under `uploads/portal/`. The workflow
+gets the form values as `{{trigger.payload.data}}` and who sent them as
+`{{trigger.payload.submittedBy}}`. With a file field `receipt`, the path is
+`{{trigger.payload.data.receipt.path}}`; a field for several files is a list
+to run an iterator over. An agent step can then, for example, convert a
+photographed receipt with the converter.
 
 **Who the run acts as.** Portal accounts may not run workflows themselves,
 so the run acts as the operator who last saved the workflow in the editor,

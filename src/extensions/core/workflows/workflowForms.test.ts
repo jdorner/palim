@@ -3,10 +3,10 @@ import { validateDag } from "./dagValidation";
 import type { DagWorkflowDefinition } from "./schemas";
 import { getFormWarnings } from "./workflowForms";
 
-const workflow = (form: Record<string, unknown>, fields?: Record<string, unknown>) =>
+const workflow = (form: Record<string, unknown>, portalForm?: Record<string, unknown>) =>
   ({
     name: "wf",
-    trigger: fields ? { type: "portal", portal: { fields } } : { type: "manual" },
+    trigger: portalForm ? { type: "portal", portal: { form: portalForm } } : { type: "manual" },
     steps: { review: { type: "humanTask", title: "T", assignees: { users: ["joe"] }, form } },
     edges: [],
   }) as unknown as DagWorkflowDefinition;
@@ -27,8 +27,15 @@ describe("workflow forms", () => {
     const def = workflow(bad, bad);
     expect(validateDag(def)).toEqual([]);
     expect(getFormWarnings(def).map((w) => [w.stepSlug, w.field])).toEqual([
-      ["", "trigger.portal.fields"],
+      ["", "trigger.portal.form"],
       ["review", "form"],
+    ]);
+  });
+
+  test("an invalid versioned portal form is an error", () => {
+    const def = workflow({ version: 1, schema: good }, { version: 1, schema: bad });
+    expect(validateDag(def)).toEqual([
+      { code: "invalid_form", message: expect.stringContaining("trigger.portal.form.schema.properties.items") },
     ]);
   });
 

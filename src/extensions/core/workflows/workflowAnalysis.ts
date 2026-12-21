@@ -8,7 +8,7 @@
 
 import type { ExtensionContext, OutputSchemaContext, StepConfigIssue } from "@ext/types";
 import { resolvedSelfFields } from "@shared/extensions";
-import { normalizeForm } from "@shared/forms";
+import { formDataSchema, normalizeForm } from "@shared/forms";
 import { isBuiltinStepType, type OutputSchema, type OutputSchemas, walkSchemaPath } from "@shared/workflows";
 import type { TSchema } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
@@ -158,12 +158,20 @@ export function buildOutputSchemas(
       registered ? serializeHandlerSchema(registered) : undefined,
     );
     const { trigger: triggerDef } = definition;
-    const form = triggerDef.type === "portal" ? normalizeForm(triggerDef.portal?.fields) : null;
-    if (builtinTrigger && form && typeof builtinTrigger.properties === "object" && builtinTrigger.properties !== null) {
-      builtinTrigger = {
-        ...builtinTrigger,
-        properties: { ...(builtinTrigger.properties as Record<string, unknown>), data: form.schema },
-      };
+    const portal = triggerDef.type === "portal" ? (triggerDef.portal ?? {}) : null;
+    if (
+      builtinTrigger &&
+      portal &&
+      typeof builtinTrigger.properties === "object" &&
+      builtinTrigger.properties !== null
+    ) {
+      const form = normalizeForm(portal.form);
+      if (form) {
+        builtinTrigger = {
+          ...builtinTrigger,
+          properties: { ...builtinTrigger.properties, data: formDataSchema(form) },
+        };
+      }
     }
   } catch {
     // Trigger resolution is best-effort: fall back to null on any failure.
