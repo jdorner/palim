@@ -46,6 +46,34 @@ describe("form rows", () => {
     expect(schemaToFormRows({ version: 1 }).ok).toBe(false);
   });
 
+  test("file fields survive a round trip", () => {
+    const schema = {
+      type: "object",
+      properties: {
+        id: { type: "object", format: "file", title: "ID card", accept: "image/*", maxSizeMb: 5 },
+        receipts: { type: "array", maxItems: 10, items: { type: "object", format: "file", accept: ".csv" } },
+        any: { type: "array", items: { type: "object", format: "file" } },
+      },
+      required: ["receipts"],
+    };
+    const result = schemaToFormRows(schema);
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.rows.map((r) => r.type)).toEqual(["file", "files", "files"]);
+    expect(formRowsToSchema(result.rows)).toEqual(schema);
+
+    const file = { type: "object", format: "file" };
+    for (const node of [
+      { ...file, multiline: true },
+      { type: "object" },
+      { type: "array", items: file, minItems: 2 },
+      { type: "array", items: { ...file, title: "x" } },
+    ]) {
+      expect(schemaToFormRows({ properties: { a: node } }).ok).toBe(false);
+    }
+    expect(validateFormRows([row({ key: "a", type: "file", maxSizeMb: "51" })])).toContain("50");
+    expect(validateFormRows([row({ key: "a", type: "files", maxFiles: "1.5" })])).toContain("50");
+  });
+
   test("empty schema means no rows and back", () => {
     expect(schemaToFormRows(undefined)).toEqual({ ok: true, rows: [] });
     expect(formRowsToSchema([])).toBeUndefined();
@@ -161,7 +189,12 @@ describe("form rows", () => {
           description: r.description,
           required: r.required,
           options: [] as FormFieldRow["options"],
+          accept: "",
+          maxSizeMb: "",
+          maxFiles: "",
         };
+        if (r.type === "file") return { ...base, default: "", accept: "image/*" };
+        if (r.type === "files") return { ...base, default: "", maxSizeMb: "5", maxFiles: "3" };
         if (r.type === "multiselect") return { ...base, default: "", options: r.options };
         if (!r.defaultPick) return { ...base, default: "", options: r.type === "select" ? r.options : [] };
         switch (r.type) {

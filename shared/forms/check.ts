@@ -10,6 +10,7 @@
 
 import { evaluateForm } from "./evaluate";
 import { enumOptions, formFields, isRecord } from "./fields";
+import { DEFAULT_FILE_COUNT, isFileField, MAX_FILE_COUNT, MAX_FILE_SIZE_MB } from "./files";
 import { isVersionedForm, normalizeForm } from "./normalize";
 import { FORM_VERSION, type FormField, type FormProblem, type JsonSchema } from "./types";
 
@@ -26,6 +27,7 @@ const ROOT_KEYS = new Set(["type", "title", "description", "properties", "requir
 const COMMON_KEYS = ["type", "title", "description", "default"];
 const TEXT_KEYS = ["format", "multiline", "minLength", "maxLength", "pattern"];
 const NUMBER_KEYS = ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"];
+const FILE_KEYS = ["accept", "maxSizeMb"];
 const CHOICE_KEYS = ["enum", "anyOf", "oneOf"];
 
 /** Formats a text field may have. */
@@ -33,7 +35,7 @@ const TEXT_FORMATS = ["date", "date-time", "email", "uri"];
 
 /** What a field may look like, for messages. */
 const FIELD_TYPES =
-  'use type "string" (optionally with multiline or format), "number", "integer", "boolean", a choice (enum, or anyOf of const + title), or an array whose items are a choice';
+  'use type "string" (optionally with multiline or format), "number", "integer", "boolean", a choice (enum, or anyOf of const + title), an array whose items are a choice, a file ({ type: "object", format: "file" }), or an array whose items are a file';
 
 /** The keywords a field of a kind may use. */
 function allowedKeys(field: FormField): string[] {
@@ -47,6 +49,10 @@ function allowedKeys(field: FormField): string[] {
       return [...COMMON_KEYS, ...CHOICE_KEYS];
     case "multiselect":
       return [...COMMON_KEYS, "items", "minItems", "maxItems", "uniqueItems"];
+    case "file":
+      return ["type", "title", "description", "format", ...FILE_KEYS];
+    case "files":
+      return ["type", "title", "description", "items", "minItems", "maxItems"];
     default:
       return [...COMMON_KEYS, ...TEXT_KEYS];
   }
@@ -60,6 +66,36 @@ function checkOptions(node: JsonSchema, path: string, report: (path: string, mes
     report(path, "a choice needs at least one option, and every option must be a text or a number");
   }
   if (new Set(options.map((o) => o.value)).size !== options.length) report(path, "the options must be unique");
+}
+
+/** Checks what a file field accepts. `node` describes one file. */
+function checkFileNode(node: JsonSchema, path: string, report: (path: string, message: string) => void): void {
+  if (node.accept !== undefined && typeof node.accept !== "string") {
+    report(path, '"accept" must be a text such as "image/*,application/pdf,.csv"');
+  }
+  const size = node.maxSizeMb;
+  if (size !== undefined && (typeof size !== "number" || size <= 0 || size > MAX_FILE_SIZE_MB)) {
+    report(path, `"maxSizeMb" must be a number above 0 and at most ${MAX_FILE_SIZE_MB}`);
+  }
+}
+
+/** Checks a field that takes several files. */
+function checkFileList(schema: JsonSchema, path: string, report: (path: string, message: string) => void): void {
+  const items = schema.items as JsonSchema;
+  const allowed = ["type", "format", ...FILE_KEYS];
+  for (const key of Object.keys(items)) {
+    if (!allowed.includes(key)) {
+      report(`${path}.items`, `"${key}" is not supported here; allowed: ${allowed.join(", ")}`);
+    }
+  }
+  checkFileNode(items, `${path}.items`, report);
+  const { minItems, maxItems } = schema;
+  if (typeof maxItems === "number" && (maxItems < 1 || maxItems > MAX_FILE_COUNT)) {
+    report(path, `"maxItems" of a file field must be between 1 and ${MAX_FILE_COUNT}`);
+  }
+  if (typeof minItems === "number" && minItems > (typeof maxItems === "number" ? maxItems : DEFAULT_FILE_COUNT)) {
+    report(path, `"minItems" is larger than the most files allowed ("maxItems", default ${DEFAULT_FILE_COUNT})`);
+  }
 }
 
 /** Checks one field. */
@@ -78,7 +114,9 @@ function checkField(field: FormField, report: (path: string, message: string) =>
   }
   if (field.kind === "select") checkOptions(schema, path, report);
   if (field.kind === "multiselect") checkOptions(schema.items as JsonSchema, `${path}.items`, report);
-  if (schema.format !== undefined && !TEXT_FORMATS.includes(schema.format as string)) {
+  if (field.kind === "file") checkFileNode(schema, path, report);
+  if (field.kind === "files") checkFileList(schema, path, report);
+  if (field.kind !== "file" && schema.format !== undefined && !TEXT_FORMATS.includes(schema.format as string)) {
     report(path, `unknown format ${JSON.stringify(schema.format)}; allowed: ${TEXT_FORMATS.join(", ")}`);
   }
   for (const key of [...NUMBER_KEYS, "minLength", "maxLength", "minItems", "maxItems"]) {
@@ -98,7 +136,8 @@ function checkField(field: FormField, report: (path: string, message: string) =>
       }
     }
   }
-  if (schema.default !== undefined) {
+  // File fields have no default; the keyword check above reports it.
+  if (schema.default !== undefined && !isFileField(field)) {
     const form = { version: FORM_VERSION, schema: { properties: { [field.key]: schema } } } as const;
     if (!evaluateForm(form, { [field.key]: schema.default }).valid) {
       report(path, `the default ${JSON.stringify(schema.default)} is not a valid value of this field`);

@@ -1,0 +1,188 @@
+{
+  "description": "File fields take references to uploads; limits on their number apply.",
+  "form": {
+    "version": 1,
+    "schema": {
+      "type": "object",
+      "required": ["main"],
+      "properties": {
+        "main": {
+          "type": "object",
+          "format": "file",
+          "accept": "image/*",
+          "maxSizeMb": 5
+        },
+        "more": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "format": "file"
+          },
+          "minItems": 2,
+          "maxItems": 3
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "references are kept without other keys",
+      "input": {
+        "main": {
+          "id": "a",
+          "path": "/etc/passwd"
+        },
+        "more": [
+          {
+            "id": "b"
+          },
+          {
+            "id": "c",
+            "name": "x"
+          }
+        ]
+      },
+      "data": {
+        "main": {
+          "id": "a"
+        },
+        "more": [
+          {
+            "id": "b"
+          },
+          {
+            "id": "c"
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "an empty list is [] and a missing file null",
+      "input": {},
+      "complete": false,
+      "data": {
+        "main": null,
+        "more": []
+      },
+      "errors": []
+    },
+    {
+      "name": "a required file must be there",
+      "input": {
+        "main": null
+      },
+      "errors": [
+        {
+          "path": "/main",
+          "code": "required"
+        }
+      ]
+    },
+    {
+      "name": "anything but a reference is refused",
+      "input": {
+        "main": "a",
+        "more": [
+          {
+            "id": ""
+          },
+          {
+            "id": "c"
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "/main",
+          "code": "type"
+        },
+        {
+          "path": "/more",
+          "code": "type"
+        }
+      ]
+    },
+    {
+      "name": "a finished file object is not accepted",
+      "input": {
+        "main": {
+          "path": "secret.txt",
+          "name": "a",
+          "mimeType": "b",
+          "size": 1
+        }
+      },
+      "errors": [
+        {
+          "path": "/main",
+          "code": "type"
+        }
+      ]
+    },
+    {
+      "name": "the same file counts once",
+      "input": {
+        "main": {
+          "id": "a"
+        },
+        "more": [
+          {
+            "id": "b"
+          },
+          {
+            "id": "b"
+          }
+        ]
+      },
+      "data": {
+        "main": {
+          "id": "a"
+        },
+        "more": [
+          {
+            "id": "b"
+          }
+        ]
+      },
+      "errors": [
+        {
+          "path": "/more",
+          "code": "minItems",
+          "params": {
+            "limit": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "too many files are refused even for an incomplete answer",
+      "input": {
+        "more": [
+          {
+            "id": "b"
+          },
+          {
+            "id": "c"
+          },
+          {
+            "id": "d"
+          },
+          {
+            "id": "e"
+          }
+        ]
+      },
+      "complete": false,
+      "errors": [
+        {
+          "path": "/more",
+          "code": "maxItems",
+          "params": {
+            "limit": 3
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -17,7 +17,16 @@
  * @module
  */
 
-import { checkForm, evaluateForm, type FormError, isVersionedForm, normalizeForm } from "@shared/forms";
+import {
+  checkForm,
+  evaluateForm,
+  type FormError,
+  type FormSpec,
+  formFields,
+  isFileField,
+  isVersionedForm,
+  normalizeForm,
+} from "@shared/forms";
 import {
   DEFAULT_HUMAN_TASK_OUTCOMES,
   type HumanTask,
@@ -178,8 +187,35 @@ export interface HitlServiceDeps {
   store: TaskStore;
   /** User and role lookups. */
   directory: HitlDirectory;
+  /** Uploaded files of answers; without it, forms with files cannot be answered. */
+  uploads?: TaskUploads;
   /** Clock (injectable for tests). */
   now?: () => number;
+}
+
+/** Turns the file references of an answer into files (implemented by the portal's upload store). */
+export interface TaskUploads {
+  /**
+   * Copies the files of an answer to where the task's source can read them.
+   *
+   * @returns The data with file objects, or the references that are not valid
+   */
+  resolve(
+    userId: string,
+    target: { kind: "task"; id: string },
+    form: FormSpec,
+    data: Record<string, unknown>,
+  ): Promise<
+    | { ok: false; errors: FormError[] }
+    | {
+        ok: true;
+        data: Record<string, unknown>;
+        /** The answer was accepted: drop the uploads. */
+        commit(): Promise<void>;
+        /** The answer was refused: drop the copies. */
+        rollback(): Promise<void>;
+      }
+  >;
 }
 
 /** Encodes a keyset cursor. */
@@ -485,11 +521,19 @@ export function createHitlService(deps: HitlServiceDeps) {
         throw new HitlError(422, "A comment is required");
       if (comment !== null && comment.length > 5000) throw new HitlError(422, "Comment is too long");
 
-      let data: unknown = null;
+      let data: Record<string, unknown> | null = null;
+      let files: Extract<Awaited<ReturnType<TaskUploads["resolve"]>>, { ok: true }> | null = null;
       if (task.form) {
         const result = evaluateForm(task.form, input.data ?? {}, { complete: outcome.requiresForm !== false });
         if (!result.valid) throw new HitlError(422, "Form data is invalid", result.errors);
         data = result.data;
+        if (formFields(task.form).some(isFileField)) {
+          if (!deps.uploads) throw new HitlError(409, "This form needs file uploads, which are not available");
+          const resolved = await deps.uploads.resolve(viewer.userId, { kind: "task", id }, task.form, data);
+          if (!resolved.ok) throw new HitlError(422, "Form data is invalid", resolved.errors);
+          files = resolved;
+          data = resolved.data;
+        }
       }
 
       const completed = store.complete(id, input.version ?? task.version, {
@@ -500,6 +544,7 @@ export function createHitlService(deps: HitlServiceDeps) {
         at: now(),
       });
       if (!completed) {
+        await files?.rollback();
         const current = store.get(id);
         throw new HitlError(
           409,
@@ -509,6 +554,7 @@ export function createHitlService(deps: HitlServiceDeps) {
         );
       }
 
+      await files?.commit();
       const updated = store.get(id)!;
       notify({ type: "updated", task: updated, previous: task });
       await callSource(updated, (h) => h.onCompleted && (() => h.onCompleted!(updated)));

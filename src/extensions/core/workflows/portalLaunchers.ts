@@ -6,8 +6,7 @@
  */
 
 import type { PortalLauncherDef, PortalLauncherProvider } from "@ext/types";
-import { normalizeForm } from "@shared/forms";
-import { PORTAL_UPLOAD_DEFAULT_MB } from "@shared/portal";
+import { FORM_VERSION, normalizeForm } from "@shared/forms";
 import { getPortalRunAs } from "./portalRunAs";
 import { type DagWorkflowDefinition, isAutoStartable } from "./schemas";
 
@@ -26,10 +25,7 @@ export function toPortalLauncher(wf: DagWorkflowDefinition, runAsUserId: string 
     name: wf.name,
     title: config.title?.trim() || wf.name,
     description: config.description?.trim() || wf.description?.trim() || null,
-    accept: config.accept?.trim() || null,
-    fileRequired: config.fileRequired ?? true,
-    maxSizeMb: config.maxSizeMb ?? PORTAL_UPLOAD_DEFAULT_MB,
-    form: normalizeForm(config.fields),
+    form: normalizeForm(config.form) ?? { version: FORM_VERSION, schema: { type: "object", properties: {} } },
     roles: config.roles ?? [],
     runAsUserId,
   };

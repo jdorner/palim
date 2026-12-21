@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { OutputSchemaContext } from "@ext/types";
+import { walkSchemaPath } from "@shared/workflows";
 import { type TSchema, Type } from "@sinclair/typebox";
 import * as fc from "fast-check";
 import { compileOutputSchema } from "./outputSchemaCompiler";
@@ -145,12 +146,28 @@ describe("buildOutputSchemas", () => {
       const fields = { type: "object", properties: { note: { type: "string" } } };
       const definition = {
         ...makeDefinition({}),
-        trigger: { type: "portal", portal: { fields }, outputSchema: { x: "string" } },
+        trigger: { type: "portal", portal: { form: { version: 1, schema: fields } }, outputSchema: { x: "string" } },
       } as unknown as DagWorkflowDefinition;
       const { outputSchemas } = buildOutputSchemas(definition, noHandler);
       const builtinProps = outputSchemas.builtin?.trigger?.properties as Record<string, unknown>;
       expect(builtinProps.data).toEqual(fields);
+      expect(builtinProps.file).toBeUndefined();
       expect(outputSchemas.trigger).toEqual(compileOutputSchema({ x: "string" }));
+    });
+
+    test("a portal trigger with a form describes its files within the data", () => {
+      const form = {
+        version: 1,
+        schema: { type: "object", properties: { scans: { type: "array", items: { type: "object", format: "file" } } } },
+      };
+      const definition = {
+        ...makeDefinition({}),
+        trigger: { type: "portal", portal: { form } },
+      } as unknown as DagWorkflowDefinition;
+      const { trigger } = buildOutputSchemas(definition, noHandler).outputSchemas;
+      expect(walkSchemaPath(trigger, ["data", "scans", "0", "path"]).resolved).toBe(true);
+      expect(walkSchemaPath(trigger, ["data", "scans", "0", "nope"]).resolved).toBe(false);
+      expect(walkSchemaPath(trigger, ["file"]).resolved).toBe(false);
     });
   });
 

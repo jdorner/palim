@@ -4,21 +4,25 @@ import { Checkbox } from "$lib/components/ui/checkbox";
 import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { Textarea } from "$lib/components/ui/textarea";
-import type { FormField } from "$shared/forms";
+import { type FormField, isFileField } from "$shared/forms";
 import { t } from "../i18n.svelte";
+import FileField from "./FileField.svelte";
+import type { FileItem, FormUploads } from "./uploads.svelte";
 
 interface Props {
   /** The form fields. */
   fields: FormField[];
   /** Values by key (bound). */
   values: Record<string, unknown>;
-  /** Field errors by key. */
+  /** Uploads the files of file fields. */
+  uploads: FormUploads;
+  /** Field errors by key (bound: picking a file clears the error of its field). */
   errors?: Record<string, string>;
   /** Disable all inputs. */
   disabled?: boolean;
 }
 
-let { fields, values = $bindable(), errors = {}, disabled = false }: Props = $props();
+let { fields, values = $bindable(), uploads, errors = $bindable({}), disabled = false }: Props = $props();
 
 /** Adds or removes a choice, keeping the order of the options. */
 function toggleChoice(field: FormField, value: string | number, checked: boolean) {
@@ -58,6 +62,31 @@ function toggleChoice(field: FormField, value: string | number, checked: boolean
               <label class="text-sm" for={optionId}>{option.label}</label>
             </div>
           {/each}
+        </fieldset>
+      {:else if isFileField(field)}
+        <fieldset
+          {id}
+          tabindex="-1"
+          class="space-y-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          {...described}
+        >
+          <legend class="text-xs font-medium text-muted-foreground">
+            {field.label}
+            {#if field.required}
+              <span class="text-destructive" title={t("form.required")}>*</span>
+            {/if}
+          </legend>
+          <FileField
+            {field}
+            items={(values[field.key] as FileItem[] | undefined) ?? []}
+            onchange={(items) => {
+              values[field.key] = items;
+              const { [field.key]: _cleared, ...rest } = errors;
+              errors = rest;
+            }}
+            {uploads}
+            {disabled}
+          />
         </fieldset>
       {:else if field.kind === "boolean"}
         <div class="flex items-center gap-2">

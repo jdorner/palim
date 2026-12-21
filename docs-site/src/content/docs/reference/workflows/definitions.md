@@ -458,41 +458,48 @@ Portal triggers and human-task support are experimental. They require
 `HITL_ENABLED=true`.
 :::
 
-A `portal` trigger offers a workflow to portal users with `portal:start`; it may specify
-roles, an upload policy, and form fields. All of its `portal` settings are optional:
+A `portal` trigger offers a workflow to portal users with `portal:start`. They
+fill in its form, for example with photos, and send it:
 
 ```json5
 "trigger": {
   "type": "portal",
   "portal": {
-    "title": "Submit a receipt",          // default: the workflow name
-    "description": "Photo of the receipt", // default: the workflow description
-    "accept": "image/*,application/pdf",  // default: any file
-    "maxSizeMb": 10,                      // default 20, at most 50
-    "fileRequired": true,                 // default true
-    "roles": ["uploaders"],               // default: everyone with portal:start
-    "fields": {                           // optional form
-      "type": "object",
-      "properties": { "note": { "type": "string", "title": "Note" } }
+    "title": "Submit receipts",            // default: the workflow name
+    "description": "Photos of the receipts", // default: the workflow description
+    "roles": ["uploaders"],                // default: everyone with portal:start
+    "form": {
+      "version": 1,
+      "schema": {
+        "type": "object",
+        "required": ["receipts"],
+        "properties": {
+          "receipts": {
+            "type": "array",
+            "title": "Receipts",
+            "items": { "type": "object", "format": "file", "accept": "image/*,application/pdf" }
+          },
+          "note": { "type": "string", "title": "Note" }
+        }
+      }
     }
   }
 }
 ```
 
-`fields` is a [form](/reference/workflows/forms/), like that of a human task. In the
-workflow editor you add them as a field list (name, type, required, label, help
-text, default, options); **Edit as JSON** shows the schema.
+`form` is a [form](/reference/workflows/forms/), like that of a human task. In the
+workflow editor you build it as a field list (name, type, required, label, help
+text, default, options, file limits); **Edit as JSON** shows the notation.
 
-The upload is saved under `uploads/portal/<id>/` in the work directory. The run gets:
+The run gets:
 
-| Path                          | Value                                                                                              |
-| ----------------------------- | -------------------------------------------------------------------------------------------------- |
-| `trigger.payload.file`        | `{ path, name, mimeType, size }` (`path` relative to the work directory), or `null` without a file |
-| `trigger.payload.data`        | The form fields; empty optional fields are `null`, an empty multiple choice is `[]`                |
-| `trigger.payload.submittedBy` | `{ id, username, displayName }` of the portal user                                                 |
-| `trigger.payload.submittedAt` | ISO timestamp                                                                                      |
+| Path                          | Value                                                                                                                                        |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trigger.payload.data`        | The form fields; empty optional fields are `null`, an empty list is `[]`. [Files](/reference/workflows/forms/#files) are `{ path, name, mimeType, size }` |
+| `trigger.payload.submittedBy` | `{ id, username, displayName }` of the portal user                                                                                           |
+| `trigger.payload.submittedAt` | ISO timestamp                                                                                                                                |
 
-For example, an agent step can convert the photo with `convert --file {{trigger.payload.file.path}}` (converter skill).
+For example, an iterator over `{{trigger.payload.data.receipts}}` can convert each photo with an agent step (converter skill).
 
 A portal run executes as the operator who last saved the workflow in the editor,
 not as the portal user. That run-as binding is stored outside the file-backed

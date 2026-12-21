@@ -66,7 +66,32 @@
       "multipleOf": "The value must be a multiple of {limit}.",
       "minItems": "Please choose at least {limit}.",
       "maxItems": "Please choose at most {limit}.",
-      "tooLarge": "Your input is too large (at most {limit} KB)."
+      "tooLarge": "Your input is too large (at most {limit} KB).",
+      "file": "A file is no longer available. Please remove it and add it again."
+    },
+    "file": {
+      "file": "File",
+      "files": "Files",
+      "photo": "Photo",
+      "photos": "Photos",
+      "takePhoto": "Take photo",
+      "choose": "Choose file",
+      "chooseMany": "Choose files",
+      "hint": "Up to {size} MB",
+      "hintMany": "Up to {limit} files, {size} MB each",
+      "uploading": "Uploading {name}",
+      "retry": "Try again",
+      "remove": "Remove {name}",
+      "refused": "{name}: {reason}",
+      "tooMany": "At most {limit} files are possible here.",
+      "tooLarge": "The file is larger than {size} MB.",
+      "wrongType": "This file type is not accepted.",
+      "empty": "The file is empty.",
+      "quota": "Too many files are waiting to be sent. Please send or remove some first.",
+      "notAvailable": "Files can no longer be added here.",
+      "failed": "The upload failed.",
+      "notUploaded": "Some files were not uploaded. Try again or remove them.",
+      "stillUploading": "Please wait until all files are uploaded."
     }
   },
   "tasks": {
@@ -123,22 +148,11 @@
   },
   "launch": {
     "title": "Start",
-    "subtitle": "Upload a photo or file to start a workflow.",
+    "subtitle": "Choose what you want to start.",
     "empty": "There is nothing you can start right now.",
     "loadFailed": "Could not load: {message}",
     "notAvailable": "This workflow is not available (anymore).",
     "back": "All workflows",
-    "file": "File",
-    "photo": "Photo",
-    "takePhoto": "Take photo",
-    "chooseFile": "Choose file",
-    "replace": "Replace",
-    "remove": "Remove",
-    "fileHint": "Up to {size} MB",
-    "fileMissing": "Please add a file.",
-    "fileTooLarge": "The file is larger than {size} MB.",
-    "fileType": "This file type is not accepted.",
-    "details": "Details",
     "submit": "Send",
     "submitting": "Sending…",
     "submitFailed": "Could not send: {message}",
@@ -146,6 +160,7 @@
     "started": "Sent",
     "startedDescription": "\"{title}\" has been started.",
     "again": "Send another",
-    "retry": "Try again"
+    "retry": "Try again",
+    "formChanged": "The form has changed in the meantime. Please check your input and send it again."
   }
 }

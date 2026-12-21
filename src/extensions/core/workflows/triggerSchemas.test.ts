@@ -62,7 +62,7 @@ describe("BUILTIN_TRIGGER_SCHEMAS", () => {
 
   test("portal schema describes the upload, form data, and submitter", () => {
     expect(BUILTIN_TRIGGER_SCHEMAS.portal).toEqual(PORTAL_TRIGGER_SCHEMA);
-    expect(Object.keys(PORTAL_TRIGGER_SCHEMA).sort()).toEqual(["data", "file", "submittedAt", "submittedBy"]);
+    expect(Object.keys(PORTAL_TRIGGER_SCHEMA).sort()).toEqual(["data", "submittedAt", "submittedBy"]);
   });
 
   test("every built-in schema compiles without warnings", () => {

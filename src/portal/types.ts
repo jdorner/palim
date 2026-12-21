@@ -16,14 +16,8 @@ export interface PortalLauncherDef {
   title: string;
   /** Optional explanation shown above the form. */
   description: string | null;
-  /** Accepted file types (`accept` attribute syntax); null = any. */
-  accept: string | null;
-  /** Whether a file must be uploaded. */
-  fileRequired: boolean;
-  /** Maximum upload size in MB. */
-  maxSizeMb: number;
-  /** The form next to the upload; null when there is none. */
-  form: FormSpec | null;
+  /** The form to fill in; may have no fields. */
+  form: FormSpec;
   /** Role names that may use the launcher; empty = everyone holding `portal:start`. */
   roles: string[];
   /** Id of the operator account the run executes as; null when not bound. */

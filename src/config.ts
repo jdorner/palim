@@ -127,7 +127,7 @@ export const IS_DEV = process.env.NODE_ENV === "development";
 /**
  * Largest HTTP request body the server accepts (Bun answers 413 above it;
  * its own default is 128 MB). Sized for the largest legitimate body, a portal
- * upload of up to `PORTAL_UPLOAD_MAX_MB` plus its form fields.
+ * upload of up to `MAX_FILE_SIZE_MB` (`shared/forms`).
  */
 export const MAX_REQUEST_BODY_BYTES = 64 * 1024 * 1024;
 
@@ -237,6 +237,9 @@ export const DATA_DIR: string = (() => {
 
 /** Directory for dynamically generated/external extensions (e.g. MCP skills). */
 export const EXTERNAL_EXTENSIONS_DIR = join(DATA_DIR, "extensions");
+
+/** Files uploaded in the portal whose answer was not sent yet, out of the agent's reach. */
+export const PORTAL_UPLOADS_DIR = join(DATA_DIR, "portal-uploads");
 
 /** Output directory for compiled extension UI bundles, served publicly at `/ext-ui/*`. */
 export const EXT_UI_DIR = join(DATA_DIR, "ext-ui");

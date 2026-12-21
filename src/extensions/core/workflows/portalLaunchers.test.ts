@@ -3,7 +3,6 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { PORTAL_UPLOAD_DEFAULT_MB } from "@shared/portal";
 import { countPortalWorkflowsRunAs, createPortalLauncherProvider, toPortalLauncher } from "./portalLaunchers";
 import type { DagWorkflowDefinition } from "./schemas";
 
@@ -22,30 +21,27 @@ describe("toPortalLauncher", () => {
       name: "receipts",
       title: "receipts",
       description: "Scan a receipt",
-      accept: null,
-      fileRequired: true,
-      maxSizeMb: PORTAL_UPLOAD_DEFAULT_MB,
-      form: null,
+      form: { version: 1, schema: { type: "object", properties: {} } },
       roles: [],
       runAsUserId: "u1",
     });
   });
 
   test("uses the portal configuration", () => {
-    const fields = { type: "object", properties: { note: { type: "string" } } };
-    const launcher = toPortalLauncher(
-      wf("receipts", {
-        type: "portal",
-        portal: { title: "Receipt", accept: "image/*", fileRequired: false, maxSizeMb: 5, fields, roles: ["acc"] },
-      }),
-      null,
-    );
-    expect(launcher).toMatchObject({
+    const form = {
+      version: 1 as const,
+      schema: {
+        type: "object",
+        properties: { receipts: { type: "array", items: { type: "object", format: "file" } } },
+      },
+    };
+    expect(
+      toPortalLauncher(wf("receipts", { type: "portal", portal: { title: "Receipt", form, roles: ["acc"] } }), null),
+    ).toEqual({
+      name: "receipts",
       title: "Receipt",
-      accept: "image/*",
-      fileRequired: false,
-      maxSizeMb: 5,
-      form: { version: 1, schema: fields },
+      description: null,
+      form,
       roles: ["acc"],
       runAsUserId: null,
     });

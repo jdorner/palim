@@ -140,14 +140,8 @@ export interface PortalTriggerConfig {
   description?: string;
   /** Role names that may start the workflow; empty = everyone with `portal:start`. */
   roles?: string[];
-  /** Accepted file types (`accept` attribute syntax). */
-  accept?: string;
-  /** Whether a file must be uploaded (default true). */
-  fileRequired?: boolean;
-  /** Upload size limit in MB (default 20). */
-  maxSizeMb?: number;
-  /** JSON Schema (object) of additional form fields (`trigger.payload.data`). */
-  fields?: Record<string, unknown>;
+  /** The form to fill in: a `FormSpec`. Its data arrives as `trigger.payload.data`. */
+  form?: Record<string, unknown>;
 }
 
 /**

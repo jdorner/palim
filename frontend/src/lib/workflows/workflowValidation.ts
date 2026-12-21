@@ -41,7 +41,7 @@ export interface DraftTrigger {
   ref: string;
   /** Portal configuration (`type: "portal"` only). */
   portal?: PortalTriggerConfig;
-  /** Editor-only: why the portal fields JSON being edited is invalid (blocks saving; never serialized). */
+  /** Editor-only: why the portal form being edited is invalid (blocks saving; never serialized). */
   portalFieldsError?: string;
   /** Hand-authored payload shape for autocomplete/validation. */
   outputSchema?: OutputSchemaShorthand;
@@ -372,7 +372,7 @@ export function validateWorkflowDraft(
   }
 
   if (draft.trigger.type === "portal" && draft.trigger.portalFieldsError) {
-    errors.set("trigger.portal.fields", draft.trigger.portalFieldsError);
+    errors.set("trigger.portal.form", draft.trigger.portalFieldsError);
   }
 
   // Validate steps - at least one required

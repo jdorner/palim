@@ -1,7 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import path from "node:path";
 import { validateJsonSchema } from "@src/utils/jsonSchema";
-import { checkForm, errorFieldKey, evaluateForm, type FormError, formFields, MAX_FORM_DATA_KB, normalizeForm } from ".";
+import {
+  checkForm,
+  errorFieldKey,
+  evaluateForm,
+  type FormError,
+  fileRules,
+  formDataSchema,
+  formFields,
+  MAX_FORM_DATA_KB,
+  matchesAccept,
+  normalizeForm,
+} from ".";
 import formSchema from "./spec/form.schema.json";
 
 /** A file in `spec/cases`: one form and how it treats several inputs. */
@@ -108,8 +119,10 @@ describe("normalizeForm and formFields", () => {
 
 describe("checkForm", () => {
   test("accepts the forms of the spec cases", async () => {
-    const fields = (await Bun.file(path.join(import.meta.dir, "spec/cases/fields.json")).json()) as CaseFile;
-    expect(checkForm(fields.form)).toEqual([]);
+    for (const name of ["fields", "files"]) {
+      const { form } = (await Bun.file(path.join(import.meta.dir, `spec/cases/${name}.json`)).json()) as CaseFile;
+      expect(checkForm(form)).toEqual([]);
+    }
     expect(checkForm({ type: "object", properties: { a: { type: "string" } } })).toEqual([]);
   });
 
@@ -168,9 +181,64 @@ describe("checkForm", () => {
     ]);
   });
 
+  test("reports mistakes in file fields", () => {
+    const file = { type: "object", format: "file" };
+    const found = messages(
+      form({
+        size: { ...file, maxSizeMb: 51 },
+        accept: { ...file, accept: ["image/*"] },
+        preset: { ...file, default: {} },
+        many: { type: "array", items: file, maxItems: 51 },
+        few: { type: "array", items: file, minItems: 21 },
+        inner: { type: "array", items: { ...file, title: "x" } },
+      }),
+    );
+    expect(found.map((m) => m.split(":")[0])).toEqual([
+      "schema.properties.size",
+      "schema.properties.accept",
+      "schema.properties.preset",
+      "schema.properties.many",
+      "schema.properties.few",
+      "schema.properties.inner.items",
+    ]);
+  });
+
   test("limits the number of fields", () => {
     const properties = Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`f${i}`, { type: "string" }]));
     expect(messages(form(properties))).toEqual(["schema.properties: a form has at most 100 fields, this one has 101"]);
+  });
+});
+
+describe("files", () => {
+  const spec = normalizeForm(
+    form({
+      one: { type: "object", format: "file", accept: " image/* ", maxSizeMb: 5 },
+      many: { type: "array", maxItems: 3, items: { type: "object", format: "file" } },
+      note: { type: "string" },
+    }),
+  )!;
+
+  test("fileRules applies the defaults", () => {
+    const [one, many] = formFields(spec);
+    expect(fileRules(one!)).toEqual({ accept: "image/*", maxSizeMb: 5, maxFiles: 1 });
+    expect(fileRules(many!)).toEqual({ accept: null, maxSizeMb: 20, maxFiles: 3 });
+  });
+
+  test("formDataSchema describes the file objects", () => {
+    const { properties } = formDataSchema(spec) as { properties: Record<string, Record<string, unknown>> };
+    const file = ["path", "name", "mimeType", "size"];
+    expect(Object.keys(properties.one!.properties as object)).toEqual(file);
+    expect(Object.keys((properties.many!.items as { properties: object }).properties)).toEqual(file);
+    expect(properties.note).toEqual({ type: "string" });
+  });
+
+  test("matchesAccept knows MIME types, wildcards, and extensions", () => {
+    expect(matchesAccept(null, "application/pdf", "a.pdf")).toBe(true);
+    expect(matchesAccept("", "application/pdf", "a.pdf")).toBe(true);
+    expect(matchesAccept("image/*", "image/jpeg", "a.jpg")).toBe(true);
+    expect(matchesAccept("image/*", "application/pdf", "a.pdf")).toBe(false);
+    expect(matchesAccept("image/*, application/pdf", "application/pdf", "a.pdf")).toBe(true);
+    expect(matchesAccept(".CSV", "text/plain", "data.csv")).toBe(true);
   });
 });
 
@@ -187,8 +255,10 @@ describe("independence", () => {
   });
 
   test("the published JSON Schema agrees with checkForm", async () => {
-    const fields = (await Bun.file(path.join(import.meta.dir, "spec/cases/fields.json")).json()) as CaseFile;
-    expect(validateJsonSchema(formSchema, fields.form).valid).toBe(true);
+    for (const name of ["fields", "files"]) {
+      const { form } = (await Bun.file(path.join(import.meta.dir, `spec/cases/${name}.json`)).json()) as CaseFile;
+      expect(validateJsonSchema(formSchema, form).valid).toBe(true);
+    }
     const wrong = [
       form({ a: { type: "object" } }),
       form({ a: { type: "number", multiline: true } }),

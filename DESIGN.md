@@ -210,6 +210,7 @@ Order from top to bottom:
 - Fields are full width inside dialogs and cards. Short fields (numbers, ports) may be narrower (`sm:w-1/2`).
 - Mark required fields and validate before submitting. Show errors under the field in `text-xs text-destructive` and set `invalid` on the field.
 - Server errors stay visible until the next change or submit.
+- File fields upload each file as soon as it is picked, with a preview, progress, and remove per file, and "Try again" on a failed one (`FileField` in the portal). A file that is not accepted is named with the reason. Sending waits for the user: it is refused with a message while files are still uploading.
 - Secrets are never shown in clear text after saving. Show a redacted state and offer to replace the value.
 - Fields that are not the user's own login set `autocomplete="off"`, and secret fields set `autocomplete="new-password"`, so the browser does not fill in the operator's credentials.
 

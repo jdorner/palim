@@ -12,7 +12,7 @@
  */
 
 import type { HitlApi, HitlTaskRecord } from "@ext/types";
-import { normalizeForm } from "@shared/forms";
+import { formDataSchema, normalizeForm } from "@shared/forms";
 import { DEFAULT_HUMAN_TASK_OUTCOMES } from "@shared/portal";
 import type { OutputSchema } from "@shared/workflows";
 import type { DagHumanTaskStep } from "./schemas";
@@ -159,11 +159,12 @@ export function humanTaskOutcomeIds(step: Pick<DagHumanTaskStep, "outcomes" | "t
  */
 export function humanTaskOutputSchema(step: DagHumanTaskStep): OutputSchema {
   const outcomeIds = humanTaskOutcomeIds(step);
+  const form = normalizeForm(step.form);
   return {
     type: "object",
     properties: {
       outcome: { type: "string", enum: outcomeIds },
-      data: normalizeForm(step.form)?.schema ?? {},
+      data: form ? formDataSchema(form) : {},
       comment: { type: "string" },
       respondedBy: {
         type: "object",

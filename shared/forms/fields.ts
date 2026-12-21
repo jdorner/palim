@@ -45,8 +45,15 @@ function multipleOptions(node: JsonSchema): FieldOption[] | null {
   return node.type === "array" && isRecord(node.items) ? enumOptions(node.items) : null;
 }
 
+/** Whether a node describes a file. */
+function isFileNode(node: unknown): boolean {
+  return isRecord(node) && node.type === "object" && node.format === "file";
+}
+
 /** Determines the field kind of a property. */
 function fieldKind(node: JsonSchema): FieldKind {
+  if (isFileNode(node)) return "file";
+  if (node.type === "array" && isFileNode(node.items)) return "files";
   if (multipleOptions(node)) return "multiselect";
   if (enumOptions(node)) return "select";
   switch (node.type) {

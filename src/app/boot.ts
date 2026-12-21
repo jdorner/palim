@@ -22,6 +22,7 @@ import {
   DATA_DIR,
   EXTERNAL_EXTENSIONS_DIR,
   HITL_ENABLED,
+  PORTAL_UPLOADS_DIR,
   PROJECT_DIR,
   publicBaseUrl,
   WEB_HOST,
@@ -51,7 +52,7 @@ import { createHitlService, createUserDirectory, TaskStore } from "@src/hitl";
 import type { AgentJob, AgentProcessorConfig, AgentProcessorResult, ChatJob } from "@src/jobs";
 import { runAgent as coreRunAgent } from "@src/jobs";
 import { detectAndSetProvider, fetchAvailableModels, getModelForIntent, type ResolvedModel } from "@src/models";
-import { createPortalLauncherRegistry, describeRunAsUser } from "@src/portal";
+import { createPortalLauncherRegistry, describeRunAsUser, PortalSubmissions, PortalUploads } from "@src/portal";
 import { registerFilePresentType, registerSetupPresentTypes } from "@src/present";
 import type { ManagedQueuePort, QueueJob } from "@src/queue";
 import { closeLogStore, startLogPurgeTimer } from "@src/queue";
@@ -163,6 +164,7 @@ export class AppBootstrap {
     private app: AnyElysia,
     private registryInitDeps: RegistryInitDeps,
     private authService: AuthService,
+    private portalUploads?: PortalUploads,
   ) {}
 
   /**
@@ -263,9 +265,13 @@ export class AppBootstrap {
     // Initialize human tasks (HITL), answered by users in the portal.
     // Experimental: only when HITL_ENABLED is set.
     // ---------------------------------------------------------------------------
+    const portalUploads = HITL_ENABLED
+      ? new PortalUploads({ db: getDb(), dir: PORTAL_UPLOADS_DIR, workDir: WORK_DIR })
+      : undefined;
     const hitlService = HITL_ENABLED
       ? createHitlService({
           store: new TaskStore(getDb()),
+          uploads: portalUploads,
           directory: createUserDirectory(userStore),
         })
       : undefined;
@@ -410,6 +416,8 @@ export class AppBootstrap {
       userStore,
       hitlService,
       portalLaunchers,
+      portalUploads,
+      portalSubmissions: HITL_ENABLED ? new PortalSubmissions(getDb()) : undefined,
     });
 
     // Route registry backed by the runtime extension router (served via `/ext/*`),
@@ -448,7 +456,16 @@ export class AppBootstrap {
       portalLaunchers,
     };
 
-    return new AppBootstrap(registry, agentQueue, chatQueue, monitoring, elysiaApp, registryInitDeps, authService);
+    return new AppBootstrap(
+      registry,
+      agentQueue,
+      chatQueue,
+      monitoring,
+      elysiaApp,
+      registryInitDeps,
+      authService,
+      portalUploads,
+    );
   }
 
   /**
@@ -645,6 +662,9 @@ export class AppBootstrap {
       },
     );
 
+    // Portal uploads whose answer was never sent.
+    this.portalUploads?.startCleanup();
+
     // ---------------------------------------------------------------------------
     // Periodic WebSocket revalidation - closes sockets whose token expired or was
     // revoked outside the web routes (e.g. `bun run reset-admin`).
@@ -677,6 +697,7 @@ export class AppBootstrap {
     shutdownManager();
     stopSessionPurgeTimer();
     this.authService.stopPurgeTimer();
+    this.portalUploads?.stopCleanup();
     this.monitor.stopRevalidationTimer();
     closeLogStore();
     closeDb();

@@ -367,22 +367,40 @@ The file metadata is available as `{{trigger.payload.filename}}` (path relative 
 
 ### Portal
 
-Started by a person in the portal (`portal:start` permission), usually by uploading a photo or file. No ref; the optional `portal` object configures the form:
+Started by a person in the portal (`portal:start` permission) who fills in a form, usually with photos or files. No ref; the `portal` object configures it:
 
 ```json5
 "trigger": {
   "type": "portal",
   "portal": {
-    "title": "Submit a receipt",
-    "accept": "image/*,application/pdf",  // default: any file
-    "maxSizeMb": 10,                      // default 20, max 50
+    "title": "Submit receipts",
     "roles": ["uploaders"],               // default: everyone with portal:start
-    "fields": { "type": "object", "properties": { "note": { "type": "string", "title": "Note" } } }
+    "form": {
+      "version": 1,
+      "schema": {
+        "type": "object",
+        "required": ["receipts"],
+        "properties": {
+          // Several files; for a single one use the `items` object directly
+          "receipts": {
+            "type": "array",
+            "title": "Receipts",
+            "maxItems": 10,               // default 20, max 50
+            "items": { "type": "object", "format": "file", "accept": "image/*,application/pdf", "maxSizeMb": 10 }
+          },
+          "note": { "type": "string", "title": "Note" }
+        }
+      }
+    }
   }
 }
 ```
 
-The payload: `{{trigger.payload.file.path}}` (uploaded file, relative to WORK_DIR, e.g. for `convert --file`), `file.name`, `file.mimeType`, `file.size`, `{{trigger.payload.data.<field>}}` (empty optional fields are null, an empty multiple choice is `[]`; `fields` takes the same field types as the form of a `humanTask` step, see `workflow step-types humanTask`), and `{{trigger.payload.submittedBy.username}}`. The run executes as the operator who last saved the workflow in the editor, so a workflow written as a file must be saved once in the editor before the portal can start it.
+The `form` is the same as that of a `humanTask` step, with the same field types (see `workflow step-types humanTask`). Always write it: a portal trigger without `form` shows no fields.
+
+The payload: `{{trigger.payload.data.<field>}}` (empty optional fields are null, an empty list is `[]`) and `{{trigger.payload.submittedBy.username}}`. A file is `{ path, name, mimeType, size }` with `path` relative to WORK_DIR. To process several files, use an `iterator` over `{{trigger.payload.data.receipts}}`; its steps read `path` from the item, e.g. for `convert --file`.
+
+The run executes as the operator who last saved the workflow in the editor, so a workflow written as a file must be saved once in the editor before the portal can start it.
 
 ### Extension trigger types
 

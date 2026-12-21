@@ -242,14 +242,14 @@ describe("workflowValidation", () => {
         name: "my-workflow",
         description: "",
         group: "",
-        trigger: { type: "portal", ref: "", portal: { accept: "image/*" } },
+        trigger: { type: "portal", ref: "", portal: { title: "Receipts" } },
         enabled: true,
         steps: [{ slug: "step-one", type: "agent", prompt: "Do something" }],
         edges: [],
       };
       expect(validateWorkflowDraft(draft).size).toBe(0);
       const broken = { ...draft, trigger: { ...draft.trigger, portalFieldsError: "Not a valid JSON object" } };
-      expect(validateWorkflowDraft(broken).get("trigger.portal.fields")).toBe("Not a valid JSON object");
+      expect(validateWorkflowDraft(broken).get("trigger.portal.form")).toBe("Not a valid JSON object");
     });
 
     describe("extension trigger types", () => {

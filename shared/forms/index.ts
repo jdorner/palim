@@ -8,6 +8,19 @@
 export { checkForm, MAX_FORM_FIELDS, MAX_PATTERN_LENGTH } from "./check";
 export { type EvaluateFormOptions, errorFieldKey, evaluateForm, MAX_FORM_DATA_KB } from "./evaluate";
 export { formFields } from "./fields";
+export {
+  DEFAULT_FILE_COUNT,
+  DEFAULT_FILE_SIZE_MB,
+  type FileRef,
+  type FileRules,
+  type FormFile,
+  fileRules,
+  formDataSchema,
+  isFileField,
+  MAX_FILE_COUNT,
+  MAX_FILE_SIZE_MB,
+  matchesAccept,
+} from "./files";
 export { isVersionedForm, normalizeForm } from "./normalize";
 export type {
   FieldKind,

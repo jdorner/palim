@@ -46,7 +46,7 @@ export interface DagValidationError {
 /** Reports the problems of versioned forms; plain JSON Schemas only get warnings (`getFormWarnings`). */
 function validateForms(definition: DagWorkflowDefinition): DagValidationError[] {
   return findFormProblems(definition)
-    .filter((p) => p.versioned)
+    .filter((p) => p.blocking)
     .map((p) => ({
       code: "invalid_form",
       message: `${p.stepSlug ? `Step "${p.stepSlug}"` : "Trigger"}: ${p.message}`,

@@ -6,6 +6,7 @@
  */
 
 import { formFields, isRecord } from "./fields";
+import { type FileRef, fileRules } from "./files";
 import type { FormError, FormErrorCode, FormField, FormResult, FormSpec, JsonSchema } from "./types";
 
 /** Largest accepted answer, as JSON. */
@@ -143,6 +144,22 @@ function checkChoices(field: FormField, value: unknown, complete: boolean): Issu
   ]);
 }
 
+/** Whether a value refers to an upload. */
+function isFileRef(value: unknown): value is FileRef {
+  return isRecord(value) && typeof value.id === "string" && value.id !== "";
+}
+
+/** Checks the file references of a field. Whether the uploads exist is for the server to decide. */
+function checkFiles(field: FormField, value: unknown, complete: boolean): Issue | null {
+  if (field.kind === "file") return isFileRef(value) ? null : { code: "type" };
+  if (!Array.isArray(value) || !value.every(isFileRef)) return { code: "type" };
+  const count = new Set(value.map((ref) => ref.id)).size;
+  // The upper limit protects the server, so it also holds for incomplete answers.
+  const { maxFiles } = fileRules(field);
+  if (count > maxFiles) return { code: "maxItems", params: { limit: maxFiles } };
+  return complete ? checkLimits(field.schema, count, [["minItems", below]]) : null;
+}
+
 /** Checks a filled-in value against its field. */
 function checkValue(field: FormField, value: unknown, complete: boolean): Issue | null {
   switch (field.kind) {
@@ -155,16 +172,32 @@ function checkValue(field: FormField, value: unknown, complete: boolean): Issue 
       return field.options.some((o) => o.value === value) ? null : { code: "option" };
     case "multiselect":
       return checkChoices(field, value, complete);
+    case "file":
+    case "files":
+      return checkFiles(field, value, complete);
     default:
       return checkText(field, value, complete);
   }
+}
+
+/** Whether an empty field of a kind yields a list. */
+const isListKind = (field: FormField) => field.kind === "multiselect" || field.kind === "files";
+
+/** Removes duplicates and, from file references, everything but the id. */
+function cleanValue(field: FormField, value: unknown): unknown {
+  if (field.kind === "multiselect" && Array.isArray(value)) return [...new Set(value)];
+  if (field.kind === "file" && isFileRef(value)) return { id: value.id };
+  if (field.kind === "files" && Array.isArray(value)) {
+    return [...new Set(value.filter(isFileRef).map((ref) => ref.id))].map((id) => ({ id }));
+  }
+  return value;
 }
 
 /**
  * Checks and cleans submitted data.
  *
  * Unknown keys are dropped and empty fields become `null` (`[]` for a multiple
- * choice), so the result always has exactly the declared fields. A field of an
+ * choice and a list of files), so the result always has exactly the declared fields. A field of an
  * unsupported type cannot be filled in: it yields its schema `default`,
  * whatever was submitted.
  *
@@ -184,13 +217,13 @@ export function evaluateForm(form: FormSpec, input: unknown, options: EvaluateFo
     const submitted = Object.hasOwn(input, field.key) ? input[field.key] : undefined;
     const value = field.kind === "unsupported" ? field.schema.default : submitted;
     if (isEmpty(value)) {
-      data[field.key] = field.kind === "multiselect" ? [] : null;
+      data[field.key] = isListKind(field) ? [] : null;
       if (complete && field.required) errors.push({ path, code: "required" });
       continue;
     }
     const issue = field.kind === "unsupported" ? null : checkValue(field, value, complete);
     if (issue) errors.push({ path, ...issue });
-    data[field.key] = field.kind === "multiselect" && Array.isArray(value) ? [...new Set(value)] : value;
+    data[field.key] = cleanValue(field, value);
   }
 
   if (new TextEncoder().encode(JSON.stringify(data)).length > MAX_FORM_DATA_KB * 1024) {

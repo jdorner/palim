@@ -1,5 +1,5 @@
 /**
- * Checks the forms of a workflow: the portal trigger's `fields` and the `form`
+ * Checks the forms of a workflow: the portal trigger's `form` and the `form`
  * of `humanTask` steps.
  *
  * A form in the versioned format must be valid, or the workflow is refused. A
@@ -21,8 +21,8 @@ interface WorkflowFormProblem {
   field: string;
   /** What is wrong, including where in the form. */
   message: string;
-  /** Whether the form is written in the versioned format. */
-  versioned: boolean;
+  /** Whether the workflow must not be saved like this. */
+  blocking: boolean;
 }
 
 /**
@@ -41,11 +41,11 @@ export function findFormProblems(definition: DagWorkflowDefinition): WorkflowFor
         stepSlug,
         field,
         message: `${place}: ${problem.message}`,
-        versioned: isVersionedForm(form),
+        blocking: isVersionedForm(form),
       });
     }
   };
-  if (definition.trigger.type === "portal") check("", "trigger.portal.fields", definition.trigger.portal?.fields);
+  if (definition.trigger.type === "portal") check("", "trigger.portal.form", definition.trigger.portal?.form);
   for (const [slug, step] of Object.entries(definition.steps)) {
     if (step.type === "humanTask") check(slug, "form", (step as { form?: unknown }).form);
   }
@@ -61,6 +61,6 @@ export function findFormProblems(definition: DagWorkflowDefinition): WorkflowFor
  */
 export function getFormWarnings(definition: DagWorkflowDefinition): TemplateWarning[] {
   return findFormProblems(definition)
-    .filter((p) => !p.versioned)
+    .filter((p) => !p.blocking)
     .map(({ stepSlug, field, message }) => ({ stepSlug, field, message }));
 }
