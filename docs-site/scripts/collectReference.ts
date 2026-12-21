@@ -13,7 +13,7 @@
  * @module
  */
 
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { StepTypeInfo, TriggerTypeInfo } from "../../shared/extensions";
@@ -96,9 +96,6 @@ async function waitForHealth(origin: string, child: Bun.Subprocess): Promise<voi
  */
 export async function collectReference(options: { log?: (line: string) => void } = {}): Promise<ReferenceCollection> {
   const tmp = mkdtempSync(path.join(tmpdir(), "palim-docs-"));
-  // Palim serves the operator UI from `frontend/dist` below its working
-  // directory; the API works with an empty one.
-  mkdirSync(path.join(tmp, "frontend/dist"), { recursive: true });
   const llm = Bun.serve({
     port: 0,
     fetch(req) {

@@ -72,3 +72,11 @@ describe.each(["", "/portal"])("staticFiles at %p", (prefix) => {
     expect(await second.text()).toBe("<p>new</p>");
   });
 });
+
+describe("staticFiles without a build", () => {
+  test("serves nothing instead of failing, so the API still starts", async () => {
+    const app = new Elysia().use(await staticFiles(path.join(dir, "missing"))).get("/api/health", () => "ok");
+    expect((await app.handle(new Request("http://localhost/api/health"))).status).toBe(200);
+    expect((await app.handle(new Request("http://localhost/index.html"))).status).toBe(404);
+  });
+});
