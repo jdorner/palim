@@ -15,7 +15,6 @@ import { Button } from "$lib/components/ui/button";
 import { Textarea } from "$lib/components/ui/textarea";
 import { t } from "$lib/i18n.svelte";
 import {
-  emptyFormRow,
   emptyShapeRow,
   type FormFieldRow,
   formRowsToSchema,
@@ -32,7 +31,7 @@ import { FORM_VERSION, isVersionedForm } from "$shared/forms";
 import type { OutputSchemaShorthand } from "$shared/workflows";
 import ExpandButton from "../../forms/ExpandButton.svelte";
 import ExpandedTextEditor from "../../forms/ExpandedTextEditor.svelte";
-import FormFieldRows, { type FormRowState } from "../../forms/fieldBuilder/FormFieldRows.svelte";
+import FormFieldRows, { type FormRowState, rowState } from "../../forms/fieldBuilder/FormFieldRows.svelte";
 import ShapeFieldRows from "../../forms/fieldBuilder/ShapeFieldRows.svelte";
 import ShapeFieldTree from "../../forms/fieldBuilder/ShapeFieldTree.svelte";
 
@@ -89,7 +88,6 @@ let current: Value;
 let lastSynced: string | undefined;
 /** The error last reported through `onError`. */
 let lastReported: string | null = null;
-let nextUid = 0;
 
 function toRows(v: Value): RowsResult<FormFieldRow | ShapeFieldRow> {
   return mode === "form" ? schemaToFormRows(v) : shorthandToShapeRows(v as OutputSchemaShorthand | undefined);
@@ -109,7 +107,7 @@ function loadRows(v: Value): boolean {
   }
   fallbackReason = null;
   if (mode === "form") {
-    formRows = (result.rows as FormFieldRow[]).map((row) => ({ ...row, uid: nextUid++, open: false }));
+    formRows = (result.rows as FormFieldRow[]).map((row) => rowState(row));
   } else {
     shapeRows = result.rows as ShapeFieldRow[];
   }
@@ -200,7 +198,7 @@ function showRows() {
 }
 
 function addRow() {
-  if (mode === "form") formRows = [...formRows, { ...emptyFormRow(), uid: nextUid++, open: false }];
+  if (mode === "form") formRows = [...formRows, rowState()];
   else shapeRows = [...shapeRows, emptyShapeRow()];
 }
 
@@ -232,6 +230,9 @@ function countFields(rows: ShapeFieldRow[]): number {
           <span class="text-muted-foreground">{t(`fieldBuilder.types.${row.type}`)}</span>
           {#if row.label}
             <span class="text-muted-foreground">· {row.label}</span>
+          {/if}
+          {#if row.type === "table"}
+            <span class="text-muted-foreground">({row.columns.map((c) => c.key).join(", ")})</span>
           {/if}
         </li>
       {/each}

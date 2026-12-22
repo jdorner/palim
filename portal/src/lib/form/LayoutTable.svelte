@@ -1,4 +1,4 @@
-<!-- A `table` block of a form layout: rows to read, not to edit. -->
+<!-- A `table` block of a form layout, or the rows of an answered table field: rows to read, not to edit. -->
 <script lang="ts">
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@palim/ui";
 import { type TableBlock, tableColumns, tableRows } from "$shared/forms";
@@ -7,9 +7,11 @@ import { i18n, t } from "../i18n.svelte";
 interface Props {
   /** The block. */
   block: TableBlock;
+  /** Formats a cell (default: numbers in the user's format, yes/no, lists and objects as JSON). */
+  format?: (column: string, value: unknown) => string;
 }
 
-let { block }: Props = $props();
+let { block, format }: Props = $props();
 
 const columns = $derived(tableColumns(block));
 const rows = $derived(tableRows(block));
@@ -43,7 +45,7 @@ function cell(value: unknown): string {
           {#each rows as row, r (r)}
             <TableRow>
               {#each columns as column (column.key)}
-                {@const text = cell(row[column.key])}
+                {@const text = format ? format(column.key, row[column.key]) : cell(row[column.key])}
                 <TableCell
                   class="max-w-xs truncate {typeof row[column.key] === "number" ? "text-right tabular-nums" : ""}"
                   title={text}

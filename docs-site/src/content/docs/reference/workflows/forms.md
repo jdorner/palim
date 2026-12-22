@@ -71,6 +71,7 @@ A field of an unsupported type cannot be filled in. It yields its `default`.
 | Multiple choice | `type: "array"` whose `items` are a choice                    | List of the chosen values                                  |
 | Single file     | `type: "object"`, `format: "file"`                            | `{ path, name, mimeType, size }`                           |
 | Multiple files  | `type: "array"` whose `items` are a file                      | List of such objects                                       |
+| Table           | `type: "array"` whose `items` are an object with `properties` | List of rows, each an object with the columns              |
 
 With `anyOf`, a choice shows a label that differs from the stored value:
 
@@ -94,6 +95,7 @@ Every field takes `title` (the label), `description` (help text), and
 | Multiple choice | `minItems`, `maxItems`                                                            |
 | Single file     | `accept`, `maxSizeMb` (default 20, at most 50)                                    |
 | Multiple files  | `minItems`, `maxItems` (default 20, at most 50); `accept` and `maxSizeMb` in `items` |
+| Table           | `minItems`, `maxItems` (rows, at most 500); each column takes the keywords of its type |
 
 ### Files
 
@@ -131,6 +133,44 @@ single file when there is never more than one: its path is then simply
 To process several files, run an iterator over the list, e.g. over
 `{{trigger.payload.data.receipts}}`.
 
+### Tables
+
+A table lets a person check and correct many entries at once, for example all
+bookings read from several receipts. Each row has the same columns:
+
+```json5
+"bookings": {
+  "type": "array",
+  "title": "Bookings",
+  "items": {
+    "type": "object",
+    "required": ["date", "amount"],
+    "properties": {
+      "date": { "type": "string", "format": "date", "title": "Date" },
+      "text": { "type": "string", "title": "Text" },
+      "amount": { "type": "number", "title": "Amount", "minimum": 0 },
+      "side": { "title": "Side", "anyOf": [{ "const": "debit", "title": "Debit" }, { "const": "credit", "title": "Credit" }] }
+    }
+  }
+}
+```
+
+- A column is a field with a single value: text (all formats), number, yes/no,
+  or a choice. Tables contain no multiple choices, files, or other tables.
+- `items.required` lists the columns every row must fill in; `required` of the
+  form decides whether the table needs any row at all. A table has at most 30
+  columns and 500 rows.
+- On wide screens the portal shows a table with one input per cell, on phones
+  one card per row. People can add and remove rows. To prevent that, place the
+  field with `{ "type": "field", "key": "bookings", "addRows": false, "removeRows": false }`
+  in the [layout](#layout).
+- A new row starts with each column's `default`.
+- Each cell is checked like a field. A refused cell has the path of its row and
+  column, e.g. `/bookings/2/amount` (see [Error codes](#error-codes)).
+
+To write the corrected rows to a data table, pass the list on as it is, e.g.
+`{{steps.review.result.data.bookings}}`.
+
 ## Prefilled values
 
 `initial` fills in fields before the person sees the form, for example with
@@ -160,13 +200,19 @@ what an agent step read from a receipt. It replaces a field's `default`.
   `env` are not allowed: prefilled values are shown in the browser.
 - In a portal trigger there is no run yet, so values are fixed.
 - A template yields text. It is converted to the field's type: `"12,50"` and
-  `"12.50"` become a number, `"true"` a yes/no, a JSON list a multiple choice.
+  `"12.50"` become a number, `"true"` a yes/no, a JSON list a multiple choice
+  or the rows of a table.
 - **A value that does not fit stays out of the field.** If the extraction
   delivers `"ca. 250"` for a number field, the field starts empty and shows
   *Recognized, but not usable here: ca. 250* below it, so the person can enter
   the right value. The task is still created, and the server log gets a
   warning. A fixed value that does not fit is an error when the workflow is
   saved.
+- **A table is prefilled cell by cell.** Columns a row does not declare are
+  dropped. A cell that does not fit its column stays empty and shows the hint
+  below it; the other cells and rows are kept. To collect the rows of several
+  results, combine `pluck` and `flatten`:
+  `"{{flatten(pluck(steps.all.result.results, 'rows'))}}"`.
 - File fields cannot be prefilled.
 
 ## Layout
@@ -198,7 +244,7 @@ Each entry is a field key or one of these blocks:
 
 | Block                                              | Shows                                                                                 |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `"amount"` or `{ type: "field", key: "amount" }`   | The field                                                                             |
+| `"amount"` or `{ type: "field", key: "amount" }`   | The field. For a table, `addRows: false` and `removeRows: false` keep the rows fixed |
 | `{ type: "group", title, items }`                  | A heading with entries below it                                                       |
 | `{ type: "columns", widths?, items }`              | 2 or 3 columns side by side (`items` is a list per column), stacked on phones. `widths` are relative, e.g. `[1, 2]` |
 | `{ type: "markdown", text }`                       | Markdown text                                                                         |
@@ -252,7 +298,8 @@ with the same rules. The data a workflow gets always has exactly the declared
 fields:
 
 - An empty field is `null`, so `{{steps.review.result.data.note}}` resolves to an empty text.
-- A multiple choice without a selection and a list without files are `[]`, so an iterator can run over it.
+- A multiple choice without a selection, a list without files, and a table without rows are `[]`, so an iterator can run over it.
+- Every row of a table has exactly the declared columns; empty cells are `null`.
 - Anything the form does not declare is dropped.
 
 An answer may have at most 256 KB.
@@ -282,10 +329,14 @@ refused value with a JSON pointer, a code, and the details for a message:
   "error": "Form data is invalid",
   "details": [
     { "path": "/amount", "code": "minimum", "params": { "limit": 0 } },
-    { "path": "/due", "code": "format", "params": { "format": "date" } }
+    { "path": "/due", "code": "format", "params": { "format": "date" } },
+    { "path": "/bookings/2/amount", "code": "required" }
   ]
 }
 ```
+
+In a table the path names the row (counted from 0) and the column. The limits
+`minItems` and `maxItems` of a table count rows.
 
 The codes are `required`, `type`, `option` (not one of the choices), `format`,
 `pattern`, `tooLarge`, `file` (an upload that is gone or belongs to someone else),

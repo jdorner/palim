@@ -31,6 +31,7 @@ Follow these steps in order.
    - A step returns a list and each item needs its own work: write the steps for one item, then `workflow add-loop`.
    - A value decides the path: `case`.
    - A person decides: `humanTask` + `case`.
+   - A person checks many extracted entries (bookings from several receipts, lines of an invoice): iterate the extraction, collect it with an `aggregator`, then ONE `humanTask` with a table field prefilled from all results and the files next to it. Not a `humanTask` per item.
    - Several runs collect data in one place (a list, a counter, "already seen"): a data table, not a shared Excel, CSV, or JSON file. Runs execute at the same time and would overwrite each other's changes. If the user asks for such a file, say so and offer a data table, with the file as an export.
 
 4. **Grow it one change per turn.** Add the human task, then the `case`, then one branch at a time. Make every change with an edit command from `workflow-writing` ("Changing a workflow": `set-step`, `add-edge`, `remove-edge`, `remove-step`, `set-meta`, `add-loop`); never rewrite the whole workflow.

@@ -5,6 +5,8 @@
  */
 
 import {
+  columnFields,
+  errorCell,
   errorFieldKey,
   evaluateForm,
   type FormError,
@@ -45,17 +47,22 @@ export function shownFields(form: FormSpec | null): FormField[] {
   });
 }
 
-/** The message for one refused value. */
-function errorText(error: FormError): string {
+/** The message for one refused value; `field` is the field it is about (a table counts rows). */
+function errorText(error: FormError, field?: FormField): string {
   const { code, params = {} } = error;
   if (code === "format") return t(`form.errors.format.${params.format}`);
   const limit = typeof params.limit === "number" ? i18n.current.format.number(params.limit) : "";
+  if (field?.kind === "table" && (code === "minItems" || code === "maxItems")) {
+    return t(`form.errors.rows.${code}`, { limit });
+  }
   return t(`form.errors.${code}`, { limit });
 }
 
 /**
  * Puts refused values into words. Used for the client's own check and for the
- * errors of a `422` response, which have the same format.
+ * errors of a `422` response, which have the same format. A refused cell of a
+ * table gets its message under its path (`/rows/0/amount`); its table gets a
+ * message that points to the rows.
  *
  * @param fields - The form fields
  * @param errors - The refused values
@@ -66,8 +73,19 @@ export function describeErrors(fields: FormField[], errors: FormError[]): Answer
   const general: string[] = [];
   for (const error of errors) {
     const key = errorFieldKey(error);
-    if (key !== null && fields.some((f) => f.key === key)) byKey[key] ??= errorText(error);
-    else general.push(errorText(error));
+    const field = fields.find((f) => f.key === key);
+    if (key === null || !field) {
+      general.push(errorText(error));
+      continue;
+    }
+    const cell = field.kind === "table" ? errorCell(error) : null;
+    if (!cell) {
+      byKey[key] ??= errorText(error, field);
+      continue;
+    }
+    const column = columnFields(field).find((c) => c.key === cell.column);
+    if (column) byKey[error.path] ??= errorText(error, column);
+    byKey[key] ??= t("form.table.checkRows");
   }
   if (general.length > 0) return { fields: byKey, summary: general[0]! };
   const labels = fields.filter((f) => f.key in byKey).map((f) => f.label);
@@ -118,7 +136,13 @@ function checkUploads(fields: FormField[], values: Record<string, unknown>): Ans
  */
 export function focusFirstError(fields: FormField[], errors: Record<string, string>): void {
   const first = fields.find((f) => f.key in errors);
-  if (first) document.getElementById(`field-${first.key}`)?.focus();
+  if (!first) return;
+  // In a table, the first refused cell (errors are in row order).
+  const cell = Object.keys(errors)
+    .map((path) => errorCell({ path, code: "type" }))
+    .find((c) => c?.key === first.key && c.column !== null);
+  const id = cell ? `field-${first.key}-${cell.row}-${cell.column}` : `field-${first.key}`;
+  document.getElementById(id)?.focus();
 }
 
 /**
@@ -132,6 +156,7 @@ export function displayValue(field: FormField | undefined, value: unknown): stri
   if (value === null || value === undefined) return "";
   const label = (v: unknown) => field?.options.find((o) => o.value === v)?.label ?? String(v);
   if (field?.kind === "multiselect" && Array.isArray(value)) return value.map(label).join(", ");
+  if (field?.kind === "table" && Array.isArray(value)) return t("form.table.rowCount", { count: value.length });
   if (field?.kind === "select") return label(value);
   if (field && isFileField(field)) {
     const files = (Array.isArray(value) ? value : [value]) as Partial<FormFile>[];

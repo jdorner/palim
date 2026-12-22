@@ -68,7 +68,11 @@
       "minItems": "Bitte wähle mindestens {limit} aus.",
       "maxItems": "Bitte wähle höchstens {limit} aus.",
       "tooLarge": "Deine Eingaben sind zu groß (höchstens {limit} KB).",
-      "file": "Eine Datei ist nicht mehr verfügbar. Bitte entferne sie und füge sie erneut hinzu."
+      "file": "Eine Datei ist nicht mehr verfügbar. Bitte entferne sie und füge sie erneut hinzu.",
+      "rows": {
+        "minItems": "Bitte füge mindestens {limit} Zeilen hinzu.",
+        "maxItems": "Hier sind höchstens {limit} Zeilen möglich."
+      }
     },
     "file": {
       "file": "Datei",
@@ -109,6 +113,16 @@
       "cut": "Nur der Anfang wird angezeigt.",
       "rowsShown": "{shown} von {count} Zeilen angezeigt",
       "empty": "Keine Einträge."
+    },
+    "table": {
+      "empty": "Noch keine Zeilen.",
+      "addRow": "Zeile hinzufügen",
+      "remove": "Zeile entfernen",
+      "removeRow": "Zeile {n} entfernen",
+      "row": "Zeile {n}",
+      "actions": "Aktionen",
+      "checkRows": "Bitte prüfe die markierten Einträge in den Zeilen.",
+      "rowCount": "{count} Zeilen"
     }
   },
   "tasks": {

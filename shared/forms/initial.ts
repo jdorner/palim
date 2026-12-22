@@ -10,15 +10,20 @@
  */
 
 import { evaluateForm } from "./evaluate";
-import { formFields, isRecord } from "./fields";
+import { columnFields, formFields, isRecord, pointer } from "./fields";
 import { isFileField } from "./files";
+import { MAX_TABLE_ROWS } from "./layout";
 import { FORM_VERSION, type FormField, type FormSpec } from "./types";
 
 /** Prefilled values of a form. */
 export interface Prefill {
   /** Values that fit their field, by field key. Fields without one are absent. */
   values: Record<string, unknown>;
-  /** Values that do not fit their field, as text, by field key. */
+  /**
+   * Values that do not fit their field, as text, by field key. A cell of a
+   * table that does not fit is left empty; its hint has the cell's path as its
+   * key (`/bookings/0/amount`, see `errorCell`).
+   */
   hints: Record<string, string>;
 }
 
@@ -64,6 +69,39 @@ function convert(field: FormField, raw: unknown): unknown {
   }
 }
 
+/** Reads one prefilled value: converted and checked, or a hint. */
+function prefillValue(field: FormField, raw: unknown): { value: unknown } | { hint: string } {
+  const value = convert(field, raw);
+  const single = { version: FORM_VERSION, schema: { properties: { [field.key]: field.schema } } } as const;
+  return value !== undefined && evaluateForm(single, { [field.key]: value }).valid
+    ? { value }
+    : { hint: hintText(raw) };
+}
+
+/**
+ * Reads the prefilled rows of a table. Each cell is read like a field; a cell
+ * that does not fit stays empty and gets a hint. Whether there are enough rows
+ * and every required cell is filled is for the person to settle.
+ *
+ * @returns The rows, or null when the value is no list of objects
+ */
+function prefillTable(field: FormField, raw: unknown, key: string, hints: Record<string, string>): unknown[] | null {
+  const list = Array.isArray(raw) ? raw : typeof raw === "string" ? parseList(raw.trim()) : null;
+  if (!list || list.length > MAX_TABLE_ROWS || !list.every(isRecord)) return null;
+  const columns = columnFields(field);
+  return list.map((row, r) => {
+    const out: Record<string, unknown> = {};
+    for (const column of columns) {
+      const cell = Object.hasOwn(row, column.key) ? row[column.key] : undefined;
+      if (isBlank(cell)) continue;
+      const read = prefillValue(column, cell);
+      if ("value" in read) out[column.key] = read.value;
+      else hints[`${pointer(key)}${pointer(r)}${pointer(column.key)}`] = read.hint;
+    }
+    return out;
+  });
+}
+
 /** Whether a value counts as no value. */
 function isBlank(value: unknown): boolean {
   return (
@@ -82,7 +120,8 @@ function hintText(raw: unknown): string {
 /**
  * Reads the prefilled values of a form: `initial`, else the field's `default`.
  * Values are converted to the field's type and checked like an answer; one
- * that does not fit becomes a hint instead. File fields have none.
+ * that does not fit becomes a hint instead. Tables are read cell by cell.
+ * File fields have none.
  *
  * @param form - The form, or null for none
  * @returns The values and the hints
@@ -95,13 +134,15 @@ export function prefill(form: FormSpec | null): Prefill {
     if (isFileField(field) || field.kind === "unsupported") continue;
     const raw = Object.hasOwn(initial, field.key) ? initial[field.key] : field.schema.default;
     if (isBlank(raw)) continue;
-    const value = convert(field, raw);
-    const single = { version: FORM_VERSION, schema: { properties: { [field.key]: field.schema } } } as const;
-    if (value !== undefined && evaluateForm(single, { [field.key]: value }).valid) {
-      values[field.key] = value;
-    } else {
-      hints[field.key] = hintText(raw);
+    if (field.kind === "table") {
+      const rows = prefillTable(field, raw, field.key, hints);
+      if (rows) values[field.key] = rows;
+      else hints[field.key] = hintText(raw);
+      continue;
     }
+    const read = prefillValue(field, raw);
+    if ("value" in read) values[field.key] = read.value;
+    else hints[field.key] = read.hint;
   }
   return { values, hints };
 }

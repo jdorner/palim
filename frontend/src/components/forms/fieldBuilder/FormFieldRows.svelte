@@ -5,10 +5,22 @@
   Rows are mutated in place; `onchange` is called after every edit.
 -->
 <script lang="ts" module>
-import type { FormFieldRow } from "$lib/schema/fieldBuilder";
+import { emptyFormRow, type FormFieldRow } from "$lib/schema/fieldBuilder";
 
-/** A row plus editor-only state. */
-export type FormRowState = FormFieldRow & { uid: number; open: boolean };
+/** A row plus editor-only state; the columns of a table have it too. */
+export type FormRowState = FormFieldRow & { uid: number; open: boolean; columns: FormRowState[] };
+
+let nextUid = 0;
+
+/**
+ * Adds editor state to a row and its columns.
+ *
+ * @param row - The row (default: an empty one)
+ * @returns The row with a fresh uid, collapsed
+ */
+export function rowState(row: FormFieldRow = emptyFormRow()): FormRowState {
+  return { ...row, columns: row.columns.map((c) => rowState(c)), uid: nextUid++, open: false };
+}
 </script>
 
 <script lang="ts">
@@ -20,9 +32,17 @@ import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { t } from "$lib/i18n.svelte";
-import { FORM_FIELD_TYPES, hasDefault, isFileType, isPlainKey } from "$lib/schema/fieldBuilder";
+import {
+  COLUMN_FIELD_TYPES,
+  FORM_FIELD_TYPES,
+  type FormFieldType,
+  hasDefault,
+  isFileType,
+  isPlainKey,
+} from "$lib/schema/fieldBuilder";
 import { DEFAULT_FILE_COUNT, DEFAULT_FILE_SIZE_MB, MAX_FILE_COUNT, MAX_FILE_SIZE_MB } from "$shared/forms";
 import AcceptSelect from "../AcceptSelect.svelte";
+import FormFieldRows from "./FormFieldRows.svelte";
 
 interface Props {
   /** The rows (mutated in place). */
@@ -31,9 +51,11 @@ interface Props {
   idPrefix: string;
   /** Called after any change. */
   onchange: () => void;
+  /** The input kinds offered (default: all; the columns of a table have fewer). */
+  types?: readonly FormFieldType[];
 }
 
-let { rows = $bindable(), idPrefix, onchange }: Props = $props();
+let { rows = $bindable(), idPrefix, onchange, types = FORM_FIELD_TYPES }: Props = $props();
 
 const iconButton =
   "shrink-0 rounded p-1 text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-40";
@@ -54,7 +76,8 @@ function setType(row: FormRowState, type: FormFieldRow["type"]) {
     default: keepDefault ? row.default : "",
     options: hasOptions(type) && row.options.length === 0 ? [{ value: "", label: "" }] : row.options,
   });
-  if (hasOptions(type)) row.open = true;
+  if (type === "table" && row.columns.length === 0) row.columns = [rowState()];
+  if (hasOptions(type) || type === "table") row.open = true;
 }
 
 function move(index: number, delta: number) {
@@ -104,7 +127,7 @@ function remove(index: number) {
         onchange={(e) => setType(row, e.currentTarget.value as FormFieldRow["type"])}
         size="sm"
       >
-        {#each FORM_FIELD_TYPES as type (type)}
+        {#each types as type (type)}
           <option value={type}>{t(`fieldBuilder.types.${type}`)}</option>
         {/each}
       </NativeSelect>
@@ -233,6 +256,29 @@ function remove(index: number) {
             />
           {/if}
         </div>
+
+        {#if row.type === "table"}
+          <div class="flex flex-col gap-1">
+            <span class="text-[11px] text-muted-foreground">{t("fieldBuilder.columns")}</span>
+            <FormFieldRows
+              bind:rows={() => row.columns, (columns) => (row.columns = columns)}
+              idPrefix="{id}-col"
+              {onchange}
+              types={COLUMN_FIELD_TYPES}
+            />
+            <button
+              type="button"
+              class="self-start inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
+              onclick={() => {
+                row.columns = [...row.columns, { ...rowState(), open: true }];
+                onchange();
+              }}
+            >
+              <PlusIcon size={12} aria-hidden="true" />
+              {t("fieldBuilder.addColumn")}
+            </button>
+          </div>
+        {/if}
 
         {#if hasOptions(row.type)}
           <div class="flex flex-col gap-1">

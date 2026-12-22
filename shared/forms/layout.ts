@@ -22,12 +22,19 @@ export type NoticeTone = "info" | "warning" | "error";
 /** Tones a `notice` may have. */
 export const NOTICE_TONES: readonly NoticeTone[] = ["info", "warning", "error"];
 
-/** A field placed with the block notation (`{ type: "field", key }`). */
+/** A field placed with the block notation (`{ type: "field", key }`), optionally with options. */
 export interface FieldBlock {
   type: "field";
   /** The field key. */
   key: string;
+  /** Of a table: whether rows can be added (default true). */
+  addRows?: boolean;
+  /** Of a table: whether rows can be removed (default true). */
+  removeRows?: boolean;
 }
+
+/** Options of a `field` block that only a table field has. */
+export const TABLE_FIELD_OPTIONS = ["addRows", "removeRows"] as const;
 
 /** A heading with content. */
 export interface GroupBlock {
@@ -208,6 +215,13 @@ export function walkLayout(items: unknown, visit: (item: unknown) => void): void
   }
 }
 
+/** A field block's options, or null when it has none. */
+function fieldOptions(item: unknown): Pick<FieldBlock, "addRows" | "removeRows"> | null {
+  if (!isRecord(item)) return null;
+  const options = Object.fromEntries(TABLE_FIELD_OPTIONS.filter((o) => item[o] !== undefined).map((o) => [o, item[o]]));
+  return Object.keys(options).length > 0 ? options : null;
+}
+
 /** Keeps the entries of a layout that can be shown: known fields (once) and known blocks. */
 function usable(items: unknown, keys: Set<string>, placed: Set<string>): LayoutItem[] {
   if (!Array.isArray(items)) return [];
@@ -217,7 +231,8 @@ function usable(items: unknown, keys: Set<string>, placed: Set<string>): LayoutI
     if (key !== null) {
       if (keys.has(key) && !placed.has(key)) {
         placed.add(key);
-        out.push(key);
+        const options = fieldOptions(item);
+        out.push(options ? { type: "field", key, ...options } : key);
       }
     } else if (isBlock(item)) {
       if (item.type === "group") out.push({ ...item, items: usable(item.items, keys, placed) });
@@ -235,7 +250,7 @@ function usable(items: unknown, keys: Set<string>, placed: Set<string>): LayoutI
 /**
  * The layout to show: the form's `layout` with every field the layout leaves
  * out appended, in field order. Without a layout, the fields one below the
- * other. Field blocks become field keys; unknown fields, repeated fields and
+ * other. Field blocks without options become field keys; unknown fields, repeated fields and
  * unknown blocks are left out (a saved form has none; see `checkForm`).
  *
  * @param form - The form, or null for none

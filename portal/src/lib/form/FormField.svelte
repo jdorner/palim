@@ -1,12 +1,11 @@
 <!-- One field of a form (see `shared/forms`), with its label, help, hint and error. -->
 <script lang="ts">
 import { Checkbox } from "$lib/components/ui/checkbox";
-import { Input } from "$lib/components/ui/input";
-import { NativeSelect } from "$lib/components/ui/native-select";
-import { Textarea } from "$lib/components/ui/textarea";
-import { type FormField, isFileField } from "$shared/forms";
+import { type FieldBlock, type FormField, isFileField } from "$shared/forms";
 import { t } from "../i18n.svelte";
+import FieldControl from "./FieldControl.svelte";
 import FileField from "./FileField.svelte";
+import TableField from "./TableField.svelte";
 import type { FileItem, FormUploads } from "./uploads.svelte";
 
 interface Props {
@@ -22,9 +21,11 @@ interface Props {
   hints: Record<string, string>;
   /** Disable the inputs. */
   disabled: boolean;
+  /** Options from the layout's field block (rows of a table). */
+  options?: Pick<FieldBlock, "addRows" | "removeRows">;
 }
 
-let { field, values = $bindable(), uploads, errors = $bindable(), hints, disabled }: Props = $props();
+let { field, values = $bindable(), uploads, errors = $bindable(), hints, disabled, options = {} }: Props = $props();
 
 const id = $derived(`field-${field.key}`);
 const invalid = $derived(field.key in errors);
@@ -91,6 +92,30 @@ function toggleChoice(value: string | number, checked: boolean) {
         {disabled}
       />
     </fieldset>
+  {:else if field.kind === "table"}
+    <!-- min-w-0: a fieldset is as wide as its content by default; the table scrolls instead. -->
+    <fieldset
+      {id}
+      tabindex="-1"
+      class="min-w-0 space-y-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      {...described}
+    >
+      <legend class="text-xs font-medium text-muted-foreground">
+        {field.label}
+        {#if field.required}
+          <span class="text-destructive" title={t("form.required")}>*</span>
+        {/if}
+      </legend>
+      <TableField
+        {field}
+        bind:values
+        bind:errors
+        {hints}
+        {disabled}
+        addRows={options.addRows !== false}
+        removeRows={options.removeRows !== false}
+      />
+    </fieldset>
   {:else if field.kind === "boolean"}
     <div class="flex items-center gap-2">
       <Checkbox {id} bind:checked={values[field.key] as boolean} {disabled} {...described} />
@@ -103,36 +128,7 @@ function toggleChoice(value: string | number, checked: boolean) {
         <span class="text-destructive" title={t("form.required")}>*</span>
       {/if}
     </label>
-    {#if field.kind === "textarea"}
-      <Textarea {id} rows={4} bind:value={values[field.key]} {disabled} {invalid} {...described} size="lg" />
-    {:else if field.kind === "select"}
-      <NativeSelect {id} bind:value={values[field.key]} {disabled} {invalid} {...described} size="lg">
-        <option value="">{t("form.choose")}</option>
-        {#each field.options as option (option.value)}
-          <option value={String(option.value)}>{option.label}</option>
-        {/each}
-      </NativeSelect>
-    {:else if field.kind === "number" || field.kind === "integer"}
-      <Input
-        {id}
-        type="number"
-        inputmode={field.kind === "integer" ? "numeric" : "decimal"}
-        step={field.kind === "integer" ? 1 : "any"}
-        bind:value={values[field.key]}
-        {disabled}
-        {invalid}
-        {...described}
-        size="lg"
-      />
-    {:else if field.kind === "date"}
-      <Input {id} type="date" bind:value={values[field.key]} {disabled} {invalid} {...described} size="lg" />
-    {:else if field.kind === "datetime"}
-      <Input {id} type="datetime-local" bind:value={values[field.key]} {disabled} {invalid} {...described} size="lg" />
-    {:else if field.kind === "text" || field.kind === "email" || field.kind === "url"}
-      <Input {id} type={field.kind} bind:value={values[field.key]} {disabled} {invalid} {...described} size="lg" />
-    {:else}
-      <p class="text-xs text-muted-foreground">{t("form.unsupportedField")}</p>
-    {/if}
+    <FieldControl {id} {field} bind:value={values[field.key]} {invalid} {disabled} {described} />
   {/if}
   {#if field.description}
     <p id="{id}-help" class="text-xs text-muted-foreground">{field.description}</p>

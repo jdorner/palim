@@ -92,7 +92,9 @@ A task shows:
 - a form, when the workflow asks for data or files. The workflow may have
   filled in some fields already, for example with what it read from a receipt;
   a value it could not use is shown below its field to be entered by hand.
-  The form may arrange fields in groups and columns and show notes, tables,
+  A table lists many entries at once, such as all bookings of several
+  receipts: correct a cell, add or remove a row (on a phone, each row is a
+  card). The form may arrange fields in groups and columns and show notes, tables,
   and files next to them, such as the receipt whose data you check: click an
   image to see it larger, download other files. A file that changed after the
   task was created is not shown,
@@ -130,7 +132,7 @@ fields:
 | **Assignees**       | Who may answer: **Users** and **Roles**                                          |
 | **Outcomes**        | The answer buttons; without any, the task offers approve and reject. Each button can allow an incomplete form and ask for a comment |
 | **Context**         | Extra details shown with the task, e.g. the amount                               |
-| **Form**            | Fields the person fills in: text, e-mail, web address, date, number, yes/no, a choice, or files. A [layout](/reference/workflows/forms/#layout) (in the JSON view) adds groups, columns, notes, tables, and files to look at. See [Forms](/reference/workflows/forms/) |
+| **Form**            | Fields the person fills in: text, e-mail, web address, date, number, yes/no, a choice, files, or a table (its columns are a field list of their own). A [layout](/reference/workflows/forms/#layout) (in the JSON view) adds groups, columns, notes, tables, and files to look at. See [Forms](/reference/workflows/forms/) |
 | **Require comment** | The person must write a comment with the answer                                  |
 | **Priority**        | Shown in the inbox                                                               |
 | **Timeout (ms)**    | How long the task stays open; empty means it waits indefinitely                  |

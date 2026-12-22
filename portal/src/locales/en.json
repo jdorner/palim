@@ -68,7 +68,11 @@
       "minItems": "Please choose at least {limit}.",
       "maxItems": "Please choose at most {limit}.",
       "tooLarge": "Your input is too large (at most {limit} KB).",
-      "file": "A file is no longer available. Please remove it and add it again."
+      "file": "A file is no longer available. Please remove it and add it again.",
+      "rows": {
+        "minItems": "Please add at least {limit} rows.",
+        "maxItems": "At most {limit} rows are possible here."
+      }
     },
     "file": {
       "file": "File",
@@ -109,6 +113,16 @@
       "cut": "Only the beginning is shown.",
       "rowsShown": "{shown} of {count} rows shown",
       "empty": "No entries."
+    },
+    "table": {
+      "empty": "No rows yet.",
+      "addRow": "Add row",
+      "remove": "Remove row",
+      "removeRow": "Remove row {n}",
+      "row": "Row {n}",
+      "actions": "Actions",
+      "checkRows": "Please check the marked entries in the rows.",
+      "rowCount": "{count} rows"
     }
   },
   "tasks": {

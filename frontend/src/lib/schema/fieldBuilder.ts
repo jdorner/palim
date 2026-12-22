@@ -31,10 +31,16 @@ export const FORM_FIELD_TYPES = [
   "multiselect",
   "file",
   "files",
+  "table",
 ] as const satisfies readonly FieldKind[];
 
 /** Input kind of a form field. */
 export type FormFieldType = (typeof FORM_FIELD_TYPES)[number];
+
+/** Input kinds a column of a table may have: those with a single value. */
+export const COLUMN_FIELD_TYPES = FORM_FIELD_TYPES.filter(
+  (type) => type !== "multiselect" && type !== "file" && type !== "files" && type !== "table",
+);
 
 /** An option of a `select` field. */
 export interface FormFieldOption {
@@ -66,6 +72,8 @@ export interface FormFieldRow {
   maxSizeMb: string;
   /** Most files of a `files` field as typed ("" = the default). */
   maxFiles: string;
+  /** Columns of a `table` field. */
+  columns: FormFieldRow[];
 }
 
 /** Whether a form field type takes files. */
@@ -73,7 +81,7 @@ export const isFileType = (type: FormFieldType): boolean => type === "file" || t
 
 /** Whether the editor offers a default for a form field type (others can have one only as JSON, or not at all). */
 export const hasDefault = (type: FormFieldType): boolean =>
-  type !== "datetime" && type !== "multiselect" && !isFileType(type);
+  type !== "datetime" && type !== "multiselect" && type !== "table" && !isFileType(type);
 
 /** Leaf types of the output-schema shorthand. */
 export const SHAPE_FIELD_TYPES = ["string", "number", "boolean", "object", "any"] as const;
@@ -126,6 +134,7 @@ export function emptyFormRow(): FormFieldRow {
     accept: "",
     maxSizeMb: "",
     maxFiles: "",
+    columns: [],
   };
 }
 
@@ -149,7 +158,8 @@ function isBlankFormRow(row: FormFieldRow): boolean {
     !row.description &&
     !row.required &&
     !row.default &&
-    row.options.length === 0
+    row.options.length === 0 &&
+    row.columns.length === 0
   );
 }
 
@@ -258,6 +268,17 @@ function propertyToRow(key: string, node: unknown, required: boolean): FormField
     row.type = "file";
     return readFileNode(node, row, ["title", "description"]) ? row : unsupported;
   }
+  if (node.type === "array" && isObject(node.items) && node.items.type === "object" && node.items.format !== "file") {
+    if (Object.keys(node).some((k) => !["type", "title", "description", "items"].includes(k))) return unsupported;
+    const columns = objectSchemaToRows(node.items, ["type", "properties", "required"]);
+    if (!columns.ok) return columns.reason;
+    if (columns.rows.length === 0 || columns.rows.some((c) => !(COLUMN_FIELD_TYPES as string[]).includes(c.type))) {
+      return unsupported;
+    }
+    row.type = "table";
+    row.columns = columns.rows;
+    return row;
+  }
   if (node.type === "array" && isObject(node.items) && node.items.type === "object") {
     const { items, maxItems, ...rest } = node;
     if (Object.keys(rest).some((k) => !["type", "title", "description"].includes(k))) return unsupported;
@@ -340,7 +361,12 @@ export function schemaToFormRows(schema: unknown): RowsResult<FormFieldRow> {
     if (keyword) return { ok: false, reason: t("fieldBuilder.unsupportedKeyword", { keyword }) };
     return isObject(inner) ? schemaToFormRows(inner) : { ok: false, reason: t("fieldBuilder.notObjectSchema") };
   }
-  const extra = Object.keys(schema).find((k) => !FORM_ROOT_KEYS.has(k));
+  return objectSchemaToRows(schema, [...FORM_ROOT_KEYS]);
+}
+
+/** Converts an object schema (a form, or the rows of a table) into rows; `keys` are the keywords it may have. */
+function objectSchemaToRows(schema: JsonObject, keys: string[]): RowsResult<FormFieldRow> {
+  const extra = Object.keys(schema).find((k) => !keys.includes(k));
   if (extra) return { ok: false, reason: t("fieldBuilder.unsupportedKeyword", { keyword: extra }) };
   if (schema.type !== undefined && schema.type !== "object") {
     return { ok: false, reason: t("fieldBuilder.notObjectSchema") };
@@ -377,6 +403,14 @@ function typedDefault(row: FormFieldRow): unknown {
  * @returns The form, or undefined when there are no fields
  */
 export function formRowsToSchema(rows: FormFieldRow[], versioned = false): JsonObject | undefined {
+  const { properties, required } = rowsToProperties(rows);
+  if (Object.keys(properties).length === 0) return undefined;
+  const schema = required.length > 0 ? { type: "object", properties, required } : { type: "object", properties };
+  return versioned ? { version: FORM_VERSION, schema } : schema;
+}
+
+/** Converts rows into the `properties` and `required` of an object schema. */
+function rowsToProperties(rows: FormFieldRow[]): { properties: JsonObject; required: string[] } {
   const properties: JsonObject = {};
   const required: string[] = [];
   for (const row of rows) {
@@ -413,6 +447,16 @@ export function formRowsToSchema(rows: FormFieldRow[], versioned = false): JsonO
         node.items = writeFileNode(row);
         if (row.maxFiles.trim()) node.maxItems = Number(row.maxFiles);
         break;
+      case "table": {
+        const columns = rowsToProperties(row.columns);
+        node.type = "array";
+        node.items = {
+          type: "object",
+          properties: columns.properties,
+          ...(columns.required.length > 0 ? { required: columns.required } : {}),
+        };
+        break;
+      }
       default:
         node.type = row.type;
     }
@@ -423,26 +467,36 @@ export function formRowsToSchema(rows: FormFieldRow[], versioned = false): JsonO
     properties[key] = node;
     if (row.required) required.push(key);
   }
-  if (Object.keys(properties).length === 0) return undefined;
-  const schema = required.length > 0 ? { type: "object", properties, required } : { type: "object", properties };
-  return versioned ? { version: FORM_VERSION, schema } : schema;
+  return { properties, required };
 }
 
 /**
  * Checks form rows: keys present and unique, select fields with options,
- * defaults matching the type, limits of file fields in range. Blank rows are ignored.
+ * defaults matching the type, limits of file fields in range, tables with
+ * columns (checked the same way). Blank rows are ignored.
  *
  * @param rows - The rows
+ * @param prefix - Key of the table whose columns these are (for messages; internal)
  * @returns The first error message, or null when valid
  */
-export function validateFormRows(rows: FormFieldRow[]): string | null {
+export function validateFormRows(rows: FormFieldRow[], prefix = ""): string | null {
   const seen = new Set<string>();
   for (const [i, row] of rows.entries()) {
     if (isBlankFormRow(row)) continue;
-    const key = row.key.trim();
-    if (!key) return t("fieldBuilder.errors.emptyKey", { index: i + 1 });
-    if (seen.has(key)) return t("fieldBuilder.errors.duplicateKey", { key });
-    seen.add(key);
+    const name = row.key.trim();
+    if (!name) {
+      return prefix
+        ? t("fieldBuilder.errors.emptyNestedKey", { path: prefix, index: i + 1 })
+        : t("fieldBuilder.errors.emptyKey", { index: i + 1 });
+    }
+    const key = prefix ? `${prefix}.${name}` : name;
+    if (row.type === "table") {
+      if (!row.columns.some((c) => !isBlankFormRow(c))) return t("fieldBuilder.errors.noColumns", { key });
+      const error = validateFormRows(row.columns, key);
+      if (error) return error;
+    }
+    if (seen.has(name)) return t("fieldBuilder.errors.duplicateKey", { key });
+    seen.add(name);
     if (row.type === "select" || row.type === "multiselect") {
       if (row.options.length === 0) return t("fieldBuilder.errors.noOptions", { key });
       const values = new Set<string>();
