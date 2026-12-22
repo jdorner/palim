@@ -8,6 +8,7 @@
 import { columnFields, formFields, isRecord, pointer } from "./fields";
 import { type FileRef, fileRules } from "./files";
 import { MAX_TABLE_ROWS } from "./layout";
+import { type FormState, failedChecks, formState } from "./rules";
 import type { FormError, FormErrorCode, FormField, FormResult, FormSpec, JsonSchema } from "./types";
 
 /** Largest accepted answer, as JSON. */
@@ -28,9 +29,37 @@ export interface EvaluateFormOptions {
   /**
    * Whether the form must be filled in completely (default true). With false,
    * only the types of the values are checked, not required fields, limits, or
-   * patterns: for answers such as "Reject" that do not need the form.
+   * patterns: for answers such as "Reject" that do not need the form. Checks
+   * and `required` rules do not apply either.
    */
   complete?: boolean;
+  /** The id of the answer given, for `required` rules and checks (default: none). */
+  outcome?: string | null;
+}
+
+/** What the rules decide about the fields being checked. */
+interface Decided {
+  /** Whether a field is hidden (its value is dropped, not checked). */
+  hidden: (key: string) => boolean;
+  /** Whether a rule makes a field required. */
+  required: (key: string) => boolean;
+  /** The decisions for the cells of a table row. */
+  row: (table: string, index: number) => Decided;
+}
+
+/** Nothing decided: no field hidden, nothing required beyond the schema. */
+const UNDECIDED: Decided = { hidden: () => false, required: () => false, row: () => UNDECIDED };
+
+/** The decisions of the rules, as {@link evaluateFields} uses them. */
+function decided(state: FormState): Decided {
+  return {
+    hidden: (key) => state.hidden.has(key),
+    required: (key) => state.required.has(key),
+    row: (table, index) => {
+      const cells = state.tables.get(table)?.required[index];
+      return cells ? { ...UNDECIDED, required: (key) => cells.has(key) } : UNDECIDED;
+    },
+  };
 }
 
 /** Whether a value counts as not filled in. */
@@ -195,6 +224,7 @@ function evaluateTable(
   complete: boolean,
   path: string,
   errors: FormError[],
+  rules: Decided,
 ): unknown[] {
   if (!Array.isArray(value)) {
     errors.push({ path, code: "type" });
@@ -220,7 +250,7 @@ function evaluateTable(
       errors.push({ path: at, code: "type" });
       return {};
     }
-    return evaluateFields(columns, row, complete, at, errors);
+    return evaluateFields(columns, row, complete, at, errors, rules.row(field.key, r));
   });
 }
 
@@ -234,19 +264,21 @@ function evaluateFields(
   complete: boolean,
   prefix: string,
   errors: FormError[],
+  rules: Decided = UNDECIDED,
 ): Record<string, unknown> {
   const data: Record<string, unknown> = {};
   for (const field of fields) {
     const path = `${prefix}${pointer(field.key)}`;
     const submitted = Object.hasOwn(input, field.key) ? input[field.key] : undefined;
     const value = field.kind === "unsupported" ? field.schema.default : submitted;
-    if (isEmpty(value)) {
+    if (rules.hidden(field.key) || isEmpty(value)) {
       data[field.key] = isListKind(field) ? [] : null;
-      if (complete && field.required) errors.push({ path, code: "required" });
+      const required = field.required || rules.required(field.key);
+      if (complete && required && !rules.hidden(field.key)) errors.push({ path, code: "required" });
       continue;
     }
     if (field.kind === "table") {
-      data[field.key] = evaluateTable(field, value, complete, path, errors);
+      data[field.key] = evaluateTable(field, value, complete, path, errors, rules);
       continue;
     }
     const issue = field.kind === "unsupported" ? null : checkValue(field, value, complete);
@@ -276,17 +308,32 @@ function cleanValue(field: FormField, value: unknown): unknown {
  * unsupported type cannot be filled in: it yields its schema `default`,
  * whatever was submitted.
  *
+ * The rules of the form apply first (see `formState`): a hidden field is empty
+ * and not checked, a computed field holds its computed value whatever was
+ * submitted, and `required` rules add required fields. When the form must be
+ * complete, its checks then run on the cleaned data; a failed check is an
+ * error with code `check` at each of its fields (or at "" without fields).
+ *
  * @param form - The form
  * @param input - The submitted data
- * @param options - Whether the form must be complete
+ * @param options - Whether the form must be complete, and the answer given
  * @returns The cleaned data and the refused values
  */
 export function evaluateForm(form: FormSpec, input: unknown, options: EvaluateFormOptions = {}): FormResult {
   const complete = options.complete ?? true;
+  const outcome = options.outcome ?? null;
   const errors: FormError[] = [];
   if (!isRecord(input)) return { valid: false, data: {}, errors: [{ path: "", code: "type" }] };
 
-  const data = evaluateFields(formFields(form), input, complete, "", errors);
+  const state = formState(form, input, outcome);
+  const data = evaluateFields(formFields(form), state.data, complete, "", errors, decided(state));
+  if (complete) {
+    for (const check of failedChecks(form, data, outcome)) {
+      const params = { message: check.message };
+      if (check.fields.length === 0) errors.push({ path: "", code: "check", params });
+      for (const key of check.fields) errors.push({ path: pointer(key), code: "check", params });
+    }
+  }
 
   if (new TextEncoder().encode(JSON.stringify(data)).length > MAX_FORM_DATA_KB * 1024) {
     errors.push({ path: "", code: "tooLarge", params: { limit: MAX_FORM_DATA_KB } });

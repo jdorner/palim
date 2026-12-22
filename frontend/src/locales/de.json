@@ -721,7 +721,9 @@
       "emptyNestedKey": "„{path}“: Verschachteltes Feld {index} hat keinen Namen",
       "emptyOption": "„{key}“: Eine Option hat keinen Wert",
       "noOptions": "„{key}“: Mindestens eine Option hinzufügen",
-      "noColumns": "„{key}“: Mindestens eine Spalte hinzufügen"
+      "noColumns": "„{key}“: Mindestens eine Spalte hinzufügen",
+      "rule": "„{key}“: {problem}",
+      "formRule": "Regel {path}: {problem}"
     },
     "fieldCount_one": "{count} Feld",
     "fieldCount_other": "{count} Felder",
@@ -781,7 +783,19 @@
     "unsupportedNestedArray": "„{path}“ ist eine Liste von Listen",
     "unsupportedType": "„{path}“ hat den unbekannten Typ „{type}“",
     "columns": "Spalten",
-    "addColumn": "Spalte hinzufügen"
+    "addColumn": "Spalte hinzufügen",
+    "rules": "Regeln",
+    "rulesHint": "Ausdrücke wie data.betrag > 500. Leer lassen für keine.",
+    "ruleNames": {
+      "visible": "Sichtbar wenn",
+      "required": "Pflicht wenn",
+      "value": "Berechnet als"
+    },
+    "rulePlaceholders": {
+      "visible": "data.bezahlt == true",
+      "required": "outcome == 'reject'",
+      "value": "round(sum(data.zeilen, 'betrag'), 2)"
+    }
   },
   "fileWatchers": {
     "colEvents": "Ereignisse",

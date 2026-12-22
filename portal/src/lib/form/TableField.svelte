@@ -8,7 +8,7 @@ import { Button } from "@palim/ui";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import { tick, untrack } from "svelte";
-import { columnFields, type FormField, MAX_TABLE_ROWS, pointer } from "$shared/forms";
+import { columnFields, type FormField, MAX_TABLE_ROWS, pointer, type TableState } from "$shared/forms";
 import { t } from "../i18n.svelte";
 import FieldControl from "./FieldControl.svelte";
 import { newRow } from "./values";
@@ -28,9 +28,24 @@ interface Props {
   addRows: boolean;
   /** Whether rows can be removed. */
   removeRows: boolean;
+  /** What the form's rules decide for the columns (null: nothing). */
+  rules?: TableState | null;
 }
 
-let { field, values = $bindable(), errors = $bindable(), hints, disabled, addRows, removeRows }: Props = $props();
+let {
+  field,
+  values = $bindable(),
+  errors = $bindable(),
+  hints,
+  disabled,
+  addRows,
+  removeRows,
+  rules = null,
+}: Props = $props();
+
+/** Whether a cell is required: by its column, or by a rule for its row. */
+const cellRequired = (row: number, column: FormField) =>
+  column.required || (rules?.required[row]?.has(column.key) ?? false);
 
 const columns = $derived(columnFields(field));
 const rows = $derived((Array.isArray(values[field.key]) ? values[field.key] : []) as Record<string, unknown>[]);
@@ -123,6 +138,7 @@ function described(row: number, column: string) {
                 {@const id = cellId(r, column.key)}
                 {@const error = errors[cellPath(r, column.key)]}
                 {@const hint = rowHints[r]?.[column.key]}
+                {@const required = cellRequired(r, column)}
                 <td class="block align-top sm:table-cell sm:min-w-32 sm:px-1.5 sm:py-1.5">
                   <div
                     class="space-y-1 {column.kind === "boolean" ? "flex items-center gap-2 space-y-0 sm:min-h-9" : ""}"
@@ -134,7 +150,7 @@ function described(row: number, column: string) {
                       for={id}
                     >
                       {column.label}
-                      {#if column.required}
+                      {#if required}
                         <span class="text-destructive" title={t("form.required")}>*</span>
                       {/if}
                     </label>
@@ -144,6 +160,7 @@ function described(row: number, column: string) {
                       bind:value={row[column.key]}
                       invalid={error !== undefined}
                       {disabled}
+                      readonly={rules?.computed.has(column.key) ?? false}
                       described={described(r, column.key)}
                     />
                   </div>

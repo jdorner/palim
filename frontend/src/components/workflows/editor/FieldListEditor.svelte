@@ -234,6 +234,9 @@ function countFields(rows: ShapeFieldRow[]): number {
           {#if row.type === "table"}
             <span class="text-muted-foreground">({row.columns.map((c) => c.key).join(", ")})</span>
           {/if}
+          {#if Object.values(row.rules).some((rule) => rule.trim() !== "")}
+            <span class="text-muted-foreground">· {t("fieldBuilder.rules")}</span>
+          {/if}
         </li>
       {/each}
     </ul>

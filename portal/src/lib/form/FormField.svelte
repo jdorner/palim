@@ -1,7 +1,7 @@
 <!-- One field of a form (see `shared/forms`), with its label, help, hint and error. -->
 <script lang="ts">
 import { Checkbox } from "$lib/components/ui/checkbox";
-import { type FieldBlock, type FormField, isFileField } from "$shared/forms";
+import { type FieldBlock, type FormField, isFileField, type TableState } from "$shared/forms";
 import { t } from "../i18n.svelte";
 import FieldControl from "./FieldControl.svelte";
 import FileField from "./FileField.svelte";
@@ -23,16 +23,35 @@ interface Props {
   disabled: boolean;
   /** Options from the layout's field block (rows of a table). */
   options?: Pick<FieldBlock, "addRows" | "removeRows">;
+  /** Whether a rule computes the value: it is shown, not edited. */
+  computed?: boolean;
+  /** Of a table: what the rules decide for its columns (null: nothing). */
+  table?: TableState | null;
 }
 
-let { field, values = $bindable(), uploads, errors = $bindable(), hints, disabled, options = {} }: Props = $props();
+let {
+  field,
+  values = $bindable(),
+  uploads,
+  errors = $bindable(),
+  hints,
+  disabled,
+  options = {},
+  computed = false,
+  table = null,
+}: Props = $props();
 
 const id = $derived(`field-${field.key}`);
 const invalid = $derived(field.key in errors);
 const described = $derived({
   "aria-invalid": invalid || undefined,
   "aria-describedby":
-    [field.description && `${id}-help`, field.key in hints && `${id}-hint`, invalid && `${id}-error`]
+    [
+      field.description && `${id}-help`,
+      computed && `${id}-computed`,
+      field.key in hints && `${id}-hint`,
+      invalid && `${id}-error`,
+    ]
       .filter(Boolean)
       .join(" ") || undefined,
 });
@@ -47,7 +66,7 @@ function toggleChoice(value: string | number, checked: boolean) {
 
 <div class="space-y-1">
   {#if field.kind === "multiselect"}
-    <fieldset class="space-y-2" {...described} {disabled}>
+    <fieldset class="space-y-2" {...described} disabled={disabled || computed}>
       <legend class="text-xs font-medium text-muted-foreground">
         {field.label}
         {#if field.required}
@@ -61,7 +80,7 @@ function toggleChoice(value: string | number, checked: boolean) {
             id={optionId}
             checked={((values[field.key] as unknown[]) ?? []).includes(option.value)}
             onCheckedChange={(checked) => toggleChoice(option.value, checked === true)}
-            {disabled}
+            disabled={disabled || computed}
           />
           <label class="text-sm" for={optionId}>{option.label}</label>
         </div>
@@ -114,11 +133,12 @@ function toggleChoice(value: string | number, checked: boolean) {
         {disabled}
         addRows={options.addRows !== false}
         removeRows={options.removeRows !== false}
+        rules={table}
       />
     </fieldset>
   {:else if field.kind === "boolean"}
     <div class="flex items-center gap-2">
-      <Checkbox {id} bind:checked={values[field.key] as boolean} {disabled} {...described} />
+      <Checkbox {id} bind:checked={values[field.key] as boolean} disabled={disabled || computed} {...described} />
       <label class="text-sm" for={id}>{field.label}</label>
     </div>
   {:else}
@@ -128,10 +148,13 @@ function toggleChoice(value: string | number, checked: boolean) {
         <span class="text-destructive" title={t("form.required")}>*</span>
       {/if}
     </label>
-    <FieldControl {id} {field} bind:value={values[field.key]} {invalid} {disabled} {described} />
+    <FieldControl {id} {field} bind:value={values[field.key]} {invalid} {disabled} {described} readonly={computed} />
   {/if}
   {#if field.description}
     <p id="{id}-help" class="text-xs text-muted-foreground">{field.description}</p>
+  {/if}
+  {#if computed}
+    <p id="{id}-computed" class="text-xs text-muted-foreground">{t("form.computed")}</p>
   {/if}
   {#if field.key in hints}
     <p id="{id}-hint" class="warning-box px-2 py-1 text-xs">{t("form.recognized", { value: hints[field.key]! })}</p>

@@ -51,8 +51,15 @@ export function newRow(field: FormField): Record<string, unknown> {
   return initialValues(columns, defaults);
 }
 
-/** The initial value of one input. */
-function initialValue(field: FormField, preset: unknown): unknown {
+/**
+ * The input value for a value of a field: the initial value of a prefilled
+ * field, and the value shown for a computed one.
+ *
+ * @param field - The field
+ * @param preset - The value (undefined: none)
+ * @returns The input value
+ */
+export function inputValue(field: FormField, preset: unknown): unknown {
   switch (field.kind) {
     case "file":
     case "files":
@@ -87,7 +94,7 @@ export function initialValues(fields: FormField[], preset: Record<string, unknow
   return Object.fromEntries(
     fields.map((field) => [
       field.key,
-      initialValue(field, Object.hasOwn(preset, field.key) ? preset[field.key] : undefined),
+      inputValue(field, Object.hasOwn(preset, field.key) ? preset[field.key] : undefined),
     ]),
   );
 }

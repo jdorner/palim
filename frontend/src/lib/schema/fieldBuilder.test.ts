@@ -41,7 +41,7 @@ describe("form rows", () => {
     const result = schemaToFormRows({ version: 1, schema });
     if (!result.ok) throw new Error(result.reason);
     expect(formRowsToSchema(result.rows, true)).toEqual({ version: 1, schema });
-    expect(schemaToFormRows({ version: 1, schema, rules: {} }).ok).toBe(false);
+    expect(schemaToFormRows({ version: 1, schema, checks: [] }).ok).toBe(false);
     expect(schemaToFormRows({ version: 2, schema }).ok).toBe(false);
     expect(schemaToFormRows({ version: 1 }).ok).toBe(false);
   });
@@ -193,6 +193,7 @@ describe("form rows", () => {
           maxSizeMb: "",
           maxFiles: "",
           columns: [] as FormFieldRow[],
+          rules: { visible: "", required: "", value: "" },
         };
         if (r.type === "table") {
           return { ...base, default: "", columns: [row({ key: "c", type: "number", required: r.required })] };
@@ -291,6 +292,59 @@ describe("form rows", () => {
     expect(validateFormRows([row({ key: "a", type: "integer", default: "1.5" })])).not.toBeNull();
     expect(validateFormRows([row({ key: "a", type: "number", default: "x" })])).not.toBeNull();
     expect(validateFormRows([row({ key: "a", type: "number", default: "1.5" })])).toBeNull();
+  });
+
+  test("rules of fields and columns survive a round trip and force the versioned notation", () => {
+    const form = {
+      version: 1,
+      schema: {
+        type: "object",
+        properties: {
+          rows: {
+            type: "array",
+            items: { type: "object", properties: { a: { type: "number" }, b: { type: "number" } } },
+          },
+          total: { type: "number" },
+          note: { type: "string" },
+        },
+      },
+      rules: {
+        "rows[].b": { value: "row.a * 2", required: "row.a > 1" },
+        total: { value: "sum(data.rows, 'b')" },
+        note: { visible: "data.total > 5", required: "outcome == 'reject'" },
+      },
+    };
+    const result = schemaToFormRows(form);
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.rows[2]!.rules).toEqual({ visible: "data.total > 5", required: "outcome == 'reject'", value: "" });
+    expect(result.rows[0]!.columns[1]!.rules.value).toBe("row.a * 2");
+    expect(validateFormRows(result.rows)).toBeNull();
+    expect(formRowsToSchema(result.rows)).toEqual(form);
+
+    const plain = [row({ key: "a", type: "number", rules: { visible: "", required: "", value: "1 + 1" } })];
+    expect(formRowsToSchema(plain)).toMatchObject({ version: 1, rules: { a: { value: "1 + 1" } } });
+  });
+
+  test("rules the rows cannot hold fall back to JSON", () => {
+    const schema = { type: "object", properties: { a: { type: "string" }, f: { type: "object", format: "file" } } };
+    expect(schemaToFormRows({ version: 1, schema, rules: { b: { visible: "true" } } }).ok).toBe(false);
+    expect(schemaToFormRows({ version: 1, schema, rules: { f: { value: "1" } } }).ok).toBe(false);
+    expect(schemaToFormRows({ version: 1, schema, rules: { a: { hidden: "true" } } }).ok).toBe(false);
+    expect(schemaToFormRows({ version: 1, schema, rules: { a: { visible: 1 } } }).ok).toBe(false);
+  });
+
+  test("validation checks rules as typed and with the whole form", () => {
+    const rules = (patch: Partial<FormFieldRow["rules"]>) => ({ visible: "", required: "", value: "", ...patch });
+    expect(validateFormRows([row({ key: "a", rules: rules({ visible: "data.a = 1" }) })])).toContain('"=" assigns');
+    expect(validateFormRows([row({ key: "a", rules: rules({ visible: "data.b > 1" }) })])).toContain(
+      '"b" is not a field of the form',
+    );
+    expect(
+      validateFormRows([
+        row({ key: "a", type: "number", rules: rules({ value: "data.b" }) }),
+        row({ key: "b", type: "number", rules: rules({ value: "data.a" }) }),
+      ]),
+    ).toContain("depend on each other");
   });
 
   test("isPlainKey accepts identifiers only", () => {

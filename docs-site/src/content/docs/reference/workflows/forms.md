@@ -263,6 +263,8 @@ Each entry is a field key or one of these blocks:
   `secret` and `env` are not allowed.
 - In a portal trigger there is no run yet: no templates, no `files` blocks, and
   `rows` is a fixed list.
+- `group`, `markdown`, `notice`, `files`, and `table` blocks may have `visible`
+  (see [Rules](#rules)). Hiding a group hides its fields.
 
 ### Files in the layout
 
@@ -282,6 +284,76 @@ The portal gets only the files listed in the task, and only while their content
 is unchanged. If a workflow or the agent changes a file after the task was
 created, the portal does not show it but says that it changed, so the file a
 person approves is the one they were shown.
+
+## Rules
+
+Rules make a form react to what is entered: a field appears only when it is
+needed, becomes required, or is computed from other fields. Checks test several
+fields together.
+
+```json5
+"form": {
+  "version": 1,
+  "schema": { "type": "object", "properties": { /* bookings, total, costCenter, from, to, reason */ } },
+  "rules": {
+    "total": { "value": "round(sum(data.bookings, 'amount'), 2)" },
+    "costCenter": { "visible": "data.total > 500", "required": "data.total > 500" },
+    "reason": { "required": "outcome == 'reject'" },
+    "bookings[].account": { "required": "row.side == 'debit'" },
+    "bookings[].gross": { "value": "round(row.amount * 1.19, 2)" }
+  },
+  "checks": [
+    { "assert": "!data.from || !data.to || data.from <= data.to", "message": "The end is before the start.", "fields": ["to"] }
+  ]
+}
+```
+
+| Rule       | Effect                                                                                     |
+| ---------- | ------------------------------------------------------------------------------------------ |
+| `visible`  | The field is shown only while the rule holds. A hidden field's value is not sent and not checked; the workflow gets `null` (`[]` for lists) |
+| `required` | The field is required while the rule holds, in addition to `schema.required`              |
+| `value`    | The value is computed; the field shows it and cannot be edited. Whatever is sent for it is replaced |
+| `checks`   | `assert` must hold, else `message` is shown at `fields` (or for the whole form)            |
+
+- `rules` is keyed by field. A table column is written `<table>[].<column>`;
+  columns have `required` and `value`, but cannot be hidden.
+- File fields and tables cannot be computed. A computed value that does not fit
+  its field (a text for a number, a fraction for an integer) leaves it empty.
+- The portal evaluates the rules while the person types, and the server
+  evaluates them again when the answer arrives, with the same code. What the
+  server decides counts.
+
+### Expressions
+
+Rules are expressions, not templates: write `data.amount > 500`, without
+`{{ }}`. Values from the run reach the form through [`initial`](#prefilled-values).
+
+| Name      | Means                                          | Where                          |
+| --------- | ---------------------------------------------- | ------------------------------ |
+| `data`    | The form's values: `data.amount`, `data['cost center']` | Everywhere                     |
+| `row`     | The current row of a table: `row.amount`       | Rules of columns               |
+| `outcome` | The id of the answer given, e.g. `'reject'`    | `required` and `checks`        |
+
+An expression may use literals (`500`, `'debit'`, `true`, `null`, `[1, 2]`),
+field access with `.` and `[]`, comparisons (`== != < <= > >=`), `&&`, `||`,
+`!`, `??`, `+ - * / %`, `? :`, and the
+[template functions](/reference/workflows/template-functions/) by name, such as
+`sum`, `round`, `length`, or `contains`. `==` compares strictly (`'1' == 1` is
+false), but an empty field equals `null`. Reading a field that is not there
+gives an empty value instead of an error.
+
+Anything else is an error when the workflow is saved, among them `=` (use
+`==`), arrow functions, method calls such as `data.rows.map(...)`, and names
+other than the three above. An expression has at most 500 characters, a form at
+most 100 rules and checks together.
+
+Rules must not depend on each other in a circle: a computed field cannot read
+itself, and a field's visibility cannot depend on a value computed from that
+field. A cycle is an error when the workflow is saved.
+
+When a rule cannot be evaluated, the form errs on the side of asking: the field
+stays visible, keeps the requirement from the schema, a computed value stays
+empty, and a check fails.
 
 ## Drafts
 
@@ -316,7 +388,7 @@ control this:
 ]
 ```
 
-- `requiresForm: false`: required fields and limits do not apply to this answer. Values that were entered must still have the right type. The default is `true`.
+- `requiresForm: false`: required fields, limits, `required` rules, and checks do not apply to this answer. Values that were entered must still have the right type, and hidden and computed fields are handled as always. The default is `true`.
 - `requiresComment: true`: this answer needs a comment. `requireComment` on the step asks for one with every answer.
 
 ## Error codes
@@ -340,4 +412,5 @@ In a table the path names the row (counted from 0) and the column. The limits
 
 The codes are `required`, `type`, `option` (not one of the choices), `format`,
 `pattern`, `tooLarge`, `file` (an upload that is gone or belongs to someone else),
-and the name of the violated limit, e.g. `maxLength`.
+`check` (a failed [check](#rules); `params.message` is its message), and the
+name of the violated limit, e.g. `maxLength`.

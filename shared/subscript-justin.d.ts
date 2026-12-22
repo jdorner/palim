@@ -4,7 +4,9 @@
  * The `subscript` package ships types for its main entry (`subscript.d.ts`)
  * but not for the `/justin` preset subpath. This declares the default export
  * as a callable that compiles an expression string into an evaluator, matching
- * the runtime shape used in `templateEval.ts`.
+ * the runtime shape used in `templateEval.ts`, and `parse`, which the form
+ * rules (`shared/forms/expression.ts`) use. It lives in `shared/` so the
+ * frontend and portal builds see it too.
  */
 declare module "subscript/justin" {
   /** A compiled expression evaluator: given a context object, returns a value. */

@@ -1,0 +1,145 @@
+{
+  "description": "Rules decide which fields are shown, required, or computed; checks hold across fields. A hidden field is empty and not checked, a computed field holds its computed value whatever was submitted. Checks and required rules apply only when the form must be complete.",
+  "form": {
+    "version": 1,
+    "schema": {
+      "type": "object",
+      "properties": {
+        "bookings": {
+          "type": "array",
+          "title": "Bookings",
+          "items": {
+            "type": "object",
+            "required": ["amount", "side"],
+            "properties": {
+              "amount": { "type": "number", "minimum": 0 },
+              "side": { "enum": ["debit", "credit"] },
+              "account": { "type": "string" },
+              "gross": { "type": "number" }
+            }
+          }
+        },
+        "total": { "type": "number" },
+        "costCenter": { "type": "string" },
+        "from": { "type": "string", "format": "date" },
+        "to": { "type": "string", "format": "date" },
+        "paid": { "type": "boolean" },
+        "paidOn": { "type": "string", "format": "date" },
+        "reason": { "type": "string" },
+        "label": { "type": "string" }
+      }
+    },
+    "rules": {
+      "total": { "value": "round(sum(data.bookings, 'amount'), 2)" },
+      "costCenter": { "visible": "data.total > 500", "required": "data.total > 500" },
+      "reason": { "required": "outcome == 'reject'" },
+      "label": { "value": "upper(data.reason ?? '') + ' ' + length(data.bookings)" },
+      "bookings[].account": { "required": "row.side == 'debit'" },
+      "bookings[].gross": { "value": "round(row.amount * 1.19, 2)" }
+    },
+    "checks": [
+      {
+        "assert": "!data.from || !data.to || data.from <= data.to",
+        "message": "The end is before the start.",
+        "fields": ["to"]
+      },
+      { "assert": "length(data.bookings) > 0 || outcome == 'reject'", "message": "At least one booking is needed." }
+    ],
+    "layout": [
+      "bookings",
+      "total",
+      "costCenter",
+      "from",
+      "to",
+      "paid",
+      { "type": "group", "title": "Payment", "visible": "data.paid", "items": ["paidOn"] },
+      { "type": "notice", "tone": "warning", "text": "Large amount", "visible": "data.total > 500" },
+      "reason",
+      "label"
+    ]
+  },
+  "layout": [
+    "bookings",
+    "total",
+    "costCenter",
+    "from",
+    "to",
+    "paid",
+    { "type": "group", "title": "Payment", "visible": "data.paid", "items": ["paidOn"] },
+    { "type": "notice", "tone": "warning", "text": "Large amount", "visible": "data.total > 500" },
+    "reason",
+    "label"
+  ],
+  "cases": [
+    {
+      "name": "computes values, drops hidden fields, and ignores submitted computed values",
+      "input": {
+        "bookings": [{ "amount": 100.5, "side": "credit", "gross": 1 }],
+        "total": 9999,
+        "costCenter": "K1",
+        "paid": false,
+        "paidOn": "2026-12-01",
+        "label": "x"
+      },
+      "data": {
+        "bookings": [{ "amount": 100.5, "side": "credit", "account": null, "gross": 119.6 }],
+        "total": 100.5,
+        "costCenter": null,
+        "from": null,
+        "to": null,
+        "paid": false,
+        "paidOn": null,
+        "reason": null,
+        "label": " 1"
+      },
+      "errors": []
+    },
+    {
+      "name": "a field shown by a rule is required by its rule",
+      "input": { "bookings": [{ "amount": 600, "side": "credit" }] },
+      "errors": [{ "path": "/costCenter", "code": "required" }]
+    },
+    {
+      "name": "a column rule reads its row",
+      "input": { "bookings": [{ "amount": 1, "side": "credit" }, { "amount": 2, "side": "debit" }] },
+      "errors": [{ "path": "/bookings/1/account", "code": "required" }]
+    },
+    {
+      "name": "a hidden group hides its fields; a shown one keeps them",
+      "input": { "bookings": [{ "amount": 1, "side": "credit" }], "paid": true, "paidOn": "2026-12-01" },
+      "data": {
+        "bookings": [{ "amount": 1, "side": "credit", "account": null, "gross": 1.19 }],
+        "total": 1,
+        "costCenter": null,
+        "from": null,
+        "to": null,
+        "paid": true,
+        "paidOn": "2026-12-01",
+        "reason": null,
+        "label": " 1"
+      },
+      "errors": []
+    },
+    {
+      "name": "a failed check is reported at its fields, or for the whole form",
+      "input": { "from": "2026-12-10", "to": "2026-12-01" },
+      "errors": [
+        { "path": "/to", "code": "check", "params": { "message": "The end is before the start." } },
+        { "path": "", "code": "check", "params": { "message": "At least one booking is needed." } }
+      ]
+    },
+    {
+      "name": "the answer given can make fields required and satisfy checks",
+      "input": {},
+      "outcome": "reject",
+      "errors": [{ "path": "/reason", "code": "required" }]
+    },
+    {
+      "name": "an answer that does not need the form skips checks and required rules",
+      "input": { "from": "2026-12-10", "to": "2026-12-01" },
+      "outcome": "reject",
+      "complete": false,
+      "errors": []
+    }
+  ]
+}

@@ -24,6 +24,7 @@ import {
   TABLE_FIELD_OPTIONS,
 } from "./layout";
 import { isVersionedForm, normalizeForm } from "./normalize";
+import { checkRules, VISIBLE_BLOCK_TYPES } from "./rules";
 import { FORM_VERSION, type FormField, type FormProblem, type JsonSchema } from "./types";
 
 /** Most fields of a form. */
@@ -33,10 +34,7 @@ export const MAX_FORM_FIELDS = 100;
 export const MAX_PATTERN_LENGTH = 200;
 
 /** Parts of a versioned form. */
-const FORM_KEYS = new Set(["version", "schema", "initial", "layout"]);
-
-/** Parts of the format that are specified but not available yet. */
-const PLANNED_KEYS = new Set(["rules", "checks"]);
+const FORM_KEYS = new Set(["version", "schema", "initial", "rules", "checks", "layout"]);
 
 const ROOT_KEYS = new Set(["type", "title", "description", "properties", "required", "additionalProperties"]);
 const COMMON_KEYS = ["type", "title", "description", "default"];
@@ -230,7 +228,7 @@ export function checkForm(form: unknown): FormProblem[] {
     }
     for (const key of Object.keys(form)) {
       if (FORM_KEYS.has(key)) continue;
-      report(key, PLANNED_KEYS.has(key) ? "not supported yet" : `unknown key; a form has ${[...FORM_KEYS].join(", ")}`);
+      report(key, `unknown key; a form has ${[...FORM_KEYS].join(", ")}`);
     }
     if (!isRecord(form.schema)) {
       report("schema", 'missing; use { "type": "object", "properties": { ... } }');
@@ -272,6 +270,15 @@ export function checkForm(form: unknown): FormProblem[] {
   for (const field of fields) checkField(field, report);
   if (form.initial !== undefined) checkInitial(form.initial, fields, report);
   if (form.layout !== undefined) checkLayout(form.layout, fields, report);
+  problems.push(...checkRules(spec));
+  if (isRecord(form.initial) && isRecord(form.rules)) {
+    for (const key of Object.keys(form.initial)) {
+      const rules = form.rules[key];
+      if (isRecord(rules) && rules.value !== undefined) {
+        report(`initial.${key}`, `the field is computed (rules.${key}.value), so it cannot be prefilled`);
+      }
+    }
+  }
   return problems;
 }
 
@@ -400,8 +407,9 @@ function checkLayout(layout: unknown, fields: FormField[], report: (path: string
     }
     const type = item.type as (typeof LAYOUT_BLOCK_TYPES)[number];
     for (const key of Object.keys(item)) {
-      if (key === "visible") report(`${path}.visible`, "not supported yet");
-      else if (!BLOCK_KEYS[type].includes(key)) {
+      // `visible` is checked with the rules (see `checkRules`).
+      if (key === "visible" && (VISIBLE_BLOCK_TYPES as readonly string[]).includes(type)) continue;
+      if (!BLOCK_KEYS[type].includes(key)) {
         report(path, `"${key}" is not supported in a ${type} block; allowed: ${BLOCK_KEYS[type].join(", ")}`);
       }
     }

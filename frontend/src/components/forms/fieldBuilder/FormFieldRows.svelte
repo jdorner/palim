@@ -1,7 +1,8 @@
 <!--
   Row editor for a flat form schema (portal trigger or humanTask form): one
   collapsible card per field with name, input type, and required flag; the
-  details hold label, help text, default, select options, file limits, and reordering.
+  details hold label, help text, default, select options, file limits, rules
+  (checked as they are typed), and reordering.
   Rows are mutated in place; `onchange` is called after every edit.
 -->
 <script lang="ts" module>
@@ -36,9 +37,12 @@ import {
   COLUMN_FIELD_TYPES,
   FORM_FIELD_TYPES,
   type FormFieldType,
+  type FormRowRules,
   hasDefault,
   isFileType,
   isPlainKey,
+  rowRuleNames,
+  ruleProblem,
 } from "$lib/schema/fieldBuilder";
 import { DEFAULT_FILE_COUNT, DEFAULT_FILE_SIZE_MB, MAX_FILE_COUNT, MAX_FILE_SIZE_MB } from "$shared/forms";
 import AcceptSelect from "../AcceptSelect.svelte";
@@ -53,9 +57,16 @@ interface Props {
   onchange: () => void;
   /** The input kinds offered (default: all; the columns of a table have fewer). */
   types?: readonly FormFieldType[];
+  /** Whether the rows are the columns of a table (their rules can read `row`, and they cannot be hidden). */
+  column?: boolean;
 }
 
-let { rows = $bindable(), idPrefix, onchange, types = FORM_FIELD_TYPES }: Props = $props();
+let { rows = $bindable(), idPrefix, onchange, types = FORM_FIELD_TYPES, column = false }: Props = $props();
+
+function setRule(row: FormRowState, name: keyof FormRowRules, text: string) {
+  row.rules[name] = text;
+  onchange();
+}
 
 const iconButton =
   "shrink-0 rounded p-1 text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-40";
@@ -265,6 +276,7 @@ function remove(index: number) {
               idPrefix="{id}-col"
               {onchange}
               types={COLUMN_FIELD_TYPES}
+              column
             />
             <button
               type="button"
@@ -328,6 +340,39 @@ function remove(index: number) {
             </button>
           </div>
         {/if}
+
+        <div class="flex flex-col gap-1">
+          <span class="text-[11px] text-muted-foreground" id="{id}-rules">{t("fieldBuilder.rules")}</span>
+          <fieldset
+            class="min-w-0 grid grid-cols-[5.5rem_1fr] items-start gap-x-2 gap-y-1.5"
+            aria-labelledby="{id}-rules"
+          >
+            {#each rowRuleNames(row.type, column) as name (name)}
+              {@const problem = ruleProblem(name, row.rules[name], column)}
+              <label for="{id}-rule-{name}" class="pt-1.5 text-[11px] text-muted-foreground"
+                >{t(`fieldBuilder.ruleNames.${name}`)}</label
+              >
+              <div class="flex min-w-0 flex-col gap-0.5">
+                <Input
+                  id="{id}-rule-{name}"
+                  class="py-1 font-mono"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder={t(`fieldBuilder.rulePlaceholders.${name}`)}
+                  value={row.rules[name]}
+                  invalid={problem !== null}
+                  aria-describedby={problem ? `${id}-rule-${name}-error` : `${id}-rules-hint`}
+                  oninput={(e) => setRule(row, name, e.currentTarget.value)}
+                  size="sm"
+                />
+                {#if problem}
+                  <span id="{id}-rule-{name}-error" class="text-[11px] text-destructive">{problem}</span>
+                {/if}
+              </div>
+            {/each}
+          </fieldset>
+          <span id="{id}-rules-hint" class="text-[11px] text-muted-foreground">{t("fieldBuilder.rulesHint")}</span>
+        </div>
 
         <div class="flex items-center gap-1">
           <button

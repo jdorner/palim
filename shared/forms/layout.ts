@@ -39,6 +39,8 @@ export const TABLE_FIELD_OPTIONS = ["addRows", "removeRows"] as const;
 /** A heading with content. */
 export interface GroupBlock {
   type: "group";
+  /** Shown only while this rule holds (see `rules.ts`). */
+  visible?: string;
   /** The heading. */
   title: string;
   /** The content. */
@@ -57,6 +59,8 @@ export interface ColumnsBlock {
 /** Markdown text. */
 export interface MarkdownBlock {
   type: "markdown";
+  /** Shown only while this rule holds (see `rules.ts`). */
+  visible?: string;
   /** The text. */
   text: string;
 }
@@ -64,6 +68,8 @@ export interface MarkdownBlock {
 /** A highlighted note. */
 export interface NoticeBlock {
   type: "notice";
+  /** Shown only while this rule holds (see `rules.ts`). */
+  visible?: string;
   /** The tone (default `info`). */
   tone?: NoticeTone;
   /** The text (Markdown). */
@@ -88,6 +94,8 @@ export interface TaskFile {
 /** Previews of files. */
 export interface FilesBlock {
   type: "files";
+  /** Shown only while this rule holds (see `rules.ts`). */
+  visible?: string;
   /** Heading above the files. */
   title?: string;
   /**
@@ -108,6 +116,8 @@ export interface TableColumn {
 /** A table to read. */
 export interface TableBlock {
   type: "table";
+  /** Shown only while this rule holds (see `rules.ts`). */
+  visible?: string;
   /** Heading above the table. */
   title?: string;
   /** As authored: a list of objects, or text yielding one (a template). In a task: the list. */
