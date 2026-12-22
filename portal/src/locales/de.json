@@ -43,6 +43,7 @@
   "form": {
     "required": "Erforderlich",
     "choose": "Auswählen…",
+    "computed": "Wird aus anderen Feldern berechnet",
     "recognized": "Erkannt, aber hier nicht verwendbar: {value}",
     "unsupportedField": "Dieses Feld kann hier nicht bearbeitet werden.",
     "missingFields": "Bitte ausfüllen: {fields}",

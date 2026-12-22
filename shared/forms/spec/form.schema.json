@@ -61,6 +61,37 @@
         ]
       }
     },
+    "rules": {
+      "description": "Rules by field key, or by \"<table>[].<column>\" for a column.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/rules"
+      }
+    },
+    "checks": {
+      "description": "Checks across fields: assert must hold, else message is shown at fields.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["assert", "message"],
+        "additionalProperties": false,
+        "properties": {
+          "assert": {
+            "$ref": "#/$defs/expression"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
     "layout": {
       "description": "How the form is shown: field keys and blocks. Fields left out are shown after the layout.",
       "$ref": "#/$defs/items"
@@ -435,6 +466,10 @@
             },
             "items": {
               "$ref": "#/$defs/items"
+            },
+            "visible": {
+              "$ref": "#/$defs/expression",
+              "description": "Shown only while true; hiding a group hides its fields."
             }
           }
         },
@@ -480,6 +515,10 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 20000
+            },
+            "visible": {
+              "$ref": "#/$defs/expression",
+              "description": "Shown only while true; hiding a group hides its fields."
             }
           }
         },
@@ -499,6 +538,10 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 20000
+            },
+            "visible": {
+              "$ref": "#/$defs/expression",
+              "description": "Shown only while true; hiding a group hides its fields."
             }
           }
         },
@@ -547,6 +590,10 @@
                   }
                 }
               ]
+            },
+            "visible": {
+              "$ref": "#/$defs/expression",
+              "description": "Shown only while true; hiding a group hides its fields."
             }
           }
         },
@@ -604,10 +651,38 @@
                   }
                 ]
               }
+            },
+            "visible": {
+              "$ref": "#/$defs/expression",
+              "description": "Shown only while true; hiding a group hides its fields."
             }
           }
         }
       ]
+    },
+    "expression": {
+      "description": "A rule expression (no template): data.<field>, row.<column> in column rules, outcome in required and checks; comparisons, && || !, ??, + - * / %, ? :, lists, built-in functions.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "visible": {
+          "$ref": "#/$defs/expression",
+          "description": "Shown only while true (not for columns)."
+        },
+        "required": {
+          "$ref": "#/$defs/expression",
+          "description": "Required while true."
+        },
+        "value": {
+          "$ref": "#/$defs/expression",
+          "description": "Computed value; the field cannot be edited."
+        }
+      }
     }
   }
 }

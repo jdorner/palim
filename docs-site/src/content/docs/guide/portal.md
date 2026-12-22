@@ -97,7 +97,10 @@ A task shows:
   card). The form may arrange fields in groups and columns and show notes, tables,
   and files next to them, such as the receipt whose data you check: click an
   image to see it larger, download other files. A file that changed after the
-  task was created is not shown,
+  task was created is not shown. Some fields appear only when they are needed,
+  or are computed from others (a total, for example) and cannot be edited;
+  the server checks the answer by the same
+  [rules](/reference/workflows/forms/#rules),
 - a comment field, required for some tasks,
 - one button per possible answer, e.g. **Approve** and **Reject**,
 - its history: when it was created, viewed, and answered.

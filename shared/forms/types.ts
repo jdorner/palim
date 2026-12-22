@@ -10,6 +10,7 @@
  */
 
 import type { LayoutItem } from "./layout";
+import type { FieldRules, FormCheck } from "./rules";
 
 /** A JSON Schema node as a loosely typed record. */
 export type JsonSchema = Record<string, unknown>;
@@ -28,6 +29,13 @@ export interface FormSpec {
    * that does not fit its field is shown as a hint instead (see `prefill`).
    */
   initial?: Record<string, unknown>;
+  /**
+   * Rules by field key, or by `<table>[].<column>` for a column: when a field
+   * is shown or required, and computed values (see `rules.ts`).
+   */
+  rules?: Record<string, FieldRules>;
+  /** Checks across fields. */
+  checks?: FormCheck[];
   /** How the form is shown: field order, groups, columns, content blocks (see `layout.ts`). */
   layout?: LayoutItem[];
 }
@@ -77,7 +85,8 @@ export interface FormField {
 }
 
 /**
- * Why a value was refused. `file` means an uploaded file is gone (expired, or
+ * Why a value was refused. `check` is a failed check of the form; its
+ * `params.message` is the author's text. `file` means an uploaded file is gone (expired, or
  * not uploaded for this field). Clients translate the code; `params` fills in the
  * details (e.g. `{ limit: 10 }`).
  */
@@ -97,7 +106,8 @@ export type FormErrorCode =
   | "minItems"
   | "maxItems"
   | "file"
-  | "tooLarge";
+  | "tooLarge"
+  | "check";
 
 /** A refused value. */
 export interface FormError {
@@ -105,7 +115,7 @@ export interface FormError {
   path: string;
   /** What is wrong. */
   code: FormErrorCode;
-  /** Details for the message: `limit`, or `format`. */
+  /** Details for the message: `limit`, `format`, or the `message` of a check. */
   params?: Record<string, string | number>;
 }
 

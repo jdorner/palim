@@ -9,7 +9,7 @@ import InfoIcon from "phosphor-svelte/lib/InfoIcon";
 import WarningCircleIcon from "phosphor-svelte/lib/WarningCircleIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import { createMarkdownPlugins, MARKDOWN_PARSER_OPTIONS } from "$lib/ui/markdownPlugins";
-import { type FormField as Field, type LayoutItem, taskFiles } from "$shared/forms";
+import { type FormField as Field, type FormState, type LayoutItem, taskFiles } from "$shared/forms";
 import FormField from "./FormField.svelte";
 import FormLayout from "./FormLayout.svelte";
 import LayoutFiles from "./LayoutFiles.svelte";
@@ -21,6 +21,8 @@ interface Props {
   items: LayoutItem[];
   /** The fields by key. */
   fields: Map<string, Field>;
+  /** What the form's rules decide (null: no rules). */
+  rules: FormState | null;
   /** Values by key (bound). */
   values: Record<string, unknown>;
   /** Uploads the files of file fields. */
@@ -35,7 +37,25 @@ interface Props {
   fileUrl: ((id: string) => string) | null;
 }
 
-let { items, fields, values = $bindable(), uploads, errors = $bindable(), hints, disabled, fileUrl }: Props = $props();
+let {
+  items,
+  fields,
+  rules,
+  values = $bindable(),
+  uploads,
+  errors = $bindable(),
+  hints,
+  disabled,
+  fileUrl,
+}: Props = $props();
+
+/** Whether an entry is shown: a field unless a rule hides it, a block unless its `visible` is false. */
+function shown(item: LayoutItem): boolean {
+  if (!rules) return true;
+  if (typeof item === "string") return !rules.hidden.has(item);
+  if (item.type === "field") return !rules.hidden.has(item.key);
+  return rules.blockVisible(item);
+}
 
 // Layout texts come from workflow definitions and runs: no raw HTML, `security` last.
 const plugins = createMarkdownPlugins();
@@ -60,11 +80,16 @@ function gridColumns(count: number, widths: number[] | undefined): string {
     : item.type === "field"
       ? `field:${item.key}`
       : i)}
-    {#if typeof item === "string" || item.type === "field"}
+    {#if !shown(item)}
+      <!-- hidden by a rule -->
+    {:else if typeof item === "string" || item.type === "field"}
       {@const field = fields.get(typeof item === "string" ? item : item.key)}
       {#if field}
+        {@const key = field.key}
         <FormField
           {field}
+          computed={rules?.computed.has(key) ?? false}
+          table={rules?.tables.get(key) ?? null}
           bind:values
           {uploads}
           bind:errors
@@ -76,13 +101,33 @@ function gridColumns(count: number, widths: number[] | undefined): string {
     {:else if item.type === "group"}
       <section class="space-y-3">
         <h4 class="border-b pb-1 text-sm font-semibold">{item.title}</h4>
-        <FormLayout items={item.items} {fields} bind:values {uploads} bind:errors {hints} {disabled} {fileUrl} />
+        <FormLayout
+          items={item.items}
+          {fields}
+          {rules}
+          bind:values
+          {uploads}
+          bind:errors
+          {hints}
+          {disabled}
+          {fileUrl}
+        />
       </section>
     {:else if item.type === "columns"}
       <div class="layout-columns" style:--layout-columns={gridColumns(item.items.length, item.widths)}>
         {#each item.items as column, c (c)}
           <div class="min-w-0">
-            <FormLayout items={column} {fields} bind:values {uploads} bind:errors {hints} {disabled} {fileUrl} />
+            <FormLayout
+              items={column}
+              {fields}
+              {rules}
+              bind:values
+              {uploads}
+              bind:errors
+              {hints}
+              {disabled}
+              {fileUrl}
+            />
           </div>
         {/each}
       </div>

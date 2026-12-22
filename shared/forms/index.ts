@@ -7,6 +7,13 @@
 
 export { checkForm, MAX_FORM_FIELDS, MAX_PATTERN_LENGTH } from "./check";
 export { type EvaluateFormOptions, errorCell, errorFieldKey, evaluateForm, MAX_FORM_DATA_KB } from "./evaluate";
+export {
+  compileExpression,
+  type Expression,
+  type ExpressionName,
+  evaluateExpression,
+  MAX_EXPRESSION_LENGTH,
+} from "./expression";
 export { columnFields, formFields, pointer } from "./fields";
 export {
   DEFAULT_FILE_COUNT,
@@ -48,6 +55,17 @@ export {
   walkLayout,
 } from "./layout";
 export { isVersionedForm, normalizeForm } from "./normalize";
+export {
+  checkRules,
+  type FieldRules,
+  type FormCheck,
+  type FormState,
+  failedChecks,
+  formState,
+  MAX_FORM_RULES,
+  type TableState,
+  VISIBLE_BLOCK_TYPES,
+} from "./rules";
 export type {
   FieldKind,
   FieldOption,

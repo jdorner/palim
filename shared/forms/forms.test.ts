@@ -10,6 +10,7 @@ import {
   fileRules,
   formDataSchema,
   formFields,
+  formState,
   layoutItems,
   MAX_FORM_DATA_KB,
   matchesAccept,
@@ -27,7 +28,14 @@ import formSchema from "./spec/form.schema.json";
 interface CaseFile {
   description: string;
   form: unknown;
-  cases: { name: string; input: unknown; complete?: boolean; data?: unknown; errors: FormError[] }[];
+  cases: {
+    name: string;
+    input: unknown;
+    complete?: boolean;
+    outcome?: string;
+    data?: unknown;
+    errors: FormError[];
+  }[];
   /** The prefilled values and hints of the form. */
   prefill?: { values: Record<string, unknown>; hints: Record<string, string> };
   /** The layout as shown (`layoutItems`). */
@@ -41,7 +49,10 @@ for (const file of caseFiles) {
   describe(`spec/cases/${file}`, () => {
     for (const c of content.cases) {
       test(c.name, () => {
-        const result = evaluateForm(normalizeForm(content.form)!, c.input, { complete: c.complete });
+        const result = evaluateForm(normalizeForm(content.form)!, c.input, {
+          complete: c.complete,
+          outcome: c.outcome,
+        });
         expect(result.errors).toEqual(c.errors);
         expect(result.valid).toBe(c.errors.length === 0);
         if (c.data !== undefined) expect(result.data).toEqual(c.data as Record<string, unknown>);
@@ -150,18 +161,17 @@ describe("normalizeForm and formFields", () => {
 
 describe("checkForm", () => {
   test("accepts the forms of the spec cases", async () => {
-    for (const name of ["fields", "files", "initial", "layout", "table"]) {
+    for (const name of ["fields", "files", "initial", "layout", "rules", "table"]) {
       const { form } = (await Bun.file(path.join(import.meta.dir, `spec/cases/${name}.json`)).json()) as CaseFile;
       expect(checkForm(form)).toEqual([]);
     }
     expect(checkForm({ type: "object", properties: { a: { type: "string" } } })).toEqual([]);
   });
 
-  test("reports unknown versions, planned parts, and unknown keys", () => {
+  test("reports unknown versions and unknown keys", () => {
     expect(messages({ version: 2, schema: {} })).toEqual(["version: unknown version 2; use 1"]);
     expect(messages({ ...form({}), rules: {}, colour: "red" })).toEqual([
-      "rules: not supported yet",
-      "colour: unknown key; a form has version, schema, initial, layout",
+      "colour: unknown key; a form has version, schema, initial, rules, checks, layout",
     ]);
     expect(messages({ version: 1 })[0]).toStartWith("schema: missing");
     expect(messages([])).toEqual([": a form must be an object"]);
@@ -321,7 +331,7 @@ describe("files", () => {
 describe("layout", () => {
   const fields = { amount: { type: "number" }, note: { type: "string" } };
 
-  test("checkForm reports unknown and repeated fields, unknown blocks, and planned keys", () => {
+  test("checkForm reports unknown and repeated fields, unknown blocks, and bad visibility rules", () => {
     expect(
       messages({
         ...form(fields),
@@ -330,7 +340,7 @@ describe("layout", () => {
           { type: "field", key: "amount" },
           "missing",
           { type: "image", src: "x" },
-          { type: "markdown", text: "x", visible: "true" },
+          { type: "markdown", text: "x", visible: "data.missing" },
           { type: "group", title: "", items: "note" },
         ],
       }),
@@ -338,9 +348,9 @@ describe("layout", () => {
       'layout[1].key: the field "amount" is placed twice',
       'layout[2]: "missing" is not a field of the form',
       expect.stringContaining('layout[3]: unknown entry (type "image"); use a field key, or a block'),
-      "layout[4].visible: not supported yet",
       "layout[5].title: must be a non-empty text",
       "layout[5].items: must be a list",
+      'layout[4].visible: data.missing: "missing" is not a field of the form',
     ] as never);
   });
 
@@ -444,8 +454,8 @@ describe("layout", () => {
 });
 
 describe("independence", () => {
-  test("imports nothing from outside this directory", async () => {
-    const allowed = /^(\.\/|\.$)/;
+  test("imports nothing from outside this directory but the expression parser and the template functions", async () => {
+    const allowed = /^(\.\/|\.$|subscript\/justin$|\.\.\/templateFunctions$)/;
     for (const file of new Bun.Glob("**/*.ts").scanSync(import.meta.dir)) {
       if (file.endsWith(".test.ts")) continue;
       const source = await Bun.file(path.join(import.meta.dir, file)).text();
@@ -469,7 +479,7 @@ describe("independence", () => {
   })();
 
   test("the published JSON Schema agrees with checkForm", async () => {
-    for (const name of ["fields", "files", "initial", "layout", "table"]) {
+    for (const name of ["fields", "files", "initial", "layout", "rules", "table"]) {
       const { form } = (await Bun.file(path.join(import.meta.dir, `spec/cases/${name}.json`)).json()) as CaseFile;
       expect(validateJsonSchema(expanded, form).valid).toBe(true);
     }
@@ -478,7 +488,8 @@ describe("independence", () => {
       form({ a: { type: "number", multiline: true } }),
       form({ a: { type: "string", format: "time" } }),
       { version: 2, schema: { properties: {} } },
-      { ...form({}), rules: {} },
+      { ...form({ a: { type: "string" } }), rules: { a: { hidden: "true" } } },
+      { ...form({}), checks: [{ assert: "true" }] },
       { ...form({}), layout: [{ type: "columns", items: [["a"]] }] },
       { ...form({}), layout: [{ type: "notice", tone: "danger", text: "x" }] },
       form({ t: { type: "array", items: { type: "object", properties: { f: { type: "object", format: "file" } } } } }),
@@ -488,5 +499,115 @@ describe("independence", () => {
       expect(checkForm(value)).not.toEqual([]);
       expect(validateJsonSchema(expanded, value).valid).toBe(false);
     }
+  });
+});
+
+describe("rules", () => {
+  const fields = {
+    a: { type: "number" },
+    b: { type: "number" },
+    t: { type: "array", items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" } } } },
+  };
+  const rule = (text: string) => messages({ ...form(fields), rules: { a: { visible: text } } });
+
+  test("refuses assignments, functions, method calls, and other operators", () => {
+    expect(rule("data.b = 1")).toEqual(['rules.a.visible: "=" assigns a value; use "==" to compare']);
+    expect(rule("data.b += 1")[0]).toContain("rules can only read values");
+    expect(rule("sum(data.t, r => r.x) > 1")[0]).toContain("functions cannot be defined here");
+    expect(rule("data.t.map(r)")[0]).toContain("methods cannot be called");
+    expect(rule("'x'.repeat(9)")[0]).toContain("methods cannot be called");
+    expect(rule("constructor")[0]).toContain('unknown name "constructor"');
+    expect(rule("eval('1')")[0]).toContain('"eval" is no function');
+    expect(rule("typeof data.b")[0]).toContain('"typeof" is not supported');
+    expect(rule("{{data.b}} > 1")[0]).toContain("rules are no templates");
+    expect(rule("data")[0]).toContain("use data.<field>");
+    expect(rule("data[data.b]")[0]).toContain("name the field");
+    expect(rule("x".repeat(501))[0]).toContain("at most 500 characters");
+  });
+
+  test("accepts the positive list", () => {
+    for (const text of [
+      "data.b > 1 && !(data.b == 2) || data.b != null",
+      "data['b'] ?? 0",
+      "data.b ? 1 : -2",
+      "[1, 2][0] + data.b * 2 / 3 % 4 - 1",
+      "contains(['x', 'y'], 'x') && round(sum(data.t, 'x'), 2) >= 0",
+      "data.t[0].x == 1 && data.t?.[0]?.x === 1",
+      "today() != ''",
+    ]) {
+      expect({ text, problems: rule(text) }).toEqual({ text, problems: [] });
+    }
+  });
+
+  test("checks names, fields, and columns", () => {
+    expect(rule("data.missing > 1")).toEqual(['rules.a.visible: data.missing: "missing" is not a field of the form']);
+    expect(rule("outcome == 'x'")[0]).toContain('"outcome" is only known in "required"');
+    expect(rule("row.x > 1")[0]).toContain('"row" is only known in rules of table columns');
+    expect(messages({ ...form(fields), rules: { "t[].x": { required: "row.z > 1" } } })).toEqual([
+      'rules.t[].x.required: row.z: "z" is not a column of "t"',
+    ]);
+    expect(messages({ ...form(fields), rules: { "t[].x": { visible: "true" } } })[0]).toContain("cannot be hidden");
+    expect(messages({ ...form(fields), rules: { "t[].z": {} } })[0]).toContain('"z" is not a column of "t"');
+    expect(messages({ ...form(fields), rules: { t: { value: "[]" } } })[0]).toContain(
+      "only a field with a single value",
+    );
+    expect(messages({ ...form(fields), rules: { c: {} } })[0]).toContain('"c" is not a field of the form');
+    expect(messages({ ...form(fields), rules: { a: { hidden: "true" } } })[0]).toContain("unknown rule");
+    expect(messages({ ...form(fields), checks: [{ assert: "true", message: "", fields: ["c"] }] })).toEqual([
+      "checks[0].message: must be a non-empty text, shown when the check fails",
+      "checks[0].fields: must be a list of field keys",
+    ]);
+    expect(
+      messages({ ...form(fields), layout: [{ type: "columns", visible: "true", items: [["a"], ["b"]] }] })[0],
+    ).toContain('"visible" is not supported in a columns block');
+    expect(messages({ ...form(fields), initial: { a: 1 }, rules: { a: { value: "1" } } })).toEqual([
+      "initial.a: the field is computed (rules.a.value), so it cannot be prefilled",
+    ]);
+  });
+
+  test("refuses rules that depend on each other", () => {
+    expect(messages({ ...form(fields), rules: { a: { value: "data.b" }, b: { visible: "data.a > 1" } } })).toEqual([
+      "rules.a: these fields' value or visibility depend on each other: a → b → a",
+    ]);
+    expect(messages({ ...form(fields), rules: { a: { value: "data.a + 1" } } })[0]).toContain("a → a");
+    expect(
+      messages({ ...form(fields), layout: [{ type: "group", title: "G", visible: "data.a > 1", items: ["a"] }] })[0],
+    ).toContain("a → a");
+    expect(
+      messages({ ...form(fields), rules: { "t[].x": { value: "row.y" }, "t[].y": { value: "row.x" } } })[0],
+    ).toContain("the computed columns read each other: x → y → x");
+    expect(
+      messages({ ...form(fields), rules: { "t[].x": { value: "data.a" }, a: { value: "sum(data.t, 'x')" } } })[0],
+    ).toContain("depend on each other");
+  });
+
+  test("evaluates in dependency order, whatever the field order", () => {
+    const spec = normalizeForm({
+      ...form({ c: { type: "number" }, b: { type: "number" }, a: { type: "number" } }),
+      rules: { c: { value: "data.b * 2" }, b: { value: "data.a + 1" } },
+    })!;
+    expect(evaluateForm(spec, { a: 1 }).data).toEqual({ c: 4, b: 2, a: 1 });
+  });
+
+  test("a missing value reads as empty, a computed value that does not fit leaves the field empty", () => {
+    const spec = normalizeForm({
+      ...form({ a: { type: "number" }, n: { type: "integer" }, s: { enum: ["x"] }, p: { type: "string" } }),
+      rules: {
+        a: { value: "data.p.deep.er" },
+        n: { value: "1 / 3" },
+        s: { value: "'y'" },
+        p: { visible: "data.a.b != 1" },
+      },
+    })!;
+    expect(evaluateForm(spec, { p: "z" }).data).toEqual({ a: null, n: null, s: null, p: "z" });
+  });
+
+  test("does not run code or read inherited properties of the data", () => {
+    const spec = normalizeForm({
+      ...form({ a: { type: "string" }, b: { type: "string" } }),
+      rules: { b: { value: "data.a.length + ' ' + data.a.toString + ' ' + data.a.constructor" } },
+    })!;
+    expect(evaluateForm(spec, { a: "abc" }).data.b).toBe("3 undefined undefined");
+    expect(formState(spec, { a: "abc" }).computed).toEqual(new Set(["b"]));
   });
 });

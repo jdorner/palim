@@ -721,7 +721,9 @@
       "emptyNestedKey": "\"{path}\": nested field {index} has no name",
       "emptyOption": "\"{key}\": an option has no value",
       "noOptions": "\"{key}\": add at least one option",
-      "noColumns": "\"{key}\": add at least one column"
+      "noColumns": "\"{key}\": add at least one column",
+      "rule": "\"{key}\": {problem}",
+      "formRule": "Rule {path}: {problem}"
     },
     "fieldCount_one": "{count} field",
     "fieldCount_other": "{count} fields",
@@ -781,7 +783,19 @@
     "unsupportedNestedArray": "\"{path}\" is a list of lists",
     "unsupportedType": "\"{path}\" has the unknown type \"{type}\"",
     "columns": "Columns",
-    "addColumn": "Add column"
+    "addColumn": "Add column",
+    "rules": "Rules",
+    "rulesHint": "Expressions such as data.amount > 500. Leave empty for none.",
+    "ruleNames": {
+      "visible": "Shown if",
+      "required": "Required if",
+      "value": "Computed as"
+    },
+    "rulePlaceholders": {
+      "visible": "data.paid == true",
+      "required": "outcome == 'reject'",
+      "value": "round(sum(data.rows, 'amount'), 2)"
+    }
   },
   "fileWatchers": {
     "colEvents": "Events",

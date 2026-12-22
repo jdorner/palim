@@ -110,7 +110,7 @@ async function answer(outcome: HumanTaskOutcome) {
   if (!task) return;
   message = null;
   fieldErrors = {};
-  const { data, errors } = checkAnswer(task.form, values, outcome.requiresForm !== false);
+  const { data, errors } = checkAnswer(task.form, values, outcome.requiresForm !== false, outcome.id);
   if (errors) {
     await showErrors(errors);
     return;

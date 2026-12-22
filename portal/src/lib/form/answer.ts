@@ -50,6 +50,8 @@ export function shownFields(form: FormSpec | null): FormField[] {
 /** The message for one refused value; `field` is the field it is about (a table counts rows). */
 function errorText(error: FormError, field?: FormField): string {
   const { code, params = {} } = error;
+  // The author's text: a check of the form.
+  if (code === "check") return String(params.message ?? "");
   if (code === "format") return t(`form.errors.format.${params.format}`);
   const limit = typeof params.limit === "number" ? i18n.current.format.number(params.limit) : "";
   if (field?.kind === "table" && (code === "minItems" || code === "maxItems")) {
@@ -102,17 +104,19 @@ export function describeErrors(fields: FormField[], errors: FormError[]): Answer
  * @param form - The form (null = nothing to fill in)
  * @param values - The input values
  * @param complete - Whether the form must be complete for this answer
+ * @param outcome - The id of the answer given (null: none), for rules and checks that depend on it
  * @returns The data to send, and the errors when it must not be sent
  */
 export function checkAnswer(
   form: FormSpec | null,
   values: Record<string, unknown>,
   complete = true,
+  outcome: string | null = null,
 ): { data: Record<string, unknown>; errors: AnswerErrors | null } {
   if (!form) return { data: {}, errors: null };
   const fields = shownFields(form);
   const data = collectData(fields, values);
-  const { errors } = evaluateForm(form, data, { complete });
+  const { errors } = evaluateForm(form, data, { complete, outcome });
   return { data, errors: errors.length > 0 ? describeErrors(fields, errors) : checkUploads(fields, values) };
 }
 

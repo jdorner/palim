@@ -667,7 +667,10 @@ export function createHitlService(deps: HitlServiceDeps) {
       let data: Record<string, unknown> | null = null;
       let files: Extract<Awaited<ReturnType<TaskUploads["resolve"]>>, { ok: true }> | null = null;
       if (task.form) {
-        const result = evaluateForm(task.form, input.data ?? {}, { complete: outcome.requiresForm !== false });
+        const result = evaluateForm(task.form, input.data ?? {}, {
+          complete: outcome.requiresForm !== false,
+          outcome: outcome.id,
+        });
         if (!result.valid) throw new HitlError(422, "Form data is invalid", result.errors);
         data = result.data;
         if (formFields(task.form).some(isFileField)) {

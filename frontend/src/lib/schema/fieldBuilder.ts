@@ -12,7 +12,17 @@
  * yields `ok: false`, and the editor falls back to raw JSON instead of
  * dropping keywords. Pure (no browser dependencies) so it can be unit-tested.
  */
-import { type FieldKind, FORM_VERSION, isVersionedForm, MAX_FILE_COUNT, MAX_FILE_SIZE_MB } from "$shared/forms";
+import {
+  checkRules,
+  compileExpression,
+  type ExpressionName,
+  type FieldKind,
+  FORM_VERSION,
+  isVersionedForm,
+  MAX_FILE_COUNT,
+  MAX_FILE_SIZE_MB,
+  normalizeForm,
+} from "$shared/forms";
 import type { OutputSchemaShorthand, OutputSchemaShorthandValue } from "$shared/workflows";
 import { translateCore as t } from "../i18nCore";
 
@@ -50,6 +60,19 @@ export interface FormFieldOption {
   label: string;
 }
 
+/** The rules of a field (see `shared/forms/rules.ts`); "" = none. */
+export interface FormRowRules {
+  /** Shown only while this holds (not for columns). */
+  visible: string;
+  /** Required while this holds. */
+  required: string;
+  /** The computed value. */
+  value: string;
+}
+
+/** Rule names, in the order the editor shows them. */
+export const RULE_NAMES = ["visible", "required", "value"] as const satisfies readonly (keyof FormRowRules)[];
+
 /** One field of a form schema. */
 export interface FormFieldRow {
   /** Property name. */
@@ -74,6 +97,40 @@ export interface FormFieldRow {
   maxFiles: string;
   /** Columns of a `table` field. */
   columns: FormFieldRow[];
+  /** Rules of the field. */
+  rules: FormRowRules;
+}
+
+/** Whether a form field type can be computed: one with a single value, or a multiple choice. */
+export const canCompute = (type: FormFieldType): boolean => type !== "table" && !isFileType(type);
+
+/**
+ * The rules a row offers: a column cannot be hidden, a file or table field
+ * cannot be computed.
+ *
+ * @param type - The row's type
+ * @param column - Whether the row is a column of a table
+ * @returns The rule names
+ */
+export function rowRuleNames(type: FormFieldType, column: boolean): (keyof FormRowRules)[] {
+  return RULE_NAMES.filter((name) => !(column && name === "visible") && (name !== "value" || canCompute(type)));
+}
+
+/**
+ * Checks one rule as it is typed: its syntax and the names it uses. Whether the
+ * fields it reads exist is checked with the whole form ({@link validateFormRows}).
+ *
+ * @param name - The rule
+ * @param text - The expression ("" = none)
+ * @param column - Whether the rule belongs to a column of a table
+ * @returns The problem (English, from the form format), or null when it is fine
+ */
+export function ruleProblem(name: keyof FormRowRules, text: string, column: boolean): string | null {
+  if (text.trim() === "") return null;
+  const names: ExpressionName[] = name === "required" ? ["data", "outcome"] : ["data"];
+  if (column) names.push("row");
+  const result = compileExpression(text, { names });
+  return result.ok ? null : result.message;
 }
 
 /** Whether a form field type takes files. */
@@ -135,6 +192,7 @@ export function emptyFormRow(): FormFieldRow {
     maxSizeMb: "",
     maxFiles: "",
     columns: [],
+    rules: { visible: "", required: "", value: "" },
   };
 }
 
@@ -159,7 +217,8 @@ function isBlankFormRow(row: FormFieldRow): boolean {
     !row.required &&
     !row.default &&
     row.options.length === 0 &&
-    row.columns.length === 0
+    row.columns.length === 0 &&
+    !hasRules(row)
   );
 }
 
@@ -171,6 +230,11 @@ function isBlankFormRow(row: FormFieldRow): boolean {
  */
 function isBlankShapeRow(row: ShapeFieldRow): boolean {
   return !row.key.trim() && row.type === "string" && !row.array && row.children.length === 0;
+}
+
+/** Whether a row has a rule. */
+function hasRules(row: FormFieldRow): boolean {
+  return RULE_NAMES.some((name) => row.rules[name].trim() !== "");
 }
 
 /** Whether a value is a plain (non-array) object. */
@@ -356,12 +420,53 @@ export function schemaToFormRows(schema: unknown): RowsResult<FormFieldRow> {
   if (schema === undefined || schema === null) return { ok: true, rows: [] };
   if (!isObject(schema)) return { ok: false, reason: t("fieldBuilder.notObjectSchema") };
   if (isVersionedForm(schema)) {
-    const { version, schema: inner, ...rest } = schema;
+    const { version, schema: inner, rules, ...rest } = schema;
     const keyword = version === FORM_VERSION ? Object.keys(rest)[0] : "version";
     if (keyword) return { ok: false, reason: t("fieldBuilder.unsupportedKeyword", { keyword }) };
-    return isObject(inner) ? schemaToFormRows(inner) : { ok: false, reason: t("fieldBuilder.notObjectSchema") };
+    if (!isObject(inner)) return { ok: false, reason: t("fieldBuilder.notObjectSchema") };
+    const result = schemaToFormRows(inner);
+    return result.ok && rules !== undefined ? readRules(rules, result.rows) : result;
   }
   return objectSchemaToRows(schema, [...FORM_ROOT_KEYS]);
+}
+
+/** Puts a form's `rules` into its rows; fails for a rule the rows cannot hold. */
+function readRules(rules: unknown, rows: FormFieldRow[]): RowsResult<FormFieldRow> {
+  const unsupported = { ok: false as const, reason: t("fieldBuilder.unsupportedKeyword", { keyword: "rules" }) };
+  if (!isObject(rules)) return unsupported;
+  for (const [key, value] of Object.entries(rules)) {
+    const column = /^(.+)\[\]\.(.+)$/.exec(key);
+    const table = column ? rows.find((r) => r.key === column[1] && r.type === "table") : undefined;
+    const row = column ? table?.columns.find((c) => c.key === column[2]) : rows.find((r) => r.key === key);
+    if (!row || !isObject(value)) return unsupported;
+    for (const [name, text] of Object.entries(value)) {
+      if (!rowRuleNames(row.type, column !== null).includes(name as keyof FormRowRules)) return unsupported;
+      if (typeof text !== "string" || text.trim() === "") return unsupported;
+      row.rules[name as keyof FormRowRules] = text;
+    }
+  }
+  return { ok: true, rows };
+}
+
+/** Writes the rules of rows (and their columns) as a form's `rules`. */
+function writeRules(rows: FormFieldRow[]): JsonObject {
+  const rules: JsonObject = {};
+  const add = (key: string, row: FormFieldRow, column: boolean) => {
+    const set = Object.fromEntries(
+      rowRuleNames(row.type, column)
+        .filter((name) => row.rules[name].trim() !== "")
+        .map((name) => [name, row.rules[name].trim()]),
+    );
+    if (Object.keys(set).length > 0) rules[key] = set;
+  };
+  for (const row of rows) {
+    const key = row.key.trim();
+    if (!key) continue;
+    add(key, row, false);
+    if (row.type !== "table") continue;
+    for (const column of row.columns) if (column.key.trim()) add(`${key}[].${column.key.trim()}`, column, true);
+  }
+  return rules;
 }
 
 /** Converts an object schema (a form, or the rows of a table) into rows; `keys` are the keywords it may have. */
@@ -398,6 +503,8 @@ function typedDefault(row: FormFieldRow): unknown {
  * Converts form rows into a form. Rows with an empty key are skipped; call
  * {@link validateFormRows} first to report them.
  *
+ * A form with rules is always versioned: a plain JSON Schema has no place for them.
+ *
  * @param rows - The rows
  * @param versioned - Whether to write a versioned form instead of a plain JSON Schema object
  * @returns The form, or undefined when there are no fields
@@ -406,6 +513,8 @@ export function formRowsToSchema(rows: FormFieldRow[], versioned = false): JsonO
   const { properties, required } = rowsToProperties(rows);
   if (Object.keys(properties).length === 0) return undefined;
   const schema = required.length > 0 ? { type: "object", properties, required } : { type: "object", properties };
+  const rules = writeRules(rows);
+  if (Object.keys(rules).length > 0) return { version: FORM_VERSION, schema, rules };
   return versioned ? { version: FORM_VERSION, schema } : schema;
 }
 
@@ -473,7 +582,8 @@ function rowsToProperties(rows: FormFieldRow[]): { properties: JsonObject; requi
 /**
  * Checks form rows: keys present and unique, select fields with options,
  * defaults matching the type, limits of file fields in range, tables with
- * columns (checked the same way). Blank rows are ignored.
+ * columns (checked the same way), and rules (syntax, the fields they read, and
+ * whether they depend on each other). Blank rows are ignored.
  *
  * @param rows - The rows
  * @param prefix - Key of the table whose columns these are (for messages; internal)
@@ -524,7 +634,20 @@ export function validateFormRows(rows: FormFieldRow[], prefix = ""): string | nu
       }
     }
   }
-  return null;
+  if (prefix) return null;
+  // Rules: syntax first (with the field that has the rule), then the whole form.
+  for (const row of rows) {
+    const columns = row.type === "table" ? row.columns.map((c) => ({ row: c, column: true })) : [];
+    for (const { row: r, column } of [{ row, column: false }, ...columns]) {
+      for (const name of rowRuleNames(r.type, column)) {
+        const problem = ruleProblem(name, r.rules[name], column);
+        if (problem) return t("fieldBuilder.errors.rule", { key: r.key.trim(), problem });
+      }
+    }
+  }
+  const form = normalizeForm(formRowsToSchema(rows, true));
+  const [problem] = form ? checkRules(form) : [];
+  return problem ? t("fieldBuilder.errors.formRule", { path: problem.path, problem: problem.message }) : null;
 }
 
 /** Converts one shorthand value into a shape row, or returns why it cannot. */
