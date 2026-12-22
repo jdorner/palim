@@ -11,6 +11,17 @@
 import { evaluateForm } from "./evaluate";
 import { enumOptions, formFields, isRecord } from "./fields";
 import { DEFAULT_FILE_COUNT, isFileField, MAX_FILE_COUNT, MAX_FILE_SIZE_MB } from "./files";
+import {
+  LAYOUT_BLOCK_TYPES,
+  MAX_LAYOUT_DEPTH,
+  MAX_LAYOUT_FILES,
+  MAX_LAYOUT_ITEMS,
+  MAX_LAYOUT_TEXT_LENGTH,
+  MAX_TABLE_COLUMNS,
+  MAX_TABLE_ROWS,
+  NOTICE_TONES,
+  readFileEntries,
+} from "./layout";
 import { isVersionedForm, normalizeForm } from "./normalize";
 import { FORM_VERSION, type FormField, type FormProblem, type JsonSchema } from "./types";
 
@@ -21,10 +32,10 @@ export const MAX_FORM_FIELDS = 100;
 export const MAX_PATTERN_LENGTH = 200;
 
 /** Parts of a versioned form. */
-const FORM_KEYS = new Set(["version", "schema", "initial"]);
+const FORM_KEYS = new Set(["version", "schema", "initial", "layout"]);
 
 /** Parts of the format that are specified but not available yet. */
-const PLANNED_KEYS = new Set(["rules", "checks", "layout"]);
+const PLANNED_KEYS = new Set(["rules", "checks"]);
 
 const ROOT_KEYS = new Set(["type", "title", "description", "properties", "required", "additionalProperties"]);
 const COMMON_KEYS = ["type", "title", "description", "default"];
@@ -206,6 +217,7 @@ export function checkForm(form: unknown): FormProblem[] {
   }
   for (const field of fields) checkField(field, report);
   if (form.initial !== undefined) checkInitial(form.initial, fields, report);
+  if (form.layout !== undefined) checkLayout(form.layout, fields, report);
   return problems;
 }
 
@@ -224,4 +236,171 @@ function checkInitial(initial: unknown, fields: FormField[], report: (path: stri
     else if (isFileField(field)) report(`initial.${key}`, "file fields cannot be prefilled");
     else if (isRecord(value)) report(`initial.${key}`, "must be a text, a number, a yes/no, or a list");
   }
+}
+
+/** The keys each block type may have. */
+const BLOCK_KEYS: Record<(typeof LAYOUT_BLOCK_TYPES)[number], string[]> = {
+  field: ["type", "key"],
+  group: ["type", "title", "items"],
+  columns: ["type", "widths", "items"],
+  markdown: ["type", "text"],
+  notice: ["type", "tone", "text"],
+  files: ["type", "title", "files"],
+  table: ["type", "title", "rows", "columns"],
+};
+
+/** How each block is written, for messages. */
+const BLOCK_NOTATION =
+  'a field key, or a block: { type: "field", key }, { type: "group", title, items: [...] }, ' +
+  '{ type: "columns", widths?: [1, 2], items: [[...], [...]] }, { type: "markdown", text }, ' +
+  '{ type: "notice", tone?: "info" | "warning" | "error", text }, { type: "files", title?, files }, ' +
+  '{ type: "table", title?, rows, columns?: [...] }';
+
+/** Checks a text of a block. */
+function checkText(value: unknown, path: string, report: (path: string, message: string) => void, required: boolean) {
+  if (value === undefined && !required) return;
+  if (typeof value !== "string" || (required && value.trim() === "")) report(path, "must be a non-empty text");
+  else if (value.length > MAX_LAYOUT_TEXT_LENGTH) report(path, `must be at most ${MAX_LAYOUT_TEXT_LENGTH} characters`);
+}
+
+/** Checks the `files` of a `files` block: text (a path or a template), or a list of paths and file objects. */
+function checkFilesValue(value: unknown, path: string, report: (path: string, message: string) => void): void {
+  if (typeof value === "string") {
+    if (value.trim() === "")
+      report(path, 'must name the files: a path, a list, or a template such as "{{trigger.payload.data.receipts}}"');
+    return;
+  }
+  const entries = Array.isArray(value) ? readFileEntries(value) : null;
+  if (!entries) {
+    report(path, "must be a path, a file object ({ path, name? }), a list of them, or a template that yields one");
+  } else if (entries.length > MAX_LAYOUT_FILES) {
+    report(path, `a files block shows at most ${MAX_LAYOUT_FILES} files`);
+  }
+}
+
+/** Checks the `rows` and `columns` of a `table` block. */
+function checkTable(block: Record<string, unknown>, path: string, report: (path: string, message: string) => void) {
+  const { rows, columns } = block;
+  if (typeof rows === "string") {
+    if (rows.trim() === "") report(`${path}.rows`, "must be a list of objects, or a template that yields one");
+  } else if (!Array.isArray(rows) || !rows.every(isRecord)) {
+    report(`${path}.rows`, "must be a list of objects, or a template that yields one");
+  } else if (rows.length > MAX_TABLE_ROWS) {
+    report(`${path}.rows`, `a table has at most ${MAX_TABLE_ROWS} rows`);
+  }
+  if (columns === undefined) return;
+  const valid =
+    Array.isArray(columns) &&
+    columns.every(
+      (c) =>
+        (typeof c === "string" && c !== "") ||
+        (isRecord(c) &&
+          typeof c.key === "string" &&
+          c.key !== "" &&
+          (c.title === undefined || typeof c.title === "string") &&
+          Object.keys(c).every((k) => k === "key" || k === "title")),
+    );
+  if (!valid) report(`${path}.columns`, "must be a list of keys, or of { key, title? }");
+  else if (columns.length === 0 || columns.length > MAX_TABLE_COLUMNS) {
+    report(`${path}.columns`, `a table has 1 to ${MAX_TABLE_COLUMNS} columns`);
+  }
+}
+
+/**
+ * Checks `layout`: every entry is a field key or a known block, every field is
+ * placed at most once, nesting and size stay within the limits.
+ */
+function checkLayout(layout: unknown, fields: FormField[], report: (path: string, message: string) => void): void {
+  if (!Array.isArray(layout)) {
+    report("layout", `must be a list; each entry is ${BLOCK_NOTATION}`);
+    return;
+  }
+  const keys = new Set(fields.map((f) => f.key));
+  const placed = new Set<string>();
+  let count = 0;
+
+  const placeField = (key: unknown, path: string) => {
+    if (typeof key !== "string" || !keys.has(key)) report(path, `${JSON.stringify(key)} is not a field of the form`);
+    else if (placed.has(key)) report(path, `the field "${key}" is placed twice`);
+    else placed.add(key);
+  };
+
+  const checkItems = (items: unknown, path: string, depth: number) => {
+    if (!Array.isArray(items)) {
+      report(path, "must be a list");
+      return;
+    }
+    for (const [i, item] of items.entries()) checkItem(item, `${path}[${i}]`, depth);
+  };
+
+  const checkItem = (item: unknown, path: string, depth: number) => {
+    count++;
+    if (typeof item === "string") {
+      placeField(item, path);
+      return;
+    }
+    if (!isRecord(item) || !(LAYOUT_BLOCK_TYPES as readonly unknown[]).includes(item.type)) {
+      const type = isRecord(item) && item.type !== undefined ? ` (type ${JSON.stringify(item.type)})` : "";
+      report(path, `unknown entry${type}; use ${BLOCK_NOTATION}`);
+      return;
+    }
+    const type = item.type as (typeof LAYOUT_BLOCK_TYPES)[number];
+    for (const key of Object.keys(item)) {
+      if (key === "visible") report(`${path}.visible`, "not supported yet");
+      else if (!BLOCK_KEYS[type].includes(key)) {
+        report(path, `"${key}" is not supported in a ${type} block; allowed: ${BLOCK_KEYS[type].join(", ")}`);
+      }
+    }
+    switch (type) {
+      case "field":
+        placeField(item.key, `${path}.key`);
+        break;
+      case "group":
+        checkText(item.title, `${path}.title`, report, true);
+        if (depth >= MAX_LAYOUT_DEPTH) report(path, `groups and columns nest at most ${MAX_LAYOUT_DEPTH} deep`);
+        else checkItems(item.items, `${path}.items`, depth + 1);
+        break;
+      case "columns": {
+        const columns = item.items;
+        if (!Array.isArray(columns) || columns.length < 2 || columns.length > 3) {
+          report(`${path}.items`, "must be a list of 2 or 3 columns, each a list of entries: [[...], [...]]");
+          break;
+        }
+        const { widths } = item;
+        if (
+          widths !== undefined &&
+          (!Array.isArray(widths) ||
+            widths.length !== columns.length ||
+            !widths.every((w) => typeof w === "number" && w > 0 && w <= 12))
+        ) {
+          report(`${path}.widths`, "must be one number per column, each above 0 and at most 12, e.g. [1, 2]");
+        }
+        if (depth >= MAX_LAYOUT_DEPTH) report(path, `groups and columns nest at most ${MAX_LAYOUT_DEPTH} deep`);
+        else for (const [c, column] of columns.entries()) checkItems(column, `${path}.items[${c}]`, depth + 1);
+        break;
+      }
+      case "markdown":
+        checkText(item.text, `${path}.text`, report, true);
+        break;
+      case "notice":
+        checkText(item.text, `${path}.text`, report, true);
+        if (item.tone !== undefined && !(NOTICE_TONES as readonly unknown[]).includes(item.tone)) {
+          report(`${path}.tone`, `must be one of ${NOTICE_TONES.join(", ")}`);
+        }
+        break;
+      case "files":
+        checkText(item.title, `${path}.title`, report, false);
+        if (item.files === undefined) report(`${path}.files`, "missing; name the files to show");
+        else checkFilesValue(item.files, `${path}.files`, report);
+        break;
+      case "table":
+        checkText(item.title, `${path}.title`, report, false);
+        checkTable(item, path, report);
+        break;
+    }
+  };
+
+  checkItems(layout, "layout", 0);
+  if (count > MAX_LAYOUT_ITEMS)
+    report("layout", `a layout has at most ${MAX_LAYOUT_ITEMS} entries, this one has ${count}`);
 }

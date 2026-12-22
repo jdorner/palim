@@ -22,6 +22,29 @@ export {
   matchesAccept,
 } from "./files";
 export { type Prefill, prefill } from "./initial";
+export {
+  type ColumnsBlock,
+  type FieldBlock,
+  type FilesBlock,
+  type GroupBlock,
+  type LayoutBlock,
+  type LayoutItem,
+  layoutItems,
+  MAX_LAYOUT_FILES,
+  MAX_TABLE_ROWS,
+  type MarkdownBlock,
+  type NoticeBlock,
+  type NoticeTone,
+  readFileEntries,
+  settleLayout,
+  type TableBlock,
+  type TableColumn,
+  type TaskFile,
+  tableColumns,
+  tableRows,
+  taskFiles,
+  walkLayout,
+} from "./layout";
 export { isVersionedForm, normalizeForm } from "./normalize";
 export type {
   FieldKind,

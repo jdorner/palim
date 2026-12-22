@@ -48,7 +48,7 @@ import { ExtensionRegistry } from "@src/extensions";
 import type { EventBus } from "@src/extensions/engine/eventBus";
 import { ExtensionWatcher } from "@src/extensions/engine/extensionWatcher";
 import { ExternalDependencyResolver } from "@src/extensions/engine/externalDependencyResolver";
-import { createHitlService, createUserDirectory, TaskStore } from "@src/hitl";
+import { createHitlService, createUserDirectory, TaskStore, workDirTaskFiles } from "@src/hitl";
 import type { AgentJob, AgentProcessorConfig, AgentProcessorResult, ChatJob } from "@src/jobs";
 import { runAgent as coreRunAgent } from "@src/jobs";
 import { detectAndSetProvider, fetchAvailableModels, getModelForIntent, type ResolvedModel } from "@src/models";
@@ -272,6 +272,7 @@ export class AppBootstrap {
       ? createHitlService({
           store: new TaskStore(getDb()),
           uploads: portalUploads,
+          files: workDirTaskFiles(WORK_DIR),
           directory: createUserDirectory(userStore),
         })
       : undefined;

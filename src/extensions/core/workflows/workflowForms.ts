@@ -9,7 +9,7 @@
  * @module
  */
 
-import { checkForm, isVersionedForm, normalizeForm, prefill } from "@shared/forms";
+import { checkForm, isVersionedForm, normalizeForm, prefill, walkLayout } from "@shared/forms";
 import type { TemplateWarning } from "./dagTemplateValidation";
 import { guardedReference } from "./humanTask";
 import type { DagWorkflowDefinition } from "./schemas";
@@ -54,6 +54,41 @@ function initialProblems(form: unknown, field: string, templates: boolean): stri
   return messages;
 }
 
+/**
+ * Problems of a form's `layout`. A portal form has no run yet: its layout has
+ * no templates and no files (there is nothing to show yet), and a table's rows
+ * are a fixed list. A task's layout may use templates, but never `secret` or
+ * `env`, because it is shown in the browser.
+ *
+ * @param form - The form as authored
+ * @param field - Where the form is (for messages)
+ * @param templates - Whether templates are available
+ * @returns The messages
+ */
+function layoutProblems(form: unknown, field: string, templates: boolean): string[] {
+  const layout = normalizeForm(form)?.layout;
+  if (!Array.isArray(layout)) return [];
+  const messages: string[] = [];
+  const guarded = guardedReference(JSON.stringify(layout));
+  if (guarded) messages.push(`${field}.layout: "${guarded}" cannot be used in a form, it is shown in the browser`);
+  if (templates) return messages;
+  if (hasTemplate(layout)) {
+    messages.push(`${field}.layout: templates are not available here, there is no run yet; use fixed text`);
+  }
+  walkLayout(layout, (item) => {
+    const block = item as { type?: unknown; rows?: unknown };
+    if (block.type === "files") {
+      messages.push(
+        `${field}.layout: a files block is only available in a humanTask form; a portal start has no files yet`,
+      );
+    }
+    if (block.type === "table" && !Array.isArray(block.rows)) {
+      messages.push(`${field}.layout: the rows of a table must be a fixed list of objects here`);
+    }
+  });
+  return messages;
+}
+
 /** A problem of one form. */
 interface WorkflowFormProblem {
   /** The step, or "" for the trigger. */
@@ -87,7 +122,7 @@ export function findFormProblems(definition: DagWorkflowDefinition): WorkflowFor
       });
     }
     if (found.length > 0) return;
-    for (const message of initialProblems(form, field, templates)) {
+    for (const message of [...initialProblems(form, field, templates), ...layoutProblems(form, field, templates)]) {
       problems.push({ stepSlug, field, message, blocking: true });
     }
   };

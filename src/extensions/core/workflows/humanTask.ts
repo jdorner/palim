@@ -46,7 +46,7 @@ export interface ResolvedHumanTaskFields {
   body: string;
   context: Record<string, unknown> | null;
   assignees: { users: string[]; roles: string[] };
-  /** The form with its `initial` values resolved; null without a form. */
+  /** The form with its `initial` values and `layout` resolved; null without a form. */
   form: Record<string, unknown> | null;
   /** Prefilled values that do not fit their field, by field key (the task shows them as hints). */
   unfitInitial: Record<string, string>;
@@ -68,25 +68,36 @@ export function guardedReference(text: string): string | null {
   return GUARDED_REFERENCE.exec(text)?.[1] ?? null;
 }
 
-/** Resolves the templates of a form's `initial` values. */
+/**
+ * Resolves the templates of a form's `initial` values and `layout` texts, file
+ * lists and table rows.
+ */
 async function resolveForm(
   form: Record<string, unknown> | undefined,
   ctx: TemplateContext,
   problems: string[],
 ): Promise<Record<string, unknown> | null> {
   if (!form) return null;
+  const out = { ...form };
   const initial = form.initial;
-  if (!initial || typeof initial !== "object" || Array.isArray(initial)) return form;
-  const resolved: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(initial)) {
-    const guarded = guardedReference(JSON.stringify(value) ?? "");
-    if (guarded) {
-      problems.push(`form.initial.${key} must not use "${guarded}"`);
-      continue;
+  if (initial && typeof initial === "object" && !Array.isArray(initial)) {
+    const resolved: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(initial)) {
+      const guarded = guardedReference(JSON.stringify(value) ?? "");
+      if (guarded) {
+        problems.push(`form.initial.${key} must not use "${guarded}"`);
+        continue;
+      }
+      resolved[key] = await resolveDeep(value, ctx, problems);
     }
-    resolved[key] = await resolveDeep(value, ctx, problems);
+    out.initial = resolved;
   }
-  return { ...form, initial: resolved };
+  if (Array.isArray(form.layout)) {
+    const guarded = guardedReference(JSON.stringify(form.layout));
+    if (guarded) problems.push(`form.layout must not use "${guarded}"`);
+    else out.layout = await resolveDeep(form.layout, ctx, problems);
+  }
+  return out;
 }
 
 /** Resolves one template string, collecting unresolved expressions. */

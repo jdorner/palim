@@ -156,6 +156,10 @@ async function answer(outcome: HumanTaskOutcome) {
   if (refused) await showErrors(describeErrors(fields, refused));
 }
 
+/** API path of a file the task shows. */
+const taskFileUrl = (fileId: string) =>
+  `/api/portal/tasks/${encodeURIComponent(params.id ?? "")}/files/${encodeURIComponent(fileId)}`;
+
 /** Renders a context value. */
 function contextValue(value: unknown): string {
   return typeof value === "string" ? value : JSON.stringify(value);
@@ -216,10 +220,12 @@ const outcomeVariant = (o: HumanTaskOutcome) =>
 
     {#if task.canRespond}
       <section class="space-y-4 rounded-lg border p-4">
-        {#if fields.length > 0}
+        {#if fields.length > 0 || task.form?.layout?.length}
           <h3 class="text-sm font-semibold">{t("tasks.form")}</h3>
           <FormFields
+            form={task.form}
             {fields}
+            fileUrl={taskFileUrl}
             bind:values
             {uploads}
             bind:errors={fieldErrors}

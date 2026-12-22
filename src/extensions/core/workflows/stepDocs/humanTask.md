@@ -27,6 +27,13 @@ Creates a task for people in the portal and pauses its own branch until one of t
     },
     // Optional prefilled values by field key; templates are resolved when the task is created
     "initial": { "costCenter": "{{steps.extract.result.costCenter}}" },
+    // Optional layout: the receipt next to the fields (fields left out follow below)
+    "layout": [
+      { "type": "columns", "widths": [1, 1], "items": [
+        [{ "type": "files", "title": "Receipt", "files": "{{trigger.payload.data.receipt}}" }],
+        ["costCenter", "tags"],
+      ] },
+    ],
   },
   // Optional: comment required, priority (low | normal | high), extra key/value context
   "requireComment": false,
@@ -39,6 +46,8 @@ Creates a task for people in the portal and pauses its own branch until one of t
 ```
 
 Field types of a form: `string` (with `multiline: true`, or `format`: `date`, `date-time`, `email`, `uri`), `number`, `integer`, `boolean`, a choice (`enum`, or `anyOf` of `const` + `title`), a multiple choice (`array` whose `items` are a choice), a file (`{ "type": "object", "format": "file", "accept": "image/*", "maxSizeMb": 10 }`; both limits optional), and several files (`array` whose `items` are a file, `maxItems` default 20). File fields have no `default`. `initial` prefills fields, e.g. with what an agent extracted, so the person only corrects it: the text a template yields is converted to the field's type (`"12,50"` becomes 12.5, a JSON list a multiple choice); a value that does not fit leaves the field empty and is shown next to it instead of failing the step. `secret` and `env` are not allowed in `initial`. To prefill a list from several results, combine `pluck` and `flatten`: `{{flatten(pluck(steps.all.result.results, "rows"))}}`. Limits: `minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, `multipleOf`, `minItems`, `maxItems`. Nested objects and tables are not supported; `workflow validate` reports them.
+
+`layout` arranges the form without changing the answer. Entries: a field key, `{ "type": "group", "title", "items": [...] }`, `{ "type": "columns", "widths": [1, 2], "items": [[...], [...]] }` (2 or 3 columns), `{ "type": "markdown", "text" }`, `{ "type": "notice", "tone": "info" | "warning" | "error", "text" }`, `{ "type": "files", "title", "files" }`, and `{ "type": "table", "title", "rows", "columns": ["key", { "key", "title" }] }` (read-only). Each field may be placed once; fields left out are shown after the layout. `files` takes a path relative to the work directory, a file object from a file field (`{{trigger.payload.data.receipt}}`), or a list of them; a missing file fails the step. Show the files a person checks next to the fields they correct, instead of only naming them in `body`. `rows` takes a list of objects, e.g. `{{steps.parse.result.data}}`. Texts may use templates; `secret` and `env` are not allowed.
 
 The step result (`{{steps.review.result.*}}`):
 

@@ -169,6 +169,74 @@ what an agent step read from a receipt. It replaces a field's `default`.
   saved.
 - File fields cannot be prefilled.
 
+## Layout
+
+`layout` decides how the form is shown: the order of the fields, headings,
+columns, and blocks with content such as notes, files, and tables. It never
+changes the answer; `schema` alone describes that. Without `layout`, the fields
+are shown one below the other.
+
+```json5
+"form": {
+  "version": 1,
+  "schema": { "type": "object", "properties": { /* amount, date, costCenter, note */ } },
+  "layout": [
+    { "type": "notice", "tone": "warning", "text": "Compare the **amount** with the receipt." },
+    {
+      "type": "columns",
+      "widths": [1, 2],
+      "items": [
+        [{ "type": "files", "title": "Receipt", "files": "{{trigger.payload.data.receipts}}" }],
+        ["amount", "date", { "type": "group", "title": "Booking", "items": ["costCenter"] }]
+      ]
+    }
+  ]
+}
+```
+
+Each entry is a field key or one of these blocks:
+
+| Block                                              | Shows                                                                                 |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `"amount"` or `{ type: "field", key: "amount" }`   | The field                                                                             |
+| `{ type: "group", title, items }`                  | A heading with entries below it                                                       |
+| `{ type: "columns", widths?, items }`              | 2 or 3 columns side by side (`items` is a list per column), stacked on phones. `widths` are relative, e.g. `[1, 2]` |
+| `{ type: "markdown", text }`                       | Markdown text                                                                         |
+| `{ type: "notice", tone?, text }`                  | A highlighted note; `tone` is `info` (default), `warning`, or `error`                 |
+| `{ type: "files", title?, files }`                 | A preview of files from the work directory (task forms only, see below)               |
+| `{ type: "table", title?, rows, columns? }`        | A table to read: `rows` is a list of objects, `columns` lists keys or `{ key, title }` (default: the keys of the first row) |
+
+- Fields the layout leaves out are shown after it, so a required field is never
+  hidden. A field placed twice, an unknown field, or an unknown block is an error
+  when the workflow is saved.
+- Groups and columns nest at most 4 deep; a layout has at most 200 entries, a
+  table at most 500 rows and 30 columns, a `files` block at most 50 files.
+- In a [Human Task step](/reference/workflows/definitions/#human-tasks), texts,
+  `files`, and `rows` may be `{{template}}` expressions, resolved when the task
+  is created. A template that yields a list (`rows`, `files`) yields its JSON.
+  `secret` and `env` are not allowed.
+- In a portal trigger there is no run yet: no templates, no `files` blocks, and
+  `rows` is a fixed list.
+
+### Files in the layout
+
+`files` names files of the work directory: a path, a file object as a file
+field delivers it (`{ path, name }`), or a list of them. The path is relative to
+the work directory, or absolute as the agent sees it (`/home/user/work/...`).
+
+When the task is created, Palim checks that each file exists inside the work
+directory and records a hash of its content. If a file is missing, the step
+fails with the path in the error. The portal shows:
+
+- images inline, with a larger view on click
+- CSV and TSV as a table, Markdown, JSON, and text
+- every other file (PDF included) with its name, size, and a download button
+
+The portal gets only the files listed in the task, and only while their content
+is unchanged. If a workflow or the agent changes a file after the task was
+created, the portal does not show it but says that it changed, so the file a
+person approves is the one they were shown.
+
 ## Drafts
 
 What a person types into a task is kept in their browser until they send the

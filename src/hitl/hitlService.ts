@@ -26,6 +26,10 @@ import {
   isFileField,
   isVersionedForm,
   normalizeForm,
+  readFileEntries,
+  settleLayout,
+  type TaskFile,
+  walkLayout,
 } from "@shared/forms";
 import {
   DEFAULT_HUMAN_TASK_OUTCOMES,
@@ -38,6 +42,8 @@ import {
 import { type Static, Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import createLogger from "logging";
+import { nanoid } from "nanoid";
+import type { TaskFileProblem, TaskFileRecord, TaskFileSource } from "./taskFiles";
 import { type TaskAssignees, type TaskRecord, TaskStore, type TaskVisibility } from "./taskStore";
 import type { CreateTaskInput, HitlSourceHandler } from "./types";
 
@@ -189,6 +195,8 @@ export interface HitlServiceDeps {
   directory: HitlDirectory;
   /** Uploaded files of answers; without it, forms with files cannot be answered. */
   uploads?: TaskUploads;
+  /** Files of the work directory that tasks show; without it, forms with `files` blocks are refused. */
+  files?: TaskFileSource;
   /** Clock (injectable for tests). */
   now?: () => number;
 }
@@ -234,6 +242,59 @@ function decodeCursor(cursor: string): { createdAt: number; id: string } {
   return { createdAt, id };
 }
 
+/** Why a file of a `files` block cannot be shown, for the task's author. */
+const FILE_PROBLEMS: Record<TaskFileProblem, string> = {
+  invalid: "is not a path inside the work directory",
+  not_found: "was not found in the work directory",
+  not_a_file: "is a directory, not a file",
+  too_large: "is too large to show",
+};
+
+/** Whether a form's layout has a `files` block. */
+function hasFilesBlock(form: unknown): boolean {
+  let found = false;
+  const layout = form && typeof form === "object" ? (form as { layout?: unknown }).layout : undefined;
+  walkLayout(layout, (item) => {
+    if ((item as { type?: unknown } | null)?.type === "files") found = true;
+  });
+  return found;
+}
+
+/** Applies an async change to every block of a layout, depth first; `path` names the block. */
+async function mapLayout(
+  items: unknown,
+  path: string,
+  change: (block: Record<string, unknown>, path: string) => Promise<Record<string, unknown>>,
+): Promise<unknown> {
+  if (!Array.isArray(items)) return items;
+  const out: unknown[] = [];
+  for (const [i, item] of items.entries()) {
+    const at = `${path}[${i}]`;
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      out.push(item);
+      continue;
+    }
+    let block = item as Record<string, unknown>;
+    if (block.type === "group") block = { ...block, items: await mapLayout(block.items, `${at}.items`, change) };
+    if (block.type === "columns" && Array.isArray(block.items)) {
+      const columns: unknown[] = [];
+      for (const [c, column] of block.items.entries())
+        columns.push(await mapLayout(column, `${at}.items[${c}]`, change));
+      block = { ...block, items: columns };
+    }
+    out.push(await change(block, at));
+  }
+  return out;
+}
+
+/** A form after {@link HitlService.prepareTaskForm}: the form as given and the files it shows. */
+interface PreparedForm {
+  /** The form before its files were looked up (what `checkForm` checks). */
+  original: Record<string, unknown>;
+  /** The files. */
+  files: TaskFileRecord[];
+}
+
 /**
  * Creates the HITL service.
  *
@@ -245,6 +306,8 @@ export function createHitlService(deps: HitlServiceDeps) {
   const now = deps.now ?? Date.now;
   const sourceHandlers = new Map<string, HitlSourceHandler>();
   const listeners = new Set<(change: HitlChange) => void>();
+  /** Forms returned by `prepareTaskForm`, until a task is created with them. */
+  const prepared = new WeakMap<object, PreparedForm>();
 
   /** Notifies change listeners; a throwing listener does not affect others. */
   function notify(change: HitlChange): void {
@@ -397,7 +460,45 @@ export function createHitlService(deps: HitlServiceDeps) {
     },
 
     /**
-     * Creates a task.
+     * Looks up the files a form's layout shows (`files` blocks) and fixes their
+     * content: each file gets an id, and its hash is kept with the task. Call
+     * it before {@link createTask} and pass the returned form, which is needed
+     * for forms with `files` blocks (others are returned as they are).
+     *
+     * @param form - The form, its templates resolved
+     * @returns The form whose `files` blocks list the files by id
+     * @throws {HitlError} 400 when a file cannot be shown, or files are not available
+     */
+    async prepareTaskForm(form: Record<string, unknown> | null): Promise<Record<string, unknown> | null> {
+      if (!form || !hasFilesBlock(form)) return form;
+      const source = deps.files;
+      if (!source) throw new HitlError(400, "Invalid form: files blocks are not available here");
+      const files: TaskFileRecord[] = [];
+      const layout = await mapLayout(form.layout, "layout", async (block, path) => {
+        if (block.type !== "files") return block;
+        const entries = readFileEntries(block.files);
+        if (!entries) throw new HitlError(400, `Invalid form: ${path}.files must name files by path`);
+        const shown: TaskFile[] = [];
+        for (const entry of entries) {
+          const found = await source.find(entry.path);
+          if ("problem" in found) {
+            throw new HitlError(400, `Invalid form: ${path}.files: "${entry.path}" ${FILE_PROBLEMS[found.problem]}`);
+          }
+          const name = entry.name ?? found.path.slice(found.path.lastIndexOf("/") + 1);
+          const record = { ...found, id: nanoid(12), name };
+          files.push(record);
+          shown.push({ id: record.id, name, mimeType: record.mimeType, size: record.size });
+        }
+        return { ...block, files: shown };
+      });
+      const result = { ...form, layout };
+      prepared.set(result, { original: form, files });
+      return result;
+    },
+
+    /**
+     * Creates a task. A form with `files` blocks must come from
+     * {@link prepareTaskForm}.
      *
      * @param input - Task content, source, and assignees (users by username)
      * @returns The created task
@@ -411,9 +512,23 @@ export function createHitlService(deps: HitlServiceDeps) {
       const outcomes = input.outcomes ?? [...DEFAULT_HUMAN_TASK_OUTCOMES];
       const ids = outcomes.map((o) => o.id);
       if (new Set(ids).size !== ids.length) throw new HitlError(400, "Outcome IDs must be unique");
+      const files = input.form ? prepared.get(input.form) : undefined;
       // A plain JSON Schema is accepted as is: what a form cannot show was never an error there.
-      const problem = isVersionedForm(input.form) ? checkForm(input.form)[0] : undefined;
+      const checked = files?.original ?? input.form;
+      const problem = isVersionedForm(checked) ? checkForm(checked)[0] : undefined;
       if (problem) throw new HitlError(400, `Invalid form: ${problem.path} ${problem.message}`);
+      if (!files && hasFilesBlock(input.form)) {
+        throw new HitlError(400, "Invalid form: a form with files blocks must be prepared with prepareTaskForm");
+      }
+      let form = normalizeForm(input.form);
+      if (form?.layout !== undefined) {
+        const settled = settleLayout(form.layout);
+        if (!settled.ok) {
+          const [first] = settled.problems;
+          throw new HitlError(400, `Invalid form: ${first!.path} ${first!.message}`);
+        }
+        form = { ...form, layout: settled.layout as FormSpec["layout"] };
+      }
 
       const task = store.insert(
         {
@@ -422,7 +537,7 @@ export function createHitlService(deps: HitlServiceDeps) {
           body: input.body ?? "",
           context: input.context ?? null,
           outcomes,
-          form: normalizeForm(input.form),
+          form,
           requireComment: input.requireComment ?? false,
           priority: input.priority ?? "normal",
           dueAt: input.dueAt ?? null,
@@ -430,7 +545,9 @@ export function createHitlService(deps: HitlServiceDeps) {
           assignees: resolveAssignees(input.assignees),
         },
         now(),
+        files?.files,
       );
+      if (input.form) prepared.delete(input.form);
       notify({ type: "created", task });
       return task;
     },
@@ -458,6 +575,32 @@ export function createHitlService(deps: HitlServiceDeps) {
           data: e.data,
         })),
       };
+    },
+
+    /**
+     * Returns a file a task shows, if it is unchanged since the task was created.
+     *
+     * @param id - Task ID
+     * @param fileId - File ID within the task
+     * @param viewer - The acting user
+     * @returns The file and its bytes
+     * @throws {HitlError} 404 if the task is not visible, shows no such file, or the file is gone; 409 if it changed
+     */
+    async getTaskFile(
+      id: string,
+      fileId: string,
+      viewer: HitlViewer,
+    ): Promise<{ file: TaskFileRecord; bytes: Uint8Array }> {
+      loadVisible(id, viewer);
+      const file = store.getFile(id, fileId);
+      if (!file || !deps.files) throw new HitlError(404, "File not found");
+      const read = await deps.files.read(file);
+      if (!read.ok) {
+        throw read.reason === "changed"
+          ? new HitlError(409, "The file has changed since the task was created")
+          : new HitlError(404, "The file is no longer available");
+      }
+      return { file, bytes: read.bytes };
     },
 
     /**

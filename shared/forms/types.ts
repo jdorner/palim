@@ -9,6 +9,8 @@
  * @module
  */
 
+import type { LayoutItem } from "./layout";
+
 /** A JSON Schema node as a loosely typed record. */
 export type JsonSchema = Record<string, unknown>;
 
@@ -26,6 +28,8 @@ export interface FormSpec {
    * that does not fit its field is shown as a hint instead (see `prefill`).
    */
   initial?: Record<string, unknown>;
+  /** How the form is shown: field order, groups, columns, content blocks (see `layout.ts`). */
+  layout?: LayoutItem[];
 }
 
 /** Kind of a form field. `unsupported` marks a schema no field type matches. */

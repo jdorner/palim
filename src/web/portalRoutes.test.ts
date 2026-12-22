@@ -11,7 +11,14 @@ import { BUILT_IN_ROLES, PERMISSIONS, ROLE_ADMIN, ROLE_PORTAL_USER, ROLE_USER } 
 import type { HumanTask, PortalEvent, PortalUpload } from "@shared/portal";
 import { AuthService, UserStore } from "@src/auth";
 import { createTestDb, type TestDb } from "@src/auth/testDb";
-import { type CreateTaskInput, createHitlService, createUserDirectory, type HitlService, TaskStore } from "@src/hitl";
+import {
+  type CreateTaskInput,
+  createHitlService,
+  createUserDirectory,
+  type HitlService,
+  TaskStore,
+  workDirTaskFiles,
+} from "@src/hitl";
 import { PortalUploads } from "@src/portal";
 import { Elysia } from "elysia";
 import { PortalEventHub } from "./portalEvents";
@@ -97,6 +104,7 @@ describe("portal API", () => {
       store: new TaskStore(ctx.db as never),
       directory: createUserDirectory(store),
       uploads,
+      files: workDirTaskFiles(path.join(root, "work")),
     });
     hub = new PortalEventHub(service, auth);
     app = buildApp();
@@ -230,6 +238,35 @@ describe("portal API", () => {
       expect(await Bun.file(path.join(root, "work", scan.path)).text()).toBe("hello");
       expect(await readdir(path.join(root, "pending"))).toEqual([]);
       expect((await upload(created.id)).status).toBe(404);
+    });
+
+    test("serves the files a task shows while they are unchanged", async () => {
+      await Bun.write(path.join(root, "work/receipt.svg"), "<svg/>");
+      const raw = {
+        version: 1,
+        schema: { type: "object", properties: {} },
+        layout: [{ type: "files", files: ["receipt.svg"] }],
+      };
+      const created = task({ form: await service.prepareTaskForm(raw) });
+      const hidden = task({ form: await service.prepareTaskForm(raw), assignees: { users: ["alice"] } });
+      const fileId = (created.form!.layout as { files: { id: string }[] }[])[0]!.files[0]!.id;
+      const token = await login("pat");
+      const get = (taskId: string, query = "") =>
+        app.handle(req("GET", `/api/portal/tasks/${taskId}/files/${fileId}${query}`, token));
+
+      const res = await get(created.id);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe("<svg/>");
+      expect(res.headers.get("content-type")).toBe("image/svg+xml");
+      expect(res.headers.get("content-security-policy")).toContain("sandbox");
+      expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+      const download = await get(created.id, "?download=1");
+      expect(download.headers.get("content-type")).toBe("application/octet-stream");
+      expect(download.headers.get("content-disposition")).toStartWith('attachment; filename="receipt.svg"');
+
+      expect((await get(hidden.id)).status).toBe(404);
+      await Bun.write(path.join(root, "work/receipt.svg"), "<svg></svg>");
+      expect((await get(created.id)).status).toBe(409);
     });
 
     test("cancel and reassign need hitl:manage", async () => {

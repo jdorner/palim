@@ -91,6 +91,14 @@ export interface HitlSourceHandler {
 /** The HITL operations available to core extensions via `ctx.internal.hitl`. */
 export interface HitlApi {
   /**
+   * Looks up and fixes the files a form's layout shows (`files` blocks). A
+   * form with such blocks must pass through here before `createTask`; pass
+   * the returned form on.
+   *
+   * @throws Error with a `status` of 400 when a file cannot be shown
+   */
+  prepareTaskForm(form: Record<string, unknown> | null): Promise<Record<string, unknown> | null>;
+  /**
    * Creates a task.
    *
    * @throws Error with a `status` of 400 for invalid input or unknown assignees
