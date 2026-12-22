@@ -20,11 +20,43 @@ import { BUILTIN_TRIGGER_SCHEMAS } from "./triggerSchemas";
 /**
  * Recognized leaf type-hint strings and their JSON Schema `type` mapping.
  *
- * Besides these, `"object"` compiles to an open object and `"any"` to an
- * unconstrained node. Any other leaf string is treated as unrecognized and
- * compiled to an unconstrained JSON Schema node with a warning.
+ * Besides these, `"date"` compiles to a `YYYY-MM-DD` string, `"object"` to an
+ * open object and `"any"` to an unconstrained node. Any other leaf string is
+ * treated as unrecognized and compiled to an unconstrained JSON Schema node
+ * with a warning.
  */
 const RECOGNIZED_LEAF_TYPES = new Set(["string", "number", "boolean"]);
+
+/** Type names of JSON Schema; a `type` key with one of them marks a JSON Schema node. */
+const JSON_SCHEMA_TYPES = new Set(["string", "number", "integer", "boolean", "object", "array", "null"]);
+
+/**
+ * Keys of JSON Schema (and the misread `hint`) that a shorthand map made of
+ * only these, `type` included, is taken to be written as JSON Schema.
+ */
+const JSON_SCHEMA_KEYS = new Set([
+  "type",
+  "format",
+  "hint",
+  "title",
+  "description",
+  "enum",
+  "const",
+  "items",
+  "properties",
+  "required",
+  "additionalProperties",
+  "default",
+  "examples",
+  "nullable",
+  "pattern",
+  "minimum",
+  "maximum",
+  "minLength",
+  "maxLength",
+  "minItems",
+  "maxItems",
+]);
 
 /**
  * Compiles a single shorthand value (leaf type-hint string, nested map, or
@@ -50,6 +82,9 @@ function compileValue(key: string, value: OutputSchemaShorthandValue, sink?: (me
     }
     if (value === "any") {
       return {};
+    }
+    if (value === "date") {
+      return { type: "string", format: "date" };
     }
     // Unrecognized leaf: unconstrained node plus a best-effort warning.
     invokeSink(
@@ -90,6 +125,7 @@ function invokeSink(sink: ((message: string) => void) | undefined, message: stri
  * - `"string"`  -> `{ type: "string" }`
  * - `"number"`  -> `{ type: "number" }`
  * - `"boolean"` -> `{ type: "boolean" }`
+ * - `"date"`    -> `{ type: "string", format: "date" }` (`YYYY-MM-DD`)
  * - `"object"`  -> `{ type: "object", additionalProperties: true }` (open object)
  * - `"any"`     -> `{}` (unconstrained, no warning)
  * - `[item]`    -> `{ type: "array", items: <compiled item> }`
@@ -121,6 +157,58 @@ export function compileOutputSchema(shorthand: OutputSchemaShorthand, sink?: (me
   }
 
   return { type: "object", properties };
+}
+
+/**
+ * Tells whether a shorthand map is really a JSON Schema node, such as
+ * `{ type: "string", format: "date" }` where the shorthand is `"date"`: it has
+ * a `type` naming a JSON Schema type and at least one other key, and all its
+ * keys are JSON Schema keys. A map with `type` alone stays a nested map, since
+ * a field may well be called `type`.
+ *
+ * @param map - A shorthand map
+ * @returns Whether the map looks like JSON Schema
+ */
+function looksLikeJsonSchema(map: Record<string, unknown>): boolean {
+  const keys = Object.keys(map);
+  return (
+    keys.length > 1 &&
+    typeof map.type === "string" &&
+    JSON_SCHEMA_TYPES.has(map.type) &&
+    keys.every((key) => JSON_SCHEMA_KEYS.has(key))
+  );
+}
+
+/**
+ * Finds the places where an output schema is written as JSON Schema instead of
+ * the shorthand. Such a schema compiles without error, but means something
+ * else: `{ date: { type: "string", hint: "any" } }` asks for an object with the
+ * fields `type` and `hint`, so every answer fails at run time.
+ *
+ * @param shorthand - The hand-authored output schema
+ * @returns One message per place, naming the path (`"date"`, `"lines[]"`, or the whole schema)
+ */
+export function findJsonSchemaStyle(shorthand: unknown): string[] {
+  const problems: string[] = [];
+  const visit = (value: unknown, path: string): void => {
+    if (Array.isArray(value)) {
+      if (value.length > 0) visit(value[0], `${path}[]`);
+      return;
+    }
+    if (value === null || typeof value !== "object") return;
+    const map = value as Record<string, unknown>;
+    if (looksLikeJsonSchema(map)) {
+      const where = path ? `"${path}"` : "The outputSchema";
+      problems.push(
+        `${where} is written as JSON Schema (${JSON.stringify(map)}), but outputSchema uses type hints: write ` +
+          `"string", "number", "boolean", "date" (YYYY-MM-DD), "object", "any" (may be empty), a nested map, or [item], e.g. { date: "date", total: "number" }`,
+      );
+      return;
+    }
+    for (const [key, child] of Object.entries(map)) visit(child, path ? `${path}.${key}` : key);
+  };
+  visit(shorthand, "");
+  return problems;
 }
 
 /**

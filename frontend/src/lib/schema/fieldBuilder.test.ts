@@ -384,7 +384,7 @@ describe("shape rows", () => {
 
   test("unrepresentable shorthands fall back", () => {
     expect(shorthandToShapeRows({ a: [["string"]] }).ok).toBe(false);
-    expect(shorthandToShapeRows({ a: "date" }).ok).toBe(false);
+    expect(shorthandToShapeRows({ a: "datum" }).ok).toBe(false);
     expect(shorthandToShapeRows({ a: {} }).ok).toBe(false);
     expect(shorthandToShapeRows({ a: { b: "nope" } })).toMatchObject({
       ok: false,

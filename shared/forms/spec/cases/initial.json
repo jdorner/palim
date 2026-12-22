@@ -12,6 +12,9 @@
         "count": { "type": "integer" },
         "paid": { "type": "boolean" },
         "day": { "type": "string", "format": "date" },
+        "shortDay": { "type": "string", "format": "date" },
+        "noDay": { "type": "string", "format": "date" },
+        "slashDay": { "type": "string", "format": "date" },
         "kind": { "oneOf": [{ "const": 1, "title": "Debit" }, { "const": 2, "title": "Credit" }] },
         "tags": { "type": "array", "items": { "enum": ["a", "b"] } },
         "picked": { "type": "array", "items": { "enum": ["a", "b"] } },
@@ -26,6 +29,9 @@
       "count": "3",
       "paid": "true",
       "day": "12.02.2025",
+      "shortDay": "1.2.2025",
+      "noDay": "31.02.2025",
+      "slashDay": "02/12/2025",
       "kind": "2",
       "tags": "[\"a\"]",
       "picked": ["b", "c"],
@@ -39,12 +45,15 @@
       "rounded": 12.5,
       "count": 3,
       "paid": true,
+      "day": "2025-02-12",
+      "shortDay": "2025-02-01",
       "kind": 2,
       "tags": ["a"]
     },
     "hints": {
       "amount": "ca. 250",
-      "day": "12.02.2025",
+      "noDay": "31.02.2025",
+      "slashDay": "02/12/2025",
       "picked": "[\"b\",\"c\"]"
     }
   },

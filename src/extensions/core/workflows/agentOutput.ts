@@ -25,6 +25,7 @@ export type AgentOutputResult = { ok: true; value: Record<string, unknown> } | {
 /** A compiled JSON Schema node, as produced by `compileOutputSchema`. */
 type SchemaNode = {
   type?: string;
+  format?: string;
   properties?: Record<string, SchemaNode>;
   items?: SchemaNode;
 };
@@ -40,7 +41,15 @@ export function outputInstruction(shorthand: OutputSchemaShorthand): string {
     "Your final answer must be only one JSON object, with no other text and no code fence.",
     'It must have exactly these fields (the values here are the types; ["x"] is a list of x):',
     JSON.stringify(shorthand),
+    ...(usesDate(shorthand) ? ['A "date" is text written as YYYY-MM-DD, e.g. "2025-10-20".'] : []),
   ].join("\n");
+}
+
+/** Whether a shorthand value has the hint `"date"` anywhere. */
+function usesDate(value: unknown): boolean {
+  if (value === "date") return true;
+  if (Array.isArray(value)) return value.some(usesDate);
+  return isPlainObject(value) && Object.values(value).some(usesDate);
 }
 
 /**
@@ -147,6 +156,13 @@ function balancedEnd(text: string, start: number): number {
   return -1;
 }
 
+/** Whether a text is an existing calendar day written `YYYY-MM-DD`. */
+function isIsoDate(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const date = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
+}
+
 function describe(value: unknown): string {
   if (value === null) return "null";
   if (Array.isArray(value)) return "a list";
@@ -157,6 +173,14 @@ function checkNode(value: unknown, node: SchemaNode, path: string, errors: strin
   const at = path || "the answer";
   switch (node.type) {
     case "string":
+      if (node.format === "date") {
+        if (typeof value !== "string" || !isIsoDate(value)) {
+          errors.push(`"${at}" must be a date written as YYYY-MM-DD, got ${JSON.stringify(value)}`);
+        }
+        return;
+      }
+      if (typeof value !== "string") errors.push(`"${at}" must be a string, got ${describe(value)}`);
+      return;
     case "number":
     case "boolean":
       if (typeof value !== node.type) errors.push(`"${at}" must be a ${node.type}, got ${describe(value)}`);

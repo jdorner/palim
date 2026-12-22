@@ -200,8 +200,10 @@ what an agent step read from a receipt. It replaces a field's `default`.
   `env` are not allowed: prefilled values are shown in the browser.
 - In a portal trigger there is no run yet, so values are fixed.
 - A template yields text. It is converted to the field's type: `"12,50"` and
-  `"12.50"` become a number, `"true"` a yes/no, a JSON list a multiple choice
-  or the rows of a table.
+  `"12.50"` become a number, `"20.10.2025"` the date `2025-10-20`, `"true"` a
+  yes/no, a JSON list a multiple choice or the rows of a table. Other date
+  notations such as `10/20/2025` are ambiguous and stay out of the field; give
+  the extracting agent step the type hint `"date"` so it answers `YYYY-MM-DD`.
 - **A value that does not fit stays out of the field.** If the extraction
   delivers `"ca. 250"` for a number field, the field starts empty and shows
   *Recognized, but not usable here: ca. 250* below it, so the person can enter
@@ -388,7 +390,7 @@ control this:
 ]
 ```
 
-- `requiresForm: false`: required fields, limits, `required` rules, and checks do not apply to this answer. Values that were entered must still have the right type, and hidden and computed fields are handled as always. The default is `true`.
+- `requiresForm: false`: required fields, limits, `required` rules, and checks do not apply to this answer. Values that were entered must still have the right type, and hidden and computed fields are handled as always. The default is `true`. Set it only on answers whose data the workflow does not use, such as "Reject": on "Approve" it lets incomplete data through.
 - `requiresComment: true`: this answer needs a comment. `requireComment` on the step asks for one with every answer.
 
 ## Error codes

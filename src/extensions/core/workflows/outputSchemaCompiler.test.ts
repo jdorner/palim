@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { OutputSchema } from "@shared/workflows";
 import { walkSchemaPath } from "@shared/workflows";
 import * as fc from "fast-check";
-import { compileOutputSchema } from "./outputSchemaCompiler";
+import { compileOutputSchema, findJsonSchemaStyle } from "./outputSchemaCompiler";
 import type { OutputSchemaShorthand } from "./schemas";
 
 // ---------------------------------------------------------------------------
@@ -323,5 +323,33 @@ describe("array, object, and any hints", () => {
     const compiled = compileOutputSchema({ value: "any" }, (m) => warnings.push(m));
     expect(compiled).toEqual({ type: "object", properties: { value: {} } });
     expect(warnings).toEqual([]);
+  });
+});
+
+describe("date hint", () => {
+  test('"date" compiles to a YYYY-MM-DD string without a warning', () => {
+    const warnings: string[] = [];
+    const compiled = compileOutputSchema({ day: "date" }, (m) => warnings.push(m));
+    expect(compiled).toEqual({ type: "object", properties: { day: { type: "string", format: "date" } } });
+    expect(warnings).toEqual([]);
+  });
+});
+
+describe("findJsonSchemaStyle", () => {
+  test("finds JSON Schema nodes at any depth, also the whole schema", () => {
+    expect(findJsonSchemaStyle({ date: { type: "string", format: "date" } })[0]).toStartWith('"date" is written');
+    expect(findJsonSchemaStyle({ lines: [{ amount: { type: "number", hint: "any" } }] })[0]).toStartWith(
+      '"lines[].amount" is written',
+    );
+    expect(findJsonSchemaStyle({ type: "object", properties: { a: { type: "string" } } })[0]).toStartWith(
+      "The outputSchema is written",
+    );
+  });
+
+  test("leaves type hints, a field called type, and other maps alone", () => {
+    expect(findJsonSchemaStyle({ date: "date", total: "number", tags: ["string"] })).toEqual([]);
+    expect(findJsonSchemaStyle({ doc: { type: "string" } })).toEqual([]);
+    expect(findJsonSchemaStyle({ doc: { type: "string", pages: "number" } })).toEqual([]);
+    expect(findJsonSchemaStyle(undefined)).toEqual([]);
   });
 });

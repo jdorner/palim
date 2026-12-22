@@ -749,6 +749,7 @@
     "shapeListTypes": {
       "any": "Liste",
       "boolean": "Liste von Ja/Nein",
+      "date": "Liste von Datumswerten",
       "number": "Liste von Zahlen",
       "object": "Liste von Objekten",
       "string": "Liste von Texten"
@@ -756,6 +757,7 @@
     "shapeTypes": {
       "any": "Beliebig",
       "boolean": "Ja/Nein",
+      "date": "Datum",
       "number": "Zahl",
       "object": "Objekt",
       "string": "Text"

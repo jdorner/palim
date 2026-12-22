@@ -15,6 +15,7 @@
  */
 
 import { analyzeWorkflowGraph } from "@shared/workflowTopology";
+import { findJsonSchemaStyle } from "./outputSchemaCompiler";
 import type { DagWorkflowDefinition, Edge } from "./schemas";
 import { DAG_CF_TYPES } from "./schemas";
 import { findFormProblems } from "./workflowForms";
@@ -38,7 +39,8 @@ export interface DagValidationError {
     | "aggregator_missing_iterator"
     | "iterator_aggregator_mismatch"
     | "aggregator_unreachable"
-    | "invalid_form";
+    | "invalid_form"
+    | "invalid_output_schema";
   /** Human-readable error message. */
   message: string;
 }
@@ -54,17 +56,38 @@ function validateForms(definition: DagWorkflowDefinition): DagValidationError[] 
 }
 
 /**
+ * Reports output schemas written as JSON Schema instead of type hints. They
+ * load, but every agent answer fails them at run time.
+ */
+function validateOutputSchemas(definition: DagWorkflowDefinition): DagValidationError[] {
+  const sources: [string, unknown][] = [
+    ["Trigger", definition.trigger.outputSchema],
+    ...Object.entries(definition.steps).map(([slug, step]): [string, unknown] => [
+      `Step "${slug}"`,
+      (step as { outputSchema?: unknown }).outputSchema,
+    ]),
+  ];
+  return sources.flatMap(([owner, schema]) =>
+    findJsonSchemaStyle(schema).map((message) => ({
+      code: "invalid_output_schema" as const,
+      message: `${owner} outputSchema: ${message}`,
+    })),
+  );
+}
+
+/**
  * Validates a DAG workflow definition.
  *
  * Performs all structural checks: edge reference integrity, cycle detection,
  * root node existence, and connected graph validation. Also checks versioned
- * forms, so every caller refuses a workflow whose form cannot work.
+ * forms and output schemas, so every caller refuses a workflow whose form or
+ * agent answer cannot work.
  *
  * @param definition - The parsed DAG workflow definition (already schema-validated)
  * @returns Array of validation errors (empty means valid)
  */
 export function validateDag(definition: DagWorkflowDefinition): DagValidationError[] {
-  const errors = validateForms(definition);
+  const errors = [...validateForms(definition), ...validateOutputSchemas(definition)];
   const { steps, edges } = definition;
   const slugs = new Set(Object.keys(steps));
 
