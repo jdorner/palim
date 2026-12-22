@@ -45,7 +45,7 @@ describe("parseAgentOutput", () => {
   });
 
   test('"any", "object" and unknown hints are lenient but present', () => {
-    const loose = { a: "any", b: "object", c: "date" };
+    const loose = { a: "any", b: "object", c: "datum" };
     expect(parseAgentOutput('{"a":null,"b":{"x":1},"c":5}', loose).ok).toBe(true);
     expect(parseAgentOutput('{"a":1,"b":[],"c":5}', loose)).toEqual({
       ok: false,
@@ -107,7 +107,22 @@ describe("parseAgentOutput", () => {
   });
 });
 
+describe("parseAgentOutput - date", () => {
+  test("accepts YYYY-MM-DD and refuses other dates", () => {
+    expect(parseAgentOutput('{"day":"2025-10-20"}', { day: "date" }).ok).toBe(true);
+    const german = parseAgentOutput('{"day":"20.10.2025"}', { day: "date" });
+    expect(german).toEqual({ ok: false, errors: ['"day" must be a date written as YYYY-MM-DD, got "20.10.2025"'] });
+    expect(parseAgentOutput('{"day":"2025-02-31"}', { day: "date" }).ok).toBe(false);
+    expect(parseAgentOutput('{"day":null}', { day: "date" }).ok).toBe(false);
+  });
+});
+
 describe("instructions", () => {
+  test("outputInstruction explains dates only when a date hint is used", () => {
+    expect(outputInstruction({ day: "date" })).toContain("YYYY-MM-DD");
+    expect(outputInstruction({ date: "string" })).not.toContain("YYYY-MM-DD");
+  });
+
   test("outputInstruction names the shape", () => {
     expect(outputInstruction({ category: "string" })).toContain('{"category":"string"}');
   });

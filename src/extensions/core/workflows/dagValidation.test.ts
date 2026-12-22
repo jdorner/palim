@@ -606,3 +606,37 @@ describe("validateIteratorPairing - non-blocking behavior", () => {
     expect(pairingErrors.some((e) => e.code === "aggregator_missing_iterator")).toBe(true);
   });
 });
+
+describe("validateDag - output schemas", () => {
+  test("refuses an output schema written as JSON Schema", () => {
+    const def = makeDag({
+      steps: {
+        a: {
+          type: "agent",
+          prompt: "do A",
+          outputSchema: { date: { type: "string", hint: "any" }, amount: "number" },
+        } as DagWorkflowDefinition["steps"][string],
+        b: { type: "agent", prompt: "do B" },
+      },
+    });
+    const errors = validateDag(def);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]!.code).toBe("invalid_output_schema");
+    expect(errors[0]!.message).toContain('Step "a" outputSchema: "date" is written as JSON Schema');
+  });
+
+  test("accepts type hints, nested maps and a field called type", () => {
+    const def = makeDag({
+      trigger: { type: "manual", outputSchema: { doc: { type: "string" } } },
+      steps: {
+        a: {
+          type: "agent",
+          prompt: "do A",
+          outputSchema: { date: "date", lines: [{ amount: "number" }], note: "any" },
+        } as DagWorkflowDefinition["steps"][string],
+        b: { type: "agent", prompt: "do B" },
+      },
+    });
+    expect(validateDag(def)).toEqual([]);
+  });
+});

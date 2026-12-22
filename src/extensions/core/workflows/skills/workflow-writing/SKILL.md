@@ -267,7 +267,7 @@ Triggered when the webhook whose slug is `trigger.ref` receives a POST request.
 "trigger": { "type": "webhook", "ref": "my-webhook-slug" }
 ```
 
-The payload is available as `{{trigger.payload}}`. A JSON body is parsed, so fields are reachable directly (`{{trigger.payload.task.id}}`) without converting text to JSON. Declare the body's shape with `outputSchema` on the trigger so these paths validate and autocomplete. Leaves are `"string"`, `"number"`, `"boolean"`, `"object"` (open) or `"any"`; arrays are written `[item]`:
+The payload is available as `{{trigger.payload}}`. A JSON body is parsed, so fields are reachable directly (`{{trigger.payload.task.id}}`) without converting text to JSON. Declare the body's shape with `outputSchema` on the trigger so these paths validate and autocomplete. Leaves are `"string"`, `"number"`, `"boolean"`, `"date"` (`YYYY-MM-DD`), `"object"` (open) or `"any"`; arrays are written `[item]`:
 
 ```json5
 "trigger": {

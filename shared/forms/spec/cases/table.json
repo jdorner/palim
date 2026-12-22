@@ -30,7 +30,7 @@
       }
     },
     "initial": {
-      "bookings": "[{\"date\":\"2026-12-01\",\"text\":\"Coffee\",\"amount\":\"3,50\",\"side\":\"debit\",\"extra\":1},{\"date\":\"01.12.2026\",\"amount\":\"ca. 250\",\"side\":\"credit\"}]"
+      "bookings": "[{\"date\":\"2026-12-01\",\"text\":\"Coffee\",\"amount\":\"3,50\",\"side\":\"debit\",\"extra\":1},{\"date\":\"12/01/2026\",\"amount\":\"ca. 250\",\"side\":\"credit\"}]"
     },
     "layout": [{ "type": "field", "key": "bookings", "addRows": false }, "costCenter"]
   },
@@ -39,7 +39,7 @@
       "bookings": [{ "date": "2026-12-01", "text": "Coffee", "amount": 3.5, "side": "debit" }, { "side": "credit" }]
     },
     "hints": {
-      "/bookings/1/date": "01.12.2026",
+      "/bookings/1/date": "12/01/2026",
       "/bookings/1/amount": "ca. 250"
     }
   },

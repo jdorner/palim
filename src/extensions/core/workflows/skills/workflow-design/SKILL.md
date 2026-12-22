@@ -31,7 +31,7 @@ Follow these steps in order.
    - A step returns a list and each item needs its own work: write the steps for one item, then `workflow add-loop`.
    - A value decides the path: `case`.
    - A person decides: `humanTask` + `case`.
-   - A person checks many extracted entries (bookings from several receipts, lines of an invoice): iterate the extraction, collect it with an `aggregator`, then ONE `humanTask` with a table field prefilled from all results and the files next to it. Not a `humanTask` per item.
+   - A person checks many extracted entries (bookings from several receipts, lines of an invoice): iterate the extraction, collect it with an `aggregator`, then ONE `humanTask` with a table field prefilled from all results and the files next to it. Not a `humanTask` per item. The extracting agent step's `outputSchema` uses the hint `"date"` for every date, so it fills the table's date column.
    - Several runs collect data in one place (a list, a counter, "already seen"): a data table, not a shared Excel, CSV, or JSON file. Runs execute at the same time and would overwrite each other's changes. If the user asks for such a file, say so and offer a data table, with the file as an export.
 
 4. **Grow it one change per turn.** Add the human task, then the `case`, then one branch at a time. Make every change with an edit command from `workflow-writing` ("Changing a workflow": `set-step`, `add-edge`, `remove-edge`, `remove-step`, `set-meta`, `add-loop`); never rewrite the whole workflow.
@@ -55,6 +55,7 @@ Follow these steps in order.
 
 6. **Rules for human tasks.**
    - Every outcome id gets a `case` path, or the `case` gets a `default`.
+   - `requiresForm: false` only on answers whose data the workflow does not use (reject). Never on approve: it would let incomplete data through.
    - Add the path `expired` only together with `"onTimeout": "expire"` and a `timeout`.
    - Outcome ids, `case` paths, and edge `branch` values are the same strings. Copy them, do not retype them.
    - Read the result only through the fields listed by `workflow step-types humanTask` (`outcome`, `data`, `comment`, `respondedBy`). Do not invent others.

@@ -9,7 +9,8 @@ Creates a task for people in the portal and pauses its own branch until one of t
   // Who may answer: usernames and/or role names (at least one)
   "assignees": { "roles": ["accounting"], "users": ["joe"] },
   // Optional answer buttons (default: approve / reject). requiresForm: false = the form may stay
-  // incomplete for this answer; requiresComment: true = this answer needs a comment
+  // incomplete for this answer: only for answers whose data is not used (reject, never approve);
+  // requiresComment: true = this answer needs a comment
   "outcomes": [
     { "id": "approve", "label": "Approve", "style": "primary" },
     { "id": "reject", "label": "Reject", "style": "danger", "requiresForm": false, "requiresComment": true },

@@ -141,7 +141,7 @@ export const hasDefault = (type: FormFieldType): boolean =>
   type !== "datetime" && type !== "multiselect" && type !== "table" && !isFileType(type);
 
 /** Leaf types of the output-schema shorthand. */
-export const SHAPE_FIELD_TYPES = ["string", "number", "boolean", "object", "any"] as const;
+export const SHAPE_FIELD_TYPES = ["string", "number", "boolean", "date", "object", "any"] as const;
 
 /** Leaf type of a shape field. */
 export type ShapeFieldType = (typeof SHAPE_FIELD_TYPES)[number];

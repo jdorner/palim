@@ -30,6 +30,12 @@ export interface Prefill {
 /** A decimal number as text, with a point or a comma. */
 const DECIMAL = /^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/;
 
+/**
+ * A German date (`20.10.2025`, `1.2.2025`). Only this one: with dots the day
+ * comes first, while `02/12/2025` could be either.
+ */
+const DOTTED_DATE = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/;
+
 /** Reads a JSON list written as text; null for anything else. */
 function parseList(text: string): unknown[] | null {
   if (!text.trimStart().startsWith("[")) return null;
@@ -43,7 +49,8 @@ function parseList(text: string): unknown[] | null {
 
 /**
  * Converts a prefilled value to the type of its field. Templates yield text,
- * so text is read as a number, a yes/no, or a list where the field needs one.
+ * so text is read as a number, a yes/no, or a list where the field needs one,
+ * and a date written `DD.MM.YYYY` becomes `YYYY-MM-DD`.
  *
  * @returns The converted value, or undefined when it cannot be converted
  */
@@ -59,6 +66,11 @@ function convert(field: FormField, raw: unknown): unknown {
       return text === "true" ? true : text === "false" ? false : undefined;
     case "select":
       return field.options.find((o) => String(o.value) === String(text ?? raw))?.value;
+    case "date": {
+      const dotted = text === null ? null : DOTTED_DATE.exec(text);
+      if (!dotted) return typeof raw === "string" ? raw : undefined;
+      return `${dotted[3]}-${dotted[2]!.padStart(2, "0")}-${dotted[1]!.padStart(2, "0")}`;
+    }
     case "multiselect": {
       const list = Array.isArray(raw) ? raw : text !== null ? parseList(text) : null;
       return list?.map((v) => field.options.find((o) => String(o.value) === String(v))?.value ?? v);

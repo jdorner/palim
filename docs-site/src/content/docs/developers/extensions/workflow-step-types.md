@@ -230,12 +230,13 @@ For `agent` and `trigger` nodes (which have no handler to declare a schema), or 
 | Shorthand                           | Meaning                                                                                                                                                     |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `"string"`, `"number"`, `"boolean"` | Primitive value                                                                                                                                             |
+| `"date"`                            | A date as text `YYYY-MM-DD`; an agent answer with another notation is refused                                                                               |
 | `"object"`                          | Open object: any sub-path is accepted (use for maps with dynamic keys)                                                                                      |
 | `"any"`                             | Unconstrained value; the path itself resolves, sub-paths do not                                                                                             |
 | `{ ... }`                           | Nested object with the listed properties                                                                                                                    |
 | `[item]`                            | Array whose elements match `item`, e.g. `["string"]` or `[{ id: "string" }]`; `{{x.0.id}}` and `{{x.length}}` resolve, and iterators get the element schema |
 
-Any other leaf string is treated as unconstrained and produces a warning.
+Any other leaf string is treated as unconstrained and produces a warning. A node written as JSON Schema (`{ type: "string", format: "date" }`) is refused when the workflow is saved: in the shorthand it would mean an object with the fields `type` and `format`.
 
 ```json5
 {
