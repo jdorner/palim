@@ -32,3 +32,22 @@ let {
   {...restProps}
   aria-invalid={invalid ? true : ariaInvalid}
 >
+
+<style>
+/*
+   * iOS Safari gives date and time inputs an intrinsic width wider than a phone
+   * column and ignores `w-full` while the native look is on. Only on iOS
+   * (`-webkit-touch-callout`), so desktop browsers keep their picker icon.
+   */
+@supports (-webkit-touch-callout: none) {
+  input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]) {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input::-webkit-date-and-time-value {
+    /* Left like every other field; an empty value keeps the line height. */
+    text-align: start;
+    min-height: 1.5em;
+  }
+}
+</style>
