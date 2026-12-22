@@ -55,11 +55,23 @@ function gridColumns(count: number, widths: number[] | undefined): string {
 </script>
 
 <div class="space-y-4">
-  {#each items as item, i (typeof item === "string" ? `field:${item}` : i)}
-    {#if typeof item === "string"}
-      {@const field = fields.get(item)}
+  {#each items as item, i (typeof item === "string"
+    ? `field:${item}`
+    : item.type === "field"
+      ? `field:${item.key}`
+      : i)}
+    {#if typeof item === "string" || item.type === "field"}
+      {@const field = fields.get(typeof item === "string" ? item : item.key)}
       {#if field}
-        <FormField {field} bind:values {uploads} bind:errors {hints} {disabled} />
+        <FormField
+          {field}
+          bind:values
+          {uploads}
+          bind:errors
+          {hints}
+          {disabled}
+          options={typeof item === "string" ? {} : item}
+        />
       {/if}
     {:else if item.type === "group"}
       <section class="space-y-3">

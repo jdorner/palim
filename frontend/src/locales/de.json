@@ -720,7 +720,8 @@
       "emptyKey": "Feld {index} hat keinen Namen",
       "emptyNestedKey": "„{path}“: Verschachteltes Feld {index} hat keinen Namen",
       "emptyOption": "„{key}“: Eine Option hat keinen Wert",
-      "noOptions": "„{key}“: Mindestens eine Option hinzufügen"
+      "noOptions": "„{key}“: Mindestens eine Option hinzufügen",
+      "noColumns": "„{key}“: Mindestens eine Spalte hinzufügen"
     },
     "fieldCount_one": "{count} Feld",
     "fieldCount_other": "{count} Felder",
@@ -771,13 +772,16 @@
       "select": "Auswahl",
       "text": "Text",
       "textarea": "Mehrzeiliger Text",
-      "url": "Webadresse"
+      "url": "Webadresse",
+      "table": "Tabelle"
     },
     "unsupportedEmptyObject": "„{path}“ ist ein leeres Objekt",
     "unsupportedField": "Feld „{key}“ nutzt Einstellungen, die der Editor nicht unterstützt",
     "unsupportedKeyword": "das Schema verwendet „{keyword}“",
     "unsupportedNestedArray": "„{path}“ ist eine Liste von Listen",
-    "unsupportedType": "„{path}“ hat den unbekannten Typ „{type}“"
+    "unsupportedType": "„{path}“ hat den unbekannten Typ „{type}“",
+    "columns": "Spalten",
+    "addColumn": "Spalte hinzufügen"
   },
   "fileWatchers": {
     "colEvents": "Ereignisse",

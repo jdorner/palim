@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { evaluateForm, formFields, normalizeForm, prefill } from "../../../../shared/forms";
-import { carryOver, collectData, fromLocalDateTime, initialValues, toLocalDateTime } from "./values";
+import { carryOver, collectData, fromLocalDateTime, initialValues, newRow, toLocalDateTime } from "./values";
 
 const form = normalizeForm({
   type: "object",
@@ -114,5 +114,53 @@ describe("local date and time", () => {
     expect(toLocalDateTime("soon")).toBe("");
     expect(toLocalDateTime(undefined)).toBe("");
     expect(fromLocalDateTime("soon")).toBe("soon");
+  });
+});
+
+describe("tables", () => {
+  const tableForm = normalizeForm({
+    type: "object",
+    properties: {
+      rows: {
+        type: "array",
+        items: {
+          type: "object",
+          required: ["amount"],
+          properties: {
+            amount: { type: "number" },
+            side: {
+              anyOf: [
+                { const: 1, title: "Debit" },
+                { const: 2, title: "Credit" },
+              ],
+              default: 1,
+            },
+            checked: { type: "boolean" },
+          },
+        },
+      },
+    },
+  })!;
+  const tableFields = formFields(tableForm);
+
+  test("rows start from the prefilled values, cell by cell", () => {
+    const values = initialValues(tableFields, { rows: [{ amount: 3.5, side: 2 }] });
+    expect(values).toEqual({ rows: [{ amount: 3.5, side: "2", checked: false }] });
+  });
+
+  test("a new row has the column defaults", () => {
+    expect(newRow(tableFields[0]!)).toEqual({ amount: "", side: "1", checked: false });
+  });
+
+  test("rows are collected cell by cell and keep their position", () => {
+    const values = {
+      rows: [
+        { amount: "", side: "", checked: false },
+        { amount: "12", side: "2", checked: true },
+      ],
+    };
+    const data = collectData(tableFields, values);
+    expect(data).toEqual({ rows: [{ checked: false }, { amount: 12, side: 2, checked: true }] });
+    expect(evaluateForm(tableForm, data).errors).toEqual([{ path: "/rows/0/amount", code: "required" }]);
   });
 });

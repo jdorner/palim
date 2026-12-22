@@ -7,7 +7,7 @@
  * @module
  */
 
-import { type FormField, isFileField } from "$shared/forms";
+import { columnFields, type FormField, isFileField } from "$shared/forms";
 import type { FileItem } from "./uploads.svelte";
 
 /**
@@ -37,12 +37,31 @@ export function fromLocalDateTime(local: string): string {
   return `${local}${offset < 0 ? "-" : "+"}${pad(offset / 60)}:${pad(offset % 60)}`;
 }
 
+/**
+ * The input values of a new table row: each column's `default`, else empty.
+ *
+ * @param field - A table field
+ * @returns The input values by column key
+ */
+export function newRow(field: FormField): Record<string, unknown> {
+  const columns = columnFields(field);
+  const defaults = Object.fromEntries(
+    columns.filter((c) => c.schema.default !== undefined).map((c) => [c.key, c.schema.default]),
+  );
+  return initialValues(columns, defaults);
+}
+
 /** The initial value of one input. */
 function initialValue(field: FormField, preset: unknown): unknown {
   switch (field.kind) {
     case "file":
     case "files":
       return [];
+    case "table": {
+      const columns = columnFields(field);
+      const rows = Array.isArray(preset) ? preset : [];
+      return rows.map((row) => initialValues(columns, row && typeof row === "object" ? row : {}));
+    }
     case "multiselect":
       return Array.isArray(preset) ? [...preset] : [];
     case "boolean":
@@ -98,8 +117,9 @@ export function carryOver(
 
 /**
  * Converts input values into form data: empty fields are omitted, numbers
- * parsed, dates with time get their zone offset, and files become references
- * to their uploads. A file that is not uploaded yet has a placeholder as its ID,
+ * parsed, dates with time get their zone offset, files become references
+ * to their uploads, and the rows of a table are converted cell by cell (every
+ * row is kept, so the path of a refused cell matches its row on screen). A file that is not uploaded yet has a placeholder as its ID,
  * so it counts as given; see `checkAnswer`.
  *
  * @param fields - The form fields
@@ -117,7 +137,11 @@ export function collectData(fields: FormField[], values: Record<string, unknown>
       continue;
     }
     if (raw === "" || raw === undefined || raw === null || field.kind === "unsupported") continue;
-    if (field.kind === "number" || field.kind === "integer") {
+    if (field.kind === "table") {
+      const columns = columnFields(field);
+      const rows = Array.isArray(raw) ? raw : [];
+      data[field.key] = rows.map((row) => collectData(columns, row && typeof row === "object" ? row : {}));
+    } else if (field.kind === "number" || field.kind === "integer") {
       const n = Number(raw);
       data[field.key] = Number.isNaN(n) ? raw : n;
     } else if (field.kind === "select") {

@@ -9,7 +9,7 @@
  */
 
 import { evaluateForm } from "./evaluate";
-import { enumOptions, formFields, isRecord } from "./fields";
+import { columnFields, enumOptions, formFields, isRecord } from "./fields";
 import { DEFAULT_FILE_COUNT, isFileField, MAX_FILE_COUNT, MAX_FILE_SIZE_MB } from "./files";
 import {
   LAYOUT_BLOCK_TYPES,
@@ -21,6 +21,7 @@ import {
   MAX_TABLE_ROWS,
   NOTICE_TONES,
   readFileEntries,
+  TABLE_FIELD_OPTIONS,
 } from "./layout";
 import { isVersionedForm, normalizeForm } from "./normalize";
 import { FORM_VERSION, type FormField, type FormProblem, type JsonSchema } from "./types";
@@ -49,7 +50,11 @@ const TEXT_FORMATS = ["date", "date-time", "email", "uri"];
 
 /** What a field may look like, for messages. */
 const FIELD_TYPES =
-  'use type "string" (optionally with multiline or format), "number", "integer", "boolean", a choice (enum, or anyOf of const + title), an array whose items are a choice, a file ({ type: "object", format: "file" }), or an array whose items are a file';
+  'use type "string" (optionally with multiline or format), "number", "integer", "boolean", a choice (enum, or anyOf of const + title), an array whose items are a choice, a file ({ type: "object", format: "file" }), an array whose items are a file, or a table (an array whose items are { type: "object", properties: { ... } })';
+
+/** How a table field is written, for messages. */
+const TABLE_NOTATION =
+  '{ type: "array", items: { type: "object", required?: [...], properties: { <column>: { type: "string" }, ... } } }';
 
 /** The keywords a field of a kind may use. */
 function allowedKeys(field: FormField): string[] {
@@ -66,6 +71,7 @@ function allowedKeys(field: FormField): string[] {
     case "file":
       return ["type", "title", "description", "format", ...FILE_KEYS];
     case "files":
+    case "table":
       return ["type", "title", "description", "items", "minItems", "maxItems"];
     default:
       return [...COMMON_KEYS, ...TEXT_KEYS];
@@ -112,9 +118,56 @@ function checkFileList(schema: JsonSchema, path: string, report: (path: string, 
   }
 }
 
-/** Checks one field. */
-function checkField(field: FormField, report: (path: string, message: string) => void): void {
-  const path = `schema.properties.${field.key}`;
+/** Checks a table field: its rows' shape, its row limits, and every column like a field. */
+function checkTableField(field: FormField, path: string, report: (path: string, message: string) => void): void {
+  const items = field.schema.items as JsonSchema;
+  for (const key of Object.keys(items)) {
+    if (!["type", "properties", "required"].includes(key)) {
+      report(`${path}.items`, `"${key}" is not supported here; allowed: type, properties, required`);
+    }
+  }
+  const properties = isRecord(items.properties) ? items.properties : null;
+  const count = properties ? Object.keys(properties).length : 0;
+  if (!properties || count === 0 || count > MAX_TABLE_COLUMNS) {
+    report(`${path}.items.properties`, `a table has 1 to ${MAX_TABLE_COLUMNS} columns; write it as ${TABLE_NOTATION}`);
+  }
+  if (items.required !== undefined) {
+    if (!Array.isArray(items.required)) report(`${path}.items.required`, "must be a list of column names");
+    else {
+      for (const key of items.required) {
+        if (typeof key !== "string" || !properties || !Object.hasOwn(properties, key)) {
+          report(`${path}.items.required`, `${JSON.stringify(key)} is not a column of the table`);
+        }
+      }
+    }
+  }
+  const columns = columnFields(field);
+  for (const key of Object.keys(properties ?? {})) {
+    if (!columns.some((c) => c.key === key)) report(`${path}.items.properties.${key}`, "is not a valid column");
+  }
+  for (const column of columns) {
+    const at = `${path}.items.properties.${column.key}`;
+    if (column.kind === "table" || column.kind === "multiselect" || isFileField(column)) {
+      report(at, "a column holds a single value: no multiple choice, no files, no tables");
+    } else {
+      checkField(column, report, at);
+    }
+  }
+  const { minItems, maxItems } = field.schema;
+  if (typeof maxItems === "number" && (maxItems < 1 || maxItems > MAX_TABLE_ROWS)) {
+    report(path, `"maxItems" of a table must be between 1 and ${MAX_TABLE_ROWS}`);
+  }
+  if (typeof minItems === "number" && minItems > (typeof maxItems === "number" ? maxItems : MAX_TABLE_ROWS)) {
+    report(path, `"minItems" is larger than the most rows allowed ("maxItems", at most ${MAX_TABLE_ROWS})`);
+  }
+}
+
+/** Checks one field; `path` is where it is (default: the form's property). */
+function checkField(
+  field: FormField,
+  report: (path: string, message: string) => void,
+  path = `schema.properties.${field.key}`,
+): void {
   const { schema } = field;
   if (field.kind === "unsupported") {
     const type = schema.type === undefined ? "no type" : `type ${JSON.stringify(schema.type)}`;
@@ -130,6 +183,7 @@ function checkField(field: FormField, report: (path: string, message: string) =>
   if (field.kind === "multiselect") checkOptions(schema.items as JsonSchema, `${path}.items`, report);
   if (field.kind === "file") checkFileNode(schema, path, report);
   if (field.kind === "files") checkFileList(schema, path, report);
+  if (field.kind === "table") checkTableField(field, path, report);
   if (field.kind !== "file" && schema.format !== undefined && !TEXT_FORMATS.includes(schema.format as string)) {
     report(path, `unknown format ${JSON.stringify(schema.format)}; allowed: ${TEXT_FORMATS.join(", ")}`);
   }
@@ -150,8 +204,8 @@ function checkField(field: FormField, report: (path: string, message: string) =>
       }
     }
   }
-  // File fields have no default; the keyword check above reports it.
-  if (schema.default !== undefined && !isFileField(field)) {
+  // File fields and tables have no default; the keyword check above reports it.
+  if (schema.default !== undefined && !isFileField(field) && field.kind !== "table") {
     const form = { version: FORM_VERSION, schema: { properties: { [field.key]: schema } } } as const;
     if (!evaluateForm(form, { [field.key]: schema.default }).valid) {
       report(path, `the default ${JSON.stringify(schema.default)} is not a valid value of this field`);
@@ -240,7 +294,7 @@ function checkInitial(initial: unknown, fields: FormField[], report: (path: stri
 
 /** The keys each block type may have. */
 const BLOCK_KEYS: Record<(typeof LAYOUT_BLOCK_TYPES)[number], string[]> = {
-  field: ["type", "key"],
+  field: ["type", "key", ...TABLE_FIELD_OPTIONS],
   group: ["type", "title", "items"],
   columns: ["type", "widths", "items"],
   markdown: ["type", "text"],
@@ -251,7 +305,7 @@ const BLOCK_KEYS: Record<(typeof LAYOUT_BLOCK_TYPES)[number], string[]> = {
 
 /** How each block is written, for messages. */
 const BLOCK_NOTATION =
-  'a field key, or a block: { type: "field", key }, { type: "group", title, items: [...] }, ' +
+  'a field key, or a block: { type: "field", key, addRows?, removeRows? }, { type: "group", title, items: [...] }, ' +
   '{ type: "columns", widths?: [1, 2], items: [[...], [...]] }, { type: "markdown", text }, ' +
   '{ type: "notice", tone?: "info" | "warning" | "error", text }, { type: "files", title?, files }, ' +
   '{ type: "table", title?, rows, columns?: [...] }';
@@ -352,9 +406,16 @@ function checkLayout(layout: unknown, fields: FormField[], report: (path: string
       }
     }
     switch (type) {
-      case "field":
+      case "field": {
         placeField(item.key, `${path}.key`);
+        const field = fields.find((f) => f.key === item.key);
+        for (const option of TABLE_FIELD_OPTIONS) {
+          if (item[option] === undefined) continue;
+          if (typeof item[option] !== "boolean") report(`${path}.${option}`, "must be true or false");
+          else if (field && field.kind !== "table") report(`${path}.${option}`, "only a table field has rows");
+        }
         break;
+      }
       case "group":
         checkText(item.title, `${path}.title`, report, true);
         if (depth >= MAX_LAYOUT_DEPTH) report(path, `groups and columns nest at most ${MAX_LAYOUT_DEPTH} deep`);

@@ -20,6 +20,16 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * One segment of a JSON pointer, as used in the paths of refused values.
+ *
+ * @param key - A field key or row index
+ * @returns The segment with its leading slash (`/amount`, `/0`)
+ */
+export function pointer(key: string | number): string {
+  return `/${String(key).replaceAll("~", "~0").replaceAll("/", "~1")}`;
+}
+
+/**
  * Reads the choices of an enumeration: `enum`, or `anyOf` / `oneOf` whose
  * entries all have a `const`.
  *
@@ -50,10 +60,16 @@ function isFileNode(node: unknown): boolean {
   return isRecord(node) && node.type === "object" && node.format === "file";
 }
 
+/** Whether a node describes a table: a list of objects that are no files. */
+function isTableNode(node: JsonSchema): boolean {
+  return node.type === "array" && isRecord(node.items) && node.items.type === "object" && !isFileNode(node.items);
+}
+
 /** Determines the field kind of a property. */
 function fieldKind(node: JsonSchema): FieldKind {
   if (isFileNode(node)) return "file";
   if (node.type === "array" && isFileNode(node.items)) return "files";
+  if (isTableNode(node)) return "table";
   if (multipleOptions(node)) return "multiselect";
   if (enumOptions(node)) return "select";
   switch (node.type) {
@@ -80,7 +96,22 @@ function fieldKind(node: JsonSchema): FieldKind {
  * @returns The fields
  */
 export function formFields(form: FormSpec | null): FormField[] {
-  const schema = form?.schema;
+  return schemaFields(form?.schema);
+}
+
+/**
+ * The columns of a table field: the properties of its rows, read like the
+ * fields of a form.
+ *
+ * @param field - A field of kind `table` (any other field has none)
+ * @returns The columns
+ */
+export function columnFields(field: Pick<FormField, "kind" | "schema">): FormField[] {
+  return field.kind === "table" ? schemaFields(field.schema.items) : [];
+}
+
+/** Lists the fields of an object schema. */
+function schemaFields(schema: unknown): FormField[] {
   if (!isRecord(schema) || !isRecord(schema.properties)) return [];
   const required = new Set(Array.isArray(schema.required) ? schema.required : []);
   const fields: FormField[] = [];

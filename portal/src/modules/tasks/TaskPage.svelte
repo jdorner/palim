@@ -9,12 +9,13 @@ import { session } from "$app/auth.svelte";
 import { checkAnswer, describeErrors, displayValue, focusFirstError, shownFields } from "$app/form/answer";
 import { clearDraft, type Draft, loadDraft, saveDraft } from "$app/form/drafts";
 import FormFields from "$app/form/FormFields.svelte";
+import LayoutTable from "$app/form/LayoutTable.svelte";
 import { FormUploads } from "$app/form/uploads.svelte";
 import { carryOver, initialValues } from "$app/form/values";
 import { i18n, t } from "$app/i18n.svelte";
 import { Textarea } from "$lib/components/ui/textarea";
 import { createMarkdownPlugins, MARKDOWN_PARSER_OPTIONS } from "$lib/ui/markdownPlugins";
-import { type FormError, prefill } from "$shared/forms";
+import { columnFields, type FormError, prefill } from "$shared/forms";
 import type { HumanTaskDetail, HumanTaskOutcome } from "$shared/portal";
 import { dueText, isUrgent, outcomeLabel, userName } from "./labels";
 import { tasks } from "./store.svelte";
@@ -283,7 +284,24 @@ const outcomeVariant = (o: HumanTaskOutcome) =>
               {#each Object.entries(task.completion.data as Record<string, unknown>) as [key, value] (key)}
                 {@const field = fields.find((f) => f.key === key)}
                 {@const text = displayValue(field, value)}
-                {#if text}
+                {#if field?.kind === "table" && Array.isArray(value)}
+                  {@const columns = columnFields(field)}
+                  <dt class="col-span-2 text-muted-foreground">{field.label}</dt>
+                  <dd class="col-span-2 min-w-0">
+                    <LayoutTable
+                      block={{
+                        type: "table",
+                        rows: value,
+                        columns: columns.map((c) => ({ key: c.key, title: c.label })),
+                      }}
+                      format={(key, cell) =>
+                        displayValue(
+                          columns.find((c) => c.key === key),
+                          cell,
+                        )}
+                    />
+                  </dd>
+                {:else if text}
                   <dt class="text-muted-foreground">{field?.label ?? key}</dt>
                   <dd class="min-w-0 break-words whitespace-pre-wrap">{text}</dd>
                 {/if}

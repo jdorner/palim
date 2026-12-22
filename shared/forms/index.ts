@@ -6,8 +6,8 @@
  */
 
 export { checkForm, MAX_FORM_FIELDS, MAX_PATTERN_LENGTH } from "./check";
-export { type EvaluateFormOptions, errorFieldKey, evaluateForm, MAX_FORM_DATA_KB } from "./evaluate";
-export { formFields } from "./fields";
+export { type EvaluateFormOptions, errorCell, errorFieldKey, evaluateForm, MAX_FORM_DATA_KB } from "./evaluate";
+export { columnFields, formFields, pointer } from "./fields";
 export {
   DEFAULT_FILE_COUNT,
   DEFAULT_FILE_SIZE_MB,
@@ -31,12 +31,14 @@ export {
   type LayoutItem,
   layoutItems,
   MAX_LAYOUT_FILES,
+  MAX_TABLE_COLUMNS,
   MAX_TABLE_ROWS,
   type MarkdownBlock,
   type NoticeBlock,
   type NoticeTone,
   readFileEntries,
   settleLayout,
+  TABLE_FIELD_OPTIONS,
   type TableBlock,
   type TableColumn,
   type TaskFile,

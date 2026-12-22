@@ -33,265 +33,7 @@
           "type": "object",
           "maxProperties": 100,
           "additionalProperties": {
-            "anyOf": [
-              {
-                "title": "Text",
-                "type": "object",
-                "required": ["type"],
-                "additionalProperties": false,
-                "properties": {
-                  "type": {
-                    "const": "string"
-                  },
-                  "title": {
-                    "type": "string"
-                  },
-                  "description": {
-                    "type": "string"
-                  },
-                  "default": {
-                    "type": "string"
-                  },
-                  "format": {
-                    "enum": ["date", "date-time", "email", "uri"]
-                  },
-                  "multiline": {
-                    "type": "boolean"
-                  },
-                  "minLength": {
-                    "type": "number"
-                  },
-                  "maxLength": {
-                    "type": "number"
-                  },
-                  "pattern": {
-                    "type": "string",
-                    "maxLength": 200
-                  }
-                }
-              },
-              {
-                "title": "Number",
-                "type": "object",
-                "required": ["type"],
-                "additionalProperties": false,
-                "properties": {
-                  "type": {
-                    "enum": ["number", "integer"]
-                  },
-                  "title": {
-                    "type": "string"
-                  },
-                  "description": {
-                    "type": "string"
-                  },
-                  "default": {
-                    "type": "number"
-                  },
-                  "minimum": {
-                    "type": "number"
-                  },
-                  "maximum": {
-                    "type": "number"
-                  },
-                  "exclusiveMinimum": {
-                    "type": "number"
-                  },
-                  "exclusiveMaximum": {
-                    "type": "number"
-                  },
-                  "multipleOf": {
-                    "type": "number",
-                    "exclusiveMinimum": 0
-                  }
-                }
-              },
-              {
-                "title": "Yes or no",
-                "type": "object",
-                "required": ["type"],
-                "additionalProperties": false,
-                "properties": {
-                  "type": {
-                    "const": "boolean"
-                  },
-                  "title": {
-                    "type": "string"
-                  },
-                  "description": {
-                    "type": "string"
-                  },
-                  "default": {
-                    "type": "boolean"
-                  }
-                }
-              },
-              {
-                "title": "Choice",
-                "type": "object",
-                "additionalProperties": false,
-                "anyOf": [
-                  {
-                    "required": ["enum"]
-                  },
-                  {
-                    "required": ["anyOf"]
-                  },
-                  {
-                    "required": ["oneOf"]
-                  }
-                ],
-                "properties": {
-                  "type": {
-                    "type": "string"
-                  },
-                  "title": {
-                    "type": "string"
-                  },
-                  "description": {
-                    "type": "string"
-                  },
-                  "default": {},
-                  "enum": {
-                    "type": "array",
-                    "minItems": 1
-                  },
-                  "anyOf": {
-                    "type": "array",
-                    "minItems": 1,
-                    "items": {
-                      "type": "object",
-                      "required": ["const"]
-                    }
-                  },
-                  "oneOf": {
-                    "type": "array",
-                    "minItems": 1,
-                    "items": {
-                      "type": "object",
-                      "required": ["const"]
-                    }
-                  }
-                }
-              },
-              {
-                "title": "Multiple choice",
-                "type": "object",
-                "required": ["type", "items"],
-                "additionalProperties": false,
-                "properties": {
-                  "type": {
-                    "const": "array"
-                  },
-                  "title": {
-                    "type": "string"
-                  },
-                  "description": {
-                    "type": "string"
-                  },
-                  "default": {
-                    "type": "array"
-                  },
-                  "items": {
-                    "type": "object",
-                    "anyOf": [
-                      {
-                        "required": ["enum"]
-                      },
-                      {
-                        "required": ["anyOf"]
-                      },
-                      {
-                        "required": ["oneOf"]
-                      }
-                    ]
-                  },
-                  "minItems": {
-                    "type": "number"
-                  },
-                  "maxItems": {
-                    "type": "number"
-                  },
-                  "uniqueItems": {
-                    "type": "boolean"
-                  }
-                }
-              },
-              {
-                "title": "File",
-                "type": "object",
-                "required": ["type", "format"],
-                "additionalProperties": false,
-                "properties": {
-                  "type": {
-                    "const": "object"
-                  },
-                  "format": {
-                    "const": "file"
-                  },
-                  "title": {
-                    "type": "string"
-                  },
-                  "description": {
-                    "type": "string"
-                  },
-                  "accept": {
-                    "type": "string"
-                  },
-                  "maxSizeMb": {
-                    "type": "number",
-                    "exclusiveMinimum": 0,
-                    "maximum": 50
-                  }
-                }
-              },
-              {
-                "title": "Several files",
-                "type": "object",
-                "required": ["type", "items"],
-                "additionalProperties": false,
-                "properties": {
-                  "type": {
-                    "const": "array"
-                  },
-                  "title": {
-                    "type": "string"
-                  },
-                  "description": {
-                    "type": "string"
-                  },
-                  "items": {
-                    "type": "object",
-                    "required": ["type", "format"],
-                    "additionalProperties": false,
-                    "properties": {
-                      "type": {
-                        "const": "object"
-                      },
-                      "format": {
-                        "const": "file"
-                      },
-                      "accept": {
-                        "type": "string"
-                      },
-                      "maxSizeMb": {
-                        "type": "number",
-                        "exclusiveMinimum": 0,
-                        "maximum": 50
-                      }
-                    }
-                  },
-                  "minItems": {
-                    "type": "number"
-                  },
-                  "maxItems": {
-                    "type": "number",
-                    "minimum": 1,
-                    "maximum": 50
-                  }
-                }
-              }
-            ]
+            "$ref": "#/$defs/field"
           }
         }
       }
@@ -325,6 +67,324 @@
     }
   },
   "$defs": {
+    "field": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/column"
+        },
+        {
+          "title": "Multiple choice",
+          "type": "object",
+          "required": ["type", "items"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "array"
+            },
+            "title": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "default": {
+              "type": "array"
+            },
+            "items": {
+              "type": "object",
+              "anyOf": [
+                {
+                  "required": ["enum"]
+                },
+                {
+                  "required": ["anyOf"]
+                },
+                {
+                  "required": ["oneOf"]
+                }
+              ]
+            },
+            "minItems": {
+              "type": "number"
+            },
+            "maxItems": {
+              "type": "number"
+            },
+            "uniqueItems": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "title": "File",
+          "type": "object",
+          "required": ["type", "format"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "object"
+            },
+            "format": {
+              "const": "file"
+            },
+            "title": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "accept": {
+              "type": "string"
+            },
+            "maxSizeMb": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 50
+            }
+          }
+        },
+        {
+          "title": "Several files",
+          "type": "object",
+          "required": ["type", "items"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "array"
+            },
+            "title": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "items": {
+              "type": "object",
+              "required": ["type", "format"],
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "object"
+                },
+                "format": {
+                  "const": "file"
+                },
+                "accept": {
+                  "type": "string"
+                },
+                "maxSizeMb": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 50
+                }
+              }
+            },
+            "minItems": {
+              "type": "number"
+            },
+            "maxItems": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        },
+        {
+          "title": "Table",
+          "type": "object",
+          "required": ["type", "items"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "array"
+            },
+            "title": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "minItems": {
+              "type": "number"
+            },
+            "maxItems": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "items": {
+              "type": "object",
+              "required": ["type", "properties"],
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "object"
+                },
+                "required": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "properties": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "maxProperties": 30,
+                  "additionalProperties": {
+                    "$ref": "#/$defs/column"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "column": {
+      "description": "A field with a single value; also a column of a table.",
+      "anyOf": [
+        {
+          "title": "Text",
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "default": {
+              "type": "string"
+            },
+            "format": {
+              "enum": ["date", "date-time", "email", "uri"]
+            },
+            "multiline": {
+              "type": "boolean"
+            },
+            "minLength": {
+              "type": "number"
+            },
+            "maxLength": {
+              "type": "number"
+            },
+            "pattern": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        },
+        {
+          "title": "Number",
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "enum": ["number", "integer"]
+            },
+            "title": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "default": {
+              "type": "number"
+            },
+            "minimum": {
+              "type": "number"
+            },
+            "maximum": {
+              "type": "number"
+            },
+            "exclusiveMinimum": {
+              "type": "number"
+            },
+            "exclusiveMaximum": {
+              "type": "number"
+            },
+            "multipleOf": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        {
+          "title": "Yes or no",
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "boolean"
+            },
+            "title": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "default": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "title": "Choice",
+          "type": "object",
+          "additionalProperties": false,
+          "anyOf": [
+            {
+              "required": ["enum"]
+            },
+            {
+              "required": ["anyOf"]
+            },
+            {
+              "required": ["oneOf"]
+            }
+          ],
+          "properties": {
+            "type": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "default": {},
+            "enum": {
+              "type": "array",
+              "minItems": 1
+            },
+            "anyOf": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["const"]
+              }
+            },
+            "oneOf": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["const"]
+              }
+            }
+          }
+        }
+      ]
+    },
     "items": {
       "type": "array",
       "items": {
@@ -348,6 +408,14 @@
             },
             "key": {
               "type": "string"
+            },
+            "addRows": {
+              "type": "boolean",
+              "description": "Of a table: whether rows can be added (default true)."
+            },
+            "removeRows": {
+              "type": "boolean",
+              "description": "Of a table: whether rows can be removed (default true)."
             }
           }
         },

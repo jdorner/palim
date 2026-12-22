@@ -1,0 +1,121 @@
+{
+  "description": "A table is a list of rows with the same columns. Each cell is checked like a field; a refused cell has the path of its row and column. Cells that do not fit their column when prefilled stay empty and get a hint.",
+  "form": {
+    "version": 1,
+    "schema": {
+      "type": "object",
+      "required": ["bookings"],
+      "properties": {
+        "bookings": {
+          "type": "array",
+          "title": "Bookings",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "required": ["date", "amount", "side"],
+            "properties": {
+              "date": { "type": "string", "format": "date", "title": "Date" },
+              "text": { "type": "string", "title": "Text" },
+              "amount": { "type": "number", "title": "Amount", "minimum": 0 },
+              "side": {
+                "title": "Side",
+                "oneOf": [{ "const": "debit", "title": "Debit" }, { "const": "credit", "title": "Credit" }]
+              },
+              "checked": { "type": "boolean" }
+            }
+          }
+        },
+        "costCenter": { "type": "string" }
+      }
+    },
+    "initial": {
+      "bookings": "[{\"date\":\"2026-12-01\",\"text\":\"Coffee\",\"amount\":\"3,50\",\"side\":\"debit\",\"extra\":1},{\"date\":\"01.12.2026\",\"amount\":\"ca. 250\",\"side\":\"credit\"}]"
+    },
+    "layout": [{ "type": "field", "key": "bookings", "addRows": false }, "costCenter"]
+  },
+  "prefill": {
+    "values": {
+      "bookings": [{ "date": "2026-12-01", "text": "Coffee", "amount": 3.5, "side": "debit" }, { "side": "credit" }]
+    },
+    "hints": {
+      "/bookings/1/date": "01.12.2026",
+      "/bookings/1/amount": "ca. 250"
+    }
+  },
+  "layout": [{ "type": "field", "key": "bookings", "addRows": false }, "costCenter"],
+  "cases": [
+    {
+      "name": "rows keep exactly the columns, empty cells become null",
+      "input": {
+        "bookings": [{ "date": "2026-12-01", "amount": 3.5, "side": "debit", "extra": "dropped" }]
+      },
+      "data": {
+        "bookings": [{ "date": "2026-12-01", "text": null, "amount": 3.5, "side": "debit", "checked": null }],
+        "costCenter": null
+      },
+      "errors": []
+    },
+    {
+      "name": "a refused cell has the path of its row and column",
+      "input": {
+        "bookings": [
+          { "date": "2026-12-01", "amount": 3.5, "side": "debit" },
+          { "date": "2026-13-01", "amount": -1, "side": "both" }
+        ]
+      },
+      "errors": [
+        { "path": "/bookings/1/date", "code": "format", "params": { "format": "date" } },
+        { "path": "/bookings/1/amount", "code": "minimum", "params": { "limit": 0 } },
+        { "path": "/bookings/1/side", "code": "option" }
+      ]
+    },
+    {
+      "name": "required cells of every row",
+      "input": { "bookings": [{ "text": "Coffee" }] },
+      "errors": [
+        { "path": "/bookings/0/date", "code": "required" },
+        { "path": "/bookings/0/amount", "code": "required" },
+        { "path": "/bookings/0/side", "code": "required" }
+      ]
+    },
+    {
+      "name": "an empty table is an empty list, and is missing when required",
+      "input": { "bookings": [] },
+      "data": { "bookings": [], "costCenter": null },
+      "errors": [{ "path": "/bookings", "code": "required" }]
+    },
+    {
+      "name": "more rows than allowed",
+      "input": {
+        "bookings": [
+          { "date": "2026-12-01", "amount": 1, "side": "debit" },
+          { "date": "2026-12-01", "amount": 1, "side": "debit" },
+          { "date": "2026-12-01", "amount": 1, "side": "debit" },
+          { "date": "2026-12-01", "amount": 1, "side": "debit" }
+        ]
+      },
+      "errors": [{ "path": "/bookings", "code": "maxItems", "params": { "limit": 3 } }]
+    },
+    {
+      "name": "a row must be an object",
+      "input": { "bookings": [{ "date": "2026-12-01", "amount": 1, "side": "debit" }, "row"] },
+      "errors": [{ "path": "/bookings/1", "code": "type" }]
+    },
+    {
+      "name": "a table must be a list",
+      "input": { "bookings": { "date": "2026-12-01" } },
+      "errors": [{ "path": "/bookings", "code": "type" }]
+    },
+    {
+      "name": "an answer that does not need the form still checks the types of the cells",
+      "input": { "bookings": [{ "amount": "much", "text": "Coffee" }] },
+      "complete": false,
+      "data": {
+        "bookings": [{ "date": null, "text": "Coffee", "amount": "much", "side": null, "checked": null }],
+        "costCenter": null
+      },
+      "errors": [{ "path": "/bookings/0/amount", "code": "type" }]
+    }
+  ]
+}

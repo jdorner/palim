@@ -720,7 +720,8 @@
       "emptyKey": "Field {index} has no name",
       "emptyNestedKey": "\"{path}\": nested field {index} has no name",
       "emptyOption": "\"{key}\": an option has no value",
-      "noOptions": "\"{key}\": add at least one option"
+      "noOptions": "\"{key}\": add at least one option",
+      "noColumns": "\"{key}\": add at least one column"
     },
     "fieldCount_one": "{count} field",
     "fieldCount_other": "{count} fields",
@@ -771,13 +772,16 @@
       "select": "Choice",
       "text": "Text",
       "textarea": "Multi-line text",
-      "url": "Web address"
+      "url": "Web address",
+      "table": "Table"
     },
     "unsupportedEmptyObject": "\"{path}\" is an empty object",
     "unsupportedField": "field \"{key}\" uses settings the builder does not support",
     "unsupportedKeyword": "the schema uses \"{keyword}\"",
     "unsupportedNestedArray": "\"{path}\" is a list of lists",
-    "unsupportedType": "\"{path}\" has the unknown type \"{type}\""
+    "unsupportedType": "\"{path}\" has the unknown type \"{type}\"",
+    "columns": "Columns",
+    "addColumn": "Add column"
   },
   "fileWatchers": {
     "colEvents": "Events",

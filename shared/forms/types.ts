@@ -47,6 +47,7 @@ export type FieldKind =
   | "multiselect"
   | "file"
   | "files"
+  | "table"
   | "unsupported";
 
 /** A choice of a `select` or `multiselect` field. */

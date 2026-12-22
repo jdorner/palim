@@ -3,6 +3,7 @@ import path from "node:path";
 import { validateJsonSchema } from "@src/utils/jsonSchema";
 import {
   checkForm,
+  errorCell,
   errorFieldKey,
   evaluateForm,
   type FormError,
@@ -98,6 +99,13 @@ describe("evaluateForm", () => {
     expect(errorFieldKey(error!)).toBe("a/b~c");
     expect(errorFieldKey({ path: "", code: "tooLarge" })).toBeNull();
   });
+
+  test("errorCell finds the row and column of a refused cell", () => {
+    expect(errorCell({ path: "/rows/2/a~1b", code: "required" })).toEqual({ key: "rows", row: 2, column: "a/b" });
+    expect(errorCell({ path: "/rows/0", code: "type" })).toEqual({ key: "rows", row: 0, column: null });
+    expect(errorCell({ path: "/rows", code: "minItems" })).toBeNull();
+    expect(errorCell({ path: "/rows/x", code: "type" })).toBeNull();
+  });
 });
 
 describe("normalizeForm and formFields", () => {
@@ -142,7 +150,7 @@ describe("normalizeForm and formFields", () => {
 
 describe("checkForm", () => {
   test("accepts the forms of the spec cases", async () => {
-    for (const name of ["fields", "files", "initial", "layout"]) {
+    for (const name of ["fields", "files", "initial", "layout", "table"]) {
       const { form } = (await Bun.file(path.join(import.meta.dir, `spec/cases/${name}.json`)).json()) as CaseFile;
       expect(checkForm(form)).toEqual([]);
     }
@@ -239,6 +247,38 @@ describe("checkForm", () => {
     ]);
   });
 
+  test("reports mistakes in table fields", () => {
+    const table = (items: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+      form({ rows: { type: "array", items: { type: "object", ...items }, ...extra } });
+    expect(messages(table({ properties: { a: { type: "string" } }, required: ["a"] }, { maxItems: 5 }))).toEqual([]);
+    expect(messages(table({ properties: {} }))).toEqual([
+      'schema.properties.rows.items.properties: a table has 1 to 30 columns; write it as { type: "array", items: { type: "object", required?: [...], properties: { <column>: { type: "string" }, ... } } }',
+    ]);
+    expect(
+      messages(
+        table({
+          properties: {
+            a: { type: "number", multiline: true },
+            b: { type: "array", items: { type: "object", properties: { c: { type: "string" } } } },
+            f: { type: "object", format: "file" },
+          },
+          required: ["x"],
+          title: "Rows",
+        }),
+      ),
+    ).toEqual([
+      'schema.properties.rows.items: "title" is not supported here; allowed: type, properties, required',
+      'schema.properties.rows.items.required: "x" is not a column of the table',
+      'schema.properties.rows.items.properties.a: "multiline" is not supported here; allowed: type, title, description, default, minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf',
+      "schema.properties.rows.items.properties.b: a column holds a single value: no multiple choice, no files, no tables",
+      "schema.properties.rows.items.properties.f: a column holds a single value: no multiple choice, no files, no tables",
+    ]);
+    expect(messages(table({ properties: { a: { type: "string" } } }, { maxItems: 501, default: [] }))).toEqual([
+      'schema.properties.rows: "default" is not supported here; allowed: type, title, description, items, minItems, maxItems',
+      'schema.properties.rows: "maxItems" of a table must be between 1 and 500',
+    ]);
+  });
+
   test("limits the number of fields", () => {
     const properties = Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`f${i}`, { type: "string" }]));
     expect(messages(form(properties))).toEqual(["schema.properties: a form has at most 100 fields, this one has 101"]);
@@ -326,6 +366,25 @@ describe("layout", () => {
     ]);
   });
 
+  test("checkForm accepts row options only at table fields", () => {
+    const fields = {
+      rows: { type: "array", items: { type: "object", properties: { a: { type: "string" } } } },
+      note: { type: "string" },
+    };
+    expect(
+      messages({ ...form(fields), layout: [{ type: "field", key: "rows", addRows: false, removeRows: true }] }),
+    ).toEqual([]);
+    expect(
+      messages({
+        ...form(fields),
+        layout: [
+          { type: "field", key: "rows", addRows: "no" },
+          { type: "field", key: "note", removeRows: false },
+        ],
+      }),
+    ).toEqual(["layout[0].addRows: must be true or false", "layout[1].removeRows: only a table field has rows"]);
+  });
+
   test("checkForm limits the nesting", () => {
     let items: unknown[] = ["amount"];
     for (let i = 0; i < 5; i++) items = [{ type: "group", title: `g${i}`, items }];
@@ -410,7 +469,7 @@ describe("independence", () => {
   })();
 
   test("the published JSON Schema agrees with checkForm", async () => {
-    for (const name of ["fields", "files", "initial", "layout"]) {
+    for (const name of ["fields", "files", "initial", "layout", "table"]) {
       const { form } = (await Bun.file(path.join(import.meta.dir, `spec/cases/${name}.json`)).json()) as CaseFile;
       expect(validateJsonSchema(expanded, form).valid).toBe(true);
     }
@@ -422,6 +481,8 @@ describe("independence", () => {
       { ...form({}), rules: {} },
       { ...form({}), layout: [{ type: "columns", items: [["a"]] }] },
       { ...form({}), layout: [{ type: "notice", tone: "danger", text: "x" }] },
+      form({ t: { type: "array", items: { type: "object", properties: { f: { type: "object", format: "file" } } } } }),
+      form({ t: { type: "array", items: { type: "object", title: "Row", properties: { a: { type: "string" } } } } }),
     ];
     for (const value of wrong) {
       expect(checkForm(value)).not.toEqual([]);

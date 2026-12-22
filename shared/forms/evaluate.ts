@@ -5,8 +5,9 @@
  * @module
  */
 
-import { formFields, isRecord } from "./fields";
+import { columnFields, formFields, isRecord, pointer } from "./fields";
 import { type FileRef, fileRules } from "./files";
+import { MAX_TABLE_ROWS } from "./layout";
 import type { FormError, FormErrorCode, FormField, FormResult, FormSpec, JsonSchema } from "./types";
 
 /** Largest accepted answer, as JSON. */
@@ -181,7 +182,79 @@ function checkValue(field: FormField, value: unknown, complete: boolean): Issue 
 }
 
 /** Whether an empty field of a kind yields a list. */
-const isListKind = (field: FormField) => field.kind === "multiselect" || field.kind === "files";
+const isListKind = (field: FormField) =>
+  field.kind === "multiselect" || field.kind === "files" || field.kind === "table";
+
+/**
+ * Checks the rows of a table field and cleans them. Every cell is checked like
+ * a field of its own, so a refused cell has its own path (`/rows/0/amount`).
+ */
+function evaluateTable(
+  field: FormField,
+  value: unknown,
+  complete: boolean,
+  path: string,
+  errors: FormError[],
+): unknown[] {
+  if (!Array.isArray(value)) {
+    errors.push({ path, code: "type" });
+    return [];
+  }
+  // The upper limit protects the server, so it also holds for incomplete answers.
+  const max = Math.min(
+    typeof field.schema.maxItems === "number" ? field.schema.maxItems : MAX_TABLE_ROWS,
+    MAX_TABLE_ROWS,
+  );
+  if (value.length > max) {
+    errors.push({ path, code: "maxItems", params: { limit: max } });
+    return [];
+  }
+  if (complete) {
+    const issue = checkLimits(field.schema, value.length, [["minItems", below]]);
+    if (issue) errors.push({ path, ...issue });
+  }
+  const columns = columnFields(field);
+  return value.map((row, r) => {
+    const at = `${path}${pointer(r)}`;
+    if (!isRecord(row)) {
+      errors.push({ path: at, code: "type" });
+      return {};
+    }
+    return evaluateFields(columns, row, complete, at, errors);
+  });
+}
+
+/**
+ * Checks the values of some fields and cleans them, adding refused values to
+ * `errors` with their paths below `prefix`.
+ */
+function evaluateFields(
+  fields: FormField[],
+  input: Record<string, unknown>,
+  complete: boolean,
+  prefix: string,
+  errors: FormError[],
+): Record<string, unknown> {
+  const data: Record<string, unknown> = {};
+  for (const field of fields) {
+    const path = `${prefix}${pointer(field.key)}`;
+    const submitted = Object.hasOwn(input, field.key) ? input[field.key] : undefined;
+    const value = field.kind === "unsupported" ? field.schema.default : submitted;
+    if (isEmpty(value)) {
+      data[field.key] = isListKind(field) ? [] : null;
+      if (complete && field.required) errors.push({ path, code: "required" });
+      continue;
+    }
+    if (field.kind === "table") {
+      data[field.key] = evaluateTable(field, value, complete, path, errors);
+      continue;
+    }
+    const issue = field.kind === "unsupported" ? null : checkValue(field, value, complete);
+    if (issue) errors.push({ path, ...issue });
+    data[field.key] = cleanValue(field, value);
+  }
+  return data;
+}
 
 /** Removes duplicates and, from file references, everything but the id. */
 function cleanValue(field: FormField, value: unknown): unknown {
@@ -197,7 +270,9 @@ function cleanValue(field: FormField, value: unknown): unknown {
  * Checks and cleans submitted data.
  *
  * Unknown keys are dropped and empty fields become `null` (`[]` for a multiple
- * choice and a list of files), so the result always has exactly the declared fields. A field of an
+ * choice, a list of files, and a table), so the result always has exactly the
+ * declared fields; the rows of a table likewise have exactly its columns. A
+ * refused cell has the path of its row and column (`/bookings/0/amount`). A field of an
  * unsupported type cannot be filled in: it yields its schema `default`,
  * whatever was submitted.
  *
@@ -208,28 +283,28 @@ function cleanValue(field: FormField, value: unknown): unknown {
  */
 export function evaluateForm(form: FormSpec, input: unknown, options: EvaluateFormOptions = {}): FormResult {
   const complete = options.complete ?? true;
-  const data: Record<string, unknown> = {};
   const errors: FormError[] = [];
-  if (!isRecord(input)) return { valid: false, data, errors: [{ path: "", code: "type" }] };
+  if (!isRecord(input)) return { valid: false, data: {}, errors: [{ path: "", code: "type" }] };
 
-  for (const field of formFields(form)) {
-    const path = `/${field.key.replaceAll("~", "~0").replaceAll("/", "~1")}`;
-    const submitted = Object.hasOwn(input, field.key) ? input[field.key] : undefined;
-    const value = field.kind === "unsupported" ? field.schema.default : submitted;
-    if (isEmpty(value)) {
-      data[field.key] = isListKind(field) ? [] : null;
-      if (complete && field.required) errors.push({ path, code: "required" });
-      continue;
-    }
-    const issue = field.kind === "unsupported" ? null : checkValue(field, value, complete);
-    if (issue) errors.push({ path, ...issue });
-    data[field.key] = cleanValue(field, value);
-  }
+  const data = evaluateFields(formFields(form), input, complete, "", errors);
 
   if (new TextEncoder().encode(JSON.stringify(data)).length > MAX_FORM_DATA_KB * 1024) {
     errors.push({ path: "", code: "tooLarge", params: { limit: MAX_FORM_DATA_KB } });
   }
   return { valid: errors.length === 0, data, errors };
+}
+
+/**
+ * Where in a table a refused value is.
+ *
+ * @param error - The refused value
+ * @returns The field key, the row index, and the column key, or null when the
+ *   error is not about one cell (or one row: `column` is then null)
+ */
+export function errorCell(error: FormError): { key: string; row: number; column: string | null } | null {
+  const parts = error.path.split("/").map((p) => p.replaceAll("~1", "/").replaceAll("~0", "~"));
+  if (parts[0] !== "" || parts.length < 3 || !/^\d+$/.test(parts[2]!)) return null;
+  return { key: parts[1]!, row: Number(parts[2]), column: parts[3] ?? null };
 }
 
 /**

@@ -192,7 +192,11 @@ describe("form rows", () => {
           accept: "",
           maxSizeMb: "",
           maxFiles: "",
+          columns: [] as FormFieldRow[],
         };
+        if (r.type === "table") {
+          return { ...base, default: "", columns: [row({ key: "c", type: "number", required: r.required })] };
+        }
         if (r.type === "file") return { ...base, default: "", accept: "image/*" };
         if (r.type === "files") return { ...base, default: "", maxSizeMb: "5", maxFiles: "3" };
         if (r.type === "multiselect") return { ...base, default: "", options: r.options };
@@ -222,6 +226,57 @@ describe("form rows", () => {
         },
       ),
     );
+  });
+
+  test("a table's columns survive a round trip, and a column must hold a single value", () => {
+    const schema = {
+      type: "object",
+      properties: {
+        bookings: {
+          type: "array",
+          title: "Bookings",
+          items: {
+            type: "object",
+            properties: {
+              date: { type: "string", format: "date" },
+              amount: { type: "number", title: "Amount" },
+              side: { type: "string", anyOf: [{ const: "debit", title: "Debit" }] },
+            },
+            required: ["amount"],
+          },
+        },
+      },
+    };
+    const result = schemaToFormRows(schema);
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.rows[0]!.type).toBe("table");
+    expect(result.rows[0]!.columns.map((c) => [c.key, c.type, c.required])).toEqual([
+      ["date", "date", false],
+      ["amount", "number", true],
+      ["side", "select", false],
+    ]);
+    expect(formRowsToSchema(result.rows)).toEqual(schema);
+
+    const table = (items: unknown, extra = {}) => ({ properties: { t: { type: "array", items, ...extra } } });
+    for (const odd of [
+      table({ type: "object", properties: { f: { type: "object", format: "file" } } }),
+      table({ type: "object", properties: { m: { type: "array", items: { enum: ["a"] } } } }),
+      table({ type: "object", properties: {} }),
+      table({ type: "object", properties: { a: { type: "string" } } }, { maxItems: 3 }),
+    ]) {
+      expect(schemaToFormRows(odd).ok).toBe(false);
+    }
+  });
+
+  test("validation of tables: at least one column, columns checked like fields", () => {
+    expect(validateFormRows([row({ key: "t", type: "table" })])).toContain('"t"');
+    expect(
+      validateFormRows([row({ key: "t", type: "table", columns: [row({ key: "a" }), row({ key: "a" })] })]),
+    ).toContain('"t.a"');
+    expect(validateFormRows([row({ key: "t", type: "table", columns: [row({ key: "", label: "x" })] })])).toContain(
+      '"t"',
+    );
+    expect(validateFormRows([row({ key: "t", type: "table", columns: [row({ key: "a" })] })])).toBeNull();
   });
 
   test("validation reports missing keys, duplicates, options, and defaults", () => {
