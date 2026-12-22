@@ -21,6 +21,11 @@ export interface FormSpec {
   version: typeof FORM_VERSION;
   /** JSON Schema object describing the submitted data, one property per field. */
   schema: JsonSchema;
+  /**
+   * Prefilled values by field key; they replace a field's `default`. A value
+   * that does not fit its field is shown as a hint instead (see `prefill`).
+   */
+  initial?: Record<string, unknown>;
 }
 
 /** Kind of a form field. `unsupported` marks a schema no field type matches. */

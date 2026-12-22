@@ -20,8 +20,11 @@ export const MAX_FORM_FIELDS = 100;
 /** Longest `pattern`. */
 export const MAX_PATTERN_LENGTH = 200;
 
+/** Parts of a versioned form. */
+const FORM_KEYS = new Set(["version", "schema", "initial"]);
+
 /** Parts of the format that are specified but not available yet. */
-const PLANNED_KEYS = new Set(["initial", "rules", "checks", "layout"]);
+const PLANNED_KEYS = new Set(["rules", "checks", "layout"]);
 
 const ROOT_KEYS = new Set(["type", "title", "description", "properties", "required", "additionalProperties"]);
 const COMMON_KEYS = ["type", "title", "description", "default"];
@@ -161,8 +164,8 @@ export function checkForm(form: unknown): FormProblem[] {
       report("version", `unknown version ${JSON.stringify(form.version)}; use ${FORM_VERSION}`);
     }
     for (const key of Object.keys(form)) {
-      if (key === "version" || key === "schema") continue;
-      report(key, PLANNED_KEYS.has(key) ? "not supported yet" : "unknown key; a form has version and schema");
+      if (FORM_KEYS.has(key)) continue;
+      report(key, PLANNED_KEYS.has(key) ? "not supported yet" : `unknown key; a form has ${[...FORM_KEYS].join(", ")}`);
     }
     if (!isRecord(form.schema)) {
       report("schema", 'missing; use { "type": "object", "properties": { ... } }');
@@ -202,5 +205,23 @@ export function checkForm(form: unknown): FormProblem[] {
     if (!fields.some((f) => f.key === key)) report(`schema.properties.${key}`, "is not a valid field");
   }
   for (const field of fields) checkField(field, report);
+  if (form.initial !== undefined) checkInitial(form.initial, fields, report);
   return problems;
+}
+
+/**
+ * Checks the shape of `initial`. Whether a value fits its field is not an
+ * error here: a value that does not fit is shown as a hint (see `prefill`).
+ */
+function checkInitial(initial: unknown, fields: FormField[], report: (path: string, message: string) => void): void {
+  if (!isRecord(initial)) {
+    report("initial", "must be an object with one value per field key");
+    return;
+  }
+  for (const [key, value] of Object.entries(initial)) {
+    const field = fields.find((f) => f.key === key);
+    if (!field) report(`initial.${key}`, "is not a field of the form");
+    else if (isFileField(field)) report(`initial.${key}`, "file fields cannot be prefilled");
+    else if (isRecord(value)) report(`initial.${key}`, "must be a text, a number, a yes/no, or a list");
+  }
 }

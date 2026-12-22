@@ -12,6 +12,7 @@ import {
   MAX_FORM_DATA_KB,
   matchesAccept,
   normalizeForm,
+  prefill,
 } from ".";
 import formSchema from "./spec/form.schema.json";
 
@@ -20,6 +21,8 @@ interface CaseFile {
   description: string;
   form: unknown;
   cases: { name: string; input: unknown; complete?: boolean; data?: unknown; errors: FormError[] }[];
+  /** The prefilled values and hints of the form. */
+  prefill?: { values: Record<string, unknown>; hints: Record<string, string> };
 }
 
 const caseFiles = [...new Bun.Glob("*.json").scanSync(path.join(import.meta.dir, "spec/cases"))].sort();
@@ -33,6 +36,11 @@ for (const file of caseFiles) {
         expect(result.errors).toEqual(c.errors);
         expect(result.valid).toBe(c.errors.length === 0);
         if (c.data !== undefined) expect(result.data).toEqual(c.data as Record<string, unknown>);
+      });
+    }
+    if (content.prefill) {
+      test("prefilled values and hints", () => {
+        expect(prefill(normalizeForm(content.form))).toEqual(content.prefill!);
       });
     }
   });
@@ -119,7 +127,7 @@ describe("normalizeForm and formFields", () => {
 
 describe("checkForm", () => {
   test("accepts the forms of the spec cases", async () => {
-    for (const name of ["fields", "files"]) {
+    for (const name of ["fields", "files", "initial"]) {
       const { form } = (await Bun.file(path.join(import.meta.dir, `spec/cases/${name}.json`)).json()) as CaseFile;
       expect(checkForm(form)).toEqual([]);
     }
@@ -130,10 +138,23 @@ describe("checkForm", () => {
     expect(messages({ version: 2, schema: {} })).toEqual(["version: unknown version 2; use 1"]);
     expect(messages({ ...form({}), rules: {}, colour: "red" })).toEqual([
       "rules: not supported yet",
-      "colour: unknown key; a form has version and schema",
+      "colour: unknown key; a form has version, schema, initial",
     ]);
     expect(messages({ version: 1 })[0]).toStartWith("schema: missing");
     expect(messages([])).toEqual([": a form must be an object"]);
+  });
+
+  test("checks the shape of initial, not whether its values fit", () => {
+    const fields = { a: { type: "number" }, f: { type: "object", format: "file" } };
+    expect(messages({ ...form(fields), initial: { a: "ca. 5" } })).toEqual([]);
+    expect(messages({ ...form(fields), initial: [] })).toEqual([
+      "initial: must be an object with one value per field key",
+    ]);
+    expect(messages({ ...form(fields), initial: { b: 1, f: "x", a: { n: 1 } } })).toEqual([
+      "initial.b: is not a field of the form",
+      "initial.f: file fields cannot be prefilled",
+      "initial.a: must be a text, a number, a yes/no, or a list",
+    ]);
   });
 
   test("reports unsupported types, keywords and formats", () => {
@@ -255,7 +276,7 @@ describe("independence", () => {
   });
 
   test("the published JSON Schema agrees with checkForm", async () => {
-    for (const name of ["fields", "files"]) {
+    for (const name of ["fields", "files", "initial"]) {
       const { form } = (await Bun.file(path.join(import.meta.dir, `spec/cases/${name}.json`)).json()) as CaseFile;
       expect(validateJsonSchema(formSchema, form).valid).toBe(true);
     }

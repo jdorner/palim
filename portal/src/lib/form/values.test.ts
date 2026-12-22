@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { evaluateForm, formFields, normalizeForm } from "../../../../shared/forms";
+import { evaluateForm, formFields, normalizeForm, prefill } from "../../../../shared/forms";
 import { carryOver, collectData, fromLocalDateTime, initialValues, toLocalDateTime } from "./values";
 
 const form = normalizeForm({
@@ -22,10 +22,11 @@ const form = normalizeForm({
   },
 })!;
 const fields = formFields(form);
+const preset = prefill(form).values;
 
 describe("initialValues and collectData", () => {
-  test("use defaults, parse numbers, and omit empty fields", () => {
-    const values = initialValues(fields);
+  test("use prefilled values, parse numbers, and omit empty fields", () => {
+    const values = initialValues(fields, preset);
     expect(values).toMatchObject({ costCenter: "", count: 2, urgent: false, size: "", at: "", tags: ["a"] });
 
     values.amount = "12.5";
@@ -34,7 +35,7 @@ describe("initialValues and collectData", () => {
   });
 
   test("the collected data passes the shared check", () => {
-    const values = { ...initialValues(fields), costCenter: "CC-7", amount: 3, at: "2026-12-20T14:30" };
+    const values = { ...initialValues(fields, preset), costCenter: "CC-7", amount: 3, at: "2026-12-20T14:30" };
     const { errors, data } = evaluateForm(form, collectData(fields, values));
     expect(errors).toEqual([]);
     expect(data.nested).toEqual({ x: 1 });
@@ -62,20 +63,42 @@ describe("files", () => {
   });
 });
 
+describe("initial", () => {
+  test("prefilled values fill the inputs in their input form", () => {
+    const withInitial = normalizeForm({
+      version: 1,
+      schema: form.schema,
+      initial: { costCenter: "CC-1", size: "2", at: "2026-12-20T13:30:00Z", amount: "ca. 5" },
+    });
+    const { values, hints } = prefill(withInitial);
+    expect(initialValues(fields, values)).toMatchObject({
+      costCenter: "CC-1",
+      size: "2",
+      count: 2,
+      amount: "",
+      at: toLocalDateTime("2026-12-20T13:30:00Z"),
+    });
+    expect(hints).toEqual({ amount: "ca. 5" });
+  });
+});
+
 describe("carryOver", () => {
   test("keeps inputs of fields that still exist with the same type", () => {
-    const after = formFields(
-      normalizeForm({
-        type: "object",
-        properties: {
-          costCenter: { type: "string" },
-          count: { type: "string" },
-          extra: { type: "number", default: 1 },
-        },
-      }),
-    );
-    const values = { ...initialValues(fields), costCenter: "CC-7", count: 5 };
-    expect(carryOver(fields, after, values)).toEqual({ costCenter: "CC-7", count: "", extra: 1 });
+    const afterForm = normalizeForm({
+      type: "object",
+      properties: {
+        costCenter: { type: "string" },
+        count: { type: "string" },
+        extra: { type: "number", default: 1 },
+      },
+    });
+    const after = formFields(afterForm);
+    const values = { ...initialValues(fields, preset), costCenter: "CC-7", count: 5 };
+    expect(carryOver(fields, after, values, prefill(afterForm).values)).toEqual({
+      costCenter: "CC-7",
+      count: "",
+      extra: 1,
+    });
   });
 });
 

@@ -396,7 +396,7 @@ Started by a person in the portal (`portal:start` permission) who fills in a for
 }
 ```
 
-The `form` is the same as that of a `humanTask` step, with the same field types (see `workflow step-types humanTask`). Always write it: a portal trigger without `form` shows no fields.
+The `form` is the same as that of a `humanTask` step, with the same field types (see `workflow step-types humanTask`). Always write it: a portal trigger without `form` shows no fields. Its `initial` takes only fixed values, no `{{...}}`: there is no run yet.
 
 The payload: `{{trigger.payload.data.<field>}}` (empty optional fields are null, an empty list is `[]`) and `{{trigger.payload.submittedBy.username}}`. A file is `{ path, name, mimeType, size }` with `path` relative to WORK_DIR. To process several files, use an `iterator` over `{{trigger.payload.data.receipts}}`; its steps read `path` from the item, e.g. for `convert --file`.
 

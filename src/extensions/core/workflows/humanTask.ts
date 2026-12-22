@@ -12,7 +12,7 @@
  */
 
 import type { HitlApi, HitlTaskRecord } from "@ext/types";
-import { formDataSchema, normalizeForm } from "@shared/forms";
+import { formDataSchema, normalizeForm, prefill } from "@shared/forms";
 import { DEFAULT_HUMAN_TASK_OUTCOMES } from "@shared/portal";
 import type { OutputSchema } from "@shared/workflows";
 import type { DagHumanTaskStep } from "./schemas";
@@ -46,6 +46,47 @@ export interface ResolvedHumanTaskFields {
   body: string;
   context: Record<string, unknown> | null;
   assignees: { users: string[]; roles: string[] };
+  /** The form with its `initial` values resolved; null without a form. */
+  form: Record<string, unknown> | null;
+  /** Prefilled values that do not fit their field, by field key (the task shows them as hints). */
+  unfitInitial: Record<string, string>;
+}
+
+/**
+ * Matches a `secret.` or `env.` reference in a template. Prefilled values end
+ * up in the browser, so they must not contain either.
+ */
+const GUARDED_REFERENCE = /\{\{[^}]*?(?<![A-Za-z0-9_$.])(secret|env)\s*\./;
+
+/**
+ * Whether a text refers to `secret` or `env` in a template.
+ *
+ * @param text - The text
+ * @returns The namespace referred to, or null
+ */
+export function guardedReference(text: string): string | null {
+  return GUARDED_REFERENCE.exec(text)?.[1] ?? null;
+}
+
+/** Resolves the templates of a form's `initial` values. */
+async function resolveForm(
+  form: Record<string, unknown> | undefined,
+  ctx: TemplateContext,
+  problems: string[],
+): Promise<Record<string, unknown> | null> {
+  if (!form) return null;
+  const initial = form.initial;
+  if (!initial || typeof initial !== "object" || Array.isArray(initial)) return form;
+  const resolved: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(initial)) {
+    const guarded = guardedReference(JSON.stringify(value) ?? "");
+    if (guarded) {
+      problems.push(`form.initial.${key} must not use "${guarded}"`);
+      continue;
+    }
+    resolved[key] = await resolveDeep(value, ctx, problems);
+  }
+  return { ...form, initial: resolved };
 }
 
 /** Resolves one template string, collecting unresolved expressions. */
@@ -98,11 +139,12 @@ export async function resolveHumanTaskFields(
     return [...new Set(out)];
   };
   const assignees = { users: await expand(step.assignees.users), roles: await expand(step.assignees.roles) };
+  const form = await resolveForm(step.form, ctx, problems);
 
   if (problems.length > 0) {
     throw new Error(`Unresolved template expressions: ${problems.join("; ")}`);
   }
-  return { title, body, context, assignees };
+  return { title, body, context, assignees, form, unfitInitial: prefill(normalizeForm(form)).hints };
 }
 
 /**

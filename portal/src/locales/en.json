@@ -43,6 +43,7 @@
   "form": {
     "required": "Required",
     "choose": "Choose…",
+    "recognized": "Recognized, but not usable here: {value}",
     "unsupportedField": "This field cannot be edited here.",
     "missingFields": "Please fill in: {fields}",
     "invalidFields": "Please check: {fields}",

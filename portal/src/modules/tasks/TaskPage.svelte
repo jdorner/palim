@@ -5,14 +5,16 @@ import { Badge, Button } from "@palim/ui";
 import ArrowLeftIcon from "phosphor-svelte/lib/ArrowLeftIcon";
 import { tick } from "svelte";
 import { ApiError } from "$app/api";
+import { session } from "$app/auth.svelte";
 import { checkAnswer, describeErrors, displayValue, focusFirstError, shownFields } from "$app/form/answer";
+import { clearDraft, type Draft, loadDraft, saveDraft } from "$app/form/drafts";
 import FormFields from "$app/form/FormFields.svelte";
 import { FormUploads } from "$app/form/uploads.svelte";
 import { carryOver, initialValues } from "$app/form/values";
 import { i18n, t } from "$app/i18n.svelte";
 import { Textarea } from "$lib/components/ui/textarea";
 import { createMarkdownPlugins, MARKDOWN_PARSER_OPTIONS } from "$lib/ui/markdownPlugins";
-import type { FormError } from "$shared/forms";
+import { type FormError, prefill } from "$shared/forms";
 import type { HumanTaskDetail, HumanTaskOutcome } from "$shared/portal";
 import { dueText, isUrgent, outcomeLabel, userName } from "./labels";
 import { tasks } from "./store.svelte";
@@ -26,11 +28,14 @@ let fieldErrors = $state<Record<string, string>>({});
 let comment = $state("");
 let submitting = $state(false);
 let message = $state<{ kind: "error" | "info"; text: string } | null>(null);
+/** The inputs the task was opened with: equal inputs are no draft. */
+let start: Draft | null = null;
 
 // Task bodies come from workflow definitions and runs: no raw HTML, `security` last.
 const plugins = createMarkdownPlugins();
 
 const fields = $derived(shownFields(task?.form ?? null));
+const prefilled = $derived(prefill(task?.form ?? null));
 const uploads = $derived(new FormUploads(`/api/portal/tasks/${encodeURIComponent(params.id ?? "")}`));
 
 // Unsent files go when the page closes.
@@ -46,7 +51,18 @@ async function load(id: string, keepInput = false) {
     // Another task was opened in the meantime.
     if (id !== params.id) return;
     const nextFields = shownFields(next.form);
-    values = keepInput ? carryOver(fields, nextFields, values) : initialValues(nextFields);
+    const preset = prefill(next.form).values;
+    const userId = session.user?.id;
+    if (keepInput) {
+      values = carryOver(fields, nextFields, values, preset);
+    } else {
+      const initial = initialValues(nextFields, preset);
+      start = { values: initial, comment: "" };
+      const draft = userId && next.status === "open" ? loadDraft(userId, id, nextFields) : null;
+      values = { ...initial, ...draft?.values };
+      if (draft) comment = draft.comment;
+    }
+    if (userId && next.status !== "open") clearDraft(userId, id);
     uploads.keepOnly(values);
     task = next;
     loadError = null;
@@ -65,6 +81,14 @@ $effect(() => {
   comment = "";
   fieldErrors = {};
   void load(id);
+});
+
+// What is typed into an open task is kept in this browser until it is sent.
+$effect(() => {
+  const input = { values: $state.snapshot(values), comment };
+  const userId = session.user?.id;
+  if (task?.status !== "open" || !start || !userId || submitting) return;
+  saveDraft(userId, task.id, fields, input, start);
 });
 
 // Live updates of this task (answered elsewhere, cancelled, reassigned).
@@ -108,6 +132,7 @@ async function answer(outcome: HumanTaskOutcome) {
       comment: comment.trim() || null,
     });
     uploads.sent();
+    if (session.user) clearDraft(session.user.id, task.id);
     message = { kind: "info", text: t("tasks.answered") };
     await load(task.id, true);
   } catch (err) {
@@ -193,7 +218,14 @@ const outcomeVariant = (o: HumanTaskOutcome) =>
       <section class="space-y-4 rounded-lg border p-4">
         {#if fields.length > 0}
           <h3 class="text-sm font-semibold">{t("tasks.form")}</h3>
-          <FormFields {fields} bind:values {uploads} bind:errors={fieldErrors} disabled={submitting} />
+          <FormFields
+            {fields}
+            bind:values
+            {uploads}
+            bind:errors={fieldErrors}
+            hints={prefilled.hints}
+            disabled={submitting}
+          />
         {/if}
         <div class="space-y-1">
           <label class="text-xs font-medium text-muted-foreground" for="task-comment">

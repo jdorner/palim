@@ -9,6 +9,7 @@
 
 import { type AuthenticatedUser, canPerform, type SerializedAbility } from "$shared/auth";
 import { ApiError, getToken, request, setToken, setUnauthorizedHandler } from "./api";
+import { clearDrafts } from "./form/drafts";
 import { i18n } from "./i18n.svelte";
 
 /** Session state. */
@@ -77,8 +78,9 @@ class Session {
     this.#apply(result);
   }
 
-  /** Signs out (revokes the token on the server, best-effort). */
+  /** Signs out (revokes the token on the server, best-effort) and removes the account's drafts. */
   async logout(): Promise<void> {
+    if (this.user) clearDrafts(this.user.id);
     try {
       await request("/api/auth/logout", { method: "POST" });
     } catch (err) {

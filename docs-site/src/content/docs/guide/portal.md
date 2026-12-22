@@ -89,10 +89,15 @@ open, and the badge in the navigation counts the open tasks.
 A task shows:
 
 - its description and any details the workflow attached,
-- a form, when the workflow asks for data or files,
+- a form, when the workflow asks for data or files. The workflow may have
+  filled in some fields already, for example with what it read from a receipt;
+  a value it could not use is shown below its field to be entered by hand,
 - a comment field, required for some tasks,
 - one button per possible answer, e.g. **Approve** and **Reject**,
 - its history: when it was created, viewed, and answered.
+
+What you type is kept in this browser until you send the answer, so a reload
+does not lose it (files have to be added again). Signing out removes it.
 
 The first answer wins. When someone else answered or changed the task while
 you had it open, the portal tells you so and your answer is not saved.

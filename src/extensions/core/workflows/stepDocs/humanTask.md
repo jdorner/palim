@@ -25,6 +25,8 @@ Creates a task for people in the portal and pauses its own branch until one of t
         "tags": { "type": "array", "title": "Tags", "items": { "enum": ["travel", "food"] } },
       },
     },
+    // Optional prefilled values by field key; templates are resolved when the task is created
+    "initial": { "costCenter": "{{steps.extract.result.costCenter}}" },
   },
   // Optional: comment required, priority (low | normal | high), extra key/value context
   "requireComment": false,
@@ -36,7 +38,7 @@ Creates a task for people in the portal and pauses its own branch until one of t
 }
 ```
 
-Field types of a form: `string` (with `multiline: true`, or `format`: `date`, `date-time`, `email`, `uri`), `number`, `integer`, `boolean`, a choice (`enum`, or `anyOf` of `const` + `title`), a multiple choice (`array` whose `items` are a choice), a file (`{ "type": "object", "format": "file", "accept": "image/*", "maxSizeMb": 10 }`; both limits optional), and several files (`array` whose `items` are a file, `maxItems` default 20). File fields have no `default`. Limits: `minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, `multipleOf`, `minItems`, `maxItems`. Nested objects and tables are not supported; `workflow validate` reports them.
+Field types of a form: `string` (with `multiline: true`, or `format`: `date`, `date-time`, `email`, `uri`), `number`, `integer`, `boolean`, a choice (`enum`, or `anyOf` of `const` + `title`), a multiple choice (`array` whose `items` are a choice), a file (`{ "type": "object", "format": "file", "accept": "image/*", "maxSizeMb": 10 }`; both limits optional), and several files (`array` whose `items` are a file, `maxItems` default 20). File fields have no `default`. `initial` prefills fields, e.g. with what an agent extracted, so the person only corrects it: the text a template yields is converted to the field's type (`"12,50"` becomes 12.5, a JSON list a multiple choice); a value that does not fit leaves the field empty and is shown next to it instead of failing the step. `secret` and `env` are not allowed in `initial`. To prefill a list from several results, combine `pluck` and `flatten`: `{{flatten(pluck(steps.all.result.results, "rows"))}}`. Limits: `minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, `multipleOf`, `minItems`, `maxItems`. Nested objects and tables are not supported; `workflow validate` reports them.
 
 The step result (`{{steps.review.result.*}}`):
 

@@ -129,6 +129,15 @@ describe("list", () => {
     expect(ev("slice([1, 2, 3, 4], 1, -1)")).toEqual([2, 3]);
   });
 
+  test("flatten joins the lists in a list, one level deep", () => {
+    expect(ev("flatten([[1, 2], [3], [], 4, [[5]]])")).toEqual([1, 2, 3, 4, [5]]);
+    expect(ev('flatten(pluck(results, "rows"))', { results: [{ rows: [{ a: 1 }] }, { rows: { a: 2 } }] })).toEqual([
+      { a: 1 },
+      { a: 2 },
+    ]);
+    expect(ev('flatten("abc")')).toEqual([]);
+  });
+
   test("where keeps the elements whose field equals the value", () => {
     const tickets = [
       { id: 1, category: "bug", urgent: true },

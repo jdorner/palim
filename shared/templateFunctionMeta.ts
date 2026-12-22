@@ -300,6 +300,13 @@ export const TEMPLATE_FUNCTION_META: readonly TemplateFunctionMeta[] = [
     returnType: "list",
   },
   {
+    name: "flatten",
+    category: "list",
+    signature: "flatten(list)",
+    description: 'Joins the lists in a list into one, e.g. flatten(pluck(results, "rows")).',
+    returnType: "list",
+  },
+  {
     name: "where",
     category: "list",
     signature: "where(list, key, value)",

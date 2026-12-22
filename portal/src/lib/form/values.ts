@@ -38,8 +38,7 @@ export function fromLocalDateTime(local: string): string {
 }
 
 /** The initial value of one input. */
-function initialValue(field: FormField): unknown {
-  const preset = field.schema.default;
+function initialValue(field: FormField, preset: unknown): unknown {
   switch (field.kind) {
     case "file":
     case "files":
@@ -59,13 +58,19 @@ function initialValue(field: FormField): unknown {
 }
 
 /**
- * Initial input values: schema defaults, `false` for yes/no, otherwise empty.
+ * Initial input values: the prefilled ones, `false` for yes/no, otherwise empty.
  *
  * @param fields - The form fields
+ * @param preset - Prefilled values that fit their field (`prefill(form).values`)
  * @returns The initial value per key
  */
-export function initialValues(fields: FormField[]): Record<string, unknown> {
-  return Object.fromEntries(fields.map((field) => [field.key, initialValue(field)]));
+export function initialValues(fields: FormField[], preset: Record<string, unknown> = {}): Record<string, unknown> {
+  return Object.fromEntries(
+    fields.map((field) => [
+      field.key,
+      initialValue(field, Object.hasOwn(preset, field.key) ? preset[field.key] : undefined),
+    ]),
+  );
 }
 
 /**
@@ -75,14 +80,16 @@ export function initialValues(fields: FormField[]): Record<string, unknown> {
  * @param before - The fields so far
  * @param after - The fields now
  * @param values - The input values so far
+ * @param preset - Prefilled values of the changed form, for its new fields
  * @returns The values for the new fields
  */
 export function carryOver(
   before: FormField[],
   after: FormField[],
   values: Record<string, unknown>,
+  preset: Record<string, unknown> = {},
 ): Record<string, unknown> {
-  const next = initialValues(after);
+  const next = initialValues(after, preset);
   for (const { key, kind } of after) {
     if (key in values && before.some((f) => f.key === key && f.kind === kind)) next[key] = values[key];
   }
