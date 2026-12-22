@@ -204,6 +204,13 @@
       "when": 1796700000000,
       "tag": "0029_add-portal-uploads",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1796800000000,
+      "tag": "0030_add-hitl-task-files",
+      "breakpoints": true
     }
   ]
 }

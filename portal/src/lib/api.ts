@@ -143,3 +143,22 @@ export function upload<T>(
     xhr.send(form);
   });
 }
+
+/**
+ * Fetches a file with the stored token.
+ *
+ * @param path - API path
+ * @returns The file
+ * @throws {ApiError} for non-2xx responses (with the server's message) and network failures
+ */
+export async function fetchFile(path: string): Promise<Blob> {
+  const token = getToken();
+  let res: Response;
+  try {
+    res = await fetch(apiUrl(path), { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  } catch (err) {
+    throw new ApiError(0, err instanceof Error ? err.message : "Network error");
+  }
+  if (!res.ok) readResponse(path, res.status, await res.text());
+  return res.blob();
+}

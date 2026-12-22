@@ -970,6 +970,7 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
       },
       hitl: hitlService
         ? {
+            prepareTaskForm: (form) => hitlService.prepareTaskForm(form),
             createTask: (input) => hitlService.createTask(input),
             cancelBySource: (kind, sourceId, reason) => hitlService.cancelBySource(kind, sourceId, reason),
             expireTask: (id) => hitlService.expireTask(id),

@@ -9,10 +9,16 @@ import {
   fileRules,
   formDataSchema,
   formFields,
+  layoutItems,
   MAX_FORM_DATA_KB,
   matchesAccept,
   normalizeForm,
   prefill,
+  readFileEntries,
+  settleLayout,
+  tableColumns,
+  tableRows,
+  taskFiles,
 } from ".";
 import formSchema from "./spec/form.schema.json";
 
@@ -23,6 +29,8 @@ interface CaseFile {
   cases: { name: string; input: unknown; complete?: boolean; data?: unknown; errors: FormError[] }[];
   /** The prefilled values and hints of the form. */
   prefill?: { values: Record<string, unknown>; hints: Record<string, string> };
+  /** The layout as shown (`layoutItems`). */
+  layout?: unknown[];
 }
 
 const caseFiles = [...new Bun.Glob("*.json").scanSync(path.join(import.meta.dir, "spec/cases"))].sort();
@@ -36,6 +44,13 @@ for (const file of caseFiles) {
         expect(result.errors).toEqual(c.errors);
         expect(result.valid).toBe(c.errors.length === 0);
         if (c.data !== undefined) expect(result.data).toEqual(c.data as Record<string, unknown>);
+      });
+    }
+    if (content.layout) {
+      test("the layout as shown", () => {
+        const spec = normalizeForm(content.form);
+        expect(checkForm(content.form)).toEqual([]);
+        expect(layoutItems(spec, formFields(spec))).toEqual(content.layout as never);
       });
     }
     if (content.prefill) {
@@ -127,7 +142,7 @@ describe("normalizeForm and formFields", () => {
 
 describe("checkForm", () => {
   test("accepts the forms of the spec cases", async () => {
-    for (const name of ["fields", "files", "initial"]) {
+    for (const name of ["fields", "files", "initial", "layout"]) {
       const { form } = (await Bun.file(path.join(import.meta.dir, `spec/cases/${name}.json`)).json()) as CaseFile;
       expect(checkForm(form)).toEqual([]);
     }
@@ -138,7 +153,7 @@ describe("checkForm", () => {
     expect(messages({ version: 2, schema: {} })).toEqual(["version: unknown version 2; use 1"]);
     expect(messages({ ...form({}), rules: {}, colour: "red" })).toEqual([
       "rules: not supported yet",
-      "colour: unknown key; a form has version, schema, initial",
+      "colour: unknown key; a form has version, schema, initial, layout",
     ]);
     expect(messages({ version: 1 })[0]).toStartWith("schema: missing");
     expect(messages([])).toEqual([": a form must be an object"]);
@@ -263,6 +278,112 @@ describe("files", () => {
   });
 });
 
+describe("layout", () => {
+  const fields = { amount: { type: "number" }, note: { type: "string" } };
+
+  test("checkForm reports unknown and repeated fields, unknown blocks, and planned keys", () => {
+    expect(
+      messages({
+        ...form(fields),
+        layout: [
+          "amount",
+          { type: "field", key: "amount" },
+          "missing",
+          { type: "image", src: "x" },
+          { type: "markdown", text: "x", visible: "true" },
+          { type: "group", title: "", items: "note" },
+        ],
+      }),
+    ).toEqual([
+      'layout[1].key: the field "amount" is placed twice',
+      'layout[2]: "missing" is not a field of the form',
+      expect.stringContaining('layout[3]: unknown entry (type "image"); use a field key, or a block'),
+      "layout[4].visible: not supported yet",
+      "layout[5].title: must be a non-empty text",
+      "layout[5].items: must be a list",
+    ] as never);
+  });
+
+  test("checkForm checks columns, files, and tables", () => {
+    expect(
+      messages({
+        ...form(fields),
+        layout: [
+          { type: "columns", widths: [1], items: [["amount"], ["note"]] },
+          { type: "files", files: [{ name: "x" }] },
+          { type: "files" },
+          { type: "table", rows: [1, 2], columns: [] },
+          { type: "table", rows: "{{steps.a.result}}", columns: [{ key: "a", label: "A" }] },
+        ],
+      }),
+    ).toEqual([
+      "layout[0].widths: must be one number per column, each above 0 and at most 12, e.g. [1, 2]",
+      "layout[1].files: must be a path, a file object ({ path, name? }), a list of them, or a template that yields one",
+      "layout[2].files: missing; name the files to show",
+      "layout[3].rows: must be a list of objects, or a template that yields one",
+      "layout[3].columns: a table has 1 to 30 columns",
+      "layout[4].columns: must be a list of keys, or of { key, title? }",
+    ]);
+  });
+
+  test("checkForm limits the nesting", () => {
+    let items: unknown[] = ["amount"];
+    for (let i = 0; i < 5; i++) items = [{ type: "group", title: `g${i}`, items }];
+    expect(messages({ ...form(fields), layout: items })).toEqual([
+      "layout[0].items[0].items[0].items[0].items[0]: groups and columns nest at most 4 deep",
+    ]);
+  });
+
+  test("layoutItems without a layout lists the fields, and drops what a saved form cannot hold", () => {
+    const spec = normalizeForm(form(fields))!;
+    expect(layoutItems(spec, formFields(spec))).toEqual(["amount", "note"]);
+    const odd = { ...spec, layout: ["note", "note", "gone", { type: "image" }] } as never;
+    expect(layoutItems(odd, formFields(spec))).toEqual(["note", "amount"]);
+    // Only the given fields: a hidden field is not shown, even when placed.
+    expect(layoutItems(odd, formFields(spec).slice(1))).toEqual(["note"]);
+  });
+
+  test("readFileEntries reads paths, file objects, lists, and resolved templates", () => {
+    expect(readFileEntries("uploads/a.jpg")).toEqual([{ path: "uploads/a.jpg", name: null }]);
+    expect(readFileEntries('[{"path":"a.jpg","name":"A","size":3},"b.png"]')).toEqual([
+      { path: "a.jpg", name: "A" },
+      { path: "b.png", name: null },
+    ]);
+    expect(readFileEntries('{"path":"a.jpg"}')).toEqual([{ path: "a.jpg", name: null }]);
+    expect(readFileEntries("")).toEqual([]);
+    expect(readFileEntries("[1]")).toBeNull();
+    expect(readFileEntries("[broken")).toBeNull();
+  });
+
+  test("settleLayout turns resolved table rows into lists, also in groups and columns", () => {
+    const layout = [
+      { type: "group", title: "G", items: [{ type: "table", rows: '[{"a":1}]' }] },
+      { type: "columns", items: [[{ type: "table", rows: "" }], []] },
+    ];
+    expect(settleLayout(layout)).toEqual({
+      ok: true,
+      layout: [
+        { type: "group", title: "G", items: [{ type: "table", rows: [{ a: 1 }] }] },
+        { type: "columns", items: [[{ type: "table", rows: [] }], []] },
+      ],
+    });
+    expect(settleLayout([{ type: "table", rows: "not a list" }])).toEqual({
+      ok: false,
+      problems: [{ path: "layout[0].rows", message: "must be a list of objects" }],
+    });
+  });
+
+  test("tableColumns falls back to the keys of the first row; taskFiles keeps task files only", () => {
+    expect(tableColumns({ type: "table", rows: [{ a: 1, b: 2 }, { c: 3 }] })).toEqual([
+      { key: "a", title: "a" },
+      { key: "b", title: "b" },
+    ]);
+    expect(tableRows({ type: "table", rows: [{ a: 1 }, 2, null] })).toEqual([{ a: 1 }]);
+    const file = { id: "f1", name: "a.jpg", mimeType: "image/jpeg", size: 3 };
+    expect(taskFiles({ type: "files", files: [file, "uploads/b.jpg"] })).toEqual([file]);
+  });
+});
+
 describe("independence", () => {
   test("imports nothing from outside this directory", async () => {
     const allowed = /^(\.\/|\.$)/;
@@ -275,10 +396,23 @@ describe("independence", () => {
     }
   });
 
+  /** The published schema with its `$ref`s written out (the test validator ignores `$ref`), nested a few levels. */
+  const expanded = (() => {
+    const defs = (formSchema as { $defs: Record<string, unknown> }).$defs;
+    const expand = (node: unknown, depth: number): unknown => {
+      if (Array.isArray(node)) return node.map((n) => expand(n, depth));
+      if (!node || typeof node !== "object") return node;
+      const ref = (node as { $ref?: string }).$ref;
+      if (ref) return depth > 6 ? {} : expand(defs[ref.replace("#/$defs/", "")], depth + 1);
+      return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, k === "$defs" ? v : expand(v, depth)]));
+    };
+    return expand(formSchema, 0) as Record<string, unknown>;
+  })();
+
   test("the published JSON Schema agrees with checkForm", async () => {
-    for (const name of ["fields", "files", "initial"]) {
+    for (const name of ["fields", "files", "initial", "layout"]) {
       const { form } = (await Bun.file(path.join(import.meta.dir, `spec/cases/${name}.json`)).json()) as CaseFile;
-      expect(validateJsonSchema(formSchema, form).valid).toBe(true);
+      expect(validateJsonSchema(expanded, form).valid).toBe(true);
     }
     const wrong = [
       form({ a: { type: "object" } }),
@@ -286,10 +420,12 @@ describe("independence", () => {
       form({ a: { type: "string", format: "time" } }),
       { version: 2, schema: { properties: {} } },
       { ...form({}), rules: {} },
+      { ...form({}), layout: [{ type: "columns", items: [["a"]] }] },
+      { ...form({}), layout: [{ type: "notice", tone: "danger", text: "x" }] },
     ];
     for (const value of wrong) {
       expect(checkForm(value)).not.toEqual([]);
-      expect(validateJsonSchema(formSchema, value).valid).toBe(false);
+      expect(validateJsonSchema(expanded, value).valid).toBe(false);
     }
   });
 });

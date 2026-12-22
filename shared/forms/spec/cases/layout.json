@@ -1,0 +1,65 @@
+{
+  "description": "A layout places fields in groups and columns and shows content blocks; fields it leaves out follow it. The layout never changes the data.",
+  "form": {
+    "version": 1,
+    "schema": {
+      "type": "object",
+      "required": ["amount"],
+      "properties": {
+        "amount": { "type": "number", "title": "Amount" },
+        "note": { "type": "string", "title": "Note" },
+        "costCenter": { "type": "string", "title": "Cost center" },
+        "approved": { "type": "boolean" }
+      }
+    },
+    "layout": [
+      { "type": "notice", "tone": "warning", "text": "Check the **amount** against the receipt." },
+      {
+        "type": "columns",
+        "widths": [1, 2],
+        "items": [
+          [{ "type": "files", "title": "Receipt", "files": ["uploads/receipt.jpg"] }],
+          ["amount", { "type": "group", "title": "Booking", "items": [{ "type": "field", "key": "costCenter" }] }]
+        ]
+      },
+      { "type": "markdown", "text": "Earlier bookings:" },
+      {
+        "type": "table",
+        "rows": [{ "date": "2026-12-01", "amount": 12.5 }],
+        "columns": ["date", { "key": "amount", "title": "Amount" }]
+      }
+    ]
+  },
+  "layout": [
+    { "type": "notice", "tone": "warning", "text": "Check the **amount** against the receipt." },
+    {
+      "type": "columns",
+      "widths": [1, 2],
+      "items": [
+        [{ "type": "files", "title": "Receipt", "files": ["uploads/receipt.jpg"] }],
+        ["amount", { "type": "group", "title": "Booking", "items": ["costCenter"] }]
+      ]
+    },
+    { "type": "markdown", "text": "Earlier bookings:" },
+    {
+      "type": "table",
+      "rows": [{ "date": "2026-12-01", "amount": 12.5 }],
+      "columns": ["date", { "key": "amount", "title": "Amount" }]
+    },
+    "note",
+    "approved"
+  ],
+  "cases": [
+    {
+      "name": "the answer holds the fields only",
+      "input": { "amount": 12.5, "costCenter": "4711" },
+      "data": { "amount": 12.5, "note": null, "costCenter": "4711", "approved": null },
+      "errors": []
+    },
+    {
+      "name": "a field placed in a column is still required",
+      "input": {},
+      "errors": [{ "path": "/amount", "code": "required" }]
+    }
+  ]
+}

@@ -93,6 +93,22 @@
       "failed": "Das Hochladen ist fehlgeschlagen.",
       "notUploaded": "Einige Dateien wurden nicht hochgeladen. Versuche es erneut oder entferne sie.",
       "stillUploading": "Bitte warte, bis alle Dateien hochgeladen sind."
+    },
+    "view": {
+      "files": "Dateien",
+      "noFiles": "Keine Dateien.",
+      "download": "{name} herunterladen",
+      "enlarge": "{name} größer anzeigen",
+      "fit": "An Fenster anpassen",
+      "actualSize": "Originalgröße",
+      "gone": "Diese Datei ist nicht mehr vorhanden.",
+      "changed": "Diese Datei wurde seit dem Anlegen der Aufgabe geändert und wird deshalb nicht angezeigt. Bitte gib der Person Bescheid, die diesen Workflow betreut.",
+      "loadFailed": "Die Datei konnte nicht geladen werden: {message}",
+      "noPreview": "Für diesen Dateityp gibt es keine Vorschau. Du kannst die Datei herunterladen.",
+      "tooLarge": "Diese Datei ist zu groß für eine Vorschau. Du kannst sie herunterladen.",
+      "cut": "Nur der Anfang wird angezeigt.",
+      "rowsShown": "{shown} von {count} Zeilen angezeigt",
+      "empty": "Keine Einträge."
     }
   },
   "tasks": {

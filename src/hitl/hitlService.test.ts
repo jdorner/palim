@@ -4,7 +4,10 @@
  * Uses an in-memory SQLite database with all migrations applied.
  */
 
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import type { HumanTaskUserRef } from "@shared/portal";
 import { createTestDb } from "@src/test/db";
 import {
@@ -16,6 +19,7 @@ import {
   type HitlService,
   type HitlViewer,
 } from "./hitlService";
+import { workDirTaskFiles } from "./taskFiles";
 import { type TaskRecord, TaskStore } from "./taskStore";
 
 const USERS: Record<string, HumanTaskUserRef> = {
@@ -406,5 +410,95 @@ describe("viewFor", () => {
 
     expect(service.viewFor(task, alice)?.id).toBe(task.id);
     expect(service.viewFor(task, carol)).toBeNull();
+  });
+});
+
+describe("files a task shows", () => {
+  let work: string;
+  const layoutForm = (layout: unknown[]) => ({
+    version: 1,
+    schema: { type: "object", properties: { amount: { type: "number" } } },
+    layout,
+  });
+
+  beforeEach(async () => {
+    work = await mkdtemp(path.join(tmpdir(), "palim-task-files-"));
+    await Bun.write(path.join(work, "uploads/a.jpg"), "jpeg bytes");
+    await Bun.write(path.join(work, "notes.txt"), "text");
+    service = createHitlService({ store, directory, files: workDirTaskFiles(work), now: () => clock });
+  });
+
+  afterEach(async () => {
+    await rm(work, { recursive: true, force: true });
+  });
+
+  test("prepareTaskForm lists the files by id; the task keeps their hash", async () => {
+    const form = layoutForm([
+      {
+        type: "columns",
+        items: [[{ type: "files", files: '[{"path":"uploads/a.jpg","name":"Beleg.jpg"}]' }], ["amount"]],
+      },
+      { type: "files", files: "/home/user/work/notes.txt" },
+    ]);
+    const prepared = await service.prepareTaskForm(form);
+    const task = service.createTask(input({ form: prepared }));
+
+    const layout = task.form!.layout as { items?: { files: unknown }[][]; files?: unknown }[];
+    const [first] = layout[0]!.items![0]! as { files: unknown[] }[];
+    expect(first!.files).toEqual([{ id: expect.any(String), name: "Beleg.jpg", mimeType: "image/jpeg", size: 10 }]);
+    expect(layout[1]!.files).toEqual([
+      { id: expect.any(String), name: "notes.txt", mimeType: "text/plain; charset=utf-8", size: 4 },
+    ]);
+
+    const fileId = (first!.files[0] as { id: string }).id;
+    const { file, bytes } = await service.getTaskFile(task.id, fileId, alice);
+    expect(file).toMatchObject({ path: "uploads/a.jpg", name: "Beleg.jpg" });
+    expect(new TextDecoder().decode(bytes)).toBe("jpeg bytes");
+  });
+
+  test("a changed file is refused, a missing one is gone, and only visible tasks serve files", async () => {
+    const prepared = await service.prepareTaskForm(layoutForm([{ type: "files", files: ["uploads/a.jpg"] }]));
+    const task = service.createTask(input({ form: prepared }));
+    const fileId = (task.form!.layout as { files: { id: string }[] }[])[0]!.files[0]!.id;
+
+    await expectStatus(() => service.getTaskFile(task.id, fileId, carol), 404);
+    await expectStatus(() => service.getTaskFile(task.id, "other", alice), 404);
+    await Bun.write(path.join(work, "uploads/a.jpg"), "JPEG BYTES");
+    expect((await expectStatus(() => service.getTaskFile(task.id, fileId, alice), 409)).message).toContain("changed");
+    await rm(path.join(work, "uploads/a.jpg"));
+    await expectStatus(() => service.getTaskFile(task.id, fileId, alice), 404);
+  });
+
+  test("a file that cannot be shown fails preparation, naming the block", async () => {
+    const err = await expectStatus(
+      () =>
+        service.prepareTaskForm(
+          layoutForm([{ type: "group", title: "G", items: [{ type: "files", files: "gone.pdf" }] }]),
+        ),
+      400,
+    );
+    expect(err.message).toBe('Invalid form: layout[0].items[0].files: "gone.pdf" was not found in the work directory');
+    await expectStatus(() => service.prepareTaskForm(layoutForm([{ type: "files", files: "../etc/passwd" }])), 400);
+    await expectStatus(() => service.prepareTaskForm(layoutForm([{ type: "files", files: "uploads" }])), 400);
+  });
+
+  test("createTask refuses files blocks that were not prepared, and settles table rows", async () => {
+    await expectStatus(
+      () => service.createTask(input({ form: layoutForm([{ type: "files", files: ["notes.txt"] }]) })),
+      400,
+    );
+    const task = service.createTask(input({ form: layoutForm([{ type: "table", rows: '[{"a":1}]' }]) }));
+    expect(task.form!.layout).toEqual([{ type: "table", rows: [{ a: 1 }] }]);
+    await expectStatus(
+      () => service.createTask(input({ form: layoutForm([{ type: "table", rows: "{broken" }]) })),
+      400,
+    );
+  });
+
+  test("without a file source, files blocks are refused", async () => {
+    service = createHitlService({ store, directory, now: () => clock });
+    await expectStatus(() => service.prepareTaskForm(layoutForm([{ type: "files", files: ["notes.txt"] }])), 400);
+    const plain = layoutForm(["amount"]);
+    expect(await service.prepareTaskForm(plain)).toBe(plain);
   });
 });

@@ -318,6 +318,228 @@
           }
         ]
       }
+    },
+    "layout": {
+      "description": "How the form is shown: field keys and blocks. Fields left out are shown after the layout.",
+      "$ref": "#/$defs/items"
+    }
+  },
+  "$defs": {
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    },
+    "item": {
+      "anyOf": [
+        {
+          "title": "Field key",
+          "type": "string"
+        },
+        {
+          "title": "Field",
+          "type": "object",
+          "required": ["type", "key"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "field"
+            },
+            "key": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "title": "Group",
+          "type": "object",
+          "required": ["type", "title", "items"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "group"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000
+            },
+            "items": {
+              "$ref": "#/$defs/items"
+            }
+          }
+        },
+        {
+          "title": "Columns",
+          "type": "object",
+          "required": ["type", "items"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "columns"
+            },
+            "widths": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 3,
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 12
+              }
+            },
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 3,
+              "items": {
+                "$ref": "#/$defs/items"
+              }
+            }
+          }
+        },
+        {
+          "title": "Markdown",
+          "type": "object",
+          "required": ["type", "text"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "markdown"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000
+            }
+          }
+        },
+        {
+          "title": "Notice",
+          "type": "object",
+          "required": ["type", "text"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "notice"
+            },
+            "tone": {
+              "enum": ["info", "warning", "error"]
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000
+            }
+          }
+        },
+        {
+          "title": "Files",
+          "type": "object",
+          "required": ["type", "files"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "files"
+            },
+            "title": {
+              "type": "string"
+            },
+            "files": {
+              "description": "A path, a file object ({ path, name? }), a list of them, or a template yielding one.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "array",
+                  "maxItems": 50,
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "object",
+                        "required": ["path"],
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "title": "Table",
+          "type": "object",
+          "required": ["type", "rows"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "table"
+            },
+            "title": {
+              "type": "string"
+            },
+            "rows": {
+              "description": "A list of objects, or a template yielding one.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "array",
+                  "maxItems": 500,
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              ]
+            },
+            "columns": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 30,
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "object",
+                    "required": ["key"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

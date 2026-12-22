@@ -5,6 +5,8 @@
  * - `GET   /api/portal/tasks` - list tasks (`scope=mine|completed|all`, `status`, `limit`, `cursor`)
  * - `GET   /api/portal/tasks/counts` - badge counts (open, due soon)
  * - `GET   /api/portal/tasks/:id` - task detail with history (records the first view)
+ * - `GET   /api/portal/tasks/:id/files/:fileId` - a file the task shows (`download=1` for an attachment);
+ *   404 when it is gone, 409 when it changed since the task was created
  * - `POST  /api/portal/tasks/:id/complete` - answer a task
  * - `POST  /api/portal/tasks/:id/cancel` - cancel a task (`hitl:manage`)
  * - `PATCH /api/portal/tasks/:id/assignees` - reassign a task (`hitl:manage`)
@@ -23,6 +25,7 @@ import { mainLogger as log } from "@src/utils/logger";
 import { Elysia } from "elysia";
 import { getPrincipal } from "../../auth";
 import { hitlViewerFor } from "../../portalEvents";
+import { contentDisposition, FILE_CSP } from "../workFiles";
 
 /** Maps a thrown error to a response; HITL errors keep their status. */
 function errorResponse(err: unknown, status: (code: number, body: unknown) => unknown) {
@@ -96,6 +99,38 @@ export function portalTaskRoutes(getService: () => HitlService | undefined) {
         }
       },
       { params: Type.Object({ id: Type.String({ minLength: 1, maxLength: 64 }) }) },
+    )
+    .get(
+      "/api/portal/tasks/:id/files/:fileId",
+      async ({ params, query, request, status }) => {
+        const service = getService();
+        const principal = getPrincipal(request);
+        if (!service) return status(503, { error: "Human tasks unavailable" });
+        if (!principal) return status(401, { error: "Unauthorized" });
+        try {
+          const { file, bytes } = await service.getTaskFile(params.id, params.fileId, hitlViewerFor(principal));
+          const asDownload = query.download === "1";
+          return new Response(bytes, {
+            headers: {
+              "content-type": asDownload ? "application/octet-stream" : file.mimeType,
+              "content-length": String(bytes.byteLength),
+              "content-disposition": contentDisposition(asDownload ? "attachment" : "inline", file.name),
+              "content-security-policy": FILE_CSP,
+              "x-content-type-options": "nosniff",
+              "cache-control": "private, no-store",
+            },
+          });
+        } catch (err) {
+          return errorResponse(err, status as never);
+        }
+      },
+      {
+        params: Type.Object({
+          id: Type.String({ minLength: 1, maxLength: 64 }),
+          fileId: Type.String({ minLength: 1, maxLength: 64 }),
+        }),
+        query: Type.Object({ download: Type.Optional(Type.String()) }),
+      },
     )
     .post(
       "/api/portal/tasks/:id/complete",

@@ -617,6 +617,8 @@ async function registerHumanTaskNode(
       stepConfigs: buildStepConfigs(definition),
       run: dagRunStore.toRunTemplateInfo(run),
     });
+    // Looks up and hashes the files the form shows, so they are fixed before the task exists.
+    fields = { ...fields, form: await hitl.prepareTaskForm(fields.form) };
   } catch (err) {
     await failStep(
       runId,

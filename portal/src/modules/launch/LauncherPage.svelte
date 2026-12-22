@@ -152,9 +152,10 @@ async function submit() {
         void submit();
       }}
     >
-      {#if fields.length > 0}
+      {#if fields.length > 0 || launcher.form.layout?.length}
         <section class="space-y-4 rounded-lg border p-4">
           <FormFields
+            form={launcher.form}
             {fields}
             bind:values
             {uploads}

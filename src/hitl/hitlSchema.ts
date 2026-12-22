@@ -5,6 +5,8 @@
  * - `hitl_task_assignees`: who may answer a task (users by ID, roles by name),
  *   normalized so "tasks visible to me" is a single indexed query.
  * - `hitl_task_events`: append-only audit history per task.
+ * - `hitl_task_files`: the work-directory files a task shows (layout `files`
+ *   blocks), with the hash they had when the task was created.
  *
  * @module
  */
@@ -102,4 +104,26 @@ export const hitlTaskEvents = sqliteTable(
     data: text("data"),
   },
   (table) => [index("idx_hitl_task_events_task").on(table.taskId, table.id)],
+);
+
+/** Files a task shows, fixed when the task was created. */
+export const hitlTaskFiles = sqliteTable(
+  "hitl_task_files",
+  {
+    /** FK to hitl_tasks.id. */
+    taskId: text("task_id").notNull(),
+    /** File ID within the task (the portal fetches the file by it). */
+    id: text("id").notNull(),
+    /** Path relative to the work directory. */
+    path: text("path").notNull(),
+    /** Display name. */
+    name: text("name").notNull(),
+    /** MIME type the file is served with. */
+    mimeType: text("mime_type").notNull(),
+    /** Size in bytes when the task was created. */
+    size: integer("size").notNull(),
+    /** SHA-256 (hex) of the content when the task was created. */
+    sha256: text("sha256").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.taskId, table.id] })],
 );

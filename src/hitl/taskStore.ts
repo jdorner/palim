@@ -1,7 +1,7 @@
 /**
  * SQLite-backed persistence for human tasks.
  *
- * Owns the three HITL tables (tasks, assignees, history). State transitions
+ * Owns the HITL tables (tasks, assignees, history, shown files). State transitions
  * out of `open` (complete, cancel, expire) are atomic `UPDATE ... WHERE
  * status = 'open'` statements that report whether this caller won, so two
  * people answering the same task at once cannot both succeed. Completion
@@ -23,7 +23,8 @@ import { normalizeForm } from "@shared/forms";
 import { and, asc, desc, eq, inArray, lt, or, type SQL, sql } from "drizzle-orm";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
 import { nanoid } from "nanoid";
-import { hitlTaskAssignees, hitlTaskEvents, hitlTasks } from "./hitlSchema";
+import { hitlTaskAssignees, hitlTaskEvents, hitlTaskFiles, hitlTasks } from "./hitlSchema";
+import type { TaskFileRecord } from "./taskFiles";
 
 /** Input for {@link TaskStore.insert}. */
 export type NewTask = Pick<
@@ -110,13 +111,15 @@ export class TaskStore {
   }
 
   /**
-   * Inserts a task with its assignees and a `created` history entry.
+   * Inserts a task with its assignees, the files it shows, and a `created`
+   * history entry.
    *
    * @param task - The task content
    * @param now - Creation timestamp (epoch ms)
+   * @param files - The files its layout shows
    * @returns The persisted task
    */
-  insert(task: NewTask, now: number = Date.now()): TaskRecord {
+  insert(task: NewTask, now: number = Date.now(), files: TaskFileRecord[] = []): TaskRecord {
     const id = nanoid();
     this.#db.transaction((tx) => {
       tx.insert(hitlTasks)
@@ -141,11 +144,34 @@ export class TaskStore {
         })
         .run();
       this.#insertAssignees(tx, id, task.assignees);
+      if (files.length > 0) {
+        tx.insert(hitlTaskFiles)
+          .values(files.map((f) => ({ ...f, taskId: id })))
+          .run();
+      }
       tx.insert(hitlTaskEvents)
         .values({ taskId: id, at: now, actorId: task.createdBy, kind: "created", data: null })
         .run();
     });
     return this.get(id)!;
+  }
+
+  /**
+   * Returns a file a task shows.
+   *
+   * @param taskId - The task ID
+   * @param fileId - The file ID within the task
+   * @returns The file, or null if the task shows no such file
+   */
+  getFile(taskId: string, fileId: string): TaskFileRecord | null {
+    const row = this.#db
+      .select()
+      .from(hitlTaskFiles)
+      .where(and(eq(hitlTaskFiles.taskId, taskId), eq(hitlTaskFiles.id, fileId)))
+      .get();
+    if (!row) return null;
+    const { taskId: _task, ...file } = row;
+    return file;
   }
 
   /**

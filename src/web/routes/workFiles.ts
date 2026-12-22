@@ -37,7 +37,7 @@ const FileQuery = Type.Object({
 });
 
 /** Policy for served files: no script, no plugins, no subresources. */
-const FILE_CSP = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox";
+export const FILE_CSP = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox";
 
 /**
  * Builds a `Content-Disposition` header with an ASCII fallback and the UTF-8 name.
@@ -46,7 +46,7 @@ const FILE_CSP = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-in
  * @param relPath - The file's path; its last segment is the name
  * @returns The header value
  */
-function contentDisposition(type: "inline" | "attachment", relPath: string): string {
+export function contentDisposition(type: "inline" | "attachment", relPath: string): string {
   const name = relPath.slice(relPath.lastIndexOf("/") + 1);
   const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, "_");
   return `${type}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;

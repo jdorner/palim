@@ -93,6 +93,22 @@
       "failed": "The upload failed.",
       "notUploaded": "Some files were not uploaded. Try again or remove them.",
       "stillUploading": "Please wait until all files are uploaded."
+    },
+    "view": {
+      "files": "Files",
+      "noFiles": "No files.",
+      "download": "Download {name}",
+      "enlarge": "Show {name} larger",
+      "fit": "Fit to window",
+      "actualSize": "Actual size",
+      "gone": "This file is no longer available.",
+      "changed": "This file has changed since the task was created, so it is not shown. Please tell whoever runs this workflow.",
+      "loadFailed": "The file could not be loaded: {message}",
+      "noPreview": "There is no preview for this file type. You can download it.",
+      "tooLarge": "This file is too large for a preview. You can download it.",
+      "cut": "Only the beginning is shown.",
+      "rowsShown": "{shown} of {count} rows shown",
+      "empty": "No entries."
     }
   },
   "tasks": {

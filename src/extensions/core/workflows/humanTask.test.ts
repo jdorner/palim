@@ -7,8 +7,18 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import type { HumanTaskUserRef } from "@shared/portal";
-import { createHitlService, type HitlDirectory, type HitlService, type HitlViewer, TaskStore } from "@src/hitl";
+import {
+  createHitlService,
+  type HitlDirectory,
+  type HitlService,
+  type HitlViewer,
+  TaskStore,
+  workDirTaskFiles,
+} from "@src/hitl";
 import { createWorkflowTestDb } from "@src/test/db";
 import { type DagCoordinatorDeps, handleDagStepCompletion, signalTimeoutDeps, startRun } from "./dagCoordinator";
 import * as dagRunStore from "./dagRunStore";
@@ -181,6 +191,49 @@ describe("humanTask node", () => {
 
     expect(service.listOpenBySource("workflow", run.id)).toEqual([]);
     expect(dagRunStore.get(run.id)!.stepStatuses.review).toBe("failed");
+  });
+
+  test("resolves the layout and fixes the files it shows; a missing file fails the step", async () => {
+    const work = await mkdtemp(path.join(tmpdir(), "palim-human-task-"));
+    try {
+      await Bun.write(path.join(work, "receipts/INV-42.jpg"), "jpeg");
+      service = createHitlService({
+        store: new TaskStore(createWorkflowTestDb() as never),
+        directory,
+        files: workDirTaskFiles(work),
+      });
+      const layoutDef = (file: string) =>
+        approvalDef({
+          form: {
+            version: 1,
+            schema: { type: "object", properties: { amount: { type: "number" } } },
+            layout: [
+              { type: "markdown", text: "Invoice {{trigger.payload.number}}" },
+              { type: "files", files: file },
+            ],
+          },
+        });
+
+      const def = layoutDef("receipts/{{trigger.payload.number}}.jpg");
+      const deps = createDeps(def);
+      install(deps);
+      const run = await reachReview(def, deps);
+      const [task] = service.listOpenBySource("workflow", run.id);
+      expect(task!.form!.layout).toEqual([
+        { type: "markdown", text: "Invoice INV-42" },
+        { type: "files", files: [{ id: expect.any(String), name: "INV-42.jpg", mimeType: "image/jpeg", size: 4 }] },
+      ]);
+
+      uninstall?.();
+      const missing = layoutDef("receipts/other.jpg");
+      const missingDeps = createDeps(missing);
+      install(missingDeps);
+      const failed = await reachReview(missing, missingDeps);
+      expect(service.listOpenBySource("workflow", failed.id)).toEqual([]);
+      expect(dagRunStore.get(failed.id)!.stepStatuses.review).toBe("failed");
+    } finally {
+      await rm(work, { recursive: true, force: true });
+    }
   });
 
   test("an answer resumes the run with the answer as the step result", async () => {

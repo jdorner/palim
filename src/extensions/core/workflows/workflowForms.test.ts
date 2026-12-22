@@ -56,6 +56,35 @@ describe("workflow forms", () => {
     ]);
   });
 
+  test("checks the layout of a portal form and of a task", () => {
+    const withLayout = (layout: unknown[]) => ({ version: 1, schema: good, layout });
+    const messages = (def: DagWorkflowDefinition) => validateDag(def).map((e) => e.message);
+    const task = withLayout([
+      { type: "files", files: "{{trigger.payload.data.receipts}}" },
+      { type: "table", rows: "{{steps.parse.result.data}}" },
+      { type: "markdown", text: "Run {{run.id}}" },
+    ]);
+    expect(validateDag(workflow(task, withLayout([{ type: "table", rows: [{ a: 1 }] }])))).toEqual([]);
+
+    expect(messages(workflow(withLayout([{ type: "notice", text: "{{secret.TOKEN}}" }])))).toEqual([
+      expect.stringContaining('form.layout: "secret" cannot be used in a form'),
+    ]);
+    expect(
+      messages(
+        workflow(
+          withLayout([]),
+          withLayout([
+            { type: "markdown", text: "Hi {{trigger.payload.x}}" },
+            { type: "files", files: ["uploads/a.jpg"] },
+          ]),
+        ),
+      ),
+    ).toEqual([
+      expect.stringContaining("trigger.portal.form.layout: templates are not available here"),
+      expect.stringContaining("trigger.portal.form.layout: a files block is only available in a humanTask form"),
+    ]);
+  });
+
   test("valid forms in both notations are fine", () => {
     const def = workflow({ version: 1, schema: good }, good);
     expect(validateDag(def)).toEqual([]);
