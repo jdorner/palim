@@ -131,7 +131,7 @@ fields:
 | Field               | Meaning                                                                          |
 | ------------------- | -------------------------------------------------------------------------------- |
 | **Title**           | Short title in the inbox                                                         |
-| **Description**     | Text shown with the task (Markdown)                                              |
+| **Description**     | Text shown with the task (Markdown; each line break is kept)                     |
 | **Assignees**       | Who may answer: **Users** and **Roles**                                          |
 | **Outcomes**        | The answer buttons; without any, the task offers approve and reject. Each button can allow an incomplete form and ask for a comment |
 | **Context**         | Extra details shown with the task, e.g. the amount                               |

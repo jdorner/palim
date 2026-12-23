@@ -3,9 +3,10 @@ Creates a task for people in the portal and pauses its own branch until one of t
 ```json5
 "review": {
   "type": "humanTask",
-  // Title and description shown in the portal ({{template}} expressions allowed)
+  // Title and description shown in the portal ({{template}} expressions allowed).
+  // The body is Markdown; each line break is kept, so write one value per line.
   "title": "Approve invoice {{trigger.payload.number}}",
-  "body": "Amount: {{steps.extract.result.amount}}",
+  "body": "Amount: {{steps.extract.result.amount}}\nVendor: {{steps.extract.result.vendor}}",
   // Who may answer: usernames and/or role names (at least one)
   "assignees": { "roles": ["accounting"], "users": ["joe"] },
   // Optional answer buttons (default: approve / reject). requiresForm: false = the form may stay

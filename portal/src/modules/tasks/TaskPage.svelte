@@ -2,6 +2,7 @@
 <script lang="ts">
 import { Markdown } from "@comark/svelte";
 import { Badge, Button } from "@palim/ui";
+import breaks from "comark/plugins/breaks";
 import ArrowLeftIcon from "phosphor-svelte/lib/ArrowLeftIcon";
 import { tick } from "svelte";
 import { ApiError } from "$app/api";
@@ -33,7 +34,8 @@ let message = $state<{ kind: "error" | "info"; text: string } | null>(null);
 let start: Draft | null = null;
 
 // Task bodies come from workflow definitions and runs: no raw HTML, `security` last.
-const plugins = createMarkdownPlugins();
+// `breaks`: a workflow writes one line per value ("Amount: 579 €"), so each line break is kept.
+const plugins = createMarkdownPlugins([breaks()]);
 
 const fields = $derived(shownFields(task?.form ?? null));
 const prefilled = $derived(prefill(task?.form ?? null));
