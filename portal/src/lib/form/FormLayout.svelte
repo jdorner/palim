@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 import { Markdown } from "@comark/svelte";
+import breaks from "comark/plugins/breaks";
 import InfoIcon from "phosphor-svelte/lib/InfoIcon";
 import WarningCircleIcon from "phosphor-svelte/lib/WarningCircleIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
@@ -58,7 +59,8 @@ function shown(item: LayoutItem): boolean {
 }
 
 // Layout texts come from workflow definitions and runs: no raw HTML, `security` last.
-const plugins = createMarkdownPlugins();
+// `breaks`: a workflow writes one line per value ("Amount: 579 €"), so each line break is kept.
+const plugins = createMarkdownPlugins([breaks()]);
 
 const noticeIcons = { info: InfoIcon, warning: WarningIcon, error: WarningCircleIcon };
 const noticeClasses = {
