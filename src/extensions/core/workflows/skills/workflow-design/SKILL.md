@@ -1,7 +1,7 @@
 ---
 
 name: workflow-design
-description: Read this FIRST whenever the user asks for a new workflow that does not exist yet, even when they already describe some of its steps ("build me a workflow that...", "I need a workflow for...", "I need an approval process for...", "set up a pipeline where someone reviews...") - interview, write a draft early, add approvals, forms and branches one confirmed change at a time; not for a task already solved in this chat (that is workflow-crystallize)
+description: Read this FIRST whenever the user asks for a new workflow that does not exist yet, even when they already describe some of its steps ("build me a workflow that...", "I need a workflow for...", "I need an approval process for...", "set up a pipeline where someone reviews...", "people submit ... in the portal", "upload receipts and have them checked") - including portal forms, file uploads, approvals and tasks for people - interview, write a draft early, add approvals, forms and branches one confirmed change at a time; not for a task already solved in this chat (that is workflow-crystallize)
 ---
 
 # Design a workflow in conversation

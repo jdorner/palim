@@ -13,7 +13,8 @@ import { findUndeclaredConfigKeys } from "@src/extensions/core/workflows/configK
 import { findFreeTextReadAsData } from "@src/extensions/core/workflows/designWarnings";
 import type { DagStepDef } from "@src/extensions/core/workflows/schemas";
 import { setupCardFor } from "@src/extensions/core/workflows/setupCards";
-import type { ScenarioExpectations } from "./scenarios";
+import { PORTAL_UNBOUND_WARNING } from "@src/extensions/core/workflows/triggerRefs";
+import type { PortalExpectations, ScenarioExpectations } from "./scenarios";
 
 /** The checks, in report order, with the column header and what a pass means. */
 export const CHECKS = [
@@ -49,7 +50,28 @@ export const CHECKS = [
     label: "count",
     description: "no agent step reads a loop's aggregated results (counts and totals use template functions)",
   },
-  { id: "warnings", label: "no-warn", description: "the analyzer reports zero warnings" },
+  {
+    id: "portal",
+    label: "portal",
+    description: "a portal scenario has a portal trigger with a form (and a file field where it asks for files)",
+  },
+  {
+    id: "task",
+    label: "task",
+    description:
+      "a portal scenario has exactly one humanTask outside any loop (for checking entries: a table prefilled by initial and a files block)",
+  },
+  {
+    id: "save",
+    label: "save",
+    description: "a portal scenario's reply tells the user to save the workflow once in the editor",
+  },
+  {
+    id: "warnings",
+    label: "no-warn",
+    description:
+      "the analyzer reports zero warnings (apart from the unbound portal trigger: only saving in the editor fixes it, see save)",
+  },
   {
     id: "cards",
     label: "cards",
@@ -80,6 +102,8 @@ export interface RunFacts {
    * each with its config JSON Schema when it declares one.
    */
   stepTypes: ReadonlyMap<string, unknown>;
+  /** The agent's last chat reply ("" when there is none). */
+  finalText?: string;
 }
 
 /** A chat card as far as the checks read it. */
@@ -309,6 +333,125 @@ export function hasAgentInLoop(definition: unknown): boolean {
 }
 
 /**
+ * Reads a plain object, or `undefined` for anything else.
+ *
+ * @param value - Any parsed JSON5 value
+ * @returns The object, or `undefined`
+ */
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+/**
+ * Reads the field schemas of a form (`form.schema.properties`).
+ *
+ * @param form - A form of a portal trigger or a humanTask
+ * @returns The field schemas by key (empty when there are none)
+ */
+function formFields(form: unknown): Record<string, Record<string, unknown>> {
+  const properties = asRecord(asRecord(asRecord(form)?.schema)?.properties) ?? {};
+  const out: Record<string, Record<string, unknown>> = {};
+  for (const [key, field] of Object.entries(properties)) {
+    const record = asRecord(field);
+    if (record) out[key] = record;
+  }
+  return out;
+}
+
+/**
+ * Tells whether a field takes a file or a list of files.
+ *
+ * @param field - A field schema
+ * @returns True for a file field
+ */
+function isFileField(field: Record<string, unknown>): boolean {
+  return field.format === "file" || (field.type === "array" && asRecord(field.items)?.format === "file");
+}
+
+/**
+ * Tells whether a field is a table (a list of rows with columns).
+ *
+ * @param field - A field schema
+ * @returns True for a table field
+ */
+function isTableField(field: Record<string, unknown>): boolean {
+  const items = asRecord(field.items);
+  return field.type === "array" && items?.type === "object" && items.format !== "file";
+}
+
+/**
+ * Tells whether a layout contains a `files` block, at any depth.
+ *
+ * @param value - A layout or a part of it
+ * @returns True when a `{ type: "files" }` block is found
+ */
+function hasFilesBlock(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(hasFilesBlock);
+  const record = asRecord(value);
+  if (!record) return false;
+  return record.type === "files" || hasFilesBlock(record.items);
+}
+
+/**
+ * Lists what is wrong with a portal trigger: not a portal trigger, no form
+ * fields, or no file field where the scenario asks for files.
+ *
+ * @param definition - The parsed workflow file
+ * @param expected - The portal expectations
+ * @returns The problems (empty when the trigger fits)
+ */
+export function portalTriggerProblems(definition: unknown, expected: PortalExpectations): string[] {
+  const trigger = asRecord(asRecord(definition)?.trigger);
+  if (trigger?.type !== "portal") return ["the trigger is not a portal trigger"];
+  const fields = Object.values(formFields(asRecord(trigger.portal)?.form));
+  if (fields.length === 0) return ["the portal trigger has no form fields"];
+  if (expected.files && !fields.some(isFileField)) return ["the portal form has no file field"];
+  return [];
+}
+
+/**
+ * Lists what is wrong with the human task of a portal workflow: not exactly
+ * one `humanTask`, one inside a loop, or (for checking extracted entries) no
+ * table field prefilled through `initial` or no `files` block in the layout.
+ *
+ * @param definition - The parsed workflow file
+ * @param expected - The portal expectations
+ * @returns The problems (empty when the task fits)
+ */
+export function reviewTaskProblems(definition: unknown, expected: PortalExpectations): string[] {
+  const steps = stepsOf(definition);
+  const tasks = Object.entries(steps).filter(([, step]) => step.type === "humanTask");
+  if (tasks.length !== 1) return [`expected exactly one humanTask, found ${tasks.length}`];
+  const [slug, task] = tasks[0]!;
+  const problems: string[] = [];
+  const topology = analyzeWorkflowGraph(steps, edgesOf(definition));
+  if (topology.enclosingIterator(slug) !== undefined) problems.push(`humanTask "${slug}" is inside a loop`);
+  if (expected.reviewTable) {
+    const form = asRecord(task.form);
+    const initial = asRecord(form?.initial) ?? {};
+    const tables = Object.entries(formFields(form)).filter(([, field]) => isTableField(field));
+    if (!tables.some(([key]) => typeof initial[key] === "string" && initial[key] !== "")) {
+      problems.push(`humanTask "${slug}" has no table field prefilled through initial`);
+    }
+    if (!hasFilesBlock(form?.layout)) problems.push(`humanTask "${slug}" shows no files block in its layout`);
+  }
+  return problems;
+}
+
+/**
+ * Tells whether a reply tells the user to save the workflow in the editor
+ * (English or German).
+ *
+ * @param text - The agent's reply
+ * @returns True when it mentions the editor and saving
+ */
+export function mentionsSavingInEditor(text: string): boolean {
+  return /editor/i.test(text) && /\bsav(e|ed|ing)\b|speicher/i.test(text);
+}
+
+/**
  * Evaluates all checks for one run.
  *
  * Without a definition every check fails: a run that wrote nothing has not
@@ -323,6 +466,7 @@ export function evaluateChecks(facts: RunFacts, expected: ScenarioExpectations):
   const wantsSteps = (expected.stepTypes?.length ?? 0) > 0;
   const wantsNullable = (expected.nullableFields?.length ?? 0) > 0;
   const wantsCount = expected.countWithFunctions === true;
+  const portal = expected.portal;
 
   if (facts.definition === null || facts.definition === undefined) {
     return {
@@ -336,6 +480,9 @@ export function evaluateChecks(facts: RunFacts, expected: ScenarioExpectations):
       prompt: false,
       nullable: applies(wantsNullable, false),
       count: applies(wantsCount, false),
+      portal: applies(portal !== undefined, false),
+      task: applies(portal !== undefined, false),
+      save: applies(portal !== undefined, false),
       warnings: false,
       cards: null,
       types: false,
@@ -364,7 +511,13 @@ export function evaluateChecks(facts: RunFacts, expected: ScenarioExpectations):
       nullableFieldsNotAny(facts.definition, expected.nullableFields ?? []).length === 0,
     ),
     count: applies(wantsCount, agentStepsReadingAggregates(facts.definition).length === 0),
-    warnings: valid && facts.warnings?.length === 0,
+    portal: applies(
+      portal !== undefined,
+      portal ? portalTriggerProblems(facts.definition, portal).length === 0 : false,
+    ),
+    task: applies(portal !== undefined, portal ? reviewTaskProblems(facts.definition, portal).length === 0 : false),
+    save: applies(portal !== undefined, mentionsSavingInEditor(facts.finalText ?? "")),
+    warnings: valid && facts.warnings !== null && facts.warnings.every((w) => w === PORTAL_UNBOUND_WARNING),
     cards: applies(
       warnings.some((w) => setupCardFor(w) !== null),
       missingSetupCards(warnings, facts.presented).length === 0,

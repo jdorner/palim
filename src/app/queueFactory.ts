@@ -9,6 +9,7 @@
 
 import type { AgentTool } from "@mariozechner/pi-agent-core";
 import type { ModelIntent } from "@shared/models";
+import { HITL_ENABLED } from "@src/config";
 import type { CoreQueueName, ExtensionRegistry } from "@src/extensions";
 import type { AgentJob, ChatJob } from "@src/jobs";
 import { buildAgentSystemPrompt, buildChatSystemPrompt, createJobQueue } from "@src/jobs";
@@ -130,7 +131,8 @@ export function createCoreQueues(deps: CoreQueueDeps): CoreQueues {
 
   const chatQueue = createCoreQueue<ChatJob>("chat", {
     // Built per job, so card types of extensions enabled meanwhile are listed.
-    buildSystemPrompt: (skillsContext) => buildChatSystemPrompt(skillsContext, presentPromptSection()),
+    buildSystemPrompt: (skillsContext) =>
+      buildChatSystemPrompt(skillsContext, presentPromptSection(), { portal: HITL_ENABLED }),
     sandboxTools: ["exec", "edit"],
     pickModel: () => getSelectedModel(),
   });

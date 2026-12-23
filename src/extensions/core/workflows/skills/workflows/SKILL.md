@@ -1,7 +1,7 @@
 ---
 
 name: workflows
-description: Overview and CLI usage for multi-step workflow pipelines - what workflows are, when to use them, and the workflow command reference
+description: Overview and CLI usage for multi-step workflow pipelines - what workflows are, when to use them, how they are started (by hand, schedule, webhook, file change, or a form submitted in the portal), tasks for people (approvals, forms to check), and the workflow command reference
 ---
 
 # Workflow Pipelines
@@ -31,6 +31,7 @@ This skill covers the concept and the CLI. For the details, read the companion s
 - When the user wants to create a new multi-step pipeline
 - When the user wants a task just solved in this chat turned into a workflow ("make that a workflow", "automate what we just did"): read `workflow-crystallize`
 - When the user describes a process that does not exist yet ("build me a workflow that...", "I need an approval process for..."): read `workflow-design`
+- When people should submit something in the portal (a form, photos, files) or check, correct and approve something there: that is a workflow with a `portal` trigger and a `humanTask` step. Read `workflow-design`
 - When the user wants to modify, inspect, or delete an existing workflow
 - When the user asks about chaining agent tasks, automations, or pipelines
 - When the user needs parallel execution, joins, conditional logic, data-driven loops, approval gates, or inter-workflow coordination

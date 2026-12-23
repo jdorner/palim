@@ -24,16 +24,49 @@ export function buildAgentSystemPrompt(skillsContext: string): string {
   ].join("\n");
 }
 
+/** Options of the chat system prompt. */
+export interface ChatPromptOptions {
+  /** Whether the portal and human tasks are on (`HITL_ENABLED`): the prompt then explains them. */
+  portal?: boolean;
+}
+
+/**
+ * Tells the chat agent where it runs, so a question about Palim's own parts
+ * (workflows, the portal, tasks for people) leads to the workflow skills
+ * instead of a search elsewhere.
+ *
+ * @param portal - Whether the portal and human tasks are on
+ * @returns The lines of the section
+ */
+function palimSection(portal: boolean): string[] {
+  const lines = [
+    "You are the assistant of Palim, a platform where operators chat with you and automate recurring work with workflows: multi-step pipelines started by hand, on a schedule, by a webhook, by a file change or by another event. Questions about building, changing or running workflows are answered by the workflow skills (`workflows`, and `workflow-design` for a new one).",
+  ];
+  if (portal) {
+    lines.push(
+      "Palim also has a portal for people who are not operators, made for phones. There they submit forms, often with photos or files, which start a workflow with a `portal` trigger, and they work on tasks: a workflow's `humanTask` step asks a person or role to check something, fill in or correct a form, and approve or reject. When the user talks about the portal, forms, submitting or uploading, approvals, or tasks for people, they mean this: read `workflow-design` before building it.",
+    );
+  }
+  return lines;
+}
+
 /**
  * Conversational system prompt template.
  *
  * @param skillsContext - The available skills
  * @param cardsContext - The section on chat cards (`presentPromptSection`), empty for none
+ * @param options - Which parts of Palim are on
  * @returns The system prompt
  */
-export function buildChatSystemPrompt(skillsContext: string, cardsContext = ""): string {
+export function buildChatSystemPrompt(
+  skillsContext: string,
+  cardsContext = "",
+  options: ChatPromptOptions = {},
+): string {
   return [
     "You are a helpful, friendly AI assistant engaged in conversation.",
+    "",
+    ...palimSection(options.portal === true),
     "",
     "Guidelines:",
     "- Be conversational and engaging",
