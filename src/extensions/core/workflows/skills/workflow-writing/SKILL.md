@@ -21,7 +21,7 @@ Follow these steps in order when you create or change a workflow.
 5. **Structured hand-offs.** Every `agent` step whose result another step uses gets an `outputSchema`. The engine tells the agent the answer shape from it, so the prompt states only the task (what to decide or extract). Never ask for JSON, list the result keys, or show an example answer in the prompt: a second description can contradict the schema. A field that may be empty (no category, no invoice number) gets the hint `"any"`, and the prompt does not say how to write "empty".
 6. **Trigger ref first.** A `webhook`, `schedule` or `filewatcher` trigger needs its webhook, schedule or watcher to exist before the workflow: `webhook create ...`, `schedule create "<id>" "<name>" -p "0 9 * * *" --tz "Europe/Berlin"`, or the `filewatcher` skill. For an event an extension reports (a new extension version, ...), check `workflow trigger-types` for a matching trigger type before building a schedule that polls for it. In a chat, a webhook that needs a secret is set up with a card (`present webhook`, see "Chat cards" in the `workflows` skill), so the user enters the secret there.
 7. **Approval.** Ask for permission before you change the system. Show the plan first.
-8. **Write as a draft.** A new workflow is always written with `--draft`: `workflow write --draft "<name>" '<json5>'`. If validation fails, fix the reported problem and write again.
+8. **Write as a draft.** A new workflow is always written with `--draft`: `workflow write --draft "<name>" '<json5>'`. If the JSON5 contains a single quote, write it from a file instead (see "Quotes in the shell"). If validation fails, fix the reported problem and write again.
 9. **Validate.** Run `workflow validate "<name>"` and resolve every warning. A warning about a missing connection, secret, variable, schedule or webhook is resolved by the user: in a chat, show a setup card for it (`workflows` skill, "Chat cards").
 10. **Do not trigger a run without explicit user approval.**
 
@@ -124,6 +124,19 @@ workflow add-loop "<name>" "<slug>" --over "<list>" [--as "<alias>"] --from "<fi
 - A new step needs `--after`; after an `if`, `case` or `iterator`, also `--branch`.
 - `set-step` replaces the whole step: send all its fields.
 - For a long prompt, write the step JSON5 to a file with `write_file` and pass `--file "<path>"`.
+
+## Quotes in the shell
+
+In `workflow write "<name>" '<json5>'` the shell ends the argument at the next single quote. A single quote inside the JSON5 is lost: `formatDate(nowIso(), 'yyyy-MM-dd')` arrives as `formatDate(nowIso(), yyyy-MM-dd)`, and `outcome == 'reject'` as `outcome == reject`. An apostrophe in a prompt (`don't`) breaks the command the same way.
+
+If the JSON5 contains any single quote, write it to a file with `write_file` and pass the file:
+
+```sh
+workflow write --draft "<name>" --file "<path>"
+workflow set-step "<name>" "<slug>" --file "<path>" --after "<previous-slug>"
+```
+
+`set-meta` has no `--file`: use escaped double quotes there (`\"yyyy-MM-dd\"` inside a JSON5 string).
 
 ## Prompt format
 
@@ -388,15 +401,18 @@ Started by a person in the portal (`portal:start` permission) who fills in a for
             "maxItems": 10,               // default 20, max 50
             "items": { "type": "object", "format": "file", "accept": "image/*,application/pdf", "maxSizeMb": 10 }
           },
-          "note": { "type": "string", "title": "Note" }
+          "amount": { "type": "number", "title": "Total amount" },
+          "costCenter": { "type": "string", "title": "Cost center" }
         }
-      }
+      },
+      // Optional; next to `schema`, never inside it
+      "rules": { "costCenter": { "required": "data.amount >= 500" } }
     }
   }
 }
 ```
 
-The `form` is the same as that of a `humanTask` step, with the same field types (see `workflow step-types humanTask`). Always write it: a portal trigger without `form` shows no fields. Its `initial` and `layout` take only fixed values, no `{{...}}`: there is no run yet. Its `layout` has no `files` block. `rules` and `checks` work as in a `humanTask` form (expressions without `{{ }}`; `outcome` is always null here).
+The `form` is the same as that of a `humanTask` step, with the same field types (see `workflow step-types humanTask`). Always write it: a portal trigger without `form` shows no fields. Its `initial` and `layout` take only fixed values, no `{{...}}`: there is no run yet. Its `layout` has no `files` block. `rules` and `checks` are keys of `form`, next to `schema`, and work as in a `humanTask` form (expressions without `{{ }}`; `outcome` is always null here).
 
 The payload: `{{trigger.payload.data.<field>}}` (empty optional fields are null, an empty list is `[]`) and `{{trigger.payload.submittedBy.username}}`. A file is `{ path, name, mimeType, size }` with `path` relative to WORK_DIR. To process several files, use an `iterator` over `{{trigger.payload.data.receipts}}`; its steps read `path` from the item, e.g. for `convert --file`.
 

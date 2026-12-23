@@ -25,13 +25,14 @@ Follow these steps in order.
 
    If no step type can do something the user asked for (an action, or a filter no config field supports), say so and ask how to proceed (`workflow-writing` checklist, step 3).
 
-3. **Write early.** As soon as the main path is known, write it as a draft with the trigger the user wants: `workflow write --draft "<name>" '<json5>'`. Always use `--draft` for a new workflow. If the trigger needs a webhook, schedule, or watcher, create that first (a schedule: `schedule create "<id>" "<name>" -p "0 9 * * *" --tz "Europe/Berlin"`). A draft ignores its trigger, so nothing fires yet. This is the only full write.
+3. **Write early.** As soon as the main path is known, write it as a draft with the trigger the user wants: `workflow write --draft "<name>" '<json5>'` (JSON5 with a single quote in it: `--file`, see "Quotes in the shell" in `workflow-writing`). Always use `--draft` for a new workflow. If the trigger needs a webhook, schedule, or watcher, create that first (a schedule: `schedule create "<id>" "<name>" -p "0 9 * * *" --tz "Europe/Berlin"`). A draft ignores its trigger, so nothing fires yet. This is the only full write.
 
    Patterns:
    - A step returns a list and each item needs its own work: write the steps for one item, then `workflow add-loop`.
    - A value decides the path: `case`.
    - A person decides: `humanTask` + `case`.
    - A person checks many extracted entries (bookings from several receipts, lines of an invoice): iterate the extraction, collect it with an `aggregator`, then ONE `humanTask` with a table field prefilled from all results and the files next to it. Not a `humanTask` per item. The extracting agent step's `outputSchema` uses the hint `"date"` for every date, so it fills the table's date column.
+   - A form asks for a period (first and last day, from and to): add a check that the end is not before the start, also when the user did not mention it. In `form`, next to `schema`: `"checks": [{ "assert": "!data.from || !data.to || data.from <= data.to", "message": "The last day is before the first day", "fields": ["to"] }]`, with the form's own field keys and the message in the user's language.
    - Several runs collect data in one place (a list, a counter, "already seen"): a data table, not a shared Excel, CSV, or JSON file. Runs execute at the same time and would overwrite each other's changes. If the user asks for such a file, say so and offer a data table, with the file as an export.
 
 4. **Grow it one change per turn.** Add the human task, then the `case`, then one branch at a time. Make every change with an edit command from `workflow-writing` ("Changing a workflow": `set-step`, `add-edge`, `remove-edge`, `remove-step`, `set-meta`, `add-loop`); never rewrite the whole workflow.
