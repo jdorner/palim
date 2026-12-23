@@ -154,6 +154,14 @@ export async function fetchTriggerRefs(
  * @param getTriggerType - Looks up extension trigger types; omit to skip checking extension triggers
  * @returns Array of trigger warnings (empty if the trigger is valid or unverifiable)
  */
+/**
+ * The warning for a portal workflow that was never saved in the editor. Only
+ * a person can fix it (saving binds the run-as account), so the workflow
+ * design eval leaves it out of its zero-warnings check.
+ */
+export const PORTAL_UNBOUND_WARNING =
+  "Portal trigger has no run-as account: save the workflow in the editor to bind it";
+
 export function getTriggerRefWarnings(
   definition: DagWorkflowDefinition,
   refs: TriggerRefLookup,
@@ -165,7 +173,7 @@ export function getTriggerRefWarnings(
     if (!describeRunAs) return [];
     const runAs = describeRunAs(definition.name);
     const warn = (message: string): TemplateWarning[] => [{ stepSlug: "__trigger__", field: "runAs", message }];
-    if (!runAs) return warn("Portal trigger has no run-as account: save the workflow in the editor to bind it");
+    if (!runAs) return warn(PORTAL_UNBOUND_WARNING);
     if (!runAs.usable) return warn(`Run-as account "${runAs.username}" is disabled or not an operator account`);
     return [];
   }

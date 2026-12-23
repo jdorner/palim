@@ -189,6 +189,7 @@ async function runOnce(
         warnings: record.warnings?.map((w) => w.message) ?? null,
         presented: record.presented,
         stepTypes: await deployment.stepTypes(),
+        finalText: record.finalText,
       },
       scenario.checks,
     );

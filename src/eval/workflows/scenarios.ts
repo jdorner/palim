@@ -36,6 +36,23 @@ export interface ScenarioExpectations {
    * results.
    */
   countWithFunctions?: boolean;
+  /**
+   * A portal workflow: a `portal` trigger with a form, exactly one `humanTask`
+   * outside any loop, and a reply that says to save the workflow once in the
+   * editor (the portal starts it only then).
+   */
+  portal?: PortalExpectations;
+}
+
+/** What a portal scenario expects beyond the trigger, the task and the save hint. */
+export interface PortalExpectations {
+  /** The portal form must have a file field (one file or several). */
+  files: boolean;
+  /**
+   * The task lets a person check extracted entries: its form has a table field
+   * prefilled through `initial`, and its layout shows the files (`files` block).
+   */
+  reviewTable: boolean;
 }
 
 /** One eval scenario. */
@@ -150,6 +167,41 @@ export const SCENARIOS: readonly Scenario[] = [
       stepTypes: ["datatable-insert"],
       structuredHandoff: true,
       nullableFields: ["category", "invoiceNumber"],
+    },
+  },
+  {
+    name: "portal-receipts",
+    prompt: [
+      'Build me a workflow named "eval-receipts".',
+      "Employees submit their receipts in the portal: one or more photos or PDFs and an optional note.",
+      "For each receipt the convert step turns the file into text, and an agent reads the date, the supplier, the amount and the category.",
+      'Then someone with the role "accounting" checks all extracted bookings in one task, sees the receipts next to them, corrects what is wrong, and approves or rejects.',
+      'After approval it sends a notification with the notify-ntfy step to the topic "receipts" with the text "Receipts approved".',
+      'After rejection it sends a notification with the notify-ntfy step to the topic "receipts" with the text "Receipts rejected".',
+      NO_QUESTIONS,
+    ].join(" "),
+    checks: {
+      loop: "required",
+      stepTypes: ["convert", "aggregator", "humanTask", "notify-ntfy"],
+      structuredHandoff: true,
+      portal: { files: true, reviewTable: true },
+    },
+  },
+  {
+    name: "portal-leave",
+    prompt: [
+      'Build me a workflow named "eval-leave-request".',
+      "Employees request leave in the portal with a first day, a last day and who stands in for them.",
+      'Someone with the role "team-lead" approves the request, or rejects it with a reason.',
+      'After approval it sends a notification with the notify-ntfy step to the topic "leave" with the text "Leave approved".',
+      'After rejection it sends a notification with the notify-ntfy step to the topic "leave" with the text "Leave rejected" and the reason.',
+      NO_QUESTIONS,
+    ].join(" "),
+    checks: {
+      loop: "forbidden",
+      stepTypes: ["humanTask", "notify-ntfy"],
+      structuredHandoff: true,
+      portal: { files: false, reviewTable: false },
     },
   },
 ];

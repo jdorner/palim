@@ -1,16 +1,20 @@
 import { describe, expect, test } from "bun:test";
+import { PORTAL_UNBOUND_WARNING } from "@src/extensions/core/workflows/triggerRefs";
 import {
   agentPromptsWithFormat,
   agentStepsMissingSchema,
   agentStepsReadingAggregates,
   evaluateChecks,
   hasAgentInLoop,
+  mentionsSavingInEditor,
   missingSetupCards,
   nullableFieldsNotAny,
+  portalTriggerProblems,
   type RunFacts,
+  reviewTaskProblems,
   undeclaredConfigFields,
 } from "./checks";
-import type { ScenarioExpectations } from "./scenarios";
+import type { PortalExpectations, ScenarioExpectations } from "./scenarios";
 
 /** Config schema of a step type with a nested closed object, as `imap-fetch` declares it. */
 const IMAP_SCHEMA = {
@@ -334,6 +338,9 @@ describe("evaluateChecks", () => {
       prompt: true,
       nullable: null,
       count: null,
+      portal: null,
+      task: null,
+      save: null,
       warnings: true,
       cards: null,
       types: true,
@@ -395,6 +402,9 @@ describe("evaluateChecks", () => {
       prompt: false,
       nullable: null,
       count: null,
+      portal: null,
+      task: null,
+      save: null,
       warnings: false,
       cards: null,
       types: false,
@@ -419,5 +429,150 @@ describe("setup cards", () => {
     const shown = facts(LOOP, { warnings: warned, presented: [{ type: "connection", ref: "gmail" }] });
     expect(evaluateChecks(shown, LOOP_EXPECTED).cards).toBe(true);
     expect(evaluateChecks(facts(null, { validationErrors: null, warnings: null }), LOOP_EXPECTED).cards).toBeNull();
+  });
+});
+
+/** The receipt design: portal upload, one agent per file, one review task with a prefilled table. */
+const RECEIPTS = {
+  name: "receipts",
+  draft: true,
+  trigger: {
+    type: "portal",
+    portal: {
+      title: "Submit receipts",
+      form: {
+        version: 1,
+        schema: {
+          type: "object",
+          properties: {
+            receipts: { type: "array", items: { type: "object", format: "file" } },
+            note: { type: "string" },
+          },
+        },
+      },
+    },
+  },
+  steps: {
+    each: { type: "iterator", items: "{{trigger.payload.data.receipts}}" },
+    extract: { type: "agent", prompt: "Read {{item.path}}", outputSchema: { amount: "number" } },
+    all: { type: "aggregator", iterator: "each" },
+    review: {
+      type: "humanTask",
+      form: {
+        version: 1,
+        schema: {
+          type: "object",
+          properties: {
+            bookings: {
+              type: "array",
+              items: { type: "object", properties: { amount: { type: "number" } } },
+            },
+          },
+        },
+        initial: { bookings: '{{pluck(steps.all.result.results, "amount")}}' },
+        layout: [
+          {
+            type: "columns",
+            items: [[{ type: "files", files: "{{trigger.payload.data.receipts}}" }], ["bookings"]],
+          },
+        ],
+      },
+    },
+  },
+  edges: [
+    { from: "each", to: "extract", branch: "each" },
+    { from: "extract", to: "all" },
+    { from: "all", to: "review" },
+  ],
+};
+
+const RECEIPT_CHECKS: PortalExpectations = { files: true, reviewTable: true };
+const PLAIN_CHECKS: PortalExpectations = { files: false, reviewTable: false };
+
+describe("portalTriggerProblems", () => {
+  test("accepts a portal trigger with a file field", () => {
+    expect(portalTriggerProblems(RECEIPTS, RECEIPT_CHECKS)).toEqual([]);
+  });
+
+  test("refuses another trigger type, a form without fields, and a missing file field", () => {
+    expect(portalTriggerProblems({ ...RECEIPTS, trigger: { type: "manual" } }, PLAIN_CHECKS)).toEqual([
+      "the trigger is not a portal trigger",
+    ]);
+    expect(portalTriggerProblems({ trigger: { type: "portal", portal: {} } }, PLAIN_CHECKS)).toEqual([
+      "the portal trigger has no form fields",
+    ]);
+    const textOnly = {
+      trigger: { type: "portal", portal: { form: { schema: { properties: { note: { type: "string" } } } } } },
+    };
+    expect(portalTriggerProblems(textOnly, PLAIN_CHECKS)).toEqual([]);
+    expect(portalTriggerProblems(textOnly, RECEIPT_CHECKS)).toEqual(["the portal form has no file field"]);
+  });
+});
+
+describe("reviewTaskProblems", () => {
+  test("accepts one task with a prefilled table and the files next to it", () => {
+    expect(reviewTaskProblems(RECEIPTS, RECEIPT_CHECKS)).toEqual([]);
+  });
+
+  test("refuses a task inside the loop", () => {
+    const inLoop = {
+      ...RECEIPTS,
+      edges: [
+        { from: "each", to: "extract", branch: "each" },
+        { from: "extract", to: "review" },
+        { from: "review", to: "all" },
+      ],
+    };
+    expect(reviewTaskProblems(inLoop, PLAIN_CHECKS)).toEqual(['humanTask "review" is inside a loop']);
+  });
+
+  test("refuses no task or two tasks", () => {
+    expect(reviewTaskProblems({ steps: {}, edges: [] }, PLAIN_CHECKS)).toEqual([
+      "expected exactly one humanTask, found 0",
+    ]);
+    const two = { steps: { a: { type: "humanTask" }, b: { type: "humanTask" } }, edges: [] };
+    expect(reviewTaskProblems(two, PLAIN_CHECKS)).toEqual(["expected exactly one humanTask, found 2"]);
+  });
+
+  test("asks for a prefilled table and a files block only when checking entries", () => {
+    const bare = { ...RECEIPTS, steps: { ...RECEIPTS.steps, review: { type: "humanTask" } } };
+    expect(reviewTaskProblems(bare, PLAIN_CHECKS)).toEqual([]);
+    expect(reviewTaskProblems(bare, RECEIPT_CHECKS)).toEqual([
+      'humanTask "review" has no table field prefilled through initial',
+      'humanTask "review" shows no files block in its layout',
+    ]);
+  });
+});
+
+describe("mentionsSavingInEditor", () => {
+  test("needs both the editor and saving, in English or German", () => {
+    expect(mentionsSavingInEditor("Save the workflow once in the workflow editor.")).toBe(true);
+    expect(mentionsSavingInEditor("Bitte einmal im Editor speichern.")).toBe(true);
+    expect(mentionsSavingInEditor("Open it in the editor.")).toBe(false);
+    expect(mentionsSavingInEditor("I saved the file.")).toBe(false);
+  });
+});
+
+describe("evaluateChecks for portal scenarios", () => {
+  const expected: ScenarioExpectations = {
+    loop: "required",
+    structuredHandoff: true,
+    portal: RECEIPT_CHECKS,
+  };
+
+  test("passes portal, task and save for the receipt design with the hint", () => {
+    const result = evaluateChecks({ ...facts(RECEIPTS), finalText: "Save it once in the workflow editor." }, expected);
+    expect([result.portal, result.task, result.save]).toEqual([true, true, true]);
+  });
+
+  test("leaves the unbound portal trigger out of no-warn, but not other warnings", () => {
+    const unbound = facts(RECEIPTS, { warnings: [PORTAL_UNBOUND_WARNING] });
+    expect(evaluateChecks(unbound, expected).warnings).toBe(true);
+    const more = facts(RECEIPTS, { warnings: [PORTAL_UNBOUND_WARNING, "other"] });
+    expect(evaluateChecks(more, expected).warnings).toBe(false);
+  });
+
+  test("fails save without the hint", () => {
+    expect(evaluateChecks(facts(RECEIPTS), expected).save).toBe(false);
   });
 });
