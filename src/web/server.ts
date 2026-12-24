@@ -21,7 +21,7 @@ import type { ConnectionService } from "@src/connections/service";
 import type { ExtensionRegistry } from "@src/extensions";
 import type { HitlService } from "@src/hitl";
 import type { AgentJob, ChatJob } from "@src/jobs";
-import type { PortalLauncherRegistry, PortalSubmissions, PortalUploads } from "@src/portal";
+import type { PortalLauncherRegistry, PortalSubmissions, PortalUploads, SubmissionViews } from "@src/portal";
 import type { ManagedQueuePort } from "@src/queue";
 import type { SecretVault } from "@src/secrets/vault";
 import { getSessionStore } from "@src/session";
@@ -100,6 +100,8 @@ interface WebServerDeps {
   portalUploads?: PortalUploads;
   /** What portal users started. */
   portalSubmissions?: PortalSubmissions;
+  /** Submissions as the people who sent them see them. */
+  portalSubmissionViews?: SubmissionViews;
 }
 
 /** Dependencies of the `/api` route modules: the server's own plus the parts it builds. */
@@ -155,7 +157,9 @@ export async function createWebServer(deps: WebServerDeps) {
   const notifySessionChanged = createSessionChangeNotifier((event) => monitor.broadcast(event));
   // Live task updates for the portal (portal accounts cannot use the WebSocket).
   const portalEventHub =
-    deps.hitlService && authService ? new PortalEventHub(deps.hitlService, authService) : undefined;
+    deps.hitlService && authService
+      ? new PortalEventHub(deps.hitlService, authService, deps.portalSubmissions)
+      : undefined;
   const app = new Elysia()
     // First, so every response gets the CSP/HSTS headers, including early returns (portal redirect).
     .use(securityHeaders())
@@ -319,6 +323,7 @@ export function apiRoutes(d: ApiRouteDeps) {
         getLaunchers: () => d.portalLaunchers,
         getUploads: () => d.portalUploads,
         getSubmissions: () => d.portalSubmissions,
+        getSubmissionViews: () => d.portalSubmissionViews,
       }),
     )
     .use(

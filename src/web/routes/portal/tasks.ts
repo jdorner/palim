@@ -25,7 +25,7 @@ import { mainLogger as log } from "@src/utils/logger";
 import { Elysia } from "elysia";
 import { getPrincipal } from "../../auth";
 import { hitlViewerFor } from "../../portalEvents";
-import { contentDisposition, FILE_CSP } from "../workFiles";
+import { storedFileResponse } from "./fileResponse";
 
 /** Maps a thrown error to a response; HITL errors keep their status. */
 function errorResponse(err: unknown, status: (code: number, body: unknown) => unknown) {
@@ -109,17 +109,7 @@ export function portalTaskRoutes(getService: () => HitlService | undefined) {
         if (!principal) return status(401, { error: "Unauthorized" });
         try {
           const { file, bytes } = await service.getTaskFile(params.id, params.fileId, hitlViewerFor(principal));
-          const asDownload = query.download === "1";
-          return new Response(bytes, {
-            headers: {
-              "content-type": asDownload ? "application/octet-stream" : file.mimeType,
-              "content-length": String(bytes.byteLength),
-              "content-disposition": contentDisposition(asDownload ? "attachment" : "inline", file.name),
-              "content-security-policy": FILE_CSP,
-              "x-content-type-options": "nosniff",
-              "cache-control": "private, no-store",
-            },
-          });
+          return storedFileResponse(file, bytes, query.download === "1");
         } catch (err) {
           return errorResponse(err, status as never);
         }

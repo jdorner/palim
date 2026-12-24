@@ -25,6 +25,7 @@ import { getDesignWarnings } from "./designWarnings";
 import { humanTaskOutputSchema } from "./humanTask";
 import { getOutcomeCoverageWarnings } from "./outcomeCoverage";
 import { compileOutputSchema, resolveTriggerOutputSchemaJson } from "./outputSchemaCompiler";
+import { getPortalMessageWarnings } from "./portalMessage";
 import { getPortalRunAs } from "./portalRunAs";
 import type { DagAggregatorStep, DagHumanTaskStep, DagWorkflowDefinition, OutputSchemaShorthand } from "./schemas";
 import { getSkillCommandWarnings, type SkillPrograms } from "./skillCommandCheck";
@@ -483,6 +484,7 @@ export function createWorkflowAnalyzer(
         ...getUndeclaredConfigKeyWarnings(def, (type) => ctx.stepTypes.get(type)?.schema),
         ...(loaded ? getDraftTargetWarnings(def, (name) => loaded.get(name)) : []),
         ...getWebhookResponseWarnings(def, loaded?.values() ?? []),
+        ...getPortalMessageWarnings(def),
         ...pairingWarnings,
         ...getOutcomeCoverageWarnings(def),
         ...getFormWarnings(def),

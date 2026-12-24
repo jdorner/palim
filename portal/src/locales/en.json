@@ -7,6 +7,7 @@
   "nav": {
     "tasks": "Tasks",
     "start": "Start",
+    "submissions": "Requests",
     "settings": "Settings"
   },
   "login": {
@@ -23,6 +24,10 @@
   "noAccess": {
     "title": "Nothing to do here",
     "description": "Your account {username} has no access to the portal. Ask an administrator for a portal role."
+  },
+  "toast": {
+    "region": "Notifications",
+    "dismiss": "Dismiss"
   },
   "notFound": {
     "title": "Page not found",
@@ -107,7 +112,7 @@
       "fit": "Fit to window",
       "actualSize": "Actual size",
       "gone": "This file is no longer available.",
-      "changed": "This file has changed since the task was created, so it is not shown. Please tell whoever runs this workflow.",
+      "changed": "This file has changed since it was attached here, so it is not shown. Please tell whoever runs this workflow.",
       "loadFailed": "The file could not be loaded: {message}",
       "noPreview": "There is no preview for this file type. You can download it.",
       "tooLarge": "This file is too large for a preview. You can download it.",
@@ -187,12 +192,36 @@
     "back": "All workflows",
     "submit": "Send",
     "submitting": "Sending…",
+    "sent": "Request started",
     "submitFailed": "Could not send: {message}",
     "notConfigured": "This workflow is not set up yet. Please contact an administrator.",
-    "started": "Sent",
-    "startedDescription": "\"{title}\" has been started.",
-    "again": "Send another",
     "retry": "Try again",
     "formChanged": "The form has changed in the meantime. Please check your input and send it again."
+  },
+  "submissions": {
+    "title": "My requests",
+    "subtitle": "What you sent, and how far it is.",
+    "empty": "You have not sent anything yet.",
+    "loadMore": "Load more",
+    "loadFailed": "Could not load: {message}",
+    "retry": "Try again",
+    "back": "All requests",
+    "notAvailable": "This request does not exist (anymore).",
+    "sentAt": "Sent {time}",
+    "messages": "Messages",
+    "status": {
+      "running": "In progress",
+      "waiting_for_you": "Waiting for you",
+      "in_review": "Being reviewed",
+      "done": "Done",
+      "failed": "Not completed"
+    },
+    "statusText": {
+      "running": "Your request was sent and is being processed. This page updates by itself.",
+      "waiting_for_you": "Your input is needed to go on.",
+      "in_review": "Someone is checking your request.",
+      "done": "Your request is completed.",
+      "failed": "Your request could not be completed. Please contact whoever is responsible for it."
+    }
   }
 }

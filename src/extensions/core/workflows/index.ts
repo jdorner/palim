@@ -45,6 +45,7 @@ import { get as getDagRun, initDagRunStore } from "./dagRunStore";
 import { createDagStepProcessor } from "./dagWorker";
 import { readStepDocs } from "./engineStepTypes";
 import { countPortalWorkflowsRunAs, createPortalLauncherProvider } from "./portalLaunchers";
+import { createPortalMessageHandler, PORTAL_MESSAGE_STEP } from "./portalMessage";
 import { registerWorkflowPresentTypes } from "./presentTypes";
 import { createReloadScheduler, type ReloadScheduler } from "./reloadScheduler";
 import { registerWorkflowRoutes } from "./routes";
@@ -64,7 +65,7 @@ import { createWorkflowRuns, type WorkflowRuns } from "./workflowRuns";
 
 const manifest = {
   name: "workflows",
-  version: "4.14.0",
+  version: "4.15.0",
   description: "DAG job pipelines defined in JSON5",
   dependencies: [],
   core: true,
@@ -185,6 +186,7 @@ export function createExtension(): Extension {
       );
 
       const hitl = ctx.internal?.hitl;
+      const portal = ctx.internal?.portal;
       const runs = createWorkflowRuns({
         stepsQueue,
         flowProducer: ctx.queues.getFlowProducer(),
@@ -194,6 +196,7 @@ export function createExtension(): Extension {
         emitEvent: (event) => ctx.events.emit(event),
         getWorkflowDefinition: (name) => store.get(name),
         hitl,
+        portal,
       });
       state.runs = runs;
       // Runs whose step job a restart lost would otherwise stay "running" forever.
@@ -227,8 +230,11 @@ export function createExtension(): Extension {
 
       // Workflows with a `portal` trigger are offered in the portal and run as
       // the operator bound to them on save.
-      const portal = ctx.internal?.portal;
       if (portal) {
+        ctx.stepTypes.register(PORTAL_MESSAGE_STEP, {
+          ...createPortalMessageHandler(portal),
+          docs: await readStepDocs(PORTAL_MESSAGE_STEP),
+        });
         const unregisterProvider = portal.registerLauncherProvider(createPortalLauncherProvider(store, runs.start));
         const unregisterCounter = registerTriggerOwnerCounter("portal workflow", (userId) =>
           countPortalWorkflowsRunAs(store, userId),

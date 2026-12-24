@@ -52,7 +52,14 @@ import { createHitlService, createUserDirectory, TaskStore, workDirTaskFiles } f
 import type { AgentJob, AgentProcessorConfig, AgentProcessorResult, ChatJob } from "@src/jobs";
 import { runAgent as coreRunAgent } from "@src/jobs";
 import { detectAndSetProvider, fetchAvailableModels, getModelForIntent, type ResolvedModel } from "@src/models";
-import { createPortalLauncherRegistry, describeRunAsUser, PortalSubmissions, PortalUploads } from "@src/portal";
+import {
+  createPortalApi,
+  createPortalLauncherRegistry,
+  createSubmissionViews,
+  describeRunAsUser,
+  PortalSubmissions,
+  PortalUploads,
+} from "@src/portal";
 import { registerFilePresentType, registerSetupPresentTypes } from "@src/present";
 import type { ManagedQueuePort, QueueJob } from "@src/queue";
 import { closeLogStore, startLogPurgeTimer } from "@src/queue";
@@ -268,11 +275,12 @@ export class AppBootstrap {
     const portalUploads = HITL_ENABLED
       ? new PortalUploads({ db: getDb(), dir: PORTAL_UPLOADS_DIR, workDir: WORK_DIR })
       : undefined;
+    const taskFiles = workDirTaskFiles(WORK_DIR);
     const hitlService = HITL_ENABLED
       ? createHitlService({
           store: new TaskStore(getDb()),
           uploads: portalUploads,
-          files: workDirTaskFiles(WORK_DIR),
+          files: taskFiles,
           directory: createUserDirectory(userStore),
         })
       : undefined;
@@ -281,6 +289,7 @@ export class AppBootstrap {
     const portalLaunchers = HITL_ENABLED
       ? createPortalLauncherRegistry({ describeRunAs: (userId) => describeRunAsUser(userStore, userId) })
       : undefined;
+    const portalSubmissions = HITL_ENABLED ? new PortalSubmissions(getDb()) : undefined;
     try {
       const seed = await seedAuth({
         userStore,
@@ -418,7 +427,16 @@ export class AppBootstrap {
       hitlService,
       portalLaunchers,
       portalUploads,
-      portalSubmissions: HITL_ENABLED ? new PortalSubmissions(getDb()) : undefined,
+      portalSubmissions,
+      portalSubmissionViews:
+        portalLaunchers && portalSubmissions && hitlService
+          ? createSubmissionViews({
+              launchers: portalLaunchers,
+              submissions: portalSubmissions,
+              hitl: hitlService,
+              files: taskFiles,
+            })
+          : undefined,
     });
 
     // Route registry backed by the runtime extension router (served via `/ext/*`),
@@ -454,7 +472,10 @@ export class AppBootstrap {
       authService,
       userStore,
       hitlService,
-      portalLaunchers,
+      portalApi:
+        portalLaunchers && portalSubmissions
+          ? createPortalApi({ launchers: portalLaunchers, submissions: portalSubmissions, files: taskFiles })
+          : undefined,
     };
 
     return new AppBootstrap(

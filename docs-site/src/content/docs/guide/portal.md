@@ -12,6 +12,8 @@ access to any of that:
   something, pick an option, or enter data.
 - Under **Start** they start a workflow, typically by sending photos or
   files, such as receipts.
+- Under **Requests** they follow what they sent, and read what the workflow
+  tells them.
 
 The portal is a small web app that also works well on a phone.
 
@@ -193,6 +195,38 @@ trigger shows that account. A portal workflow that was never saved in the
 editor can't be started yet; the workflow page warns about it. Editing the
 workflow file does not change the binding, and the bound account can't be
 deleted while workflows use it.
+
+## Following what you sent
+
+After sending, a short notice confirms it and the page of the request opens.
+**Requests** lists all of them,
+newest first. The page shows how far the request is and updates by itself:
+
+| Status              | Meaning                                                        |
+| ------------------- | -------------------------------------------------------------- |
+| **In progress**     | The workflow is working on it                                  |
+| **Waiting for you** | It needs an answer from you; the page shows the task right away |
+| **Being reviewed**  | Someone else has to answer a task first                        |
+| **Done**            | The workflow finished                                          |
+| **Not completed**   | The workflow failed or was cancelled                           |
+
+When one task after another waits for you, the page leads you through them
+without going back to the inbox. People see only their own requests, and
+neither the steps of the workflow, nor error messages, nor who reviews it.
+
+To tell them more, add a
+[Portal Message](/reference/step-types/portal-message/) step to the workflow,
+for example "12 bookings were taken over" or the reason of a rejection, also
+with files. The messages appear on the page of the request.
+
+To ask them for something later, such as a missing document, add a Human Task
+step assigned to `{{trigger.payload.submittedBy.username}}`. To answer it,
+their account needs a role with `hitl:respond`, such as `portal-user`, besides
+`portal:start`.
+
+A request stands for the run it started: a run that you start again on its run
+page, or that the workflow starts itself, does not appear in it. Deleting the
+run deletes the request with its messages.
 
 ## Managing tasks
 

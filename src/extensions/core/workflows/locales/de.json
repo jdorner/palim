@@ -18,6 +18,20 @@
       "description": "Sendet ein Signal an Läufe, die in einem „Auf Signal warten“-Schritt darauf warten.",
       "label": "Signal senden"
     },
+    "portal-message": {
+      "config": {
+        "files": {
+          "description": "Dateien, die gezeigt werden: Pfade im Arbeitsverzeichnis oder {{template}}-Ausdrücke, die einen Pfad, eine Datei oder eine Liste davon ergeben.",
+          "title": "Dateien"
+        },
+        "message": {
+          "description": "Text für die Person, die das Formular gesendet hat (Markdown). Unterstützt {{template}}-Ausdrücke.",
+          "title": "Nachricht"
+        }
+      },
+      "description": "Zeigt der Person, die den Workflow im Portal gestartet hat, eine Nachricht, bei Bedarf mit Dateien.",
+      "label": "Portal-Nachricht"
+    },
     "webhook-response": {
       "config": {
         "body": {

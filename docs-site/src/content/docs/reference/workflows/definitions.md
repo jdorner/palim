@@ -177,6 +177,8 @@ The payload is validated against the `waitFor` step's `inputSchema` on every del
 
 ### Other Step Types
 
+`portal-message` tells the person who started the workflow from the portal something, with files if needed: see [Portal Message](/reference/step-types/portal-message/) and [Following what you sent](/guide/portal/#following-what-you-sent).
+
 `webhook-response` answers the webhook call that started the workflow: see [Answering the Caller](/reference/workflows/webhooks/#answering-the-caller).
 
 The deterministic step types of the Core Workflow Steps extension (`http-request`, `chunk`, `set-variables`, `noop`, `fail`, `start-workflow`) and those of optional extensions such as Data Tables are listed, with their configuration and result, under [Step Types](/reference/step-types/). `workflow step-types` lists every type available on your installation.

@@ -321,6 +321,10 @@ function stepTypePage(st: CollectedStepType, order: number): string {
     md +=
       ":::caution[Experimental]\nHuman tasks are experimental and available only with `HITL_ENABLED=true`. See [Portal](/guide/portal/).\n:::\n\n";
   }
+  if (st.type === "portal-message") {
+    md +=
+      ":::caution[Experimental]\nThe portal is experimental and available only with `HITL_ENABLED=true`. See [Portal](/guide/portal/).\n:::\n\n";
+  }
   if (st.docs?.trim()) md += `## Usage\n\n${st.docs.trim()}\n\n`;
   const config = configTable(st.configSchema as JsonSchema | undefined);
   if (config)

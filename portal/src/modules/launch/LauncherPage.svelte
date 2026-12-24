@@ -1,8 +1,7 @@
-<!-- Starts one workflow: fill in its form, e.g. with photos, and send. -->
+<!-- Starts one workflow: fill in its form, e.g. with photos, and send. Then the page of the submission opens. -->
 <script lang="ts">
 import { Button } from "@palim/ui";
 import ArrowLeftIcon from "phosphor-svelte/lib/ArrowLeftIcon";
-import CheckCircleIcon from "phosphor-svelte/lib/CheckCircleIcon";
 import { tick, untrack } from "svelte";
 import { ApiError } from "$app/api";
 import { checkAnswer, describeErrors, focusFirstError, shownFields } from "$app/form/answer";
@@ -11,6 +10,8 @@ import { FormUploads } from "$app/form/uploads.svelte";
 import { carryOver, initialValues } from "$app/form/values";
 import { t } from "$app/i18n.svelte";
 import { randomId } from "$app/randomId";
+import { router } from "$app/router.svelte";
+import { toast } from "$lib/toast.svelte";
 import { type FormError, type FormField, prefill } from "$shared/forms";
 import { PORTAL_FORM_CHANGED } from "$shared/portal";
 import { launchers } from "./store.svelte";
@@ -21,7 +22,6 @@ let values = $state<Record<string, unknown>>({});
 let fieldErrors = $state<Record<string, string>>({});
 let submitting = $state(false);
 let message = $state<string | null>(null);
-let started = $state(false);
 
 /** Identifies this submission: sending it again, e.g. after a lost connection, starts nothing new. */
 let clientKey = randomId();
@@ -59,7 +59,6 @@ $effect(() => {
 /** Empties the form for a new submission. */
 function startOver(next: FormField[]) {
   clientKey = randomId();
-  started = false;
   values = initialValues(next, prefilled.values);
   fieldErrors = {};
   message = null;
@@ -86,9 +85,11 @@ async function submit() {
   submitting = true;
   let refused: FormError[] | undefined;
   try {
-    await launchers.start(launcher.name, { data, formHash: launcher.formHash, clientKey });
+    const { submissionId } = await launchers.start(launcher.name, { data, formHash: launcher.formHash, clientKey });
     uploads.sent();
-    started = true;
+    toast.success(t("launch.sent"));
+    // Its page shows how it goes on, and the first task when one waits for the user.
+    router.navigate(`/submissions/${encodeURIComponent(submissionId)}`, true);
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) message = t("launch.notAvailable");
     else if (err instanceof ApiError && err.code === PORTAL_FORM_CHANGED) {
@@ -128,15 +129,6 @@ async function submit() {
     <p class="py-8 text-center text-sm text-muted-foreground">{t("app.loading")}</p>
   {:else if !launcher}
     <p class="rounded-lg border p-4 text-sm">{t("launch.notAvailable")}</p>
-  {:else if started}
-    <section class="space-y-4 rounded-lg border p-6 text-center">
-      <CheckCircleIcon size={48} class="mx-auto success-text" aria-hidden="true" />
-      <div class="space-y-1">
-        <h2 class="text-lg font-semibold">{t("launch.started")}</h2>
-        <p class="text-sm text-muted-foreground">{t("launch.startedDescription", { title: launcher.title })}</p>
-      </div>
-      <Button onclick={() => startOver(fields)}>{t("launch.again")}</Button>
-    </section>
   {:else}
     <header class="space-y-1">
       <h2 class="text-xl font-semibold leading-tight">{launcher.title}</h2>

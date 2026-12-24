@@ -37,6 +37,7 @@ function createHarness(definitions: DagWorkflowDefinition[], withHitl = true) {
   const cancelReasons: (string | undefined)[] = [];
   const cancelledTasks: { runId: string; reason: string }[] = [];
   const appendedLogs: { jobId: string; message: string }[] = [];
+  const portalCalls: string[] = [];
   let counter = 0;
 
   const stepsQueue = {
@@ -102,6 +103,10 @@ function createHarness(definitions: DagWorkflowDefinition[], withHitl = true) {
     emitEvent: (e) => events.push(e),
     getWorkflowDefinition: (name) => definitions.find((d) => d.name === name),
     hitl: withHitl ? hitl : undefined,
+    portal: {
+      runChanged: (runId) => portalCalls.push(`changed ${runId}`),
+      forgetRuns: (runIds) => portalCalls.push(`forgot ${runIds.join()}`),
+    },
   });
 
   /** Fires a queue event for the job of a step, setting its state first. */
@@ -112,7 +117,18 @@ function createHarness(definitions: DagWorkflowDefinition[], withHitl = true) {
     await handlers.get(event)?.({ jobId: job.id, job, failedReason: reason });
   }
 
-  return { runs, jobs, broadcasts, events, cancelledJobs, cancelReasons, cancelledTasks, appendedLogs, fire };
+  return {
+    runs,
+    jobs,
+    broadcasts,
+    events,
+    cancelledJobs,
+    cancelReasons,
+    cancelledTasks,
+    portalCalls,
+    appendedLogs,
+    fire,
+  };
 }
 
 const fanOut: DagWorkflowDefinition = {
@@ -309,6 +325,8 @@ describe("remove", () => {
     expect(signalStore.getById(signalId)).toBeNull();
     expect(dagRunStore.get(workflowRunId)).toBeNull();
     expect(harness.cancelledTasks.at(-1)).toEqual({ runId: workflowRunId, reason: "Workflow run deleted" });
+    // The portal hears that the run ended, and later that it is gone.
+    expect(harness.portalCalls).toEqual([`changed ${workflowRunId}`, `forgot ${workflowRunId}`]);
     expect(harness.broadcasts.at(-1)).toEqual({
       type: "workflow_run_removed",
       workflowRunId,

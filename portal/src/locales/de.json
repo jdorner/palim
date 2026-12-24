@@ -7,6 +7,7 @@
   "nav": {
     "tasks": "Aufgaben",
     "start": "Starten",
+    "submissions": "Vorgänge",
     "settings": "Einstellungen"
   },
   "login": {
@@ -23,6 +24,10 @@
   "noAccess": {
     "title": "Hier gibt es nichts zu tun",
     "description": "Dein Konto {username} hat keinen Zugriff auf das Portal. Bitte eine Administratorin oder einen Administrator um eine Portal-Rolle."
+  },
+  "toast": {
+    "region": "Hinweise",
+    "dismiss": "Schließen"
   },
   "notFound": {
     "title": "Seite nicht gefunden",
@@ -107,7 +112,7 @@
       "fit": "An Fenster anpassen",
       "actualSize": "Originalgröße",
       "gone": "Diese Datei ist nicht mehr vorhanden.",
-      "changed": "Diese Datei wurde seit dem Anlegen der Aufgabe geändert und wird deshalb nicht angezeigt. Bitte gib der Person Bescheid, die diesen Workflow betreut.",
+      "changed": "Diese Datei wurde geändert, seit sie hier angehängt wurde, und wird deshalb nicht angezeigt. Bitte gib der Person Bescheid, die diesen Workflow betreut.",
       "loadFailed": "Die Datei konnte nicht geladen werden: {message}",
       "noPreview": "Für diesen Dateityp gibt es keine Vorschau. Du kannst die Datei herunterladen.",
       "tooLarge": "Diese Datei ist zu groß für eine Vorschau. Du kannst sie herunterladen.",
@@ -187,12 +192,36 @@
     "back": "Alle Abläufe",
     "submit": "Senden",
     "submitting": "Wird gesendet…",
+    "sent": "Vorgang gestartet",
     "submitFailed": "Konnte nicht gesendet werden: {message}",
     "notConfigured": "Dieser Ablauf ist noch nicht eingerichtet. Bitte wende dich an die Administration.",
-    "started": "Gesendet",
-    "startedDescription": "„{title}“ wurde gestartet.",
-    "again": "Weitere senden",
     "retry": "Erneut versuchen",
     "formChanged": "Das Formular hat sich inzwischen geändert. Bitte prüfe deine Angaben und sende sie erneut."
+  },
+  "submissions": {
+    "title": "Meine Vorgänge",
+    "subtitle": "Was du gesendet hast und wie weit es ist.",
+    "empty": "Du hast noch nichts gesendet.",
+    "loadMore": "Mehr laden",
+    "loadFailed": "Konnte nicht geladen werden: {message}",
+    "retry": "Erneut versuchen",
+    "back": "Alle Vorgänge",
+    "notAvailable": "Diesen Vorgang gibt es nicht (mehr).",
+    "sentAt": "Gesendet {time}",
+    "messages": "Nachrichten",
+    "status": {
+      "running": "In Bearbeitung",
+      "waiting_for_you": "Wartet auf dich",
+      "in_review": "Wird geprüft",
+      "done": "Erledigt",
+      "failed": "Nicht abgeschlossen"
+    },
+    "statusText": {
+      "running": "Dein Vorgang wurde gesendet und wird bearbeitet. Diese Seite aktualisiert sich von selbst.",
+      "waiting_for_you": "Es geht weiter, sobald du deine Angaben gemacht hast.",
+      "in_review": "Dein Vorgang wird gerade geprüft.",
+      "done": "Dein Vorgang ist abgeschlossen.",
+      "failed": "Dein Vorgang konnte nicht abgeschlossen werden. Bitte wende dich an die zuständige Person."
+    }
   }
 }

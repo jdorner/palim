@@ -43,6 +43,8 @@ interface AuthorizationRule {
   action: AppAction;
   /** The CASL subject required. */
   subject: AppSubject;
+  /** Another ability that is enough as well. */
+  or?: { action: AppAction; subject: AppSubject };
 }
 
 /** Mutating HTTP methods. */
@@ -114,6 +116,21 @@ const RULES: readonly AuthorizationRule[] = [
     pattern: /^\/api\/portal\/tasks\/[^/]+\/assignees$/,
     action: "manage",
     subject: "HumanTask",
+  },
+  // Portal submissions: what the caller started. The handlers return only the caller's own.
+  {
+    methods: ["GET"],
+    pattern: /^\/api\/portal\/submissions(\/|$)/,
+    action: "create",
+    subject: "PortalWorkflow",
+  },
+  // The portal's event stream serves both tasks and submissions; it sends each caller only what they may see.
+  {
+    methods: ["GET"],
+    pattern: /^\/api\/portal\/events$/,
+    action: "update",
+    subject: "HumanTask",
+    or: { action: "create", subject: "PortalWorkflow" },
   },
   // Portal workflow launchers: listing, starting, and uploading files for a start need portal:start. Which
   // launchers a caller sees is decided by the launcher registry (roles).
@@ -269,7 +286,8 @@ export function authorizeRequest(method: string, rawPathname: string, ability: A
   for (const rule of RULES) {
     if (!rule.methods.includes(upper)) continue;
     if (!rule.pattern.test(pathname)) continue;
-    const allowed = ability.can(rule.action, rule.subject);
+    const allowed =
+      ability.can(rule.action, rule.subject) || (rule.or !== undefined && ability.can(rule.or.action, rule.or.subject));
     return { allowed, requiredAction: rule.action, requiredSubject: rule.subject, source: "rule" };
   }
   // Only the mutating methods fail closed; GET (and OPTIONS) matching no rule is a read.

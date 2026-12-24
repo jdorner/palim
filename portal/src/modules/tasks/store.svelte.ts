@@ -110,6 +110,7 @@ class TaskStore {
    * @param event - The portal event
    */
   handleEvent(event: PortalEvent): void {
+    if (event.type === "submission_changed") return;
     this.counts = event.counts;
     switch (event.type) {
       case "ready":

@@ -71,22 +71,21 @@ describe("createPortalLauncherProvider", () => {
   });
 
   test("starts a portal workflow as the given initiator and refuses others", async () => {
-    const calls: [string, unknown, string][] = [];
+    const calls: [string, unknown, string, string][] = [];
     const provider = createPortalLauncherProvider(
       store,
-      async (def, payload, initiator) => {
-        calls.push([def.name, payload, initiator]);
-        return { workflowRunId: "run-9" };
+      async (def, payload, initiator, runId) => {
+        calls.push([def.name, payload, initiator, runId]);
       },
       runAsOf,
     );
-    expect(await provider.start("receipts", { x: 1 }, "u1")).toEqual({ runId: "run-9" });
-    expect(calls).toEqual([["receipts", { x: 1 }, "u1"]]);
-    await expect(provider.start("manual", {}, "u1")).rejects.toThrow();
-    await expect(provider.start("off", {}, "u1")).rejects.toThrow();
-    await expect(provider.start("sketch", {}, "u1")).rejects.toThrow();
+    await provider.start("receipts", { x: 1 }, "u1", "run-9");
+    expect(calls).toEqual([["receipts", { x: 1 }, "u1", "run-9"]]);
+    await expect(provider.start("manual", {}, "u1", "r")).rejects.toThrow();
+    await expect(provider.start("off", {}, "u1", "r")).rejects.toThrow();
+    await expect(provider.start("sketch", {}, "u1", "r")).rejects.toThrow();
     expect(calls).toHaveLength(1);
-    await expect(provider.start("missing", {}, "u1")).rejects.toThrow();
+    await expect(provider.start("missing", {}, "u1", "r")).rejects.toThrow();
   });
 
   test("counts the portal workflows bound to the user, disabled ones and drafts included", () => {

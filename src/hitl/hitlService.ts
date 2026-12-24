@@ -43,7 +43,7 @@ import { type Static, Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import createLogger from "logging";
 import { nanoid } from "nanoid";
-import type { TaskFileProblem, TaskFileRecord, TaskFileSource } from "./taskFiles";
+import { TASK_FILE_PROBLEMS, type TaskFileRecord, type TaskFileSource } from "./taskFiles";
 import { type TaskAssignees, type TaskRecord, TaskStore, type TaskVisibility } from "./taskStore";
 import type { CreateTaskInput, HitlSourceHandler } from "./types";
 
@@ -241,14 +241,6 @@ function decodeCursor(cursor: string): { createdAt: number; id: string } {
   }
   return { createdAt, id };
 }
-
-/** Why a file of a `files` block cannot be shown, for the task's author. */
-const FILE_PROBLEMS: Record<TaskFileProblem, string> = {
-  invalid: "is not a path inside the work directory",
-  not_found: "was not found in the work directory",
-  not_a_file: "is a directory, not a file",
-  too_large: "is too large to show",
-};
 
 /** Whether a form's layout has a `files` block. */
 function hasFilesBlock(form: unknown): boolean {
@@ -482,7 +474,10 @@ export function createHitlService(deps: HitlServiceDeps) {
         for (const entry of entries) {
           const found = await source.find(entry.path);
           if ("problem" in found) {
-            throw new HitlError(400, `Invalid form: ${path}.files: "${entry.path}" ${FILE_PROBLEMS[found.problem]}`);
+            throw new HitlError(
+              400,
+              `Invalid form: ${path}.files: "${entry.path}" ${TASK_FILE_PROBLEMS[found.problem]}`,
+            );
           }
           const name = entry.name ?? found.path.slice(found.path.lastIndexOf("/") + 1);
           const record = { ...found, id: nanoid(12), name };

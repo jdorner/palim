@@ -11,7 +11,7 @@ import type { FormSpec } from "@shared/forms";
 import type { PortalWorkflow } from "@shared/portal";
 import { SYSTEM_USERNAME } from "@src/auth/constants";
 import type { UserStore } from "@src/auth/userStore";
-import type { PortalLauncherDef, PortalLauncherProvider } from "./types";
+import type { PortalLauncherDef, PortalLauncherProvider, PortalRunState } from "./types";
 
 /** Error with an HTTP status, thrown by the registry. */
 export class PortalLauncherError extends Error {
@@ -82,10 +82,17 @@ export interface PortalLauncherRegistry {
    *
    * @param def - The launcher (from {@link PortalLauncherRegistry.get})
    * @param payload - The trigger payload
-   * @returns The started run's id
+   * @param runId - Id the run must use
    * @throws PortalLauncherError 409 when the run-as account is missing or unusable, 503 without a provider
    */
-  start(def: PortalLauncherDef, payload: unknown): Promise<{ runId: string }>;
+  start(def: PortalLauncherDef, payload: unknown, runId: string): Promise<void>;
+  /**
+   * Tells how far a run is.
+   *
+   * @param runId - The run
+   * @returns Its state (`active` while no provider can tell), or null when it does not exist
+   */
+  runState(runId: string): PortalRunState | null;
 }
 
 /**
@@ -173,13 +180,14 @@ export function createPortalLauncherRegistry(deps: PortalLauncherRegistryDeps): 
     get(name, viewer) {
       return visible(viewer).find((def) => def.name === name) ?? null;
     },
-    async start(def, payload) {
+    async start(def, payload, runId) {
       if (!provider) throw new PortalLauncherError(503, "Workflows are unavailable");
       const userId = def.runAsUserId;
       if (!userId || !deps.describeRunAs(userId)?.usable) {
         throw new PortalLauncherError(409, `Workflow "${def.name}" has no usable run-as account`);
       }
-      return provider.start(def.name, payload, userId);
+      await provider.start(def.name, payload, userId, runId);
     },
+    runState: (runId) => (provider ? provider.runState(runId) : "active"),
   };
 }

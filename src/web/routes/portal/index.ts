@@ -1,14 +1,16 @@
 /**
  * Portal API (`/api/portal/*`): the only business API portal accounts can
  * reach. Split per portal module: human tasks, workflow launchers, the uploads
- * of both, and the shared event stream.
+ * of both, submissions, and the shared event stream.
  *
  * @module
  */
 
+import type { SubmissionViews } from "@src/portal";
 import { Elysia } from "elysia";
 import type { PortalEventHub } from "../../portalEvents";
 import { portalEventRoutes } from "./events";
+import { portalSubmissionRoutes } from "./submissions";
 import { portalTaskRoutes } from "./tasks";
 import { type PortalUploadRouteDeps, portalUploadRoutes } from "./uploads";
 import { type PortalWorkflowRouteDeps, portalWorkflowRoutes } from "./workflows";
@@ -17,6 +19,8 @@ import { type PortalWorkflowRouteDeps, portalWorkflowRoutes } from "./workflows"
 export interface PortalRouteDeps extends PortalWorkflowRouteDeps, PortalUploadRouteDeps {
   /** Getter for the portal event hub. */
   getHub: () => PortalEventHub | undefined;
+  /** Getter for the submission views. */
+  getSubmissionViews: () => SubmissionViews | undefined;
 }
 
 /**
@@ -30,5 +34,6 @@ export function portalRoutes(deps: PortalRouteDeps) {
     .use(portalTaskRoutes(deps.getService))
     .use(portalWorkflowRoutes(deps))
     .use(portalUploadRoutes(deps))
+    .use(portalSubmissionRoutes(deps.getSubmissionViews))
     .use(portalEventRoutes(deps.getHub));
 }

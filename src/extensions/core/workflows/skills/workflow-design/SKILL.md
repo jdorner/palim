@@ -32,6 +32,8 @@ Follow these steps in order.
    - A value decides the path: `case`.
    - A person decides: `humanTask` + `case`.
    - A person checks many extracted entries (bookings from several receipts, lines of an invoice): iterate the extraction, collect it with an `aggregator`, then ONE `humanTask` with a table field prefilled from all results and the files next to it. Not a `humanTask` per item. The extracting agent step's `outputSchema` uses the hint `"date"` for every date, so it fills the table's date column.
+   - Someone submits a form in the portal: tell them the result. End every branch after a decision with a `portal-message` step (approved, rejected with the reason, what was saved). They see nothing else of the run.
+   - The submitter has to hand something in later (a missing document) or correct their data: a `humanTask` assigned to `{{trigger.payload.submittedBy.username}}` with the needed fields, e.g. a file field; see "Portal" in `workflow-writing`. A run cannot go back to an earlier step, so repeat the review step after it.
    - A form asks for a period (first and last day, from and to): add a check that the end is not before the start, also when the user did not mention it. In `form`, next to `schema`: `"checks": [{ "assert": "!data.from || !data.to || data.from <= data.to", "message": "The last day is before the first day", "fields": ["to"] }]`, with the form's own field keys and the message in the user's language.
    - Several runs collect data in one place (a list, a counter, "already seen"): a data table, not a shared Excel, CSV, or JSON file. Runs execute at the same time and would overwrite each other's changes. If the user asks for such a file, say so and offer a data table, with the file as an export.
 
