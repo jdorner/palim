@@ -6,8 +6,10 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import { Elysia } from "elysia";
 import { compression } from "./compression";
+import { corsHeaders } from "./corsHeaders";
 import { staticFiles } from "./staticFiles";
 
 const IMMUTABLE = "public, max-age=31536000, immutable";
@@ -30,6 +32,7 @@ describe.each(["", "/portal"])("staticFiles at %p", (prefix) => {
     new Elysia()
       .use(compression())
       .use(await staticFiles(dir, prefix))
+      .use(corsHeaders())
       .get("/api/other", () => "other");
 
   const get = async (url: string, headers: Record<string, string> = {}) =>
@@ -45,6 +48,38 @@ describe.each(["", "/portal"])("staticFiles at %p", (prefix) => {
     const res = await get(prefix + file);
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe(expected);
+  });
+
+  test.each(["gzip", "br"])("compresses scripts and stylesheets with %s", async (encoding) => {
+    const script = "export const value = 1;\n".repeat(200);
+    await Bun.write(path.join(dir, "assets", "large-abc123.js"), script);
+    const res = await get(`${prefix}/assets/large-abc123.js`, { "accept-encoding": encoding });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-encoding")).toBe(encoding);
+    expect(res.headers.get("content-type")).toStartWith("text/javascript");
+    expect(res.headers.get("cache-control")).toBe(IMMUTABLE);
+    expect(res.headers.get("vary")).toBe("Origin, Accept-Encoding");
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    expect(bytes.byteLength).toBeLessThan(script.length / 10);
+    const plain = encoding === "br" ? brotliDecompressSync(bytes) : gunzipSync(bytes);
+    expect(plain.toString()).toBe(script);
+  });
+
+  test("sends files as they are to clients without compression, and marks that they vary", async () => {
+    const script = "export const value = 1;\n".repeat(200);
+    await Bun.write(path.join(dir, "assets", "large-abc123.js"), script);
+    const res = await get(`${prefix}/assets/large-abc123.js`);
+    expect(res.headers.get("content-encoding")).toBeNull();
+    expect(res.headers.get("vary")).toBe("Origin, Accept-Encoding");
+    expect(await res.text()).toBe(script);
+  });
+
+  test("does not compress images", async () => {
+    const bytes = new Uint8Array(4096);
+    await Bun.write(path.join(dir, "icon.png"), bytes);
+    const res = await get(`${prefix}/icon.png`, { "accept-encoding": "gzip, br" });
+    expect(res.headers.get("content-encoding")).toBeNull();
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(bytes);
   });
 
   test("does not let browsers cache missing files", async () => {

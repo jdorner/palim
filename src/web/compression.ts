@@ -35,14 +35,20 @@ export interface CompressionOptions {
 export interface CompressionCacheOptions {
   /** Maximum number of entries in the cache. Default: 256 */
   maxEntries?: number;
-  /** Maximum response size (in bytes) eligible for caching. Default: 1MB */
+  /** Maximum response size (in bytes) eligible for caching. Default: 2MB */
   maxSize?: number;
 }
 
 const DEFAULT_TYPES: CompressionType[] = ["br", "gzip", "deflate"];
 const DEFAULT_THRESHOLD = 1024;
 const DEFAULT_MAX_ENTRIES = 256;
-const DEFAULT_MAX_SIZE = 1024 * 1024;
+/** Above the largest script of the operator UI (1.5 MB), so it is compressed once, not per request. */
+const DEFAULT_MAX_SIZE = 2 * 1024 * 1024;
+/**
+ * Compression runs on the request, blocking the server. The library default (11) takes 1.6 s for the
+ * largest script of the operator UI, this level 30 ms for a result about 14 % larger.
+ */
+const DEFAULT_BROTLI_QUALITY = 5;
 
 /**
  * Content types that should not be compressed: already compressed or binary,
@@ -76,6 +82,16 @@ function isIncompressible(contentType: string | null | undefined): boolean {
     if (contentType.includes(suffix)) return true;
   }
   return false;
+}
+
+/**
+ * Adds `Accept-Encoding` to a `Vary` header, so caches keep compressed and plain responses apart.
+ * @param vary - The current header value
+ * @returns The new header value
+ */
+function varyOnEncoding(vary: string | null | undefined): string {
+  if (!vary) return "Accept-Encoding";
+  return vary === "*" || /accept-encoding/i.test(vary) ? vary : `${vary}, Accept-Encoding`;
 }
 
 /**
@@ -115,7 +131,8 @@ class CompressionCache {
 /**
  * Elysia compression plugin supporting gzip, deflate, and brotli.
  *
- * Uses the `mapResponse` lifecycle hook to compress response bodies.
+ * Uses the `mapResponse` lifecycle hook to compress response bodies: `Response`s,
+ * files (`Bun.file()`, as the static plugin returns them), objects, and text.
  * Includes an optional LRU cache to avoid recompressing identical payloads.
  */
 export const compression = ({
@@ -135,7 +152,7 @@ export const compression = ({
       ? (buf) =>
           toBody(
             brotliCompressSync(buf, {
-              params: { [constants.BROTLI_PARAM_QUALITY]: constants.BROTLI_DEFAULT_QUALITY },
+              params: { [constants.BROTLI_PARAM_QUALITY]: DEFAULT_BROTLI_QUALITY },
               ...brotliOptions,
             }),
           )
@@ -174,6 +191,11 @@ export const compression = ({
       set.status = responseValue.status;
       responseBodyUsed = true;
       originalHeaders = responseValue.headers;
+    } else if (responseValue instanceof Blob) {
+      // Files too small, already compressed, or asked for in part are left to Elysia, which streams them
+      if (responseValue.size < threshold || isIncompressible(responseValue.type) || headers.range) return;
+      body = new Uint8Array(await responseValue.arrayBuffer());
+      contentType = responseValue.type || "application/octet-stream";
     } else {
       // Unwrap ElysiaCustomStatusResponse (from status() helper)
       let value: unknown = responseValue;
@@ -205,6 +227,15 @@ export const compression = ({
         return respond(body);
       }
       return;
+    }
+
+    // Also on the plain variant: a cache must not hand it to everyone
+    const originalVary = originalHeaders?.get("vary");
+    if (originalVary) {
+      originalHeaders = new Headers(originalHeaders);
+      originalHeaders.set("vary", varyOnEncoding(originalVary));
+    } else {
+      set.headers.vary = varyOnEncoding(set.headers.vary);
     }
 
     // Find the first accepted encoding that we support (in priority order)
