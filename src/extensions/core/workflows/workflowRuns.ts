@@ -1,9 +1,9 @@
 /**
  * Owner of the workflow run lifecycle.
  *
- * A run's state lives in six places: the steps queue (its jobs), the run
- * store, the signal store, the in-memory signal timers, open human tasks, and
- * the webhook call it may answer.
+ * A run's state lives in seven places: the steps queue (its jobs), the run
+ * store, the signal store, the in-memory signal timers, open human tasks,
+ * the webhook call it may answer, and the portal submission that started it.
  * {@link createWorkflowRuns} is the only code that touches all of them
  * together: it starts, re-runs, and cancels runs, describes them, tears them down, and
  * feeds queue events into the coordinator. Routes and the host's queue
@@ -12,7 +12,7 @@
  * @module
  */
 
-import type { DomainEvent, HitlApi, Logger, ManagedQueuePort } from "@ext/types";
+import type { DomainEvent, HitlApi, Logger, ManagedQueuePort, PortalApi } from "@ext/types";
 import { cancelReason, isCancelReason } from "@shared/jobs";
 import type { ControlFlowEvaluation, WorkflowWebSocketEvent } from "@shared/workflows";
 import type { FlowProducer } from "bunqueue/client";
@@ -73,6 +73,8 @@ export interface WorkflowRunsDeps {
   getWorkflowDefinition: (name: string) => DagWorkflowDefinition | undefined;
   /** Human task service (absent when HITL is not configured). */
   hitl: HitlApi | undefined;
+  /** The portal, which shows people the runs they started there (absent when it is disabled). */
+  portal?: Pick<PortalApi, "runChanged" | "forgetRuns">;
 }
 
 /** A started run. */
@@ -231,7 +233,7 @@ export interface WorkflowRuns {
   remove(runId: string): Promise<RemoveRunResult>;
   /**
    * Releases everything a run holds outside the queue: signal timers, open
-   * human tasks, signal records, its webhook call, and the run record, then announces
+   * human tasks, signal records, its webhook call, its portal submission, and the run record, then announces
    * `workflow_run_removed`. For runs whose jobs were already removed
    * elsewhere (the queue monitor's clean).
    *
@@ -289,7 +291,7 @@ export interface WorkflowRuns {
  * @returns The run lifecycle
  */
 export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
-  const { stepsQueue, hitl, log } = deps;
+  const { stepsQueue, hitl, portal, log } = deps;
 
   /** All step jobs of a run, in any state. The only place that scans the queue for a run. */
   const jobsOf = async (runId: string) => runJobs(await stepsQueue.getAllJobs(), runId);
@@ -323,6 +325,7 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
       // A webhook call must not wait for a run that can no longer answer it.
       if (event.type === "workflow_failed" || event.type === "workflow_completed") {
         webhookCalls.wakeCallsOf(event.workflowRunId);
+        portal?.runChanged(event.workflowRunId);
       }
       deps.broadcast(event);
     },
@@ -425,6 +428,7 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
     signalStore.deleteByRunIds(ids);
     webhookCalls.deleteByRunIds(ids);
     dagRunStore.deleteByIds(ids);
+    portal?.forgetRuns(ids);
     for (const runId of ids) webhookCalls.wakeCallsOf(runId);
     // Workflow views (run list, counts) drop the run, which no longer exists in the store.
     for (const [runId, workflowName] of runs) {

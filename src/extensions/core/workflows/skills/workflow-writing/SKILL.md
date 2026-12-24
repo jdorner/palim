@@ -416,6 +416,14 @@ The `form` is the same as that of a `humanTask` step, with the same field types 
 
 The payload: `{{trigger.payload.data.<field>}}` (empty optional fields are null, an empty list is `[]`) and `{{trigger.payload.submittedBy.username}}`. A file is `{ path, name, mimeType, size }` with `path` relative to WORK_DIR. To process several files, use an `iterator` over `{{trigger.payload.data.receipts}}`; its steps read `path` from the item, e.g. for `convert --file`.
 
+The submitter follows the run on a page of their own in the portal ("My requests"): in progress, waiting for them, being reviewed, done, or not completed. They see no step names, errors, or reviewers. What they should know, the workflow says with a `portal-message` step (Markdown `message`, optional `files`; see `workflow step-types portal-message`):
+
+```json5
+"tell-rejected": { "type": "portal-message", "message": "Your request was rejected: {{steps.review.result.comment}}" }
+```
+
+To ask the submitter something later (a missing document, a correction), assign a `humanTask` to them: `"assignees": { "users": ["{{trigger.payload.submittedBy.username}}"] }`. Their page opens the task by itself. Their account needs `portal-user` or another role with `hitl:respond` for that, not only `portal:start`; tell the user.
+
 The run executes as the operator who last saved the workflow in the editor, so a workflow written as a file must be saved once in the editor before the portal can start it.
 
 ### Extension trigger types

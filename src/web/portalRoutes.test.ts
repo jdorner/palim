@@ -47,6 +47,7 @@ describe("portal API", () => {
           getLaunchers: () => undefined,
           getUploads: () => uploads,
           getSubmissions: () => undefined,
+          getSubmissionViews: () => undefined,
         }),
       );
   }

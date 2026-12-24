@@ -52,12 +52,14 @@ describe("portal workflow API", () => {
   let registry: PortalLauncherRegistry;
   let workDir: string;
   let launchers: PortalLauncherDef[];
-  let started: { name: string; payload: unknown; initiatorUserId: string }[];
+  let started: { name: string; payload: unknown; initiatorUserId: string; runId: string }[];
+  let submissions: PortalSubmissions;
+  let failStart: boolean;
   let app: ReturnType<typeof buildApp>;
 
   function buildApp() {
     const uploads = new PortalUploads({ db: ctx.db as never, dir: path.join(workDir, "pending"), workDir });
-    const submissions = new PortalSubmissions(ctx.db as never);
+    submissions = new PortalSubmissions(ctx.db as never);
     const getLaunchers = () => registry;
     const getUploads = () => uploads;
     return new Elysia()
@@ -154,13 +156,17 @@ describe("portal workflow API", () => {
     workDir = await mkdtemp(path.join(tmpdir(), "palim-portal-"));
     launchers = [launcher()];
     started = [];
+    failStart = false;
     registry = createPortalLauncherRegistry({ describeRunAs: (id) => describeRunAsUser(store, id) });
     registry.register({
       list: () => launchers,
-      start: async (name, payload, initiatorUserId) => {
-        started.push({ name, payload, initiatorUserId });
-        return { runId: "run-1" };
+      start: async (name, payload, initiatorUserId, runId) => {
+        // A run's first step may already send a message.
+        expect(submissions.hasRun(runId)).toBe(true);
+        if (failStart) throw new Error("queue down");
+        started.push({ name, payload, initiatorUserId, runId });
       },
+      runState: () => "active",
     });
     app = buildApp();
   });
@@ -210,9 +216,12 @@ describe("portal workflow API", () => {
 
     const res = await start(token, { receipts, admin: true });
     expect(res.status).toBe(202);
-    expect(await res.json()).toEqual({ runId: "run-1" });
-
     expect(started).toHaveLength(1);
+    const { runId, submissionId } = (await res.json()) as { runId: string; submissionId: string };
+    expect(runId).toBe(started[0]!.runId);
+    const submission = submissions.get(submissionId, store.getUserByUsername("sam")!.id);
+    expect(submission).toMatchObject({ workflow: "receipts", title: "Receipts", runId });
+
     const { payload, initiatorUserId } = started[0]!;
     expect(initiatorUserId).toBe(store.getUserByUsername("owner")!.id);
     const p = payload as { data: { receipts: FormFile[]; note: unknown }; submittedBy: { username: string } };
@@ -293,11 +302,24 @@ describe("portal workflow API", () => {
     const third = await start(token, data, { clientKey });
     expect([first.status, second.status, third.status]).toEqual([202, 202, 202]);
     expect(started).toHaveLength(1);
+    expect(await second.json()).toEqual(await first.json());
 
     // The key belongs to the user.
     const acc = await login("acc");
     await start(acc, { receipts: [await uploaded(acc, png())] }, { clientKey });
     expect(started).toHaveLength(2);
+  });
+
+  test("a start that fails leaves no submission", async () => {
+    failStart = true;
+    const token = await login("sam");
+    const data = { receipts: [await uploaded(token, png())] };
+    const clientKey = crypto.randomUUID();
+    expect((await start(token, data, { clientKey })).status).toBe(500);
+    expect(submissions.list(store.getUserByUsername("sam")!.id, 10)).toEqual([]);
+
+    failStart = false;
+    expect((await start(token, data, { clientKey })).status).toBe(202);
   });
 
   test("refuses data of a form that has changed", async () => {

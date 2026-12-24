@@ -1,5 +1,6 @@
 /**
- * Portal modules: each feature area (human tasks, workflow launchers)
+ * Portal modules: each feature area (human tasks, workflow launchers,
+ * submissions)
  * contributes navigation, routes, and live event handling. The shell renders
  * whatever the registered modules provide, so new modules plug in without
  * touching it.
@@ -10,6 +11,7 @@
 import type { Component } from "svelte";
 import type { PortalEvent } from "$shared/portal";
 import { launchModule } from "./launch";
+import { submissionsModule } from "./submissions";
 import { tasksModule } from "./tasks";
 
 /** A route of a module. */
@@ -46,4 +48,4 @@ export interface PortalModule {
 }
 
 /** All modules, in navigation order. */
-export const MODULES: readonly PortalModule[] = [tasksModule, launchModule];
+export const MODULES: readonly PortalModule[] = [tasksModule, launchModule, submissionsModule];

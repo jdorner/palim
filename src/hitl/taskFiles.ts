@@ -35,6 +35,14 @@ export type FoundTaskFile = Omit<TaskFileRecord, "id" | "name">;
 /** Why a file cannot be shown. */
 export type TaskFileProblem = "invalid" | "not_found" | "not_a_file" | "too_large";
 
+/** Why a file cannot be shown, for the author of the task or message (after the file's path). */
+export const TASK_FILE_PROBLEMS: Record<TaskFileProblem, string> = {
+  invalid: "is not a path inside the work directory",
+  not_found: "was not found in the work directory",
+  not_a_file: "is a directory, not a file",
+  too_large: "is too large to show",
+};
+
 /** Access to the files tasks show. */
 export interface TaskFileSource {
   /**

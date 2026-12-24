@@ -267,14 +267,14 @@ A card in chat shows one Palim object, or a proposal for one, inside the convers
 | Manage access                 | Users → users/roles tabs → dialog                                                                                                                                                             | list page + dialog                          |
 | Configure                     | Settings → tabs (model, ...) → form with save/undo                                                                                                                                            | settings form                               |
 | Extend                        | Extension hub → catalog / sources → install, update                                                                                                                                           | extension page with the same patterns       |
-| End user (portal)             | Inbox → task → form → submit; launcher → start workflow                                                                                                                                       | portal, same tokens and kit                 |
+| End user (portal)             | Inbox → task → form → submit; launcher → start workflow → page of the request (status, messages, next task)                                                                                   | portal, same tokens and kit                 |
 
 ## 7. Accessibility
 
 - Every interactive element is reachable by keyboard and shows a visible focus ring (`focus-visible:ring-2 focus-visible:ring-ring`).
 - Icon-only controls have an accessible name (`IconAction` or `aria-label`).
 - Dialogs use `role="dialog"`, `aria-modal` and a labelled title, close on Escape and on a click on the backdrop (pressed and released there, so a text selection that ends outside keeps the dialog open), and set focus on open. This is built into `Dialog`/`AlertDialog`.
-- Errors that come from an action use `role="alert"`. `Toaster` gives success and info toasts `role="status"` and error toasts `role="alert"`.
+- Errors that come from an action use `role="alert"`. `Toaster` gives success and info toasts `role="status"` and error toasts `role="alert"`. In the portal on phones they sit below the header, because the navigation and the pinned send button are at the bottom.
 - Never rely on color alone. Pair status colors with text, an icon or a tooltip.
 - Text contrast follows the tokens. Check light mode for amber/green text (see `.warning-text`).
 - Use a native `title` only as a supplement (truncated text, collapsed sidebar). Information that matters needs a visible place or `InfoTip`.

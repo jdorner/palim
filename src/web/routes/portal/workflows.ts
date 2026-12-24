@@ -101,9 +101,10 @@ export function portalWorkflowRoutes({ getLaunchers, getUploads, getSubmissions 
         const userId = principal.user.id;
 
         try {
-          const result: PortalWorkflowStartResult = await submissions.once(
+          const { id: submissionId, runId } = await submissions.once(
             { userId, workflow: def.name, clientKey: body.clientKey },
-            async () => {
+            def.title,
+            async (open) => {
               if (body.formHash !== formHash(def.form)) {
                 throw new Refused(409, { error: "The form has changed", code: PORTAL_FORM_CHANGED });
               }
@@ -114,17 +115,17 @@ export function portalWorkflowRoutes({ getLaunchers, getUploads, getSubmissions 
               const files = await uploads.resolve(userId, { kind: "workflow", id: def.name }, def.form, checked.data);
               if (!files.ok) throw new Refused(422, { error: "Invalid form data", details: files.errors });
               try {
-                const run = await launchers.start(def, triggerPayload(files.data, principal));
-                log.info(`Portal: ${principal.user.username} started workflow "${def.name}" (run ${run.runId})`);
-                await files.commit();
-                return run;
+                const newRunId = open();
+                await launchers.start(def, triggerPayload(files.data, principal), newRunId);
+                log.info(`Portal: ${principal.user.username} started workflow "${def.name}" (run ${newRunId})`);
               } catch (err) {
                 await files.rollback();
                 throw err;
               }
+              await files.commit();
             },
           );
-          return status(202, result);
+          return status(202, { runId, submissionId } satisfies PortalWorkflowStartResult);
         } catch (err) {
           if (err instanceof Refused) return status(err.status as 409, err.body);
           if (err instanceof PortalLauncherError) return status(err.status as 409, { error: err.message });

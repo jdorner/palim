@@ -22,7 +22,7 @@ import {
 } from "@src/connections/typeRegistry";
 import type { ConnectionTypeDefinition } from "@src/connections/types";
 import type { HitlService } from "@src/hitl";
-import type { PortalLauncherRegistry } from "@src/portal";
+import type { PortalApi } from "@src/portal";
 import { type PresentTypeDefinition, registerPresentType } from "@src/present/registry";
 import type { JobInfo, JobProcessor, ManagedQueueOptions, ManagedQueuePort, QueueJob, QueueJobLogs } from "@src/queue";
 import { ManagedQueue } from "@src/queue";
@@ -251,8 +251,8 @@ export interface ExtensionContextDeps
   connectionService?: ConnectionService;
   /** The human task service (optional). Exposed to core extensions via `ctx.internal.hitl`. */
   hitlService?: HitlService;
-  /** The portal workflow launcher registry (optional). Exposed to core extensions via `ctx.internal.portal`. */
-  portalLaunchers?: PortalLauncherRegistry;
+  /** The portal operations (optional). Exposed to core extensions via `ctx.internal.portal`. */
+  portalApi?: PortalApi;
   /** Operator account lookups and token minting (optional). Exposed to extensions via `ctx.internal.identity`. */
   identityApi?: IdentityApi;
   /** Registry view of loaded extensions (optional). Exposed to extensions via `ctx.internal.extensions`. */
@@ -293,7 +293,7 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
     secretVault,
     variableStore,
     hitlService,
-    portalLaunchers,
+    portalApi,
     identityApi,
     externalExtensionsApi,
     rescanSkillsFn,
@@ -980,12 +980,7 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
             describeUser: (id) => hitlService.describeUser(id),
           }
         : undefined,
-      portal: portalLaunchers
-        ? {
-            registerLauncherProvider: (provider) => portalLaunchers.register(provider),
-            describeRunAs: (userId) => portalLaunchers.describeRunAs(userId),
-          }
-        : undefined,
+      portal: portalApi,
       identity: identityApi,
       extensions: externalExtensionsApi,
     },

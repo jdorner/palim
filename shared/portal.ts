@@ -9,19 +9,25 @@
  * The second module is workflow launchers: workflows with a `portal` trigger
  * that a person starts from the portal by filling in a form, e.g. with photos.
  *
+ * The third module is submissions: what the person started, how far it is, and
+ * what the workflow told them.
+ *
  * Pure types and constants only, so this module is import-safe from both the
  * backend and frontends.
  *
  * @module
  */
 
-import type { FormSpec } from "./forms";
+import type { FormSpec, TaskFile } from "./forms";
 
 /** Lifecycle status of a human task. */
 export type HumanTaskStatus = "open" | "completed" | "expired" | "cancelled";
 
 /** All human task statuses. */
 export const HUMAN_TASK_STATUSES: readonly HumanTaskStatus[] = ["open", "completed", "expired", "cancelled"];
+
+/** Source kind of tasks created by workflow runs; their source ID is the run ID. */
+export const WORKFLOW_TASK_SOURCE = "workflow";
 
 /** Priority of a human task. */
 export type HumanTaskPriority = "low" | "normal" | "high";
@@ -153,19 +159,22 @@ export interface HumanTaskCounts {
 
 /**
  * A server-sent event on `GET /api/portal/events`. The SSE event name is the
- * `type`; the data line is this object as JSON. Every event carries the
- * viewer's current badge counts.
+ * `type`; the data line is this object as JSON. `ready` and the task events
+ * carry the viewer's current badge counts.
  *
  * - `ready`: sent once after connecting.
  * - `task_created`: a task became visible to the viewer (new, or reassigned to them).
  * - `task_updated`: a visible task changed (answered, cancelled, expired, reassigned).
  * - `task_removed`: a task the viewer could see is no longer visible to them.
+ * - `submission_changed`: something about a submission of the viewer changed (new,
+ *   status, message, deleted); fetch it again.
  */
 export type PortalEvent =
   | { type: "ready"; counts: HumanTaskCounts }
   | { type: "task_created"; task: HumanTask; counts: HumanTaskCounts }
   | { type: "task_updated"; task: HumanTask; counts: HumanTaskCounts }
-  | { type: "task_removed"; taskId: string; counts: HumanTaskCounts };
+  | { type: "task_removed"; taskId: string; counts: HumanTaskCounts }
+  | { type: "submission_changed"; submissionId: string };
 
 /**
  * A workflow the viewer may start from the portal (`GET /api/portal/workflows`).
@@ -201,6 +210,60 @@ export const PORTAL_FORM_CHANGED = "formChanged";
 export interface PortalWorkflowStartResult {
   /** Id of the started workflow run. */
   runId: string;
+  /** Id of the submission, for `GET /api/portal/submissions/:id`. */
+  submissionId: string;
+}
+
+/**
+ * How far a submission is, for the person who sent it:
+ * - `running`: the workflow works on it
+ * - `waiting_for_you`: it waits for an answer of the person who sent it
+ * - `in_review`: it waits for an answer of someone else
+ * - `done`: the workflow finished
+ * - `failed`: the workflow failed or was cancelled
+ */
+export type PortalSubmissionStatus = "running" | "waiting_for_you" | "in_review" | "done" | "failed";
+
+/** Something the viewer started from the portal (`GET /api/portal/submissions`). */
+export interface PortalSubmission {
+  /** Submission ID. */
+  id: string;
+  /** Name of the started workflow (its launcher id). */
+  workflow: string;
+  /** Title the workflow had when it was started. */
+  title: string;
+  /** Submission timestamp (epoch ms). */
+  submittedAt: number;
+  /** How far it is. */
+  status: PortalSubmissionStatus;
+}
+
+/** What a workflow told the person who started it (a `portal-message` step). */
+export interface PortalMessage {
+  /** Message ID. */
+  id: string;
+  /** Timestamp (epoch ms). */
+  at: number;
+  /** Markdown text (may be empty when it has files). */
+  body: string;
+  /** Files, fetched from `/api/portal/submissions/:id/files/:fileId`. */
+  files: TaskFile[];
+}
+
+/** A submission with its messages and the tasks it waits for (`GET /api/portal/submissions/:id`). */
+export interface PortalSubmissionDetail extends PortalSubmission {
+  /** The messages, oldest first. */
+  messages: PortalMessage[];
+  /** Open tasks of this submission the viewer has to answer, oldest first. */
+  tasks: { id: string; title: string }[];
+}
+
+/** A page of submissions, newest first. */
+export interface PortalSubmissionPage {
+  /** The submissions. */
+  submissions: PortalSubmission[];
+  /** Cursor for the next page, or null when this is the last page. */
+  nextCursor: string | null;
 }
 
 /** An uploaded file waiting to be submitted (`POST .../uploads`). */

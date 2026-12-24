@@ -3,7 +3,8 @@
  *
  * - `portal_uploads`: files uploaded for an answer that was not sent yet. The
  *   content is in `<DATA_DIR>/portal-uploads/<id>`.
- * - `portal_submissions`: what portal users started.
+ * - `portal_submissions`: what portal users started; deleted with the run.
+ * - `portal_messages`: what a run told the person who submitted it (`portal-message` steps).
  *
  * @module
  */
@@ -47,6 +48,8 @@ export const portalSubmissions = sqliteTable(
     userId: text("user_id").notNull(),
     /** Name of the started workflow. */
     workflow: text("workflow").notNull(),
+    /** Title the workflow had in the portal. */
+    title: text("title").notNull().default(""),
     /** Key the client chose for this submission; sending it again starts nothing new. */
     clientKey: text("client_key").notNull(),
     /** ID of the started run. */
@@ -54,5 +57,27 @@ export const portalSubmissions = sqliteTable(
     /** Submission timestamp (epoch ms). */
     submittedAt: integer("submitted_at").notNull(),
   },
-  (table) => [unique("uq_portal_submissions_key").on(table.userId, table.workflow, table.clientKey)],
+  (table) => [
+    unique("uq_portal_submissions_key").on(table.userId, table.workflow, table.clientKey),
+    index("idx_portal_submissions_run").on(table.runId),
+    index("idx_portal_submissions_user").on(table.userId, table.submittedAt),
+  ],
+);
+
+/** Messages of runs to the person who submitted them. */
+export const portalMessages = sqliteTable(
+  "portal_messages",
+  {
+    /** Message ID (nanoid). */
+    id: text("id").primaryKey(),
+    /** FK to portal_submissions.id. */
+    submissionId: text("submission_id").notNull(),
+    /** Markdown text. */
+    body: text("body").notNull(),
+    /** JSON-encoded files (`TaskFileRecord[]`), with the hash they had when the message was sent. */
+    files: text("files").notNull(),
+    /** Timestamp (epoch ms). */
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [index("idx_portal_messages_submission").on(table.submissionId, table.createdAt)],
 );

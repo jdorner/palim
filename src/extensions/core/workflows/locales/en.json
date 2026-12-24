@@ -18,6 +18,20 @@
       "description": "Sends a signal to runs that are waiting for it in a Wait For step.",
       "label": "Emit Signal"
     },
+    "portal-message": {
+      "config": {
+        "files": {
+          "description": "Files to show: paths in the work directory, or {{template}} expressions that give a path, a file, or a list of them.",
+          "title": "Files"
+        },
+        "message": {
+          "description": "Text for the person who submitted the form (Markdown). Supports {{template}} expressions.",
+          "title": "Message"
+        }
+      },
+      "description": "Shows a message, with files if needed, to the person who started the workflow from the portal.",
+      "label": "Portal Message"
+    },
     "webhook-response": {
       "config": {
         "body": {

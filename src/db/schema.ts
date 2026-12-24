@@ -170,7 +170,7 @@ export {
 export { mcpServers as extMcpServers } from "@src/extensions/mcp/schema";
 export { wikiEmbeddings as extWikiEmbeddings } from "@src/extensions/wiki/schema";
 export { hitlTaskAssignees, hitlTaskEvents, hitlTaskFiles, hitlTasks } from "@src/hitl/hitlSchema";
-export { portalSubmissions, portalUploads } from "@src/portal/portalSchema";
+export { portalMessages, portalSubmissions, portalUploads } from "@src/portal/portalSchema";
 // Re-export extension-owned tables so drizzle-kit sees the complete schema.
 export { secretAuditLog } from "@src/secrets/audit";
 export { secretsVault } from "@src/secrets/vaultSchema";

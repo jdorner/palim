@@ -7,6 +7,7 @@
 
 import type { PortalLauncherDef, PortalLauncherProvider } from "@ext/types";
 import { FORM_VERSION, normalizeForm } from "@shared/forms";
+import * as dagRunStore from "./dagRunStore";
 import { getPortalRunAs } from "./portalRunAs";
 import { type DagWorkflowDefinition, isAutoStartable } from "./schemas";
 
@@ -41,11 +42,7 @@ export function toPortalLauncher(wf: DagWorkflowDefinition, runAsUserId: string 
  */
 export function createPortalLauncherProvider(
   store: ReadonlyMap<string, DagWorkflowDefinition>,
-  dispatch: (
-    wf: DagWorkflowDefinition,
-    payload: unknown,
-    initiatorUserId: string,
-  ) => Promise<{ workflowRunId: string }>,
+  dispatch: (wf: DagWorkflowDefinition, payload: unknown, initiatorUserId: string, runId: string) => Promise<unknown>,
   runAsOf: (workflowName: string) => string | null = getPortalRunAs,
 ): PortalLauncherProvider {
   return {
@@ -57,11 +54,15 @@ export function createPortalLauncherProvider(
       }
       return launchers;
     },
-    async start(name, payload, initiatorUserId) {
+    async start(name, payload, initiatorUserId, runId) {
       const wf = store.get(name);
       if (!wf || !toPortalLauncher(wf, null)) throw new Error(`Workflow "${name}" is not available in the portal`);
-      const { workflowRunId } = await dispatch(wf, payload, initiatorUserId);
-      return { runId: workflowRunId };
+      await dispatch(wf, payload, initiatorUserId, runId);
+    },
+    runState(runId) {
+      const status = dagRunStore.get(runId)?.status;
+      if (!status) return null;
+      return status === "completed" || status === "failed" ? status : "active";
     },
   };
 }

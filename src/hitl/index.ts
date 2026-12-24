@@ -19,5 +19,5 @@ export {
   type HitlService,
   type HitlViewer,
 } from "./hitlService";
-export { type TaskFileRecord, type TaskFileSource, workDirTaskFiles } from "./taskFiles";
+export { TASK_FILE_PROBLEMS, type TaskFileRecord, type TaskFileSource, workDirTaskFiles } from "./taskFiles";
 export { TaskStore } from "./taskStore";

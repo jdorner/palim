@@ -13,7 +13,7 @@
 
 import type { HitlApi, HitlTaskRecord } from "@ext/types";
 import { formDataSchema, normalizeForm, prefill } from "@shared/forms";
-import { DEFAULT_HUMAN_TASK_OUTCOMES } from "@shared/portal";
+import { DEFAULT_HUMAN_TASK_OUTCOMES, WORKFLOW_TASK_SOURCE } from "@shared/portal";
 import type { OutputSchema } from "@shared/workflows";
 import type { DagHumanTaskStep } from "./schemas";
 import { resolveTemplates, type TemplateContext } from "./template";
@@ -22,7 +22,7 @@ import { resolveTemplates, type TemplateContext } from "./template";
 export const HUMAN_TASK_SIGNAL_EVENT = "hitl.task";
 
 /** HITL source kind used for workflow tasks. */
-export const WORKFLOW_TASK_SOURCE = "workflow";
+export { WORKFLOW_TASK_SOURCE };
 
 /** The result a `humanTask` step produces (its `steps.<slug>.result`). */
 export interface HumanTaskStepResult {

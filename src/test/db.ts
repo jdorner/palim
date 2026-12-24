@@ -24,6 +24,7 @@ import {
   hitlTaskFiles,
   hitlTasks,
   jobLogs,
+  portalMessages,
   portalSubmissions,
   portalUploads,
   rolePermissions,
@@ -65,6 +66,7 @@ const MIGRATIONS_FOLDER = resolve(__dirname, "../../drizzle");
  */
 const schema = {
   jobLogs,
+  portalMessages,
   portalSubmissions,
   portalUploads,
   extensionSettings,

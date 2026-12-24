@@ -17,7 +17,7 @@ import type { ConnectionService } from "@src/connections/service";
 import type { RegisteredConnectionType } from "@src/connections/typeRegistry";
 import { getDb, schema } from "@src/db";
 import type { HitlService } from "@src/hitl";
-import type { PortalLauncherRegistry } from "@src/portal";
+import type { PortalApi } from "@src/portal";
 import type { ManagedQueuePort, QueueJob } from "@src/queue";
 import type { SecretVault } from "@src/secrets/vault";
 import type { SessionStorePort } from "@src/session";
@@ -95,7 +95,7 @@ export interface RegistryInitDeps {
   /** The human task service (optional in tests). */
   hitlService?: HitlService;
   /** The portal workflow launcher registry (absent when the portal is disabled). */
-  portalLaunchers?: PortalLauncherRegistry;
+  portalApi?: PortalApi;
   /** The authentication service resolving tokens to principals (optional in tests). */
   authService?: AuthResolver;
   /** The user store for account/role lookups (optional in tests). */
@@ -1043,7 +1043,7 @@ export class ExtensionRegistry {
         variableStore: deps.variableStore,
         connectionService: deps.connectionService,
         hitlService: deps.hitlService,
-        portalLaunchers: deps.portalLaunchers,
+        portalApi: deps.portalApi,
         externalExtensionsApi: this.externalExtensionsApi,
         identityApi: deps.userStore
           ? createIdentityApi(deps.userStore, { extensionName, log: (message) => logger.info(message) })

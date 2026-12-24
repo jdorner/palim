@@ -70,7 +70,13 @@ export type {
   TaskRecord as HitlTaskRecord,
 } from "../hitl/types";
 // Portal workflow launcher contract for the workflows extension (self-contained module).
-export type { PortalApi, PortalLauncherDef, PortalLauncherProvider } from "../portal/types";
+export type {
+  PortalApi,
+  PortalLauncherDef,
+  PortalLauncherProvider,
+  PortalMessageInput,
+  PortalRunState,
+} from "../portal/types";
 // Chat card type contract (self-contained module).
 export type { PresentCallContext, PresentTypeDefinition } from "../present/registry";
 // Core queue contract.

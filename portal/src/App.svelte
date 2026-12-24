@@ -9,6 +9,7 @@ import { session } from "$app/auth.svelte";
 import { i18n, t } from "$app/i18n.svelte";
 import { matchRoute, router } from "$app/router.svelte";
 import { openEventStream } from "$app/sse";
+import Toaster from "$app/Toaster.svelte";
 import { provideI18n } from "$lib/kitI18n";
 import type { PortalEvent } from "$shared/portal";
 import { MODULES } from "./modules";
@@ -55,8 +56,7 @@ $effect(() => {
   if (router.path === "/" && available.length > 0) router.navigate(available[0]!.nav.path, true);
 });
 
-// One live event stream while signed in, when a module consumes it (the
-// stream needs task access; launcher-only accounts would be refused).
+// One live event stream while signed in, when a module consumes it.
 const wantsEvents = $derived(available.some((m) => m.onEvent));
 $effect(() => {
   if (!wantsEvents) return;
@@ -89,6 +89,8 @@ const isActive = (path: string) => router.path === path || router.path.startsWit
 <svelte:head>
   <title>{t("app.title")}</title>
 </svelte:head>
+
+<Toaster />
 
 {#if session.state === "loading"}
   <div class="flex min-h-dvh items-center justify-center text-sm text-muted-foreground">{t("app.loading")}</div>

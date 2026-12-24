@@ -34,10 +34,28 @@ export interface PortalLauncherProvider {
    * @param name - Launcher (workflow) name
    * @param payload - The trigger payload
    * @param initiatorUserId - Id of the account the run executes as (the checked `runAsUserId`)
-   * @returns The started run's id
+   * @param runId - Id the run must use
    * @throws When the launcher no longer exists or the dispatch fails
    */
-  start(name: string, payload: unknown, initiatorUserId: string): Promise<{ runId: string }>;
+  start(name: string, payload: unknown, initiatorUserId: string, runId: string): Promise<void>;
+  /**
+   * Tells how far a run is.
+   *
+   * @param runId - The run
+   * @returns Its state, or null when it does not exist
+   */
+  runState(runId: string): PortalRunState | null;
+}
+
+/** State of a run: `active` while it works or waits. */
+export type PortalRunState = "active" | "completed" | "failed";
+
+/** A message to the person who started a run from the portal. */
+export interface PortalMessageInput {
+  /** Markdown text. */
+  body: string;
+  /** Files of the work directory: paths, file objects, or lists of them (also as JSON text). */
+  files: unknown[];
 }
 
 /** The portal operations available to core extensions via `ctx.internal.portal`. */
@@ -55,4 +73,15 @@ export interface PortalApi {
    * @returns The username and whether the account is usable (exists, enabled, operator); null when it does not exist
    */
   describeRunAs(userId: string): { username: string; usable: boolean } | null;
+  /**
+   * Sends a message to the person who started a run from the portal.
+   *
+   * @returns False when the run was not started from the portal (nothing is sent)
+   * @throws Error when the message is empty or too long, or a file cannot be shown
+   */
+  sendMessage(runId: string, message: PortalMessageInput): Promise<boolean>;
+  /** Tells the portal that a run ended. Does nothing for runs that were not started there. */
+  runChanged(runId: string): void;
+  /** Deletes what the portal recorded about runs. Call it when the runs are deleted. */
+  forgetRuns(runIds: readonly string[]): void;
 }
