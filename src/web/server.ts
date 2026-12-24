@@ -4,7 +4,6 @@
  */
 
 import path from "node:path";
-import { cors } from "@elysia/cors";
 import { isPortalPath } from "@shared/auth";
 import { OAUTH_CALLBACK_PATH, OAUTH_CLIENT_METADATA_PATH } from "@shared/connections";
 import { type AuthService, hashToken, type UserStore } from "@src/auth";
@@ -34,6 +33,7 @@ import { clientAddress, extractBearerToken, extractWsToken, resolveRequestPrinci
 import { authorizeRequest } from "./authorize";
 import { type ChatSessionGuard, createChatSessionGuard } from "./chatSessionGuard";
 import { compression } from "./compression";
+import { corsHeaders } from "./corsHeaders";
 import { ExtensionRouter } from "./extensionRouter";
 import { serveExtensionUiAsset } from "./extensionUiAssets";
 import { LoginThrottle } from "./loginThrottle";
@@ -168,7 +168,7 @@ export async function createWebServer(deps: WebServerDeps) {
     // The portal (end-user app), when built and HITL is enabled, at /portal/ (before the operator UI's catch-all).
     .use(deps.hitlService ? await portalStatic() : new Elysia({ name: "portal-static" }))
     .use(await staticFiles(path.join(PROJECT_DIR, "frontend", "dist")))
-    .use(cors({ origin: true }))
+    .use(corsHeaders())
     .use(
       rateLimit({
         duration: 60_000,
