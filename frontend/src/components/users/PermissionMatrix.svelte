@@ -49,7 +49,7 @@ function toggleRow(perms: Map<string, string>) {
               <Button
                 variant="link"
                 size="xs"
-                class="h-auto px-0 font-mono text-xs"
+                class="h-auto px-0 font-mono"
                 title={t("users.toggleAllResource", { resource })}
                 onclick={() => toggleRow(perms)}
               >

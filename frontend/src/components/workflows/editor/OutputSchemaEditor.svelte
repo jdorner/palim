@@ -128,12 +128,12 @@ async function infer() {
     {@render header("output-schema-editor-label", true)}
     <div class="flex flex-wrap items-center gap-1">
       {#if value}
-        <Button variant="outline" size="xs" class="text-xs gap-1" onclick={() => onChange?.(undefined)}>
+        <Button variant="outline" size="xs" class="gap-1.5" onclick={() => onChange?.(undefined)}>
           {#if builtinShorthand}
-            <ArrowCounterClockwiseIcon size={12} aria-hidden="true" />
+            <ArrowCounterClockwiseIcon size={14} aria-hidden="true" />
             {t("outputSchema.resetToBuiltin")}
           {:else}
-            <XIcon size={12} aria-hidden="true" />
+            <XIcon size={14} aria-hidden="true" />
             {t("outputSchema.clear")}
           {/if}
         </Button>
@@ -141,23 +141,23 @@ async function infer() {
         <Button
           variant="outline"
           size="xs"
-          class="text-xs gap-1"
+          class="gap-1.5"
           title={t("outputSchema.adoptTitle")}
           onclick={() => onChange?.(structuredClone(builtinShorthand))}
         >
-          <PencilSimpleIcon size={12} aria-hidden="true" />
+          <PencilSimpleIcon size={14} aria-hidden="true" />
           {t("outputSchema.adopt")}
         </Button>
       {/if}
       <Button
         variant="outline"
         size="xs"
-        class="text-xs gap-1"
+        class="gap-1.5"
         disabled={!workflowName || inferring}
         title={workflowName ? t("outputSchema.inferTitle") : t("outputSchema.inferDisabled")}
         onclick={infer}
       >
-        <MagicWandIcon size={12} aria-hidden="true" />
+        <MagicWandIcon size={14} aria-hidden="true" />
         {inferring ? t("outputSchema.inferring") : t("outputSchema.infer")}
       </Button>
     </div>

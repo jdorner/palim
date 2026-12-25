@@ -275,8 +275,8 @@ function countFields(rows: ShapeFieldRow[]): number {
       {#if jsonMode}
         <ExpandButton label={t("fieldBuilder.editAsJson")} onclick={() => (jsonExpanded = true)} />
       {:else}
-        <Button variant="outline" size="xs" class="text-xs gap-1" onclick={addRow}>
-          <PlusIcon size={12} aria-hidden="true" />
+        <Button variant="outline" size="xs" class="gap-1.5" onclick={addRow}>
+          <PlusIcon size={14} aria-hidden="true" />
           {t("fieldBuilder.addField")}
         </Button>
       {/if}
@@ -284,16 +284,16 @@ function countFields(rows: ShapeFieldRow[]): number {
         <Button
           variant="outline"
           size="xs"
-          class="text-xs gap-1"
+          class="gap-1.5"
           disabled={!!jsonError || !!fallbackReason}
           onclick={showRows}
         >
-          <ListBulletsIcon size={12} aria-hidden="true" />
+          <ListBulletsIcon size={14} aria-hidden="true" />
           {t("fieldBuilder.editAsRows")}
         </Button>
       {:else}
-        <Button variant="outline" size="xs" class="text-xs gap-1" onclick={showJson}>
-          <BracketsCurlyIcon size={12} aria-hidden="true" />
+        <Button variant="outline" size="xs" class="gap-1.5" onclick={showJson}>
+          <BracketsCurlyIcon size={14} aria-hidden="true" />
           {t("fieldBuilder.editAsJson")}
         </Button>
       {/if}
