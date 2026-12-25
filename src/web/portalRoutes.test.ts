@@ -169,6 +169,51 @@ describe("portal API", () => {
       expect((await app.handle(req("GET", `/api/portal/tasks/${hidden.id}`, token))).status).toBe(404);
     });
 
+    test("only assignees and managers can answer, also when others know the task's ID", async () => {
+      const answer = async (id: string, username: string) => {
+        const token = await login(username);
+        return (await app.handle(req("POST", `/api/portal/tasks/${id}/complete`, token, { outcome: "approve" })))
+          .status;
+      };
+      const mine = task();
+      const byRole = task({ assignees: { roles: [ROLE_PORTAL_USER] } });
+
+      // Not assigned: like a missing task. Without hitl:respond or a token: refused before the task is looked up.
+      expect(await answer(mine.id, "alice")).toBe(404);
+      expect(await answer(byRole.id, "alice")).toBe(404);
+      expect(await answer(mine.id, "carol")).toBe(403);
+      expect(await answer(mine.id, "nobody")).toBe(401);
+      expect(service.getRecord(mine.id)!.status).toBe("open");
+      expect(service.getRecord(byRole.id)!.status).toBe("open");
+
+      expect(await answer(byRole.id, "pat")).toBe(200);
+      expect(await answer(mine.id, "root")).toBe(200);
+    });
+
+    test("losing the assignment or the role takes effect for a session that is already open", async () => {
+      const reassigned = task();
+      const byRole = task({ assignees: { roles: ["chatters"] } });
+      const pat = store.getUserByUsername("pat")!;
+      const portalUser = store.getRoleByName(ROLE_PORTAL_USER)!;
+      const chatters = store.getRoleByName("chatters")!;
+      store.setUserRoles(pat.id, [portalUser.id, chatters.id]);
+      const token = await login("pat");
+      const open = async (id: string) => (await app.handle(req("GET", `/api/portal/tasks/${id}`, token))).status;
+      const answer = async (id: string) =>
+        (await app.handle(req("POST", `/api/portal/tasks/${id}/complete`, token, { outcome: "approve" }))).status;
+      expect(await open(reassigned.id)).toBe(200);
+      expect(await open(byRole.id)).toBe(200);
+
+      const manager = { userId: store.getUserByUsername("root")!.id, roleNames: [ROLE_ADMIN], canManage: true };
+      service.reassignTask(reassigned.id, manager, { users: ["alice"] });
+      store.setUserRoles(pat.id, [portalUser.id]);
+
+      expect(await answer(reassigned.id)).toBe(404);
+      expect(await answer(byRole.id)).toBe(404);
+      expect(service.getRecord(reassigned.id)!.status).toBe("open");
+      expect(service.getRecord(byRole.id)!.status).toBe("open");
+    });
+
     test("answers a task once; validation errors keep it open", async () => {
       const created = task({ requireComment: true });
       const token = await login("pat");
