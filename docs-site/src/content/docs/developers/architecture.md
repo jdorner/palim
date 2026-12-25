@@ -7,7 +7,7 @@ description: What Palim is, what it does, and how its pieces fit together.
 
 **An AI agent that lives on your machine, works with your data, and automates the things you don't want to do manually.**
 
-Palim connects to a local or remote LLM and turns it into a capable personal assistant. Instead of implementing custom tool functions for every capability, Palim gives the agent a shell. Extensions and skills expose their functionality as shell commands, keeping the interface uniform and composable. The agent schedules tasks, processes documents, manages information, and integrates with your existing services - all through shell commands executed in a sandboxed workspace.
+Palim connects to a local or remote LLM and turns it into a capable agent. Instead of implementing custom tool functions for every capability, Palim gives the agent a shell. Extensions and skills expose their functionality as shell commands, keeping the interface uniform and composable. The agent schedules tasks, processes documents, manages information, and integrates with your existing services - all through shell commands executed in a sandboxed workspace.
 
 ## What Palim Does
 
@@ -48,7 +48,7 @@ Everything runs through a job queue system. Whether it is a chat message, a sche
 
 ## Who Is This For?
 
-Palim is for people who want a personal AI assistant that:
+Palim is for people who want an AI agent that:
 
 - Runs locally, under their control
 - Automates information management and system integration tasks

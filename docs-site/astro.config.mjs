@@ -31,7 +31,7 @@ export default defineConfig({
     starlight({
       title: "Palim",
       description:
-        "Your personal AI agent that lives on your machine, works with your data, and automates the things you do not want to do manually.",
+        "An AI agent that turns chats into workflows. It runs on your own machine, works with your data, and automates the things you do not want to do manually.",
       logo: {
         src: "./src/assets/palim_logo.png",
         alt: "Palim",
