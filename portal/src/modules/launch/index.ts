@@ -1,10 +1,10 @@
 /**
- * The workflow launcher module: start a workflow by uploading a photo or file.
+ * The workflow launcher module: start a workflow by filling in its form.
  *
  * @module
  */
 
-import CameraIcon from "phosphor-svelte/lib/CameraIcon";
+import PlayIcon from "phosphor-svelte/lib/PlayIcon";
 import { session } from "$app/auth.svelte";
 import type { PortalModule } from "../index";
 import LauncherListPage from "./LauncherListPage.svelte";
@@ -17,7 +17,7 @@ export const launchModule: PortalModule = {
   nav: {
     path: "/start",
     labelKey: "nav.start",
-    icon: CameraIcon,
+    icon: PlayIcon,
   },
   routes: [
     { pattern: "/start", component: LauncherListPage },
