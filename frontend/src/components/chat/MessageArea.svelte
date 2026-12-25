@@ -1,34 +1,20 @@
 <script lang="ts">
 import ArrowCounterClockwiseIcon from "phosphor-svelte/lib/ArrowCounterClockwiseIcon";
-import BookOpenIcon from "phosphor-svelte/lib/BookOpenIcon";
-import BrainIcon from "phosphor-svelte/lib/BrainIcon";
-import CaretDownIcon from "phosphor-svelte/lib/CaretDownIcon";
-import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
-import CheckIcon from "phosphor-svelte/lib/CheckIcon";
-import CopyIcon from "phosphor-svelte/lib/CopyIcon";
 import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
-import SpinnerGapIcon from "phosphor-svelte/lib/SpinnerGapIcon";
-import TerminalIcon from "phosphor-svelte/lib/TerminalIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
-import WrenchIcon from "phosphor-svelte/lib/WrenchIcon";
 import { onMount, tick } from "svelte";
 import { authFetch } from "$lib/auth";
+import { withReply } from "$lib/chat/chatSessionSync";
 import type { Message } from "$lib/chat/chatStore";
 import { updateMessageContent } from "$lib/chat/chatStore";
-import type { StreamSegment } from "$lib/chat/chatStreamStore.svelte";
 import { Button } from "$lib/components/ui/button";
 import { t } from "$lib/i18n.svelte";
-import { settings } from "$lib/settingsStore.svelte";
-import ChatMarkdown from "../markdown/ChatMarkdown.svelte";
-import PresentSegment from "../present/PresentSegment.svelte";
-import ContextGauge from "./ContextGauge.svelte";
+import AssistantMessage from "./AssistantMessage.svelte";
 
 interface Props {
   messages?: Message[];
-  streaming?: boolean;
-  streamingContent?: string;
-  activeTool?: string | null;
-  streamSegments?: StreamSegment[];
+  /** The response being streamed, shown as the last message. */
+  streamingMessage?: Message | null;
   error?: string | null;
   /** Context window size of the selected model (in tokens), for percentage display. */
   contextWindow?: number | null;
@@ -44,10 +30,7 @@ interface Props {
 
 let {
   messages = [],
-  streaming = false,
-  streamingContent = "",
-  activeTool = null,
-  streamSegments = [],
+  streamingMessage = null,
   error = null,
   contextWindow = null,
   disabled = false,
@@ -58,13 +41,21 @@ let {
   onEditMessage,
 }: Props = $props();
 
+let streaming = $derived(streamingMessage !== null);
+
+/**
+ * The messages to render. The streamed response is an ordinary entry that
+ * keeps its ID when it finishes, so its DOM stays in place.
+ */
+let entries = $derived(streamingMessage ? withReply(messages, streamingMessage) : messages);
+
+/** Whether actions that change the conversation are unavailable. */
+let locked = $derived(disabled || streaming);
+
 let container = $state<HTMLDivElement | undefined>(undefined);
 let editingId = $state<string | null>(null);
 let editValue = $state("");
 let editTextareaEl = $state<HTMLTextAreaElement | undefined>(undefined);
-
-/** Tracks which thinking blocks have been toggled from their default state. */
-let expandedThinking = $state<Set<string>>(new Set());
 
 /**
  * Whether auto-scroll is active. Starts true, becomes false when the user
@@ -101,54 +92,6 @@ function handleScroll() {
   lastScrollTop = current;
 }
 
-function toggleThinking(key: string) {
-  const next = new Set(expandedThinking);
-  if (next.has(key)) {
-    next.delete(key);
-  } else {
-    next.add(key);
-  }
-  expandedThinking = next;
-}
-
-/** Returns whether a thinking block should be shown expanded. */
-function isThinkingExpanded(key: string): boolean {
-  const toggled = expandedThinking.has(key);
-  return settings.thinkingExpanded ? !toggled : toggled;
-}
-
-/** ID of the message whose content was just copied (drives the "Copied" feedback). */
-let copiedId = $state<string | null>(null);
-let copiedTimer: ReturnType<typeof setTimeout> | undefined;
-
-/**
- * Returns the markdown source of an assistant response: its text segments
- * joined by blank lines (thinking, tools, and cards are excluded).
- * @param msg - Assistant message
- * @returns Markdown text of the response
- */
-function responseMarkdown(msg: Message): string {
-  const text = msg.segments
-    ?.flatMap((s) => (s.type === "text" ? [s.content.trim()] : []))
-    .filter(Boolean)
-    .join("\n\n");
-  return text || msg.content;
-}
-
-/** Copies an assistant response to the clipboard as markdown. */
-async function copyResponse(msg: Message) {
-  try {
-    await navigator.clipboard.writeText(responseMarkdown(msg));
-    copiedId = msg.id;
-    if (copiedTimer) clearTimeout(copiedTimer);
-    copiedTimer = setTimeout(() => {
-      copiedId = null;
-    }, 1500);
-  } catch (err) {
-    console.error("Copy failed:", err);
-  }
-}
-
 function scrollToBottom() {
   if (container && userAtBottom) {
     pinToBottom();
@@ -181,8 +124,7 @@ onMount(() => {
 });
 
 $effect(() => {
-  messages;
-  streamSegments;
+  entries;
   if (!container || !contentObserver) return;
   contentObserver.disconnect();
   for (const child of Array.from(container.children)) {
@@ -198,9 +140,7 @@ $effect(() => {
 });
 
 $effect(() => {
-  messages;
-  streamingContent;
-  streamSegments;
+  entries;
   error;
   scrollToBottom();
 });
@@ -240,7 +180,7 @@ function commitEdit(msg: Message) {
 function handleEditKeydown(e: KeyboardEvent, msg: Message) {
   if (e.key === "Enter" && !e.shiftKey) {
     e.preventDefault();
-    if (!disabled) commitEdit(msg);
+    if (!locked) commitEdit(msg);
   } else if (e.key === "Escape") {
     cancelEdit();
   }
@@ -316,7 +256,7 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
     </div>
   {/if}
 
-  {#each messages as msg, msgIndex (msg.id)}
+  {#each entries as msg, msgIndex (msg.id)}
     {#if msg.role === "user"}
       <!-- User message -->
       <div class="flex justify-end">
@@ -346,7 +286,7 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
                 type="button"
                 class="px-2 py-0.5 text-xs rounded bg-primary-foreground/20 text-primary-foreground hover:bg-primary-foreground/30 transition-colors disabled:opacity-50 disabled:pointer-events-none"
                 onclick={() => commitEdit(msg)}
-                {disabled}
+                disabled={locked}
               >
                 {t("chat.sendShort")}
               </button>
@@ -356,13 +296,13 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
           {/if}
         </div>
       </div>
-      {#if !streaming && editingId !== msg.id && onEditMessage}
+      {#if editingId !== msg.id && onEditMessage}
         <div class="flex justify-end pr-1">
           <button
             type="button"
             class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors disabled:opacity-50 disabled:pointer-events-none"
             onclick={() => startEdit(msg)}
-            {disabled}
+            disabled={locked}
             aria-label={t("chat.editMessage")}
           >
             <PencilSimpleIcon class="w-3 h-3" aria-hidden="true" />
@@ -373,7 +313,7 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
               type="button"
               class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50 disabled:pointer-events-none"
               onclick={() => onDeleteMessage?.(msg)}
-              {disabled}
+              disabled={locked}
               aria-label={t("chat.deleteMessage")}
             >
               <TrashIcon class="w-3 h-3" aria-hidden="true" />
@@ -383,236 +323,18 @@ async function handleActionClick(endpoint: string, method: string, msgId: string
         </div>
       {/if}
     {:else}
-      <!-- Assistant message: render interleaved segments -->
-      {#if msg.segments}
-        {#each msg.segments as seg, si (si)}
-          {#if seg.type === "text"}
-            <div class="flex justify-start">
-              <div class="min-w-0 max-w-full overflow-x-auto rounded-lg px-4 py-2 text-sm bg-muted text-foreground">
-                <ChatMarkdown content={seg.content} />
-              </div>
-            </div>
-          {:else if seg.type === "thinking"}
-            <div class="flex justify-start">
-              <div class="min-w-0 max-w-[80%]">
-                <button
-                  type="button"
-                  class="inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors"
-                  onclick={() => toggleThinking(`${msg.id}-${si}`)}
-                  aria-expanded="{isThinkingExpanded(`${msg.id}-${si}`)}"
-                  aria-label={t("chat.toggleThinking")}
-                >
-                  {#if isThinkingExpanded(`${msg.id}-${si}`)}
-                    <CaretDownIcon class="w-3 h-3 shrink-0" aria-hidden="true" />
-                  {:else}
-                    <CaretRightIcon class="w-3 h-3 shrink-0" aria-hidden="true" />
-                  {/if}
-                  <BrainIcon class="w-3 h-3 shrink-0" aria-hidden="true" />
-                  <span>{t("chat.thinking")}</span>
-                </button>
-                {#if isThinkingExpanded(`${msg.id}-${si}`)}
-                  <div
-                    class="mt-1 overflow-x-auto rounded-lg px-4 py-2 text-sm border border-border/50 bg-muted/30 text-muted-foreground italic"
-                  >
-                    <ChatMarkdown content={seg.content} />
-                  </div>
-                {/if}
-              </div>
-            </div>
-          {:else if seg.type === "tools"}
-            <div class="flex justify-start">
-              <div class="min-w-0 max-w-[80%] bg-none">
-                <div class="flex flex-row flex-wrap gap-1">
-                  {#each seg.tools as tc, j (j)}
-                    <span
-                      title={tc.summary}
-                      class="inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-mono text-muted-foreground border-muted border cursor-default"
-                    >
-                      {#if tc.summary.startsWith("skill read")}
-                        <BookOpenIcon class="w-3 h-3 shrink-0" aria-hidden="true" />
-                        <span class="truncate">{tc.summary.replace("skill read", "")}</span>
-                      {:else if tc.name === "exec"}
-                        <TerminalIcon class="w-3 h-3 shrink-0" aria-hidden="true" />
-                        <span class="truncate">{tc.summary}</span>
-                      {:else}
-                        <WrenchIcon class="w-3 h-3 shrink-0" aria-hidden="true" />
-                        <span class="truncate">{tc.name}</span>
-                      {/if}
-                    </span>
-                  {/each}
-                </div>
-              </div>
-            </div>
-          {:else if seg.type === "actions"}
-            <div class="flex justify-start">
-              <div class="flex gap-2 mt-2">
-                {#each seg.actions as action, j (j)}
-                  <button
-                    type="button"
-                    class="inline-flex items-center rounded-md px-3 py-1.5 text-sm font-medium transition-colors
-                      {action.variant === "destructive"
-                      ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                      : "bg-primary text-primary-foreground hover:bg-primary/90"}"
-                    onclick={() => handleActionClick(action.endpoint, action.method, msg.id, si)}
-                  >
-                    {action.label}
-                  </button>
-                {/each}
-              </div>
-            </div>
-          {:else if seg.type === "present"}
-            <PresentSegment entry={seg.entry} />
-          {/if}
-        {/each}
-      {/if}
-      <!-- Assistant action buttons (hidden for system/action messages and executed actions) -->
-      {#if !streaming &&
-        msg.role === "assistant" &&
-        !msg.segments?.some((s) => s.type === "actions") &&
-        !msg.segments?.some((_, i) => executedActions.has(`${msg.id}-${i}`))}
-        <div class="flex justify-start pl-1 gap-0.5">
-          {#if onRegenerate}
-            <button
-              type="button"
-              class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors disabled:opacity-50 disabled:pointer-events-none"
-              onclick={() => onRegenerate?.(msg)}
-              {disabled}
-              aria-label={t("chat.regenerateResponse")}
-            >
-              <ArrowCounterClockwiseIcon class="w-3 h-3" aria-hidden="true" />
-              {t("chat.regenerate")}
-            </button>
-          {/if}
-          <button
-            type="button"
-            class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-            onclick={() => copyResponse(msg)}
-            aria-label={copiedId === msg.id ? t("common.copied") : t("chat.copyResponse")}
-            title={t("chat.copyAsMarkdown")}
-          >
-            {#if copiedId === msg.id}
-              <CheckIcon class="w-3 h-3" aria-hidden="true" />
-              {t("common.copied")}
-            {:else}
-              <CopyIcon class="w-3 h-3" aria-hidden="true" />
-              {t("common.copy")}
-            {/if}
-          </button>
-          {#if onDeleteMessage && msgIndex < messages.length - 1}
-            <button
-              type="button"
-              class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50 disabled:pointer-events-none"
-              onclick={() => onDeleteMessage?.(msg)}
-              {disabled}
-              aria-label={t("chat.deleteResponse")}
-            >
-              <TrashIcon class="w-3 h-3" aria-hidden="true" />
-              {t("common.delete")}
-            </button>
-          {/if}
-          {#if msg.usage && contextWindow && contextWindow > 0}
-            <ContextGauge usedTokens={msg.usage.totalTokens} maxTokens={contextWindow} />
-          {/if}
-        </div>
-      {/if}
+      <AssistantMessage
+        {msg}
+        streaming={msg === streamingMessage}
+        {locked}
+        actionsDone={msg.segments?.some((_, i) => executedActions.has(`${msg.id}-${i}`)) ?? false}
+        {contextWindow}
+        onAction={(endpoint, method, segIndex) => handleActionClick(endpoint, method, msg.id, segIndex)}
+        {onRegenerate}
+        onDelete={msgIndex < entries.length - 1 ? onDeleteMessage : undefined}
+      />
     {/if}
   {/each}
-
-  <!-- Streaming: render interleaved segments -->
-  {#if streaming}
-    {#each streamSegments as seg, i (i)}
-      {#if seg.type === "text"}
-        <div class="flex justify-start">
-          <div class="min-w-0 max-w-full overflow-x-auto rounded-lg px-4 py-2 text-sm bg-muted text-foreground">
-            <ChatMarkdown content={seg.content} streaming={i === streamSegments.length - 1} />
-          </div>
-        </div>
-      {:else if seg.type === "thinking"}
-        {@const isActiveThinking = i === streamSegments.length - 1}
-        <div class="flex justify-start">
-          <div class="min-w-0 max-w-[80%]">
-            <button
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors"
-              onclick={() => toggleThinking(`stream-${i}`)}
-              aria-expanded="{isThinkingExpanded(`stream-${i}`)}"
-              aria-label={t("chat.toggleThinking")}
-            >
-              {#if isThinkingExpanded(`stream-${i}`)}
-                <CaretDownIcon class="w-3 h-3 shrink-0" aria-hidden="true" />
-              {:else}
-                <CaretRightIcon class="w-3 h-3 shrink-0" aria-hidden="true" />
-              {/if}
-              <BrainIcon class="w-3 h-3 shrink-0 {isActiveThinking ? "animate-pulse" : ""}" aria-hidden="true" />
-              <span>{isActiveThinking ? t("chat.thinkingActive") : t("chat.thinking")}</span>
-            </button>
-            {#if isThinkingExpanded(`stream-${i}`)}
-              <div
-                class="mt-1 overflow-x-auto rounded-lg px-4 py-2 text-sm border border-border/50 bg-muted/30 text-muted-foreground italic"
-              >
-                <ChatMarkdown content={seg.content} streaming={isActiveThinking} />
-              </div>
-            {/if}
-          </div>
-        </div>
-      {:else if seg.type === "tools"}
-        <div class="flex justify-start">
-          <div class="min-w-0 max-w-[80%] bg-none">
-            <div class="flex flex-row flex-wrap items-start gap-1">
-              {#each seg.tools as tc, j (j)}
-                <div
-                  title={tc.summary}
-                  class="inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-mono border-muted border cursor-default
-                    {tc.running ? "text-primary" : "text-muted-foreground"}"
-                >
-                  {#if tc.running}
-                    <SpinnerGapIcon class="w-3 h-3 shrink-0 animate-spin" aria-hidden="true" />
-                    <span class="truncate">{tc.summary}</span>
-                  {:else if tc.summary.startsWith("skill read")}
-                    <BookOpenIcon class="w-3 h-3 shrink-0" aria-hidden="true" />
-                    <span class="truncate">{tc.summary.replace("skill read", "")}</span>
-                  {:else if tc.name === "exec"}
-                    <TerminalIcon class="w-3 h-3 shrink-0" aria-hidden="true" />
-                    <span class="truncate">{tc.summary}</span>
-                  {:else}
-                    <WrenchIcon class="w-3 h-3 shrink-0" aria-hidden="true" />
-                    <span class="truncate">{tc.name}</span>
-                  {/if}
-                </div>
-              {/each}
-            </div>
-          </div>
-        </div>
-      {:else if seg.type === "present"}
-        <PresentSegment entry={seg.entry} />
-      {/if}
-    {/each}
-    <!-- Typing indicator: show whenever the agent isn't actively producing text or thinking
-         (no segments yet, or the last segment is a tool-call group or a card) -->
-    {#if streamSegments.length === 0 ||
-      ["tools", "present"].includes(streamSegments[streamSegments.length - 1]?.type ?? "")}
-      <div class="flex justify-start">
-        <div class="max-w-[80%] rounded-lg px-4 py-2 text-sm bg-muted text-foreground">
-          <div class="flex items-center gap-2 text-xs text-muted-foreground">
-            <span class="inline-flex gap-1">
-              <span
-                class="w-1.5 h-1.5 rounded-full bg-muted-foreground animate-bounce"
-                style="animation-delay: 0ms;"
-              ></span>
-              <span
-                class="w-1.5 h-1.5 rounded-full bg-muted-foreground animate-bounce"
-                style="animation-delay: 150ms;"
-              ></span>
-              <span
-                class="w-1.5 h-1.5 rounded-full bg-muted-foreground animate-bounce"
-                style="animation-delay: 300ms;"
-              ></span>
-            </span>
-          </div>
-        </div>
-      </div>
-    {/if}
-  {/if}
 
   {#if error}
     <div class="flex justify-start">

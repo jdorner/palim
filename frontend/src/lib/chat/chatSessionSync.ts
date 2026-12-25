@@ -61,6 +61,18 @@ export function truncateQuery(messages: SyncMessage[], msg: SyncMessage): Record
 }
 
 /**
+ * Appends an answer to a conversation's messages, replacing any message with
+ * its ID, so the list never holds one ID twice.
+ *
+ * @param messages - The conversation's messages, oldest first
+ * @param reply - The answer
+ * @returns The new list
+ */
+export function withReply<T extends { id: string }>(messages: T[], reply: T): T[] {
+  return [...messages.filter((m) => m.id !== reply.id), reply];
+}
+
+/**
  * Reads the conflict code from a 409 response body.
  *
  * @param body - The parsed response body

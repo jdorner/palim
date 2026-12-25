@@ -175,10 +175,7 @@ async function onSubmit(content: string) {
     {#if chatStream.activeConversationId || isStreamingHere}
       <MessageArea
         messages={chatStream.messages}
-        streaming={isStreamingHere}
-        streamingContent={isStreamingHere ? chatStream.streamingContent : ""}
-        activeTool={isStreamingHere ? chatStream.activeTool : null}
-        streamSegments={isStreamingHere ? chatStream.streamSegments : []}
+        streamingMessage={chatStream.streamingMessage}
         error={chatStream.error}
         contextWindow={modelStore.contextWindow}
         disabled={!$connected}

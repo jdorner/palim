@@ -230,6 +230,18 @@ function addAssistantContent(turn: TurnBuilder, content: unknown): void {
 }
 
 /**
+ * Returns the ID of the assistant message answering a user message. The chat
+ * UI uses it from the start of a response, so the streamed, the finished, and
+ * the resynced message are one and the same.
+ *
+ * @param userId - The user message's ID
+ * @returns The answer's ID
+ */
+export function replyMessageId(userId: string): string {
+  return `${userId}:reply`;
+}
+
+/**
  * Converts a chat session into UI messages.
  *
  * - A user message becomes a user message whose ID is its client ID. Rows
@@ -261,7 +273,7 @@ export function sessionToChatMessages(sessionId: string, rows: TranscriptSourceM
   const flush = () => {
     if (turn && turn.segments.length > 0) {
       out.push({
-        id: lastUserId ? `${lastUserId}:reply` : `${sessionId}:start`,
+        id: lastUserId ? replyMessageId(lastUserId) : `${sessionId}:start`,
         role: "assistant",
         content: turn.finalText,
         createdAt: nextCreatedAt(turn.lastTimestamp),

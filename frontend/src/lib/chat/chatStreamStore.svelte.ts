@@ -7,13 +7,13 @@
  */
 
 import type { ChatWebSocketEvent } from "$shared/chat";
-import { summarizeToolCall, type TranscriptMessage } from "$shared/chatTranscript";
+import { replyMessageId, summarizeToolCall, type TranscriptMessage } from "$shared/chatTranscript";
 import type { CardNote, PresentEntry } from "$shared/present";
 import type { ApprovalRequestEvent, SessionChangedEvent } from "$shared/websocket";
 import { authFetch } from "../auth";
 import { translateCore as t } from "../i18nCore";
 import { uuid } from "../utils";
-import { chatSendSync, conflictCode, truncateQuery } from "./chatSessionSync";
+import { chatSendSync, conflictCode, truncateQuery, withReply } from "./chatSessionSync";
 import {
   addMessage,
   addPendingCardNote,
@@ -50,12 +50,14 @@ export type StreamSegment =
 interface InFlightStream {
   /** The conversation this stream belongs to. */
   conversationId: string;
+  /** ID of the assistant message being streamed; the finished message keeps it. */
+  replyId: string;
+  /** When the response started (ms). */
+  startedAt: number;
   /** The server-side job ID. */
   jobId: string | null;
   /** Accumulated text from text_delta events. */
   content: string;
-  /** Currently active tool name. */
-  activeTool: string | null;
   /** Interleaved segments built during streaming. */
   segments: StreamSegment[];
   /** The jobId from the done event, used to tag the persisted message. */
@@ -171,27 +173,23 @@ class ChatStreamStore {
     return null;
   }
 
-  /** Accumulated streaming content for the active conversation (direct $state for reactivity). */
-  activeStreamContent = $state("");
-  /** Active tool for the active conversation's stream (direct $state for reactivity). */
-  activeStreamTool = $state<string | null>(null);
   /** Stream segments for the active conversation's stream (direct $state for reactivity). */
-  activeStreamSegments = $state<StreamSegment[]>([]);
+  private activeStreamSegments = $state<StreamSegment[]>([]);
 
-  /** Accumulated streaming content for the active conversation. */
-  get streamingContent(): string {
-    return this.activeStreamContent;
-  }
-
-  /** Active tool for the active conversation's stream. */
-  get activeTool(): string | null {
-    return this.activeStreamTool;
-  }
-
-  /** Stream segments for the active conversation's stream. */
-  get streamSegments(): StreamSegment[] {
-    return this.activeStreamSegments;
-  }
+  /** The response being streamed into the active conversation as a message, or null. */
+  streamingMessage = $derived.by((): Message | null => {
+    const chatId = this.activeConversationId ? this.convToChatId.get(this.activeConversationId) : undefined;
+    const stream = chatId ? this.streams.get(chatId) : undefined;
+    if (!stream) return null;
+    return {
+      id: stream.replyId,
+      conversationId: stream.conversationId,
+      role: "assistant",
+      content: "",
+      createdAt: stream.startedAt,
+      segments: this.activeStreamSegments,
+    };
+  });
 
   // -------------------------------------------------------------------------
   // Conversation management
@@ -218,8 +216,6 @@ class ChatStreamStore {
     this.currentSessionId = null;
     this.removedIds = new Set();
     this.removedConversationId = null;
-    this.activeStreamContent = "";
-    this.activeStreamTool = null;
     this.activeStreamSegments = [];
     if (userId) await this.loadConversations();
   }
@@ -257,22 +253,7 @@ class ChatStreamStore {
 
     // Sync active stream fields: if this conversation has an in-flight stream, restore its state
     const chatId = this.convToChatId.get(id);
-    if (chatId) {
-      const stream = this.streams.get(chatId);
-      if (stream) {
-        this.activeStreamContent = stream.content;
-        this.activeStreamTool = stream.activeTool;
-        this.activeStreamSegments = stream.segments;
-      } else {
-        this.activeStreamContent = "";
-        this.activeStreamTool = null;
-        this.activeStreamSegments = [];
-      }
-    } else {
-      this.activeStreamContent = "";
-      this.activeStreamTool = null;
-      this.activeStreamSegments = [];
-    }
+    this.activeStreamSegments = (chatId && this.streams.get(chatId)?.segments) || [];
 
     try {
       const loaded = await getMessages(id);
@@ -671,14 +652,10 @@ class ChatStreamStore {
         } else {
           stream.segments = [...stream.segments, { type: "text", content: delta }];
         }
-        if (isActive) {
-          this.activeStreamContent = stream.content;
-          this.activeStreamSegments = stream.segments;
-        }
+        if (isActive) this.activeStreamSegments = stream.segments;
         break;
       }
       case "tool_start": {
-        stream.activeTool = event.toolName ?? null;
         const name = event.toolName ?? "unknown";
         const summary = summarizeToolCall(name, event.toolArgs);
         const toolEntry = { name, summary, running: true };
@@ -689,14 +666,10 @@ class ChatStreamStore {
         } else {
           stream.segments = [...stream.segments, { type: "tools", tools: [toolEntry] }];
         }
-        if (isActive) {
-          this.activeStreamTool = stream.activeTool;
-          this.activeStreamSegments = stream.segments;
-        }
+        if (isActive) this.activeStreamSegments = stream.segments;
         break;
       }
       case "tool_end": {
-        stream.activeTool = null;
         const endName = event.toolName ?? "unknown";
         stream.segments = stream.segments.map((seg) => {
           if (seg.type !== "tools") return seg;
@@ -710,10 +683,7 @@ class ChatStreamStore {
             ...event.present.map((entry) => ({ type: "present" as const, entry })),
           ];
         }
-        if (isActive) {
-          this.activeStreamTool = null;
-          this.activeStreamSegments = stream.segments;
-        }
+        if (isActive) this.activeStreamSegments = stream.segments;
         break;
       }
       case "done":
@@ -991,9 +961,10 @@ class ChatStreamStore {
     // Register the stream in the map
     const stream: InFlightStream = {
       conversationId: convId,
+      replyId: replyMessageId(userMsg.id),
+      startedAt: Date.now(),
       jobId: null,
       content: "",
-      activeTool: null,
       segments: [],
       doneJobId: null,
       doneUsage: null,
@@ -1004,8 +975,6 @@ class ChatStreamStore {
     this.streams = new Map(this.streams);
 
     // Reset active stream fields since this is the currently viewed conversation
-    this.activeStreamContent = "";
-    this.activeStreamTool = null;
     this.activeStreamSegments = [];
 
     try {
@@ -1064,30 +1033,15 @@ class ChatStreamStore {
     const stream = this.streams.get(chatId);
     if (!stream) return;
 
-    // Remove synchronously before the async persist so a concurrent finalize
-    // (e.g. a cancel racing this `done`) can't pass the guard and duplicate.
     const targetConvId = stream.conversationId;
-    const segments = this.buildPersistedSegments(stream.segments);
-    const doneJobId = stream.doneJobId;
-    const doneUsage = stream.doneUsage;
-    this.removeStream(chatId);
-
     try {
-      const assistantMsg = await addMessage({
-        conversationId: targetConvId,
-        role: "assistant",
-        content,
-        createdAt: Date.now(),
-        ...(doneJobId ? { jobId: doneJobId } : {}),
-        ...(segments ? { segments } : {}),
-        ...(doneUsage ? { usage: doneUsage } : {}),
+      await this.finishStream(chatId, stream, content, {
+        ...(stream.doneJobId ? { jobId: stream.doneJobId } : {}),
+        ...(stream.doneUsage ? { usage: stream.doneUsage } : {}),
       });
-      if (this.activeConversationId === targetConvId) {
-        this.messages = [...this.messages, assistantMsg];
-        // Keep the active conversation marked as read only if the user is viewing chat
-        if (this.chatVisible) {
-          readState.markRead(targetConvId);
-        }
+      // Keep the active conversation marked as read only if the user is viewing chat
+      if (this.activeConversationId === targetConvId && this.chatVisible) {
+        readState.markRead(targetConvId);
       }
     } catch (err) {
       console.error("Failed to persist assistant message:", err);
@@ -1098,6 +1052,48 @@ class ChatStreamStore {
   }
 
   /**
+   * Turns a stream into a finished message: replaces it in the view, then
+   * stores the message.
+   *
+   * Removing the stream and showing the message happen in one synchronous
+   * step. So the view never renders without the response (it would collapse
+   * and jump), and a concurrent finalize (e.g. a cancel racing a `done`) no
+   * longer finds the stream and cannot duplicate the message.
+   * @param chatId - The chatId identifying the stream.
+   * @param stream - The stream.
+   * @param content - The message text.
+   * @param extra - Further fields of the message.
+   * @returns Resolves when the message is stored.
+   * @throws When storing the message fails; it stays in the view.
+   */
+  private async finishStream(
+    chatId: string,
+    stream: InFlightStream,
+    content: string,
+    extra: Pick<Message, "jobId" | "usage"> = {},
+  ): Promise<void> {
+    const convId = stream.conversationId;
+    const segments = this.buildPersistedSegments(stream.segments);
+    const message: Message = {
+      id: stream.replyId,
+      conversationId: convId,
+      role: "assistant",
+      content,
+      createdAt: Date.now(),
+      ...extra,
+      ...(segments ? { segments } : {}),
+    };
+    // While the conversation is still loading, the load would overwrite
+    // `messages` with a list read before this message was stored.
+    const loading = this.loadingConversationId === convId;
+    this.removeStream(chatId);
+    if (!loading && this.activeConversationId === convId) this.messages = withReply(this.messages, message);
+
+    await addMessage(message);
+    if (loading && this.activeConversationId === convId) this.messages = withReply(this.messages, message);
+  }
+
+  /**
    * Preserves any partial streaming content as an assistant message, then removes the stream.
    * @param chatId - The chatId identifying the stream.
    */
@@ -1105,29 +1101,14 @@ class ChatStreamStore {
     const stream = this.streams.get(chatId);
     if (!stream) return;
 
-    // Snapshot, then remove the stream SYNCHRONOUSLY before the async persist:
-    // otherwise a late `done`/`text_delta` arriving during `await addMessage`
-    // would find the stream still present and persist a duplicate.
-    const targetConvId = stream.conversationId;
-    const content = stream.content;
-    const segments = this.buildPersistedSegments(stream.segments);
-    this.removeStream(chatId);
-
-    if (content && targetConvId) {
-      try {
-        const partialMsg = await addMessage({
-          conversationId: targetConvId,
-          role: "assistant",
-          content,
-          createdAt: Date.now(),
-          ...(segments ? { segments } : {}),
-        });
-        if (this.activeConversationId === targetConvId) {
-          this.messages = [...this.messages, partialMsg];
-        }
-      } catch (err) {
-        console.error("Failed to persist partial assistant message:", err);
-      }
+    if (!stream.content) {
+      this.removeStream(chatId);
+      return;
+    }
+    try {
+      await this.finishStream(chatId, stream, stream.content);
+    } catch (err) {
+      console.error("Failed to persist partial assistant message:", err);
     }
   }
 
@@ -1166,8 +1147,6 @@ class ChatStreamStore {
       }
       // Clear active stream fields if this was the active conversation's stream
       if (stream.conversationId === this.activeConversationId) {
-        this.activeStreamContent = "";
-        this.activeStreamTool = null;
         this.activeStreamSegments = [];
       }
     }

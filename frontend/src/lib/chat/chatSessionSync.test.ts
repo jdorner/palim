@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { chatSendSync, conflictCode, truncateQuery } from "./chatSessionSync";
+import { chatSendSync, conflictCode, truncateQuery, withReply } from "./chatSessionSync";
 
 const conversation = [
   { id: "u1", role: "user" },
@@ -50,5 +50,17 @@ describe("conflictCode", () => {
     expect(conflictCode({ code: "session_diverged" })).toBe("session_diverged");
     expect(conflictCode({ code: "other" })).toBeUndefined();
     expect(conflictCode(null)).toBeUndefined();
+  });
+});
+
+describe("withReply", () => {
+  test("appends a new answer", () => {
+    expect(withReply([{ id: "u1" }], { id: "u1:reply" })).toEqual([{ id: "u1" }, { id: "u1:reply" }]);
+  });
+
+  test("replaces an answer with the same ID", () => {
+    const old = { id: "u1:reply", content: "old" };
+    const reply = { id: "u1:reply", content: "new" };
+    expect(withReply([{ id: "u1", content: "" }, old], reply)).toEqual([{ id: "u1", content: "" }, reply]);
   });
 });

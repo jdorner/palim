@@ -317,17 +317,18 @@ export async function deleteConversation(id: string): Promise<void> {
 
 /**
  * Adds a message to a conversation. Also updates the conversation's updatedAt timestamp.
- * @param msg - The message data (without id, which is auto-generated).
- * @returns The persisted Message with its generated id.
+ * @param msg - The message data; without an `id`, one is generated. A stored message with the same ID is replaced.
+ * @returns The persisted message.
  */
-export async function addMessage(msg: Omit<Message, "id">): Promise<Message> {
+export async function addMessage(msg: Omit<Message, "id"> & { id?: string }): Promise<Message> {
   const db = await initDB();
-  const message: Message = { ...msg, id: uuid() };
+  const message: Message = { ...msg, id: msg.id ?? uuid() };
 
   return new Promise((resolve, reject) => {
     const tx = db.transaction(["messages", "conversations"], "readwrite");
 
-    tx.objectStore("messages").add(message);
+    // put, not add: a new answer to the same user message takes the old one's ID.
+    tx.objectStore("messages").put(message);
 
     // Update conversation's updatedAt
     const convStore = tx.objectStore("conversations");
