@@ -131,7 +131,7 @@ Rules:
 - **One primary per area.** A dialog footer, a form or a page header has at most one `default` button. The workflow toolbar shows this: in edit mode Save is primary (with Cancel), in view mode Run is primary (with Edit).
 - **Order:** in footers, right-aligned, the secondary action first, the primary last (Cancel · Save). In page headers, the primary comes first on the left, then secondary actions.
 - **Destructive actions:** the trigger is `destructive-outline`, or `IconAction tone="destructive"` in rows. The filled `destructive` only confirms. Never use `ghost` with red text for a destructive action.
-- **Sizes:** `sm` is the standard inside the app (page header, forms, dialogs, toolbars). `xs` is for compact areas (step panel, inline editors, pagination). `default` is only for standalone screens (login, portal forms). `icon` only through `IconAction`, or for toolbar toggles with `aria-label`.
+- **Sizes:** `sm` is the standard inside the app (page header, forms, dialogs, toolbars). `xs` is for compact areas (step panel, inline editors, pagination); it brings its own smaller text, so never set the font size on the button. `default` is only for standalone screens (login, portal forms). `icon` only through `IconAction`, or for toolbar toggles with `aria-label`.
 - **Icons in buttons:** optional, leading, 14px. The "Add <Object>" button always has `PlusIcon`.
 - **Busy state:** disabled, with the label in progress form ("Saving…"). The width does not jump (`sm` has a min-width).
 
