@@ -13,7 +13,7 @@
  */
 
 import type { AgentMessage } from "@mariozechner/pi-agent-core";
-import type { Message, TextContent } from "@mariozechner/pi-ai";
+import type { AssistantMessage, Message, TextContent } from "@mariozechner/pi-ai";
 import { type CardNote, PRESENT_REF_MAX_LENGTH } from "../../shared/present";
 import { getPresentType } from "./registry";
 
@@ -106,10 +106,24 @@ function withNotes(message: Extract<Message, { role: "user" }>, notes: readonly 
 }
 
 /**
+ * Prepares the answer of a cancelled run for the LLM. pi-ai leaves out
+ * messages with `stopReason: "aborted"`, but the user read this one and may
+ * refer to it, so its text goes to the model as an ordinary answer. Cut-off
+ * thinking is dropped: some APIs reject it.
+ *
+ * @param message - The aborted assistant message
+ * @returns The message to send, or `undefined` when it has no text
+ */
+function cancelledAnswer(message: AssistantMessage): AssistantMessage | undefined {
+  const content = message.content.filter((block) => block.type === "text" && block.text.trim());
+  return content.length > 0 ? { ...message, content, stopReason: "stop" } : undefined;
+}
+
+/**
  * Converts session messages for the LLM: user, assistant and tool result
  * messages pass through, `uiNote` messages are folded into the next user
- * message (some chat templates reject two user messages in a row), and
- * everything else (e.g. old `push` rows) is dropped. Notes with no user
+ * message (some chat templates reject two user messages in a row), a cancelled
+ * answer is reduced to its text ({@link cancelledAnswer}), and everything else (e.g. old `push` rows) is dropped. Notes with no user
  * message after them go into the last user message when it ends the
  * conversation, else into a user message of their own. Total, as
  * pi-agent-core requires.
@@ -126,6 +140,9 @@ export function convertToLlm(messages: AgentMessage[]): Message[] {
     } else if (message.role === "user") {
       out.push(pending.length > 0 ? withNotes(message, pending) : message);
       pending = [];
+    } else if (message.role === "assistant" && message.stopReason === "aborted") {
+      const answer = cancelledAnswer(message);
+      if (answer) out.push(answer);
     } else if (message.role === "assistant" || message.role === "toolResult") {
       out.push(message);
     }

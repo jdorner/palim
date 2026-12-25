@@ -10,10 +10,12 @@ import type { QueueJob } from "@src/queue";
 import { SessionStore, setSessionStoreForTests } from "@src/session";
 import { runAgent } from "./agentProcessor";
 
-/** A fake OpenAI endpoint that accepts every request and never answers it. */
+/** A fake OpenAI endpoint that streams {@link deltas} for every request and never finishes the answer. */
 let server: ReturnType<typeof Bun.serve>;
 /** Resolvers waiting for the next LLM request to arrive. */
 let requestArrived: (() => void)[] = [];
+/** Deltas the endpoint streams before it stalls; without any, it does not respond at all. */
+let deltas: object[] = [];
 /** Requests whose client went away (the abort reached the network). */
 let requestsAborted = 0;
 
@@ -25,7 +27,16 @@ beforeAll(() => {
       requestArrived = [];
       req.signal.addEventListener("abort", () => requestsAborted++, { once: true });
       // Hold the request open until the client aborts it.
-      return new Promise<Response>(() => {});
+      if (deltas.length === 0) return new Promise<Response>(() => {});
+      const body = deltas
+        .map((delta) => `data: ${JSON.stringify({ id: "c1", choices: [{ index: 0, delta }] })}\n\n`)
+        .join("");
+      return new Response(
+        new ReadableStream({
+          start: (controller) => controller.enqueue(new TextEncoder().encode(body)),
+        }),
+        { headers: { "content-type": "text/event-stream" } },
+      );
     },
   });
 });
@@ -42,6 +53,7 @@ beforeEach(() => {
   sessions = new SessionStore(ctx.db);
   setSessionStoreForTests(sessions);
   requestsAborted = 0;
+  deltas = [];
 });
 
 afterEach(() => {
@@ -133,5 +145,56 @@ describe("runAgent cancellation", () => {
     expect(logs.at(-1)).toBe("**Error:** Cancelled by bob");
     expect(requested).toBe(false);
     requestArrived = [];
+  });
+
+  /** Runs the agent on a queue, cancels it once the last delta arrived, and returns the session's messages. */
+  async function cancelMidAnswer(queue: "chat" | "agents") {
+    const session = sessions.create({ source: "test", sourceId: `cancel-mid-answer-${queue}` });
+    sessions.append(session.id, { role: "user", content: "Hello", timestamp: Date.now() });
+    const { job, controller } = fakeJob();
+    let updates = 0;
+    const run = runAgent(
+      job,
+      {
+        model: fakeModel(),
+        tools: [],
+        apiKey: "test",
+        systemPrompt: "Test",
+        thinkingLevel: "off",
+        sessionId: session.id,
+        queue,
+      },
+      (event) => {
+        if (event.type !== "message_update" || !event.assistantMessageEvent.type.endsWith("_delta")) return;
+        if (++updates === deltas.length) controller.abort(new Error("Cancelled by alice"));
+      },
+    );
+    await expect(run).rejects.toThrow("Cancelled by alice");
+    return sessions.getMessages(session.id);
+  }
+
+  const toolCallDelta = {
+    tool_calls: [{ index: 0, id: "t1", type: "function", function: { name: "exec", arguments: '{"comm' } }],
+  };
+
+  test("a cancelled chat answer stays in the session, without its unfinished tool call", async () => {
+    deltas = [{ content: "Apples " }, { content: "are" }, toolCallDelta];
+    const messages = await cancelMidAnswer("chat");
+    expect(messages).toHaveLength(2);
+    expect(messages[1]).toMatchObject({
+      role: "assistant",
+      content: [{ type: "text", text: "Apples are" }],
+      stopReason: "aborted",
+    });
+  });
+
+  test("a chat answer cancelled before any text leaves nothing in the session", async () => {
+    deltas = [toolCallDelta];
+    expect(await cancelMidAnswer("chat")).toHaveLength(1);
+  });
+
+  test("other queues do not keep a cancelled answer", async () => {
+    deltas = [{ content: "Apples are" }];
+    expect(await cancelMidAnswer("agents")).toHaveLength(1);
   });
 });
