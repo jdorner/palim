@@ -9,6 +9,7 @@
 import type { OutputSchemas } from "@shared/workflows";
 import { Value } from "@sinclair/typebox/value";
 import { resolveHandlerOutputSchema } from "@src/extensions/engine/stepTypeSerialization";
+import { listAssignable } from "../assigneeCheck";
 import * as dagRunStore from "../dagRunStore";
 import { validateCfEdges, validateDag } from "../dagValidation";
 import { listEngineStepTypes } from "../engineStepTypes";
@@ -169,6 +170,18 @@ export function registerMetaRoutes(deps: WorkflowRouteDeps): void {
         typeAvailable: c.typeAvailable,
       })),
     );
+  });
+
+  /**
+   * Lists the users and roles a human task or a portal trigger can name, and
+   * whether they can answer or start. Users and roles are not open to read, so
+   * the route needs `workflows:manage` (`src/web/authorize.ts`). Backs the
+   * `workflow assignees` command. 404 while human tasks are disabled.
+   */
+  ctx.routes.register("GET", "/meta/assignees", async () => {
+    const hitl = ctx.internal?.hitl;
+    if (!hitl) return Response.json({ error: "Human tasks are disabled (set HITL_ENABLED=true)" }, { status: 404 });
+    return Response.json(listAssignable(hitl.listPeople()));
   });
 
   /**

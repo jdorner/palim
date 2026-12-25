@@ -165,6 +165,8 @@ const RULES: readonly AuthorizationRule[] = [
   { methods: ["DELETE"], pattern: /^\/ext\/workflows\/runs\/[^/]+$/, action: "delete", subject: "WorkflowRun" },
   { methods: ["POST"], pattern: /^\/ext\/workflows\/meta\/validate$/, action: "read", subject: "Workflow" },
   { methods: WRITE_METHODS, pattern: /^\/ext\/workflows(\/|$)/, action: "manage", subject: "Workflow" },
+  // The one read that is not open: it names users and roles, for whoever writes workflows.
+  { methods: ["GET"], pattern: /^\/ext\/workflows\/meta\/assignees$/, action: "manage", subject: "Workflow" },
 
   // Triggers: any principal with triggers:write may change any trigger; the
   // handlers re-bind an edited trigger to the editor.

@@ -14,12 +14,13 @@ Follow these steps in order.
    - Run `skill read workflow-writing`. Its checklist, its loop rules and its edit commands apply here.
    - Run `workflow list` and apply the duplicate guardrail from the `workflows` skill.
    - Run `workflow step-types`, so you know which step types this deployment offers.
+   - When people decide, supply data, or submit a form: run `workflow assignees`, so you know which users and roles exist and what they can do.
 
 2. **Interview, one topic per message.** Ask at most three questions per message. Offer a default for each question, so the user can answer "ok". Do not ask what you can look up yourself. Topics, in this order:
    1. **Start:** what starts the workflow, and which values differ from run to run. These become the trigger and its `outputSchema`.
    2. **Main path:** what happens, step by step, when everything goes well.
    3. **Volume:** how many items one run handles (one, a few, hundreds), and whether they are handled one by one or all together. Default: one by one.
-   4. **People:** where a person must decide or supply data. For each such point: who (users or roles), which choices, which form fields, and whether there is a deadline and what happens when it passes.
+   4. **People:** where a person must decide or supply data. For each such point: who (users or roles), which choices, which form fields, and whether there is a deadline and what happens when it passes. Offer fitting users and roles from `workflow assignees` by name, and let the user choose. If nobody fits, say what is missing (a role, a member, a permission); the user sets it up on the Users page. If you may not list them, ask for the exact names.
    5. **Branches:** what happens after each choice, one choice at a time.
    6. **End:** who is told, what is stored, and what should happen when a step fails.
 
@@ -58,6 +59,7 @@ Follow these steps in order.
 
 6. **Rules for human tasks.**
    - Every outcome id gets a `case` path, or the `case` gets a `default`.
+   - `assignees` names only users and roles from `workflow assignees` that can answer tasks, and a portal trigger's `roles` only roles that can start portal workflows. Never invent a name. A warning that a user or role does not exist or cannot act is for the user to resolve: show it, and do not swap in someone else on your own.
    - `requiresForm: false` only on answers whose data the workflow does not use (reject). Never on approve: it would let incomplete data through.
    - Add the path `expired` only together with `"onTimeout": "expire"` and a `timeout`.
    - Outcome ids, `case` paths, and edge `branch` values are the same strings. Copy them, do not retype them.

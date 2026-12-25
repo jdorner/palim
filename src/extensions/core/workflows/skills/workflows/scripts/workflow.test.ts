@@ -59,6 +59,9 @@ async function makeCtxWithFiles(files: Record<string, string>): Promise<CommandC
 }
 
 /** A minimal valid DAG workflow JSON5 string. */
+/** Answer of the fake `GET /meta/assignees`; tests replace it. */
+let assigneesResponse = () => Response.json({ users: [], roles: [] });
+
 const VALID_WORKFLOW = `{
   "name": "deploy-app",
   "description": "Deploy the application",
@@ -236,6 +239,11 @@ describe("workflow command", () => {
               typeAvailable: false,
             },
           ]);
+        }
+
+        // GET /meta/assignees - users and roles for human tasks and portal triggers
+        if (reqPath === "/meta/assignees" && req.method === "GET") {
+          return assigneesResponse();
         }
 
         // GET /meta/trigger-types - extension trigger type metadata
@@ -635,6 +643,44 @@ describe("workflow command", () => {
       const none = await command(["connections", "--capability", "ftp"], makeCtx());
       expect(none.exitCode).toBe(0);
       expect(none.stdout).toContain('No connection with capability "ftp" set up yet.');
+    });
+  });
+
+  describe("assignees", () => {
+    test("lists roles and users with what they can do", async () => {
+      assigneesResponse = () =>
+        Response.json({
+          roles: [
+            { name: "accounting", description: "Checks invoices", users: 2, canAnswer: true, canStart: false },
+            { name: "empty", description: null, users: 0, canAnswer: false, canStart: false },
+          ],
+          users: [
+            { username: "guest", displayName: null, roles: [], canAnswer: false, canStart: false },
+            { username: "rita", displayName: "Rita R.", roles: ["accounting"], canAnswer: true, canStart: true },
+          ],
+        });
+      const result = await command(["assignees"], makeCtx());
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toContain(
+        [
+          "Roles (2):",
+          "  accounting (2 users; can answer tasks): Checks invoices",
+          "  empty (nobody has it)",
+          "",
+          "Users (2):",
+          "  guest (no roles; cannot answer tasks or start portal workflows)",
+          '  rita "Rita R." (roles: accounting; can answer tasks and start portal workflows)',
+        ].join("\n"),
+      );
+    });
+
+    test("explains a missing permission and disabled human tasks", async () => {
+      assigneesResponse = () => Response.json({ error: "Forbidden" }, { status: 403 });
+      const forbidden = await command(["assignees"], makeCtx());
+      expect(forbidden.exitCode).toBe(1);
+      expect(forbidden.stderr).toContain("workflows:manage");
+      assigneesResponse = () => Response.json({ error: "Human tasks are disabled" }, { status: 404 });
+      expect((await command(["assignees"], makeCtx())).stderr).toBe("Error: Human tasks are disabled");
     });
   });
 

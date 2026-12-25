@@ -80,6 +80,38 @@ export interface CreateTaskInput {
   createdBy?: string | null;
 }
 
+/** A user a workflow can name, reduced to what choosing an assignee needs. */
+export interface HitlPerson {
+  /** Username, as `assignees.users` names it. */
+  username: string;
+  /** Display name (null when none is set). */
+  displayName: string | null;
+  /** Names of the roles the user holds. */
+  roles: string[];
+  /** Whether the account is disabled; it can then neither answer nor start anything. */
+  disabled: boolean;
+  /** Whether the user may answer tasks assigned to them. */
+  canAnswer: boolean;
+  /** Whether the user may start portal workflows offered to them. */
+  canStart: boolean;
+}
+
+/** A role a workflow can name. */
+export interface HitlRole {
+  /** Role name, as `assignees.roles` and a portal trigger's `roles` name it. */
+  name: string;
+  /** Description (null when none is set). */
+  description: string | null;
+}
+
+/** The users and roles a workflow can name, without the built-in system account and role. */
+export interface HitlPeople {
+  /** All users, disabled ones included. */
+  users: HitlPerson[];
+  /** All roles. */
+  roles: HitlRole[];
+}
+
 /** Callbacks of a task source, invoked after a task it created ends. */
 export interface HitlSourceHandler {
   /** Called after a task was completed. Errors are logged, not propagated. */
@@ -114,6 +146,8 @@ export interface HitlApi {
   getRecord(id: string): TaskRecord | null;
   /** Describes a user for display (null if unknown). */
   describeUser(id: string): { id: string; username: string; displayName: string | null } | null;
+  /** Lists the users and roles a task or a portal trigger can name. */
+  listPeople(): HitlPeople;
   /** Registers the callbacks for a source kind; returns a function that unregisters them. */
   registerSourceHandler(kind: string, handler: HitlSourceHandler): () => void;
 }

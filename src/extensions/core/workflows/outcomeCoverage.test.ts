@@ -170,7 +170,7 @@ describe("createWorkflowAnalyzer", () => {
       skills: { names: () => [] },
       stepTypes: { get: () => undefined },
       triggerTypes: { get: () => undefined },
-      internal: { hitl: {} },
+      internal: { hitl: { listPeople: () => ({ users: [], roles: [] }) } },
     } as unknown as ExtensionContext;
     const analyze = createWorkflowAnalyzer(ctx);
     const { warnings } = await analyze(wf({ outcomes: OUTCOMES }, { paths: ["approve", "reject"] }), {

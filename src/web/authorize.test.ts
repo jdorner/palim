@@ -167,6 +167,17 @@ describe("authorizeRequest", () => {
       expect(authorizeRequest("PATCH", "/ext/workflows/wf/group", ability).allowed).toBe(true);
     });
 
+    test("listing assignees names users, so it needs workflows:manage although it is a read", () => {
+      const path = "/ext/workflows/meta/assignees";
+      const manager = buildAbility({ userId: "u2", isAdmin: false, permissions: [PERMISSIONS.WORKFLOWS_MANAGE] });
+      for (const method of ["GET", "HEAD"]) {
+        expect(authorizeRequest(method, path, builtInUserAbility).allowed).toBe(false);
+        expect(authorizeRequest(method, `${path}/`, builtInUserAbility).allowed).toBe(false);
+        expect(authorizeRequest(method, path, manager).allowed).toBe(true);
+      }
+      expect(authorizeRequest("GET", "/ext/workflows/meta/connections", builtInUserAbility).allowed).toBe(true);
+    });
+
     test("built-in user can start and modify any run", () => {
       expect(authorizeRequest("POST", "/ext/workflows/run/wf", builtInUserAbility).allowed).toBe(true);
       expect(authorizeRequest("POST", "/ext/workflows/runs/r1/rerun", builtInUserAbility).allowed).toBe(true);

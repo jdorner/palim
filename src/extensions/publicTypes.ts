@@ -66,6 +66,9 @@ export type {
 export type {
   CreateTaskInput as HitlCreateTaskInput,
   HitlApi,
+  HitlPeople,
+  HitlPerson,
+  HitlRole,
   HitlSourceHandler,
   TaskRecord as HitlTaskRecord,
 } from "../hitl/types";

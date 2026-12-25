@@ -156,6 +156,8 @@ A `humanTask` step asks a person: it creates a task in the [portal](/guide/porta
 
 `title`, `body`, `context` values, assignee entries and the form's [prefilled values](/reference/workflows/forms/#prefilled-values) (`initial`) support `{{template}}` expressions. Without `outcomes`, the task offers approve / reject. On timeout the run fails, or with `onTimeout: "expire"` it continues with `outcome: "expired"`. A task cancelled by a manager fails the run, and a run that fails or is deleted cancels its open tasks. The run page shows the waiting task and, with `hitl:manage`, lets you cancel it.
 
+The editor and `workflow validate` warn about assignees who do not exist, are disabled, or may not answer tasks (`hitl:respond`), about roles nobody has, and about `roles` of a portal trigger whose holders may not start portal workflows (`portal:start`). Entries with a `{{template}}` are not checked. An unknown name fails the run when it reaches the step.
+
 Branch on the answer with a `case` whose `match` is `{{steps.<slug>.result.outcome}}`. The editor and `workflow validate` warn when an outcome (including `expired` with a `timeout` and `onTimeout: "expire"`) has no path in that `case` and the `case` has no `default`, since choosing it would fail the run, and when a path matches no outcome of the task. Only that exact `match` is checked; a `match` that uses the outcome in another form (a function call, text around it) gets a warning that its coverage is not checked.
 
 ### Signals
@@ -252,6 +254,10 @@ The names of the registered agent tools and skills, sorted. The editor offers th
 
 List the [connections](/reference/connections/) without secrets: `{ name, type, description, capabilities, config, consumers, status, typeAvailable }` each. Backs `workflow connections`.
 
+### GET /ext/workflows/meta/assignees
+
+List who a `humanTask` step or a portal trigger can name, as `{ users, roles }`. Users: `{ username, displayName, roles, canAnswer, canStart }`, without disabled accounts. Roles: `{ name, description, users, canAnswer, canStart }`, where `users` counts the enabled users who have the role. Needs `workflows:manage`, unlike the other `/meta` reads; `404` while human tasks are disabled. Backs `workflow assignees`.
+
 ### GET /ext/workflows/meta/trigger-types
 
 List the trigger types registered by extensions, sorted by type: `{ type, label, description, docs, extensionName, hasRefs, outputSchema }` each. The built-in types are not included. Backs `workflow trigger-types`.
@@ -330,6 +336,7 @@ Definition management (operates on `.json5` files in the workflows directory):
 
 - `workflow list` - List all workflow definitions
 - `workflow step-types ["<type>"] [--search "<keywords>"]` - List all step types (engine and extensions), show one type's fields, examples, and behavior, or search them
+- `workflow assignees` - List the users and roles a `humanTask` step or a portal trigger can name, and whether they can answer tasks or start portal workflows (needs `workflows:manage`)
 - `workflow connections [--capability <c>]` - List the connections a step can name (name, type, capabilities, status, base URL, consumers; no secrets)
 - `workflow trigger-types ["<type>"]` - List the trigger types extensions add, or show one type's payload fields, refs, and docs
 - `workflow read "<name>"` - Display the full JSON5 content of a workflow
