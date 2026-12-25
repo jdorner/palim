@@ -34,6 +34,7 @@ const directory: HitlDirectory = {
   findUserIdByUsername: (username) => Object.values(USERS).find((u) => u.username === username)?.id ?? null,
   roleExists: (name) => ROLES.has(name),
   describeUser: (id) => USERS[id] ?? null,
+  anyCanAnswer: () => true,
   listPeople: () => ({ users: [], roles: [] }),
 };
 

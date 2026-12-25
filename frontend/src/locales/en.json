@@ -870,6 +870,7 @@
     "role": "Role {role}",
     "created": "Created {time}",
     "due": "due {time}",
+    "unanswerable": "None of the assignees can answer this task: their account is disabled, they may not answer tasks, or nobody has the role. Someone who manages tasks can answer it, or an admin can change the accounts on the Users page.",
     "openInPortal": "Open in portal",
     "cancel": "Cancel task",
     "confirmCancel": "Cancel the task? The run fails.",

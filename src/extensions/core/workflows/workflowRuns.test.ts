@@ -38,6 +38,8 @@ function createHarness(definitions: DagWorkflowDefinition[], withHitl = true) {
   const cancelledTasks: { runId: string; reason: string }[] = [];
   const appendedLogs: { jobId: string; message: string }[] = [];
   const portalCalls: string[] = [];
+  const openTasks: Record<string, unknown>[] = [];
+  const answerable = { value: true };
   let counter = 0;
 
   const stepsQueue = {
@@ -85,7 +87,9 @@ function createHarness(definitions: DagWorkflowDefinition[], withHitl = true) {
       cancelledTasks.push({ runId, reason });
       return 0;
     },
-    listOpenBySource: () => [],
+    listOpenBySource: () => openTasks,
+    describeUser: () => null,
+    anyAssigneeCanAnswer: () => answerable.value,
   } as unknown as HitlApi;
 
   const runs: WorkflowRuns = createWorkflowRuns({
@@ -126,6 +130,8 @@ function createHarness(definitions: DagWorkflowDefinition[], withHitl = true) {
     cancelReasons,
     cancelledTasks,
     portalCalls,
+    openTasks,
+    answerable,
     appendedLogs,
     fire,
   };
@@ -451,6 +457,27 @@ describe("rerun", () => {
   test("refuses unknown runs", async () => {
     harness = createHarness([]);
     expect(await harness.runs.rerun("nope")).toEqual({ ok: false, reason: "run_not_found" });
+  });
+});
+
+describe("describe", () => {
+  test("tells on every call whether an assignee of the waiting task can answer", async () => {
+    harness = createHarness([waiting]);
+    const { workflowRunId } = await harness.runs.start(waiting, null);
+    harness.openTasks.push({
+      id: "task-1",
+      title: "Check it",
+      priority: "normal",
+      dueAt: null,
+      createdAt: 1,
+      assignees: { users: [], roles: ["accounting"] },
+      source: { kind: "workflow", id: workflowRunId, ref: { stepSlug: "wait" } },
+    });
+    const task = async () => (await harness?.runs.describe(workflowRunId))?.steps[0]?.humanTask;
+
+    expect(await task()).toMatchObject({ id: "task-1", answerable: true });
+    harness.answerable.value = false;
+    expect(await task()).toMatchObject({ id: "task-1", answerable: false });
   });
 });
 

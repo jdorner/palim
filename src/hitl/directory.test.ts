@@ -61,3 +61,40 @@ describe("listPeople", () => {
     expect(createUserDirectory(store).listPeople()).toEqual({ users: [], roles: [] });
   });
 });
+
+describe("anyCanAnswer", () => {
+  test("one able assignee is enough, directly or through a role", () => {
+    const reviewer = store.createRole("reviewer");
+    store.setRolePermissions(reviewer.id, [PERMISSIONS.HITL_RESPOND]);
+    store.createRole("empty");
+    const rita = addUser("rita", [reviewer.id]);
+    const guest = addUser("guest", []);
+    const { anyCanAnswer } = createUserDirectory(store);
+
+    expect(anyCanAnswer({ users: [guest.id, rita.id], roles: [] })).toBe(true);
+    expect(anyCanAnswer({ users: [guest.id], roles: ["reviewer"] })).toBe(true);
+    expect(anyCanAnswer({ users: [guest.id, "deleted"], roles: ["empty", "gone"] })).toBe(false);
+  });
+
+  test("follows accounts and permissions that change while a task is open", () => {
+    const reviewer = store.createRole("reviewer");
+    store.setRolePermissions(reviewer.id, [PERMISSIONS.HITL_RESPOND]);
+    const rita = addUser("rita", [reviewer.id]);
+    const { anyCanAnswer } = createUserDirectory(store);
+    const byUser = { users: [rita.id], roles: [] };
+    const byRole = { users: [], roles: ["reviewer"] };
+
+    store.setUserDisabled(rita.id, true);
+    expect([anyCanAnswer(byUser), anyCanAnswer(byRole)]).toEqual([false, false]);
+    store.setUserDisabled(rita.id, false);
+    expect([anyCanAnswer(byUser), anyCanAnswer(byRole)]).toEqual([true, true]);
+    store.setRolePermissions(reviewer.id, []);
+    expect([anyCanAnswer(byUser), anyCanAnswer(byRole)]).toEqual([false, false]);
+  });
+
+  test("the system account does not count", () => {
+    const admin = store.createRole(ROLE_ADMIN);
+    const system = addUser(SYSTEM_USERNAME, [admin.id]);
+    expect(createUserDirectory(store).anyCanAnswer({ users: [system.id], roles: [] })).toBe(false);
+  });
+});

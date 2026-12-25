@@ -1721,7 +1721,10 @@ function describeWaitingSteps(run: WorkflowRunResponse): string[] {
       if (s.humanTask) {
         const who = [...s.humanTask.assignees.users, ...s.humanTask.assignees.roles.map((r) => `role ${r}`)];
         const assignees = who.length > 0 ? ` assigned to ${who.join(", ")}` : "";
-        return `  ${s.slug}: human task "${s.humanTask.title}"${assignees} (answered in the portal)`;
+        const stuck = s.humanTask.answerable
+          ? ""
+          : "\n    WARNING: no assignee can answer it (account disabled, permission hitl:respond missing, or nobody has the role). Someone with hitl:manage can answer or reassign it; accounts and roles are changed on the Users page.";
+        return `  ${s.slug}: human task "${s.humanTask.title}"${assignees} (answered in the portal)${stuck}`;
       }
       return `  ${s.slug}: signal "${s.waitEvent ?? "?"}"`;
     });
@@ -1801,7 +1804,7 @@ interface WorkflowRunResponse {
     status: string;
     jobId: string;
     waitEvent?: string;
-    humanTask?: { title: string; assignees: { users: string[]; roles: string[] } };
+    humanTask?: { title: string; assignees: { users: string[]; roles: string[] }; answerable: boolean };
   }>;
   error?: string;
 }

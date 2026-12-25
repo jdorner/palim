@@ -146,6 +146,8 @@ export interface HitlApi {
   getRecord(id: string): TaskRecord | null;
   /** Describes a user for display (null if unknown). */
   describeUser(id: string): { id: string; username: string; displayName: string | null } | null;
+  /** Whether any assignee of a task is enabled and may answer it right now. */
+  anyAssigneeCanAnswer(task: TaskRecord): boolean;
   /** Lists the users and roles a task or a portal trigger can name. */
   listPeople(): HitlPeople;
   /** Registers the callbacks for a source kind; returns a function that unregisters them. */

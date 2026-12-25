@@ -686,6 +686,10 @@ async function registerHumanTaskNode(
       createdBy: run.createdByUserId,
     });
     taskId = task.id;
+    // Not a failure: people who manage tasks can answer or reassign it, and accounts can still change.
+    if (!hitl.anyAssigneeCanAnswer(task)) {
+      log.warn(`DAG humanTask node "${slug}" in run ${runId}: no assignee of task ${taskId} can answer it`);
+    }
   } catch (err) {
     // The signal must not linger as deliverable without a task behind it.
     signalStore.markCancelled(signalRecord.id);

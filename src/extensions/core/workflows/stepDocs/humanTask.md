@@ -71,4 +71,4 @@ Behavior:
 - The task is answered in the portal only; the signal routes reject it.
 - If a manager cancels the task, or the timeout passes without `onTimeout: "expire"`, the run fails.
 - If the run fails or is deleted, its open tasks are cancelled.
-- `workflow assignees` lists the users and roles to choose from and who of them can answer tasks. `workflow validate` warns about assignees who do not exist, are disabled, or may not answer. Unknown users or roles fail the run when the step is reached; when nobody assigned can answer, the task stays open.
+- `workflow assignees` lists the users and roles to choose from and who of them can answer tasks. `workflow validate` warns about assignees who do not exist, are disabled, or may not answer. Unknown users or roles fail the run when the step is reached; when nobody assigned can answer, the task stays open until someone with `hitl:manage` answers or reassigns it, and the run page and `workflow wait` warn about it.

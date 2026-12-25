@@ -104,6 +104,8 @@ export interface WaitingHumanTask {
   createdAt: number;
   /** Assigned usernames and role names. */
   assignees: { users: string[]; roles: string[] };
+  /** Whether any assignee can answer right now; if not, only people with `hitl:manage` can. */
+  answerable: boolean;
 }
 
 /** One step of a {@link RunDescription}. */
@@ -480,6 +482,7 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
             users: task.assignees.users.map((id) => hitl?.describeUser(id)?.username ?? id),
             roles: task.assignees.roles,
           },
+          answerable: hitl?.anyAssigneeCanAnswer(task) ?? false,
         });
       }
 

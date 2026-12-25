@@ -34,10 +34,13 @@ const USERS: Record<string, HumanTaskUserRef> = {
   "u-alice": { id: "u-alice", username: "alice", displayName: "Alice" },
   "u-admin": { id: "u-admin", username: "admin", displayName: null },
 };
+/** Whether the directory reports that an assignee can answer. */
+let assigneesCanAnswer = true;
 const directory: HitlDirectory = {
   findUserIdByUsername: (name) => Object.values(USERS).find((u) => u.username === name)?.id ?? null,
   roleExists: (name) => name === "accounting",
   describeUser: (id) => USERS[id] ?? null,
+  anyCanAnswer: () => assigneesCanAnswer,
   listPeople: () => ({ users: [], roles: [] }),
 };
 const alice: HitlViewer = { userId: "u-alice", roleNames: [], canManage: false };
@@ -117,6 +120,7 @@ async function reachReview(def: DagWorkflowDefinition, deps: DagCoordinatorDeps)
 const settle = () => Bun.sleep(5);
 
 beforeEach(() => {
+  assigneesCanAnswer = true;
   const db = createWorkflowTestDb();
   service = createHitlService({ store: new TaskStore(db as never), directory });
 });
@@ -159,6 +163,23 @@ describe("humanTask node", () => {
       source: { kind: "workflow", id: run.id, ref: { runId: run.id, stepSlug: "review", signalId: signal.id } },
     });
     expect(deps.dispatched).not.toContain("book");
+  });
+
+  test("a task no assignee can answer is created anyway, with a warning in the log", async () => {
+    const def = approvalDef();
+    const deps = createDeps(def);
+    const warnings: string[] = [];
+    deps.log = { ...deps.log, warn: (message: string) => void warnings.push(message) } as never;
+    install(deps);
+
+    await reachReview(def, deps);
+    expect(warnings).toEqual([]);
+
+    assigneesCanAnswer = false;
+    const run = await reachReview(def, deps);
+    const [task] = service.listOpenBySource("workflow", run.id);
+    expect(dagRunStore.get(run.id)!.status).toBe("waiting-signal");
+    expect(warnings).toEqual([expect.stringContaining(`no assignee of task ${task!.id} can answer it`)]);
   });
 
   test("resolves the templates of initial and warns about values that do not fit", async () => {

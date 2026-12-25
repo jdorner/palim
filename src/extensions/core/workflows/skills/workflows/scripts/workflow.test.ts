@@ -453,7 +453,18 @@ describe("workflow command", () => {
                   type: "humanTask",
                   status: "waiting-signal",
                   jobId: "",
-                  humanTask: { title: "Review", assignees: { users: ["anna"], roles: ["portal-user"] } },
+                  humanTask: {
+                    title: "Review",
+                    assignees: { users: ["anna"], roles: ["portal-user"] },
+                    answerable: true,
+                  },
+                },
+                {
+                  slug: "sign",
+                  type: "humanTask",
+                  status: "waiting-signal",
+                  jobId: "",
+                  humanTask: { title: "Sign", assignees: { users: ["gone"], roles: [] }, answerable: false },
                 },
                 { slug: "gate", type: "waitFor", status: "waiting-signal", jobId: "", waitEvent: "invoice.paid" },
               ],
@@ -1638,6 +1649,8 @@ describe("workflow command", () => {
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain("is waiting for input");
       expect(result.stdout).toContain('review: human task "Review" assigned to anna, role portal-user');
+      expect(result.stdout).toMatch(/sign: human task "Sign" assigned to gone.*\n +WARNING: no assignee can answer it/);
+      expect(result.stdout.match(/WARNING/g)).toHaveLength(1);
       expect(result.stdout).toContain('gate: signal "invoice.paid"');
       expect(result.stdout).not.toContain("build:");
       expect(runPolls.get("run-waiting")).toBe(1);
