@@ -1,7 +1,5 @@
 <script lang="ts">
-import { authFetch } from "$lib/auth";
 import InfoTip from "$lib/components/InfoTip.svelte";
-import MultiSelect from "$lib/components/MultiSelect.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
@@ -13,7 +11,6 @@ import { Textarea } from "$lib/components/ui/textarea";
  */
 import { extensions } from "$lib/extensions/extensionStore";
 import { t } from "$lib/i18n.svelte";
-import { identity } from "$lib/identity.svelte";
 import { visualForStepType } from "$lib/workflows/graph/nodeVisuals";
 import { triggerRefHref } from "$lib/workflows/triggerRefLinks";
 import {
@@ -26,10 +23,12 @@ import type { WorkflowTrigger } from "$lib/workflows/workflowDetail";
 import type { TriggerRefs } from "$lib/workflows/workflowEditorMeta";
 import type { DraftTrigger } from "$lib/workflows/workflowValidation";
 import { FORM_VERSION } from "$shared/forms";
+import type { Assignables } from "$shared/portal";
 import type { OutputSchema, PortalTriggerConfig } from "$shared/workflows";
 import ExpandButton from "../../forms/ExpandButton.svelte";
 import ExpandedTextEditor from "../../forms/ExpandedTextEditor.svelte";
 import WebhookEndpoint from "../../triggers/WebhookEndpoint.svelte";
+import AssigneeSelect from "./AssigneeSelect.svelte";
 import FieldListEditor from "./FieldListEditor.svelte";
 import OutputSchemaEditor from "./OutputSchemaEditor.svelte";
 import StepPanelHeader from "./StepPanelHeader.svelte";
@@ -47,6 +46,8 @@ interface Props {
   portalRunAs?: { username: string; usable: boolean } | null;
   /** Available refs per trigger type. */
   availableTriggerRefs: TriggerRefs;
+  /** Users and roles, for the allowed roles (null while loading or not readable). */
+  assignables: Assignables | null;
   /** Whether the ref options are still loading. */
   metaLoading: boolean;
   /** The trigger type's own payload schema (JSON Schema), shown when no schema is hand-authored. */
@@ -66,6 +67,7 @@ let {
   validationErrors,
   portalRunAs = null,
   availableTriggerRefs,
+  assignables,
   metaLoading,
   builtinOutputSchema = null,
   onclose,
@@ -85,18 +87,6 @@ const shownType = $derived(draftTrigger?.type ?? trigger.type);
 const shownExtensionType = $derived(extensionTriggerType(shownType, $extensions));
 /** How the shown trigger type takes a ref (`unknown`: no enabled extension registers it). */
 const shownRefMode = $derived(triggerRefMode(shownType, $extensions));
-
-/** Role names offered as suggestions (only readable with user management; free entry otherwise). */
-let roleNames = $state<string[]>([]);
-$effect(() => {
-  if (draftTrigger?.type !== "portal" || !identity.can("manage", "User") || roleNames.length > 0) return;
-  void authFetch("/api/roles")
-    .then((res) => (res.ok ? (res.json() as Promise<{ name: string }[]>) : []))
-    .then((roles) => {
-      roleNames = roles.map((r) => r.name).filter((n) => n !== "system");
-    })
-    .catch(() => {});
-});
 
 const portalConfig = $derived<PortalTriggerConfig>(draftTrigger?.portal ?? {});
 
@@ -219,12 +209,13 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
   </div>
   <div class="flex flex-col gap-1">
     <label for="portal-roles" class="text-xs font-medium text-muted-foreground">{t("triggerPanel.portalRoles")}</label>
-    <MultiSelect
+    <AssigneeSelect
       id="portal-roles"
-      size="xs"
-      items={roleNames}
+      kind="roles"
+      ability="canStart"
+      label={t("triggerPanel.portalRoles")}
       selected={portalConfig.roles ?? []}
-      allowCustom
+      {assignables}
       placeholder={t("triggerPanel.portalRolesPlaceholder")}
       onchange={(roles) => updatePortal({ roles })}
     />

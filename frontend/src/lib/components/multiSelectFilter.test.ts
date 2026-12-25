@@ -173,3 +173,12 @@ describe("MultiSelect filter", () => {
     });
   });
 });
+
+describe("MultiSelect filter with labels", () => {
+  test("matches the item or its display label", () => {
+    const labelFor = (item: string) => (item === "rr" ? "Rita R. (rr)" : undefined);
+    expect(filterMultiSelectItems(["rr", "bob"], [], "rita", 50, labelFor)).toEqual(["rr"]);
+    expect(filterMultiSelectItems(["rr", "bob"], [], "bo", 50, labelFor)).toEqual(["bob"]);
+    expect(filterMultiSelectItems(["rr", "bob"], [], "rita", 50)).toEqual([]);
+  });
+});

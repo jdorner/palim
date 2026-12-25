@@ -277,3 +277,39 @@ export interface PortalUpload {
   /** Size in bytes. */
   size: number;
 }
+
+/** An enabled user a workflow can name as assignee. */
+export interface AssignableUser {
+  /** Username. */
+  username: string;
+  /** Display name (null when none is set). */
+  displayName: string | null;
+  /** Names of the roles the user holds. */
+  roles: string[];
+  /** Whether the user may answer tasks assigned to them. */
+  canAnswer: boolean;
+  /** Whether the user may start portal workflows. */
+  canStart: boolean;
+}
+
+/** A role a workflow can name as assignee or as an allowed role of a portal trigger. */
+export interface AssignableRole {
+  /** Role name. */
+  name: string;
+  /** Description (null when none is set). */
+  description: string | null;
+  /** How many enabled users hold the role. */
+  users: number;
+  /** Whether at least one of them may answer tasks. */
+  canAnswer: boolean;
+  /** Whether at least one of them may start portal workflows. */
+  canStart: boolean;
+}
+
+/** Who a workflow can name (`GET /ext/workflows/meta/assignees`), sorted by name. */
+export interface Assignables {
+  /** Enabled users. */
+  users: AssignableUser[];
+  /** All roles. */
+  roles: AssignableRole[];
+}

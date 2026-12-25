@@ -10,36 +10,9 @@
  */
 
 import type { HitlPeople, HitlPerson } from "@ext/types";
+import type { Assignables } from "@shared/portal";
 import type { TemplateWarning } from "./dagTemplateValidation";
 import type { DagHumanTaskStep, DagWorkflowDefinition } from "./schemas";
-
-/** A user offered by `workflow assignees`. */
-export interface AssignableUser {
-  /** Username. */
-  username: string;
-  /** Display name (null when none is set). */
-  displayName: string | null;
-  /** Names of the roles the user holds. */
-  roles: string[];
-  /** Whether the user may answer tasks assigned to them. */
-  canAnswer: boolean;
-  /** Whether the user may start portal workflows. */
-  canStart: boolean;
-}
-
-/** A role offered by `workflow assignees`. */
-export interface AssignableRole {
-  /** Role name. */
-  name: string;
-  /** Description (null when none is set). */
-  description: string | null;
-  /** How many enabled users hold the role. */
-  users: number;
-  /** Whether at least one of them may answer tasks. */
-  canAnswer: boolean;
-  /** Whether at least one of them may start portal workflows. */
-  canStart: boolean;
-}
 
 /** The enabled users who hold a role. */
 function holdersOf(people: HitlPeople, role: string): HitlPerson[] {
@@ -52,7 +25,7 @@ function holdersOf(people: HitlPeople, role: string): HitlPerson[] {
  * @param people - All users and roles
  * @returns The users and roles to choose from
  */
-export function listAssignable(people: HitlPeople): { users: AssignableUser[]; roles: AssignableRole[] } {
+export function listAssignable(people: HitlPeople): Assignables {
   return {
     users: people.users
       .filter((user) => !user.disabled)

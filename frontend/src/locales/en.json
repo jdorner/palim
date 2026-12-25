@@ -1,4 +1,13 @@
 {
+  "assigneePicker": {
+    "cannotAnswer": "may not answer tasks",
+    "cannotStart": "may not start portal workflows",
+    "noMembers": "nobody has this role",
+    "searchRoles": "Choose roles...",
+    "searchUsers": "Choose users...",
+    "unknownRole": "Role does not exist",
+    "unknownUser": "User does not exist or is disabled"
+  },
   "autocomplete": {
     "label": "Template suggestions",
     "none": "No suggestions"

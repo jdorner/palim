@@ -6,11 +6,11 @@
  */
 
 import { createCommand, formatFetchError, type ParsedArgs, registerProgram, type SkillScriptContext } from "@ext/sdk";
+import type { Assignables } from "@shared/portal";
 import type { WorkflowLoadError } from "@shared/workflows";
 import { analyzeWorkflowGraph } from "@shared/workflowTopology";
 import { Value } from "@sinclair/typebox/value";
 import type { CommandContext, ExecResult, IFileSystem } from "just-bash";
-import type { AssignableRole, AssignableUser } from "../../../assigneeCheck";
 import { validateDagWorkflowTemplates } from "../../../dagTemplateValidation";
 import { validateCfEdges, validateDag } from "../../../dagValidation";
 import {
@@ -1525,7 +1525,7 @@ function describeAbilities(entry: { canAnswer: boolean; canStart: boolean }): st
 
 function buildAssigneesHandler(scriptCtx: SkillScriptContext) {
   return async (): Promise<ExecResult> => {
-    let people: { users: AssignableUser[]; roles: AssignableRole[] };
+    let people: Assignables;
     try {
       const resp = await scriptCtx.fetch(`${scriptCtx.baseUrl}/meta/assignees`);
       if (resp.status === 403) {

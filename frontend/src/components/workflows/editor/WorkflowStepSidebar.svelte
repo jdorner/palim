@@ -9,6 +9,7 @@ import { builtinConfigSchema } from "$lib/workflows/builtinStepSchemas";
 import { CF_TYPES, type PanelStep, type PanelStepType, type StepTemplateContext } from "$lib/workflows/stepConfig";
 import type { StepDraft, WorkflowDraft } from "$lib/workflows/workflowValidation";
 import { edgesToSlugEdges } from "$lib/workflows/workflowValidation";
+import type { Assignables } from "$shared/portal";
 import { SLUG_MAX_LENGTH } from "$shared/workflows";
 import OutputSchemaEditor from "./OutputSchemaEditor.svelte";
 import StepPanelHeader from "./StepPanelHeader.svelte";
@@ -42,6 +43,8 @@ interface Props {
   availableTools: string[];
   /** Available skills for multi-select. */
   availableSkills: string[];
+  /** Users and roles offered as assignees (null while loading or not readable). */
+  assignables: Assignables | null;
   /** Whether meta (tools/skills) is loading. */
   metaLoading: boolean;
   /** Cached secret keys for template autocomplete. */
@@ -80,6 +83,7 @@ let {
   validationErrors,
   availableTools,
   availableSkills,
+  assignables,
   metaLoading,
   cachedSecretKeys,
   cachedVariableKeys,
@@ -211,6 +215,7 @@ let hasSuccessors = $derived(
             step={editDraftStep}
             {editAsJson}
             {validationErrors}
+            {assignables}
             {template}
             {onUpdateDraftStep}
             {onValidationErrorsChange}

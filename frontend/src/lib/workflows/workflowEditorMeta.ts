@@ -3,6 +3,7 @@
  * skills, and trigger refs, plus secret/variable keys for template
  * autocomplete. All fail soft, returning empty values on error.
  */
+import type { Assignables } from "$shared/portal";
 import type { OutputSchemaShorthand, OutputSchemas } from "$shared/workflows";
 import { authFetch } from "../auth";
 import { translateCore as t } from "../i18nCore";
@@ -80,6 +81,21 @@ export async function fetchWorkflowGroups(): Promise<string[]> {
     return res.ok ? ((await res.json()) as string[]) : [];
   } catch {
     return [];
+  }
+}
+
+/**
+ * Fetches the users and roles a human task or a portal trigger can name.
+ *
+ * @returns The users and roles, or `null` if they cannot be read (human tasks
+ *   disabled, or no `workflows:manage`)
+ */
+export async function fetchAssignables(): Promise<Assignables | null> {
+  try {
+    const res = await authFetch("/ext/workflows/meta/assignees");
+    return res.ok ? ((await res.json()) as Assignables) : null;
+  } catch {
+    return null;
   }
 }
 

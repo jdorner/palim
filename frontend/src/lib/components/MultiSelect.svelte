@@ -1,4 +1,5 @@
 <script lang="ts">
+import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import { useI18n } from "$lib/kitI18n";
 import { filterMultiSelectItems } from "./multiSelectFilter";
 
@@ -28,10 +29,28 @@ interface Props {
    */
   labelFor?: (item: string) => string | undefined;
   /**
-   * Optional short explanation of an item, shown muted after its label in the
-   * dropdown only (chips show just the label). Return undefined for none.
+   * Optional short explanation of an item, shown muted on one line below its
+   * label in the dropdown only (chips show just the label). Return undefined
+   * for none.
    */
   descriptionFor?: (item: string) => string | undefined;
+  /**
+   * Optional problem with an item. Its chip and its dropdown row are marked,
+   * with the text as tooltip and in place of the description. List such items
+   * last: a line sets them apart. Return undefined for none.
+   */
+  warningFor?: (item: string) => string | undefined;
+  /** With `allowCustom`: whether a typed value may be added (default: any). */
+  acceptCustom?: (value: string) => boolean;
+  /**
+   * With `allowCustom`: whether a typed value is added when the field loses
+   * focus without Enter (default: never, the text may be a search).
+   */
+  addOnBlur?: (value: string) => boolean;
+  /** Accessible name of the search input (default: a generic "search items"). */
+  label?: string;
+  /** The search input element (bindable), e.g. to attach template autocomplete. */
+  ref?: HTMLInputElement | null;
   /** Optional callback fired when the selection changes. */
   onchange?: (selected: string[]) => void;
   /** Text size of the control and its dropdown (default "sm"). */
@@ -48,6 +67,11 @@ let {
   allowCustom = false,
   labelFor,
   descriptionFor,
+  warningFor,
+  acceptCustom,
+  addOnBlur,
+  label,
+  ref = $bindable(null),
   onchange,
   size = "sm",
 }: Props = $props();
@@ -68,7 +92,6 @@ function displayLabel(item: string): string {
 
 let search = $state("");
 let open = $state(false);
-let inputEl: HTMLInputElement | undefined = $state();
 let highlightIndex = $state(-1);
 /** The visible control box the dropdown is anchored to. */
 let controlEl: HTMLDivElement | undefined = $state();
@@ -76,11 +99,11 @@ let controlEl: HTMLDivElement | undefined = $state();
 let dropdownPos = $state<{ left: number; width: number; top?: number; bottom?: number; maxHeight: number }>({
   left: 0,
   width: 0,
-  maxHeight: 240,
+  maxHeight: 320,
 });
 
-/** Default dropdown list height cap (matches the former max-h-60). */
-const DROPDOWN_MAX_HEIGHT = 240;
+/** Default dropdown list height cap. */
+const DROPDOWN_MAX_HEIGHT = 320;
 /** Gap between the control and the dropdown, and minimum distance to the viewport edge. */
 const DROPDOWN_GAP = 4;
 const VIEWPORT_MARGIN = 8;
@@ -89,7 +112,7 @@ const VIEWPORT_MARGIN = 8;
 // there are no suggestion items.
 let isDisabled = $derived(disabled || (items.length === 0 && !allowCustom));
 
-let filtered = $derived.by(() => filterMultiSelectItems(items, selected, search, maxDisplay));
+let filtered = $derived.by(() => filterMultiSelectItems(items, selected, search, maxDisplay, labelFor));
 
 let hasNoResults = $derived(search.length > 0 && filtered.length === 0);
 
@@ -99,10 +122,15 @@ let trimmedSearch = $derived(search.trim());
 /**
  * Whether the current input represents a custom value that can be added:
  * only when allowCustom is on, the term is non-empty, not already selected,
- * and not an exact match of an existing suggestion (which the list handles).
+ * not an exact match of an existing suggestion (which the list handles), and
+ * accepted by `acceptCustom`.
  */
 let canAddCustom = $derived(
-  allowCustom && trimmedSearch.length > 0 && !selected.includes(trimmedSearch) && !filtered.includes(trimmedSearch),
+  allowCustom &&
+    trimmedSearch.length > 0 &&
+    !selected.includes(trimmedSearch) &&
+    !filtered.includes(trimmedSearch) &&
+    (acceptCustom?.(trimmedSearch) ?? true),
 );
 
 // Reset highlight when filtered list changes
@@ -115,13 +143,13 @@ function select(item: string) {
   if (selected.includes(item)) {
     search = "";
     highlightIndex = -1;
-    inputEl?.focus();
+    ref?.focus();
     return;
   }
   selected = [...selected, item];
   search = "";
   highlightIndex = -1;
-  inputEl?.focus();
+  ref?.focus();
   onchange?.(selected);
 }
 
@@ -235,6 +263,15 @@ function handleBlur(event: FocusEvent) {
   if (related?.closest("[data-multiselect-dropdown]")) return;
   open = false;
   highlightIndex = -1;
+  const value = trimmedSearch;
+  if (!allowCustom || selected.includes(value) || !addOnBlur?.(value)) return;
+  // Blur also fires while the input is removed from the page, when nothing may change.
+  queueMicrotask(() => {
+    if (!ref?.isConnected) return;
+    selected = [...selected, value];
+    search = "";
+    onchange?.(selected);
+  });
 }
 </script>
 
@@ -252,9 +289,13 @@ function handleBlur(event: FocusEvent) {
     >
       {#each selected as item (item)}
         <span
-          class="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-xs text-foreground"
+          class="inline-flex min-w-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-xs text-foreground"
+          title={warningFor?.(item)}
         >
-          {displayLabel(item)}
+          {#if warningFor?.(item)}
+            <WarningIcon size={12} class="warning-text shrink-0" aria-label={warningFor(item)} />
+          {/if}
+          <span class="min-w-0 break-words">{displayLabel(item)}</span>
           <button
             type="button"
             tabindex="-1"
@@ -277,7 +318,7 @@ function handleBlur(event: FocusEvent) {
         </span>
       {/each}
       <input
-        bind:this={inputEl}
+        bind:this={ref}
         {id}
         type="text"
         class="{textSize} flex-1 min-w-20 bg-transparent outline-none py-0.5"
@@ -286,7 +327,7 @@ function handleBlur(event: FocusEvent) {
         onfocus={handleFocus}
         onblur={handleBlur}
         onkeydown={handleKeydown}
-        aria-label={$i18n.t("common.searchItems")}
+        aria-label={label ?? $i18n.t("common.searchItems")}
         role="combobox"
         aria-expanded={open}
         aria-autocomplete="list"
@@ -295,11 +336,12 @@ function handleBlur(event: FocusEvent) {
       >
     </div>
 
-    {#if open}
+    <!-- With allowCustom, text that is neither a match nor addable (e.g. an unfinished template) shows no list. -->
+    {#if open && !(allowCustom && hasNoResults && !canAddCustom)}
       <div
         use:portal
         data-multiselect-dropdown
-        class="fixed z-9999 rounded-md border border-border bg-background shadow-md"
+        class="fixed z-9999 rounded-md border border-border bg-background shadow-md dark:scheme-dark"
         style:left="{dropdownPos.left}px"
         style:width="{dropdownPos.width}px"
         style:top={dropdownPos.top !== undefined ? `${dropdownPos.top}px` : undefined}
@@ -313,6 +355,12 @@ function handleBlur(event: FocusEvent) {
             <div class="{textSize} px-3 py-2 text-muted-foreground">{$i18n.t("common.noResults")}</div>
           {:else}
             {#each filtered as item, i (item)}
+              {@const warning = warningFor?.(item)}
+              {@const description = descriptionFor?.(item)}
+              {#if warning && i > 0 && !warningFor?.(filtered[i - 1]!)}
+                <!-- Sets the items with a problem apart from the ones before them. -->
+                <div class="my-1 border-t border-border" role="presentation"></div>
+              {/if}
               <button
                 type="button"
                 id="multiselect-option-{i}"
@@ -333,9 +381,16 @@ function handleBlur(event: FocusEvent) {
                   highlightIndex = i;
                 }}
               >
-                {displayLabel(item)}
-                {#if descriptionFor?.(item)}
-                  <span class="ml-1 text-xs text-muted-foreground">{descriptionFor(item)}</span>
+                <span class="block break-words">{displayLabel(item)}</span>
+                {#if warning}
+                  <span class="warning-text mt-0.5 flex items-center gap-1 text-[11px] leading-snug">
+                    <WarningIcon size={12} class="shrink-0" aria-hidden="true" />
+                    {warning}
+                  </span>
+                {:else if description}
+                  <span class="mt-0.5 block truncate text-[11px] leading-snug text-muted-foreground" title={description}
+                    >{description}</span
+                  >
                 {/if}
               </button>
             {/each}
