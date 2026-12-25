@@ -145,6 +145,11 @@ fields:
 | **Timeout (ms)**    | How long the task stays open; empty means it waits indefinitely                  |
 | **On timeout**      | **fail**: the run fails. **expire**: the run continues with the answer `expired` |
 
+**Users** and **Roles** offer the accounts and roles that exist; type to
+search by username or display name. A warning sign marks a name that doesn't
+exist or can't answer tasks. To take the person from the run, type a
+`{{template}}` instead and press Enter.
+
 Title, description, context, and assignees can use values of the run, such
 as `{{trigger.payload.number}}`. The answer, form data, and comment become
 the step's result; a **Case** step after it branches on the answer. The
@@ -185,7 +190,7 @@ The trigger's settings in the editor:
 | ----------------------- | ---------------------------------------------------------- |
 | **Title in the portal** | Defaults to the workflow name                              |
 | **Description**         | Shown above the form; defaults to the workflow description |
-| **Allowed roles**       | Who may start it; empty means everyone with `portal:start` |
+| **Allowed roles**       | Who may start it, chosen from the existing roles; empty means everyone with `portal:start` |
 | **Form fields**         | What people fill in; a new trigger starts with one field for files |
 
 A field of type **Single file** or **Multiple files** sets which types are accepted, the

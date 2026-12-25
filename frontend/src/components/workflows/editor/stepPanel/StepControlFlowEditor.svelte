@@ -7,6 +7,7 @@ import InfoTip from "$lib/components/InfoTip.svelte";
 import { Input } from "$lib/components/ui/input";
 import { Textarea } from "$lib/components/ui/textarea";
 import { t } from "$lib/i18n.svelte";
+import type { TaskAssignees } from "$lib/workflows/assigneeOptions";
 import { genericFormSchema } from "$lib/workflows/builtinStepSchemas";
 import {
   applyCfValues,
@@ -17,9 +18,11 @@ import {
   withoutError,
 } from "$lib/workflows/stepConfig";
 import type { StepDraft } from "$lib/workflows/workflowValidation";
+import type { Assignables } from "$shared/portal";
 import ExpandButton from "../../../forms/ExpandButton.svelte";
 import ExpandedTextEditor from "../../../forms/ExpandedTextEditor.svelte";
 import StepConfigForm from "../../../forms/StepConfigForm.svelte";
+import AssigneesField from "../AssigneesField.svelte";
 import ConditionForm from "../ConditionForm.svelte";
 import FieldListEditor from "../FieldListEditor.svelte";
 
@@ -31,13 +34,23 @@ interface Props {
   /** Whether to show the raw JSON editor instead of the form. */
   editAsJson: boolean;
   validationErrors: Map<string, string>;
+  /** Users and roles offered as assignees (null while loading or not readable). */
+  assignables: Assignables | null;
   template: StepTemplateContext;
   onUpdateDraftStep: (index: number, updater: (step: StepDraft) => void) => void;
   onValidationErrorsChange: (errors: Map<string, string>) => void;
 }
 
-let { index, step, editAsJson, validationErrors, template, onUpdateDraftStep, onValidationErrorsChange }: Props =
-  $props();
+let {
+  index,
+  step,
+  editAsJson,
+  validationErrors,
+  assignables,
+  template,
+  onUpdateDraftStep,
+  onValidationErrorsChange,
+}: Props = $props();
 
 let cfSchema = $derived(genericFormSchema(step.type));
 
@@ -87,6 +100,10 @@ function setBranchLabel(branch: "then" | "else", value: string) {
   });
 }
 </script>
+
+{#snippet assigneesEditor(value: unknown, change: (value: unknown) => void)}
+  <AssigneesField value={(value ?? {}) as TaskAssignees} {assignables} {template} onchange={change} />
+{/snippet}
 
 <div class="flex flex-col flex-1 min-h-0 gap-4">
   {#if !editAsJson && step.type === "if"}
@@ -152,6 +169,7 @@ function setBranchLabel(branch: "then" | "else", value: string) {
         onValidationErrorsChange(revalidateCfStep(validationErrors, index, vals, schema));
       }}
       {...template}
+      fieldEditors={step.type === "humanTask" ? { assignees: assigneesEditor } : undefined}
       fieldErrors={stepFieldErrors(validationErrors, index, "flat")}
     />
     {#if step.type === "humanTask"}

@@ -9,6 +9,7 @@ import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tabs";
 import { extensions } from "$lib/extensions/extensionStore";
 import { t } from "$lib/i18n.svelte";
+import { identity } from "$lib/identity.svelte";
 import { toast } from "$lib/toast.svelte";
 import { detailPanelMode } from "$lib/ui/detailPanelMode.svelte";
 import { focusField } from "$lib/ui/focusField";
@@ -45,6 +46,7 @@ import {
 } from "$lib/workflows/workflowDraft";
 import {
   emptyTriggerRefs,
+  fetchAssignables,
   fetchSecretKeys,
   fetchVariableKeys,
   fetchWorkflowAnalysis,
@@ -60,6 +62,7 @@ import {
   validateWorkflowDraft,
   type WorkflowDraft,
 } from "$lib/workflows/workflowValidation";
+import type { Assignables } from "$shared/portal";
 import { BUILTIN_STEP_DESCRIPTORS, type StepTypeDescriptor, WorkflowBuilder } from "$shared/workflowBuilder";
 import DetailPanelModeToggle from "../components/common/DetailPanelModeToggle.svelte";
 import StepTypePickerPopover from "../components/workflows/editor/StepTypePickerPopover.svelte";
@@ -103,6 +106,8 @@ let availableTools = $state<string[]>([]);
 let availableSkills = $state<string[]>([]);
 let availableTriggerRefs = $state<TriggerRefs>(emptyTriggerRefs());
 let metaLoading = $state(false);
+/** Users and roles offered as assignees and allowed roles (null while loading or not readable). */
+let assignables = $state<Assignables | null>(null);
 
 // Cached secret/variable keys for template autocomplete
 let cachedSecretKeys = $state<string[]>([]);
@@ -151,6 +156,11 @@ async function loadEditorMeta() {
   fetchWorkflowGroups().then((groups) => {
     knownGroups = groups;
   });
+  if (identity.hitlEnabled) {
+    fetchAssignables().then((people) => {
+      assignables = people;
+    });
+  }
   const meta = await fetchWorkflowEditorMeta();
   availableTools = meta.tools;
   availableSkills = meta.skills;
@@ -1268,6 +1278,7 @@ onDestroy(() => {
           {validationErrors}
           {availableTools}
           {availableSkills}
+          {assignables}
           {metaLoading}
           {cachedSecretKeys}
           {cachedVariableKeys}
@@ -1295,6 +1306,7 @@ onDestroy(() => {
           {validationErrors}
           portalRunAs={workflow.portalRunAs ?? null}
           {availableTriggerRefs}
+          {assignables}
           {metaLoading}
           builtinOutputSchema={activeOutputSchemas?.builtin?.trigger}
           onclose={closeSidebar}

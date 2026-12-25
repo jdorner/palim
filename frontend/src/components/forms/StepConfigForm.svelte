@@ -18,7 +18,7 @@ import ArrowDownIcon from "phosphor-svelte/lib/ArrowDownIcon";
 import ArrowUpIcon from "phosphor-svelte/lib/ArrowUpIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
-import { untrack } from "svelte";
+import { type Snippet, untrack } from "svelte";
 import IconAction from "$lib/components/IconAction.svelte";
 import InfoTip from "$lib/components/InfoTip.svelte";
 import MultiSelect from "$lib/components/MultiSelect.svelte";
@@ -77,6 +77,12 @@ interface Props {
   edges?: SlugEdge[];
   /** Per-field available items for multiselect rendering (key = property name, value = options). */
   itemOptions?: Record<string, string[]>;
+  /**
+   * Replaces the input of single top-level fields (key = property name). The
+   * snippet gets the field's value and a function that changes it; label,
+   * description, and error stay with the form.
+   */
+  fieldEditors?: Record<string, Snippet<[value: unknown, change: (value: unknown) => void]>>;
   /** Validation errors keyed by config field name (e.g. "url", "timeout"). */
   fieldErrors?: Map<string, string>;
   /** Prefix for element ids (nested forms use a distinct prefix to keep ids unique). */
@@ -109,6 +115,7 @@ let {
   outputSchemas,
   edges,
   itemOptions,
+  fieldEditors,
   fieldErrors,
   idPrefix = "step-config-",
   pathPrefix = "",
@@ -306,7 +313,10 @@ function parseNumberList(raw: string): number[] {
     {@const description = fieldDescription(key, prop)}
 
     <div class="space-y-1" data-field={key}>
-      {#if hasNonTextValue(prop, formValues[key])}
+      {#if fieldEditors?.[key]}
+        {@render fieldLabel(key, label, description)}
+        {@render fieldEditors[key](formValues[key], (value) => updateValue(key, value))}
+      {:else if hasNonTextValue(prop, formValues[key])}
         <!-- A loose union holding a structured value: text inputs would lose it. -->
         {@render fieldLabel(key, label, description)}
         <p class="text-xs text-muted-foreground italic">{t("schemaForm.complexField")}</p>

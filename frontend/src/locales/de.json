@@ -1,4 +1,13 @@
 {
+  "assigneePicker": {
+    "cannotAnswer": "darf keine Aufgaben beantworten",
+    "cannotStart": "darf keine Portal-Workflows starten",
+    "noMembers": "niemand hat diese Rolle",
+    "searchRoles": "Rollen wählen...",
+    "searchUsers": "Benutzer wählen...",
+    "unknownRole": "Rolle existiert nicht",
+    "unknownUser": "Benutzer existiert nicht oder ist deaktiviert"
+  },
   "autocomplete": {
     "label": "Template-Vorschläge",
     "none": "Keine Vorschläge"
