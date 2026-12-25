@@ -48,6 +48,8 @@ Two things stay private:
   the **Jobs** page lists only your own chat jobs, next to everyone's
   workflow and agent jobs.
 - **Users and roles** are visible only to people allowed to manage them.
+  People who may edit workflows (`workflows:manage`), and the agent when it
+  works for them, also see names and roles, so they can choose who gets a task.
 
 Roles only control what someone may **change**.
 

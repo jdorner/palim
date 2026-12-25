@@ -13,11 +13,29 @@
 import { randomBytes } from "node:crypto";
 import { cp, mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { PERMISSIONS, type Permission } from "@shared/auth";
 import type { ChatWebSocketEvent } from "@shared/chat";
 import type { TranscriptMessage } from "@shared/chatTranscript";
 import type { ReasoningLevel } from "@shared/models";
 import type { PresentEntry } from "@shared/present";
 import { PROJECT_DIR } from "@src/config";
+
+/** Portal accounts and their roles in the eval deployment. */
+const PEOPLE: readonly { role: string; description: string; username: string; permission: Permission }[] = [
+  {
+    role: "accounting",
+    description: "Checks receipts and invoices",
+    username: "alice",
+    permission: PERMISSIONS.HITL_RESPOND,
+  },
+  { role: "team-lead", description: "Approves requests", username: "tom", permission: PERMISSIONS.HITL_RESPOND },
+  {
+    role: "employees",
+    description: "Submit forms in the portal",
+    username: "emma",
+    permission: PERMISSIONS.PORTAL_START,
+  },
+];
 
 /** How one chat turn ended. */
 export type ChatOutcome = "done" | "error" | "timeout";
@@ -235,6 +253,23 @@ export async function startEvalDeployment(options: EvalDeploymentOptions): Promi
       if (info.enabled) continue;
       const resp = await api(`/api/extensions/${name}`, { method: "PUT", body: JSON.stringify({ enabled: true }) });
       if (!resp.ok) skippedExtensions.push({ name, reason: (await resp.text()).slice(0, 200) });
+    }
+
+    // The roles the scenarios name, each with one account, so that assignees can be looked up.
+    for (const { role, description, username, permission } of PEOPLE) {
+      const { role: created } = await apiJson<{ role: { id: string } }>("/api/roles", {
+        method: "POST",
+        body: JSON.stringify({ name: role, description, permissions: [permission] }),
+      });
+      await apiJson("/api/users", {
+        method: "POST",
+        body: JSON.stringify({
+          username,
+          password: randomBytes(24).toString("hex"),
+          kind: "portal",
+          roleIds: [created.id],
+        }),
+      });
     }
 
     await apiJson("/api/models"); // fills the model cache the selection is checked against

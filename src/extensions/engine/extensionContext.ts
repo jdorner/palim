@@ -978,6 +978,7 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
             registerSourceHandler: (kind, handler) => hitlService.registerSourceHandler(kind, handler),
             getRecord: (id) => hitlService.getRecord(id),
             describeUser: (id) => hitlService.describeUser(id),
+            listPeople: () => hitlService.listPeople(),
           }
         : undefined,
       portal: portalApi,

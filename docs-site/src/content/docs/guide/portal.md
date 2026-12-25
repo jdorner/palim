@@ -124,8 +124,9 @@ phone, you can add the portal to the home screen to use it like an app.
 A **Human Task** step asks a person and pauses its branch until someone
 answers. The easiest way to set one up is the chat: describe the process,
 e.g. "When an invoice arrives, accounting should approve or reject it; on
-reject, ask for a reason." The agent asks who decides, which answers there
-are, and what happens after each one. To test it, you answer the task in the
+reject, ask for a reason." The agent offers the users and roles that can
+answer tasks and asks who decides, which answers there are, and what happens
+after each one. (It sees users and roles only if you may edit workflows.) To test it, you answer the task in the
 portal yourself.
 
 In the [workflow editor](/guide/workflow-editor/) the step has these
@@ -148,6 +149,11 @@ Title, description, context, and assignees can use values of the run, such
 as `{{trigger.payload.number}}`. The answer, form data, and comment become
 the step's result; a **Case** step after it branches on the answer. The
 editor warns when an answer has no branch.
+
+It also warns when an assignee does not exist, is disabled, or may not answer
+tasks, and when nobody has an assigned role. Such a task would fail the run or
+stay open with nobody to answer it. The same goes for **Allowed roles** of a
+portal trigger that nobody could use to start the workflow.
 
 While a run waits, its run page shows the task with its assignees and due
 date, and a link to open it in the portal.

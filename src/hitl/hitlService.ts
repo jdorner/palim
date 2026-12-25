@@ -45,7 +45,7 @@ import createLogger from "logging";
 import { nanoid } from "nanoid";
 import { TASK_FILE_PROBLEMS, type TaskFileRecord, type TaskFileSource } from "./taskFiles";
 import { type TaskAssignees, type TaskRecord, TaskStore, type TaskVisibility } from "./taskStore";
-import type { CreateTaskInput, HitlSourceHandler } from "./types";
+import type { CreateTaskInput, HitlPeople, HitlSourceHandler } from "./types";
 
 export type { CreateTaskInput, HitlSourceHandler } from "./types";
 
@@ -72,6 +72,8 @@ export interface HitlDirectory {
   roleExists(name: string): boolean;
   /** Describes a user for display (null if unknown). */
   describeUser(id: string): HumanTaskUserRef | null;
+  /** Lists the users and roles that can be named as assignees. */
+  listPeople(): HitlPeople;
 }
 
 /** A change notification for live updates (SSE, WebSocket). */
@@ -797,6 +799,15 @@ export function createHitlService(deps: HitlServiceDeps) {
      */
     describeUser(id: string): HumanTaskUserRef | null {
       return directory.describeUser(id);
+    },
+
+    /**
+     * Lists the users and roles a task or a portal trigger can name.
+     *
+     * @returns The users (disabled ones included) and roles
+     */
+    listPeople(): HitlPeople {
+      return directory.listPeople();
     },
 
     /**

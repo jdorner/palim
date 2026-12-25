@@ -49,6 +49,7 @@ workflow step-types "<type>"           # full reference of one step type: fields
 workflow step-types --search "<terms>" # find step types by keyword (e.g. "email", "loop", "notify")
 workflow connections                   # list the connections (sign-ins to APIs and services) a step can name
 workflow connections --capability http # only connections with one capability
+workflow assignees                     # list the users and roles a humanTask or portal trigger can name, and what they can do
 workflow trigger-types                 # list the trigger types extensions add (beyond the built-in ones)
 workflow trigger-types "<type>"        # payload fields, refs, and docs of one extension trigger type
 ```

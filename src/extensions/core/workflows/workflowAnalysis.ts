@@ -15,6 +15,7 @@ import { Value } from "@sinclair/typebox/value";
 import { resolveHandlerOutputSchema } from "@src/extensions/engine/stepTypeSerialization";
 import { SANDBOX_TOOL_NAMES } from "@src/tools/file";
 import type { TemplateVariableResolver } from "@src/variables";
+import { getAssigneeWarnings } from "./assigneeCheck";
 import { getDraftTargetWarnings } from "./autoStart";
 import { getUndeclaredConfigKeyWarnings } from "./configKeys";
 import { getConnectionWarnings } from "./connectionReferenceCheck";
@@ -398,7 +399,7 @@ export interface WorkflowAnalysis {
  * Creates the analyzer shared by the list, detail, and draft-analysis routes,
  * so the three cannot diverge. It resolves a workflow's output schemas and
  * collects every advisory warning (trigger refs, templates, step dependencies,
- * skill commands, undeclared config keys, iterator pairing, human task outcome coverage, forms,
+ * skill commands, assignees, undeclared config keys, iterator pairing, human task outcome coverage, forms,
  * webhook responses, design, schema compiler).
  *
  * @param ctx - Extension context (step types, secrets, variables)
@@ -432,6 +433,8 @@ export function createWorkflowAnalyzer(
         has: (key: string) => ctx.internal!.variables.has(key),
       }
     : undefined;
+
+  const hitl = ctx.internal?.hitl;
 
   // Run-as accounts of portal triggers are only checkable while the portal exists.
   const portal = ctx.internal?.portal;
@@ -481,6 +484,7 @@ export function createWorkflowAnalyzer(
           (type) => ctx.stepTypes.get(type)?.schema,
           (name) => ctx.connections.get(name),
         ),
+        ...(hitl ? getAssigneeWarnings(def, () => hitl.listPeople()) : []),
         ...getUndeclaredConfigKeyWarnings(def, (type) => ctx.stepTypes.get(type)?.schema),
         ...(loaded ? getDraftTargetWarnings(def, (name) => loaded.get(name)) : []),
         ...getWebhookResponseWarnings(def, loaded?.values() ?? []),

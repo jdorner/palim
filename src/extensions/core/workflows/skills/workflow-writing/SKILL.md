@@ -387,7 +387,7 @@ Started by a person in the portal (`portal:start` permission) who fills in a for
   "type": "portal",
   "portal": {
     "title": "Submit receipts",
-    "roles": ["uploaders"],               // default: everyone with portal:start
+    "roles": ["uploaders"],               // default: everyone with portal:start; pick from `workflow assignees`
     "form": {
       "version": 1,
       "schema": {

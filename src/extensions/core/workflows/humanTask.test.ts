@@ -38,6 +38,7 @@ const directory: HitlDirectory = {
   findUserIdByUsername: (name) => Object.values(USERS).find((u) => u.username === name)?.id ?? null,
   roleExists: (name) => name === "accounting",
   describeUser: (id) => USERS[id] ?? null,
+  listPeople: () => ({ users: [], roles: [] }),
 };
 const alice: HitlViewer = { userId: "u-alice", roleNames: [], canManage: false };
 const admin: HitlViewer = { userId: "u-admin", roleNames: [], canManage: true };

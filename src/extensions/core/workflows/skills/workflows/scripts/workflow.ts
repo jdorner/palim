@@ -1,7 +1,7 @@
 /**
  * Registers the `workflow` shell command for managing workflow JSON5 definitions.
  *
- * Subcommands: list, step-types, connections, trigger-types, read, outline, write (`--draft`, `--file`), set-step, remove-step,
+ * Subcommands: list, step-types, connections, assignees, trigger-types, read, outline, write (`--draft`, `--file`), set-step, remove-step,
  * add-edge, remove-edge, set-meta, add-loop, validate, delete, trigger, runs, logs, wait, cancel
  */
 
@@ -10,6 +10,7 @@ import type { WorkflowLoadError } from "@shared/workflows";
 import { analyzeWorkflowGraph } from "@shared/workflowTopology";
 import { Value } from "@sinclair/typebox/value";
 import type { CommandContext, ExecResult, IFileSystem } from "just-bash";
+import type { AssignableRole, AssignableUser } from "../../../assigneeCheck";
 import { validateDagWorkflowTemplates } from "../../../dagTemplateValidation";
 import { validateCfEdges, validateDag } from "../../../dagValidation";
 import {
@@ -112,6 +113,12 @@ export function buildWorkflowCommand(scriptCtx: SkillScriptContext, waitOptions:
           { name: "capability", short: "c", description: "Only list connections with this capability (e.g. http)" },
         ],
         handler: buildConnectionsHandler(scriptCtx),
+      },
+      {
+        name: "assignees",
+        description:
+          "List the users and roles a humanTask step or a portal trigger can name, and whether they can answer tasks or start portal workflows",
+        handler: buildAssigneesHandler(scriptCtx),
       },
       {
         name: "trigger-types",
@@ -1499,6 +1506,62 @@ function buildConnectionsHandler(scriptCtx: SkillScriptContext) {
       "",
       'A step names a connection by its name (e.g. "connection": "<name>"). The workflow must be among the',
       'connection\'s consumers ("workflow:<workflow-name>" or "workflow:*"); otherwise the step fails.',
+    ];
+    return { exitCode: 0, stdout: lines.join("\n"), stderr: "" };
+  };
+}
+
+/**
+ * Says what a user or the holders of a role can do in the portal.
+ *
+ * @param entry - The user or role
+ * @returns A short phrase
+ */
+function describeAbilities(entry: { canAnswer: boolean; canStart: boolean }): string {
+  const abilities = [entry.canAnswer ? "answer tasks" : "", entry.canStart ? "start portal workflows" : ""];
+  const listed = abilities.filter(Boolean).join(" and ");
+  return listed ? `can ${listed}` : "cannot answer tasks or start portal workflows";
+}
+
+function buildAssigneesHandler(scriptCtx: SkillScriptContext) {
+  return async (): Promise<ExecResult> => {
+    let people: { users: AssignableUser[]; roles: AssignableRole[] };
+    try {
+      const resp = await scriptCtx.fetch(`${scriptCtx.baseUrl}/meta/assignees`);
+      if (resp.status === 403) {
+        return {
+          exitCode: 1,
+          stdout: "",
+          stderr:
+            "Error: Listing users and roles needs the permission workflows:manage, which this user does not have. Ask the user for the names.",
+        };
+      }
+      if (!resp.ok) {
+        const { error } = (await resp.json().catch(() => ({}))) as { error?: string };
+        return { exitCode: 1, stdout: "", stderr: `Error: ${error ?? `HTTP ${resp.status} fetching assignees`}` };
+      }
+      people = (await resp.json()) as typeof people;
+    } catch (err) {
+      return { exitCode: 1, stdout: "", stderr: formatFetchError(err as Error) };
+    }
+
+    const lines = [
+      `Roles (${people.roles.length}):`,
+      ...people.roles.map((role) => {
+        const holders = role.users === 0 ? "nobody has it" : `${role.users} ${role.users === 1 ? "user" : "users"}`;
+        const abilities = role.users === 0 ? "" : `; ${describeAbilities(role)}`;
+        return `  ${role.name} (${holders}${abilities})${role.description ? `: ${role.description}` : ""}`;
+      }),
+      "",
+      `Users (${people.users.length}):`,
+      ...people.users.map((user) => {
+        const roles = user.roles.length > 0 ? `roles: ${user.roles.join(", ")}` : "no roles";
+        return `  ${user.username}${user.displayName ? ` "${user.displayName}"` : ""} (${roles}; ${describeAbilities(user)})`;
+      }),
+      "",
+      'humanTask: "assignees": { "roles": ["<role>"], "users": ["<username>"] }, only names that can answer tasks.',
+      'Portal trigger: "roles": ["<role>"], only roles that can start portal workflows.',
+      "The user decides who it is, and creates missing users and roles on the Users page.",
     ];
     return { exitCode: 0, stdout: lines.join("\n"), stderr: "" };
   };
