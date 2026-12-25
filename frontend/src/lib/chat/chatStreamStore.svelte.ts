@@ -1101,7 +1101,7 @@ class ChatStreamStore {
     const stream = this.streams.get(chatId);
     if (!stream) return;
 
-    if (!stream.content) {
+    if (stream.segments.length === 0) {
       this.removeStream(chatId);
       return;
     }

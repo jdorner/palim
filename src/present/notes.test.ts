@@ -84,6 +84,31 @@ describe("convertToLlm", () => {
     expect(out[2]!.content as string).toContain("- one");
   });
 
+  test("sends the text of a cancelled answer as an ordinary answer", () => {
+    const cancelled = {
+      role: "assistant",
+      content: [
+        { type: "thinking", thinking: "hm" },
+        { type: "text", text: "Apples are" },
+      ],
+      stopReason: "aborted",
+      timestamp: 1,
+    } as unknown as AgentMessage;
+    const out = convertToLlm([user("hi"), cancelled, user("go on")]);
+    expect(out.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+    expect(out[1]).toMatchObject({ content: [{ type: "text", text: "Apples are" }], stopReason: "stop" });
+  });
+
+  test("leaves out a cancelled answer without text", () => {
+    const cancelled = {
+      role: "assistant",
+      content: [{ type: "thinking", thinking: "hm" }],
+      stopReason: "aborted",
+      timestamp: 1,
+    } as unknown as AgentMessage;
+    expect(convertToLlm([user("hi"), cancelled]).map((m) => m.role)).toEqual(["user"]);
+  });
+
   test("drops other roles, as the default does", () => {
     const push = { role: "push", content: "x", timestamp: 1 } as unknown as AgentMessage;
     expect(convertToLlm([push, user("hi")]).map((m) => m.role)).toEqual(["user"]);

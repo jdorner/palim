@@ -150,19 +150,21 @@ export function messageText(content: unknown): string {
  * Reads the token usage of an assistant message.
  *
  * @param usage - The stored usage object
- * @returns The usage, or `undefined` when there is none
+ * @returns The usage, or `undefined` when there is none (all zero: a cancelled
+ *   answer ends before the provider reports it)
  */
 function toTokenUsage(usage: unknown): TokenUsage | undefined {
   if (!usage || typeof usage !== "object") return undefined;
   const u = usage as Partial<Record<keyof TokenUsage, unknown>>;
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-  return {
+  const result = {
     input: num(u.input),
     output: num(u.output),
     cacheRead: num(u.cacheRead),
     cacheWrite: num(u.cacheWrite),
     totalTokens: num(u.totalTokens),
   };
+  return Object.values(result).some((n) => n > 0) ? result : undefined;
 }
 
 /** An assistant message being collected from the rows between two user messages. */

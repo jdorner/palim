@@ -84,7 +84,8 @@ export type { AgentProcessorResult };
  * @param config - Injected dependencies (model, tools, API key, sessionId, etc.)
  * Cancellation: when `job.signal` aborts, the in-flight LLM request is
  * aborted and the run throws the signal's reason (logged to the job), so the
- * job ends `failed` and nothing is appended to the session.
+ * job ends `failed`. On the chat queue, what the agent produced until then is
+ * kept in the session, since the user has seen it; elsewhere nothing is appended.
  *
  * @param onAgentEvent - Optional override callback. When provided, replaces the
  *   automatic EventBus dispatch for agent lifecycle events.
@@ -260,7 +261,14 @@ export async function runAgent(
       signal?.removeEventListener("abort", onAbort);
     }
 
-    // A cancelled run fails the job: its partial answer is no result.
+    // What this run added after the session's messages.
+    const newMessages = (agent.state.messages ?? []).slice(messages.length);
+
+    // A cancelled run fails the job: its partial answer is no result. The chat
+    // user has seen that answer, though, so the conversation keeps it.
+    if (signal?.aborted && config.queue === "chat") {
+      for (const msg of cancelledMessages(newMessages)) sessionStore.append(config.sessionId, msg);
+    }
     signal?.throwIfAborted();
 
     if (agent.state.errorMessage) {
@@ -268,15 +276,8 @@ export async function runAgent(
     }
 
     // Auto-append new messages to the session on successful completion
-    {
-      // The agent's messages array includes the system prompt (index 0) and
-      // all prior session messages. New messages start after those.
-      const priorCount = messages.length; // system prompt + session history
-      const allMessages = agent.state.messages ?? [];
-      const newMessages = allMessages.slice(priorCount);
-      for (const msg of newMessages) {
-        sessionStore.append(config.sessionId, msg);
-      }
+    for (const msg of newMessages) {
+      sessionStore.append(config.sessionId, msg);
     }
 
     return { answer: assistantMessage, state: agent.state, timestamp: Date.now() };
@@ -292,6 +293,26 @@ export async function runAgent(
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/**
+ * Selects what a cancelled run leaves in the session: its finished messages,
+ * and the text and thinking of the message that was cut off. Tool calls of
+ * that message never ran, so they are dropped; a message with nothing left is
+ * dropped as a whole. The cut-off message keeps `stopReason: "aborted"`
+ * (`convertToLlm` prepares it for the model).
+ *
+ * @param messages - The messages the run added
+ * @returns The messages to append to the session
+ */
+function cancelledMessages(messages: AgentMessage[]): AgentMessage[] {
+  return messages.flatMap((msg) => {
+    if (msg.role !== "assistant" || (msg.stopReason !== "aborted" && msg.stopReason !== "error")) return [msg];
+    const content = msg.content.filter(
+      (block) => (block.type === "text" && block.text) || (block.type === "thinking" && block.thinking),
+    );
+    return content.length > 0 ? [{ ...msg, content }] : [];
+  });
+}
 
 /** Content block shape for text extraction. */
 interface ContentBlock {

@@ -58,7 +58,8 @@ Under a finished answer:
   conversation: start a new chat for a new topic.
 
 To stop an answer while it is being written, use the stop button in place of
-the send button.
+the send button. The part already written stays in the conversation, and the
+agent knows about it when you write your next message.
 
 Under your own messages, **Edit** changes the message and sends it again:
 the answers after it are replaced. **Delete** removes the message and
