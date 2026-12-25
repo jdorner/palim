@@ -3,6 +3,7 @@
 import { Markdown } from "@comark/svelte";
 import { Badge, Button } from "@palim/ui";
 import breaks from "comark/plugins/breaks";
+import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
 import { tick } from "svelte";
 import { ApiError } from "$app/api";
 import { session } from "$app/auth.svelte";
@@ -315,29 +316,39 @@ const outcomeVariant = (o: HumanTaskOutcome) =>
     {/if}
 
     {#if !embedded}
-      <section class="space-y-2">
-        <h3 class="text-sm font-semibold">{t("tasks.assignedTo")}</h3>
-        <div class="flex flex-wrap gap-1.5">
-          {#each task.assignees.users as user (user.id)}
-            <Badge variant="secondary" class="font-normal">{userName(user)}</Badge>
-          {/each}
-          {#each task.assignees.roles as role (role)}
-            <Badge variant="secondary" class="font-normal">{t("tasks.role", { role })}</Badge>
-          {/each}
-        </div>
-      </section>
+      <details class="group">
+        <summary
+          class="inline-flex cursor-pointer list-none items-center gap-1 rounded text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
+        >
+          <CaretRightIcon size={14} class="transition-transform group-open:rotate-90" aria-hidden="true" />
+          {t("tasks.moreDetails")}
+        </summary>
+        <div class="mt-3 space-y-5">
+          <section class="space-y-2">
+            <h3 class="text-sm font-semibold">{t("tasks.assignedTo")}</h3>
+            <div class="flex flex-wrap gap-1.5">
+              {#each task.assignees.users as user (user.id)}
+                <Badge variant="secondary" class="font-normal">{userName(user)}</Badge>
+              {/each}
+              {#each task.assignees.roles as role (role)}
+                <Badge variant="secondary" class="font-normal">{t("tasks.role", { role })}</Badge>
+              {/each}
+            </div>
+          </section>
 
-      <section class="space-y-2">
-        <h3 class="text-sm font-semibold">{t("tasks.history")}</h3>
-        <ol class="space-y-1 text-xs text-muted-foreground">
-          {#each task.history as entry, i (i)}
-            <li class="flex gap-2">
-              <span class="shrink-0 tabular-nums">{i18n.current.format.date(entry.at)}</span>
-              <span>{t(`tasks.event.${entry.kind}`, { user: userName(entry.actor) })}</span>
-            </li>
-          {/each}
-        </ol>
-      </section>
+          <section class="space-y-2">
+            <h3 class="text-sm font-semibold">{t("tasks.history")}</h3>
+            <ol class="space-y-1 text-xs text-muted-foreground">
+              {#each task.history as entry, i (i)}
+                <li class="flex gap-2">
+                  <span class="shrink-0 tabular-nums">{i18n.current.format.date(entry.at)}</span>
+                  <span>{t(`tasks.event.${entry.kind}`, { user: userName(entry.actor) })}</span>
+                </li>
+              {/each}
+            </ol>
+          </section>
+        </div>
+      </details>
     {/if}
   {/if}
 </div>

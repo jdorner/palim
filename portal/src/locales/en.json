@@ -155,6 +155,7 @@
     "role": "Role {role}",
     "back": "All tasks",
     "details": "Details",
+    "moreDetails": "More details",
     "form": "Your input",
     "comment": "Comment",
     "commentRequired": "Comment (required)",

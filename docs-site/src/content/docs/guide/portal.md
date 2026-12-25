@@ -105,7 +105,8 @@ A task shows:
   [rules](/reference/workflows/forms/#rules),
 - a comment field, required for some tasks,
 - one button per possible answer, e.g. **Approve** and **Reject**,
-- its history: when it was created, viewed, and answered.
+- **More details**, to unfold: whom it is assigned to, and its history (when it
+  was created, viewed, and answered).
 
 What you type is kept in this browser until you send the answer, so a reload
 does not lose it (files have to be added again). Signing out removes it.
