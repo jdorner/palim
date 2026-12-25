@@ -1,64 +1,179 @@
 ---
 title: Palim
-description: Your personal AI agent that lives on your machine, works with your data, and automates the things you do not want to do manually.
+description: An AI agent that turns chats into workflows. It runs on your own machine, works with your data, and automates the things you do not want to do manually.
 template: splash
 hero:
-  title: |
-    <span class="hero-title-line">Meet <span class="brand-name">Palim</span>,<br>your personal AI assistant.</span>
-  tagline: An AI that lives on your machine, handles the boring stuff in the background, and keeps your data private. Chat with it, hand it tasks, or let it run on autopilot.
+  title: Meet <span class="brand-name">Palim</span>,<br>the AI agent that turns chats into workflows.
+  tagline: It runs on your own machine, handles the boring stuff in the background, and works with local models.
   actions:
-    - text: Get Started
+    - text: Get started
       link: /start/installation/
       icon: right-arrow
       variant: primary
-    - text: What is Palim?
-      link: /start/what-is-palim/
-      variant: minimal
+    - text: View on GitHub
+      link: https://github.com/jdorner/palim
+      icon: github
+      variant: secondary
 ---
 
-import { Card, CardGrid } from "@astrojs/starlight/components";
+import { Code } from "@astrojs/starlight/components";
+import { Image } from "astro:assets";
+import chat from "../../assets/screenshots/quickstart-chat.png";
+import workflow from "../../assets/screenshots/quickstart-workflow.png";
+import "../../styles/landing.css";
 
-## For everyone
+export const installCommands = `git clone https://github.com/jdorner/palim.git
+cd palim
+bun install
+bun run setup
+bun run start`;
 
-<CardGrid>
-  <Card title="New to Palim?" icon="open-book">
-    Start with [What is Palim?](/start/what-is-palim/) for a plain-language
-    tour, then follow [Installation](/start/installation/) to run it.
-  </Card>
-  <Card title="Run your first workflow" icon="rocket">
-    Create, run, and inspect a deterministic workflow without an LLM call or
-    external service. Follow [Quickstart](/start/quickstart/).
-  </Card>
-  <Card title="Process documents" icon="document">
-    Document processing is an optional next use case. See
-    [Using the Inbox](/recipes/document-inbox/).
-  </Card>
-  <Card title="Automate work" icon="rocket">
-    Do a task in the chat, then let the agent turn it into a workflow that
-    runs on its own. See [Building Workflows in the Chat](/guide/workflows-in-chat/).
-  </Card>
-  <Card title="Keep data private" icon="approve-check">
-    Point Palim at a local LLM and nothing leaves your network.
-  </Card>
-</CardGrid>
+<p class="landing-meta">Open source under the MIT license.</p>
 
-## For developers
+<div class="landing-shot">
+  <Image
+    src={chat}
+    alt="A chat in Palim: the agent has turned the conversation into a workflow that runs every morning"
+    widths={[720, 1080, 2560]}
+    sizes="(min-width: 72rem) 1080px, 94vw"
+    loading="eager"
+  />
+</div>
 
-<CardGrid>
-  <Card title="Architecture" icon="setting">
-    The [Architecture Overview](/developers/architecture/) explains how the agent, queues, and
-    sandbox fit together.
-  </Card>
-  <Card title="Extend Palim" icon="puzzle">
-    Build your own modules with the
-    [Writing Extensions](/developers/extensions/getting-started/) guide.
-  </Card>
-  <Card title="Security" icon="padlock">
-    Learn the [API Security Model](/reference/api-security-model/) and
-    [Secrets Management](/reference/secrets/).
-  </Card>
-  <Card title="Deploy" icon="cloud-download">
-    Run Palim in a container with the [Docker / Podman](/reference/docker/)
-    guide.
-  </Card>
-</CardGrid>
+<section class="landing-section">
+
+## Ask once. Let it run.
+
+<p class="landing-lead">From a one-off question to a daily routine in three steps.</p>
+
+<div class="landing-grid">
+<div class="landing-card">
+
+### Ask in the chat
+
+"Summarize the top 5 stories on Hacker News." The agent does the work and shows every command it ran.
+
+</div>
+<div class="landing-card">
+
+### Make it a workflow
+
+"Do that every morning at 7." The agent shows you its plan and builds the workflow once you agree.
+
+</div>
+<div class="landing-card">
+
+### Stop thinking about it
+
+Test it, activate it, done. Every run is logged, so you can always see what happened.
+
+</div>
+</div>
+
+<div class="landing-shot landing-shot-graph">
+  <Image
+    src={workflow}
+    alt="The finished workflow as a graph: a schedule trigger, two HTTP requests with a loop, and an agent step"
+    widths={[1400, 2560]}
+    sizes="(min-width: 72rem) 1400px, 125vw"
+  />
+</div>
+
+<p class="landing-more">[Try it in the Quickstart](/start/quickstart/)</p>
+
+</section>
+
+<section class="landing-section">
+
+## What you can do with it
+
+<div class="landing-grid">
+<div class="landing-card">
+
+### [Process documents](/recipes/document-inbox/)
+
+Drop a PDF or an image into a folder and get structured Markdown back.
+
+</div>
+<div class="landing-card">
+
+### [Start work automatically](/guide/triggers/)
+
+Run workflows on a schedule, when a file arrives, or when another service calls a webhook.
+
+</div>
+<div class="landing-card">
+
+### [Edit workflows visually](/guide/workflow-editor/)
+
+See every step as a graph, with branches and loops, and change it by hand.
+
+</div>
+<div class="landing-card">
+
+### [Connect your services](/guide/connections-secrets-variables/)
+
+Set up access to an API or account once, then use it by name in every workflow.
+
+</div>
+<div class="landing-card">
+
+### [Add what you need](/guide/extensions/)
+
+Switch on extensions such as Telegram, push notifications, a wiki, or MCP servers.
+
+</div>
+<div class="landing-card">
+
+### [Share it with others](/guide/users-and-roles/)
+
+Give people their own accounts and decide what each role may do.
+
+</div>
+</div>
+
+</section>
+
+<section class="landing-section landing-split">
+<div>
+
+## One folder is its whole world
+
+The agent works in a sandbox. It reads and writes the folder you give it and cannot touch the rest of your system. With a local model, your prompts and files stay on your network.
+
+[Read the security model](/reference/api-security-model/)
+
+</div>
+
+<dl class="landing-facts">
+  <div><dt>Your work folder</dt><dd>Read and write</dd></div>
+  <div><dt>Other files on your machine</dt><dd>No access</dd></div>
+  <div><dt>Internet access for the agent</dt><dd>Off until you enable it</dd></div>
+  <div><dt>Stored passwords and API keys</dt><dd>Encrypted</dd></div>
+  <div><dt>Language model</dt><dd>Your choice</dd></div>
+</dl>
+
+</section>
+
+<section class="landing-section landing-split">
+<div>
+
+## Get it running
+
+You need [Bun](https://bun.sh) and access to a language model. The setup asks for your model and creates your admin account.
+
+[Installation guide](/start/installation/) or [run it in a container](/reference/docker/)
+
+</div>
+
+<Code code={installCommands} lang="bash" frame="none" />
+
+</section>
+
+<section class="landing-section landing-end">
+
+## Look under the hood
+
+Read [what Palim is](/start/what-is-palim/), see [how it is built](/developers/architecture/), or [write your own extension](/developers/extensions/getting-started/).
+
+</section>

@@ -53,70 +53,6 @@
 /* Site title in the header: keep it clean, no cursive by default.
    The nav uses the logo image (replacesTitle), so this is a fallback. */
 
-/* ----- Splash hero ----- */
-
-/* Starlight's default hero uses
-   `padding-block: clamp(2.5rem, calc(1rem + 10vmin), 10rem)`, which reserves a
-   lot of vertical space (originally to balance the hero image). We dropped the
-   image, so tighten the top/bottom padding. Starlight scopes its rule with
-   `:where()` (zero specificity), so this plain `.hero` selector overrides it. */
-.hero {
-  padding-block: clamp(2rem, calc(0.5rem + 4vmin), 4rem);
-}
-
-.hero h1 {
-  letter-spacing: -0.02em;
-}
-
-/* The scripted brand name inside the hero heading */
-.hero h1 .brand-name {
-  font-size: 1.15em;
-  margin: 0 0.1em;
-}
-
-/* Hero badge (pill above/inside the hero copy) */
-.hero-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--palim-brand-glow);
-  border: 1px solid var(--palim-brand-border);
-  padding: 5px 14px;
-  border-radius: 100px;
-  font-size: 0.78rem;
-  font-weight: 500;
-  color: var(--palim-brand);
-  margin-bottom: 1.25rem;
-}
-
-/* Stack the badge above the heading text within the single h1 */
-.hero h1 .hero-badge {
-  display: inline-flex;
-}
-
-.hero h1 .hero-title-line {
-  display: block;
-  margin-top: 0.75rem;
-}
-
-.hero-badge .dot {
-  width: 6px;
-  height: 6px;
-  background: var(--palim-brand);
-  border-radius: 50%;
-  animation: palim-pulse 2s infinite;
-}
-
-@keyframes palim-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.4;
-  }
-}
-
 /* ----- Sidebar highlight ----- */
 
 /* Match the highlighted (current page) sidebar item to the logo's amber.
@@ -172,16 +108,4 @@
 :root[data-theme="dark"] {
   --palim-portal-chip-bg: #4a350a;
   --palim-portal-chip-text: #f7d58d;
-}
-
-/* ----- Warmer card hovers on the landing grid ----- */
-.card {
-  transition:
-    border-color 0.2s ease,
-    background-color 0.2s ease;
-}
-
-.card:hover {
-  border-color: var(--palim-brand-dim);
-  background: var(--palim-brand-glow);
 }

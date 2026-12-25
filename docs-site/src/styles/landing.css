@@ -1,0 +1,273 @@
+/* The home page (src/content/docs/index.mdx), which imports this file.
+   Colours come from brand.css and Starlight's theme variables, so both themes
+   work without rules of their own. */
+
+:root {
+  --landing-line: var(--sl-color-hairline-light);
+  --landing-surface: color-mix(in srgb, var(--sl-color-gray-6) 55%, transparent);
+  --landing-link: var(--sl-color-accent-high);
+  --landing-glow: radial-gradient(60rem 34rem at 50% -6rem, var(--palim-brand-glow), transparent 70%) no-repeat;
+}
+
+/* ----- Page ----- */
+
+/* An amber glow behind header and hero. The header is opaque because the page
+   scrolls below it, so it paints the same glow itself: no edge between them. */
+body {
+  background: var(--landing-glow) var(--sl-color-bg);
+}
+
+header.header {
+  border-bottom-color: transparent;
+  background: var(--landing-glow) border-box var(--sl-color-bg);
+}
+
+/* ----- Hero ----- */
+
+.hero {
+  grid-template-columns: 100%;
+  padding-block: clamp(3rem, 9vw, 7rem) 1.5rem;
+}
+
+.hero .stack {
+  text-align: center;
+}
+
+.hero .copy {
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.hero .copy > h1 {
+  max-width: none;
+  font-size: clamp(2.25rem, 0.9rem + 5.4vw, 4.5rem);
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.hero h1 .brand-name {
+  margin-inline: 0.08em 0.04em;
+  font-size: 1.15em;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.hero .copy > .tagline {
+  max-width: 36rem;
+  text-wrap: balance;
+}
+
+.hero .actions {
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.hero .actions .sl-link-button {
+  margin: 0;
+}
+
+/* White on amber is hard to read in the light theme. */
+.hero .actions .sl-link-button.primary {
+  color: #17181c;
+}
+
+/* ----- Shared pieces ----- */
+
+.sl-markdown-content .landing-meta {
+  margin: 0;
+  color: var(--sl-color-gray-3);
+  font-size: var(--sl-text-sm);
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* An outline, not a border: a border would make the image 2px narrower than its
+   1080px file, and the browser would blur it by scaling. */
+.sl-markdown-content .landing-shot {
+  overflow: hidden;
+  margin-top: clamp(2.5rem, 6vw, 4.5rem);
+  outline: 1px solid var(--landing-line);
+  border-radius: 1rem;
+  box-shadow: 0 2rem 5rem -2rem var(--palim-brand-border);
+}
+
+.landing-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Cuts the graph out of the screenshot of the whole workflow page. The numbers
+   are pixels of the 1400px wide image: 1080 x 148 at 189, 483. At full width it
+   is shown unscaled, so it stays sharp. Too small to read on a phone. */
+.sl-markdown-content .landing-shot-graph {
+  display: none;
+  aspect-ratio: 1080 / 148;
+  margin-top: 1rem;
+  box-shadow: none;
+}
+
+.sl-markdown-content .landing-shot-graph img {
+  width: calc(100% * 1400 / 1080);
+  max-width: none;
+  margin: calc(-100% * 483 / 1080) 0 0 calc(-100% * 189 / 1080);
+}
+
+@media (min-width: 50rem) {
+  .sl-markdown-content .landing-shot-graph {
+    display: block;
+  }
+}
+
+.sl-markdown-content .landing-section {
+  margin-top: clamp(5rem, 12vw, 9rem);
+}
+
+.sl-markdown-content .landing-section h2 {
+  font-size: clamp(1.75rem, 1.1rem + 2.4vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.sl-markdown-content .landing-lead {
+  margin-top: 1rem;
+  color: var(--sl-color-gray-2);
+  font-size: var(--sl-text-lg);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.sl-markdown-content .landing-more {
+  margin-top: 1.5rem;
+  text-align: center;
+}
+
+.sl-markdown-content .landing-section a {
+  color: var(--landing-link);
+  text-underline-offset: 0.2em;
+}
+
+/* ----- Cards ----- */
+
+.sl-markdown-content .landing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+  margin-top: clamp(2rem, 5vw, 3.5rem);
+}
+
+.sl-markdown-content .landing-card {
+  position: relative;
+  margin: 0;
+  border: 1px solid var(--landing-line);
+  border-radius: 1rem;
+  padding: 1.75rem;
+  background: var(--landing-surface);
+  transition: border-color 0.2s ease;
+}
+
+.landing-card:has(a):hover {
+  border-color: var(--palim-brand-dim);
+}
+
+.sl-markdown-content .landing-card h3 {
+  font-size: var(--sl-text-lg);
+  font-weight: 650;
+}
+
+.sl-markdown-content .landing-card h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The heading's link covers its whole card. */
+.landing-card h3 a::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+}
+
+.landing-card h3 a:focus-visible {
+  outline: none;
+}
+
+.landing-card:has(a:focus-visible) {
+  outline: 2px solid var(--palim-brand);
+  outline-offset: 2px;
+}
+
+.sl-markdown-content .landing-card p {
+  margin-top: 0.5rem;
+  color: var(--sl-color-gray-2);
+}
+
+/* ----- Text beside facts or code ----- */
+
+.landing-split {
+  display: grid;
+  gap: 2rem clamp(2rem, 6vw, 5rem);
+  align-items: center;
+}
+
+.landing-split > * {
+  min-width: 0;
+}
+
+.sl-markdown-content .landing-split > * {
+  margin: 0;
+}
+
+.sl-markdown-content .landing-split h2 {
+  text-align: start;
+}
+
+.sl-markdown-content .landing-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1.5rem;
+  margin: 0;
+  border-bottom: 1px solid var(--landing-line);
+  padding-block: 0.9rem;
+}
+
+.sl-markdown-content .landing-facts > div:last-child {
+  border-bottom: 0;
+}
+
+.sl-markdown-content .landing-facts > div > :is(dt, dd) {
+  margin: 0;
+  font-weight: 400;
+}
+
+.sl-markdown-content .landing-facts dt {
+  color: var(--sl-color-gray-2);
+}
+
+.sl-markdown-content .landing-facts > div > dd {
+  color: var(--sl-color-white);
+  font-weight: 600;
+}
+
+.sl-markdown-content .landing-end {
+  padding-bottom: clamp(2rem, 6vw, 5rem);
+  text-align: center;
+}
+
+@media (min-width: 50rem) {
+  .landing-split {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-card {
+    transition: none;
+  }
+}

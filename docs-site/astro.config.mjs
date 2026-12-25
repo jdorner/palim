@@ -18,6 +18,11 @@ export default defineConfig({
   // so every page lives below `base`.
   site: "https://jdorner.github.io",
   base: BASE,
+  // The images are UI screenshots: lossy compression blurs their small text,
+  // and flat areas stay small without it.
+  image: {
+    service: { entrypoint: "astro/assets/services/sharp", config: { webp: { lossless: true } } },
+  },
   markdown: {
     // `<!-- generated:settings … -->` markers become settings tables from Palim's code.
     // Screenshots are captured at 2×: show them at their on-screen size.
@@ -31,7 +36,7 @@ export default defineConfig({
     starlight({
       title: "Palim",
       description:
-        "Your personal AI agent that lives on your machine, works with your data, and automates the things you do not want to do manually.",
+        "An AI agent that turns chats into workflows. It runs on your own machine, works with your data, and automates the things you do not want to do manually.",
       logo: {
         src: "./src/assets/palim_logo.png",
         alt: "Palim",

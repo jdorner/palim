@@ -3,10 +3,10 @@ title: What is Palim?
 description: A plain-language introduction to Palim for people who want to use it, not build it.
 ---
 
-Palim is a personal AI agent that runs on your own machine. It connects to a
-language model (local or remote) and turns it into an assistant that can work
-with your files, run scheduled tasks, process documents, and talk to your other
-services.
+Palim is an AI agent that runs on your own machine and turns chats into
+workflows. It connects to a language model (local or remote) and turns it into
+an assistant that can work with your files, run scheduled tasks, process
+documents, and talk to your other services.
 
 ## What makes it different
 
