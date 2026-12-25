@@ -156,7 +156,7 @@ A `humanTask` step asks a person: it creates a task in the [portal](/guide/porta
 
 `title`, `body`, `context` values, assignee entries and the form's [prefilled values](/reference/workflows/forms/#prefilled-values) (`initial`) support `{{template}}` expressions. Without `outcomes`, the task offers approve / reject. On timeout the run fails, or with `onTimeout: "expire"` it continues with `outcome: "expired"`. A task cancelled by a manager fails the run, and a run that fails or is deleted cancels its open tasks. The run page shows the waiting task and, with `hitl:manage`, lets you cancel it.
 
-The editor and `workflow validate` warn about assignees who do not exist, are disabled, or may not answer tasks (`hitl:respond`), about roles nobody has, and about `roles` of a portal trigger whose holders may not start portal workflows (`portal:start`). Entries with a `{{template}}` are not checked. An unknown name fails the run when it reaches the step.
+The editor and `workflow validate` warn about assignees who do not exist, are disabled, or may not answer tasks (`hitl:respond`), about roles nobody has, and about `roles` of a portal trigger whose holders may not start portal workflows (`portal:start`). Entries with a `{{template}}` are not checked. An unknown name fails the run when it reaches the step. When the names exist but none of the assignees can answer, the task is created anyway and the run waits: the run page and `workflow wait` warn as long as that is the case, also when accounts change later or the task is reassigned.
 
 Branch on the answer with a `case` whose `match` is `{{steps.<slug>.result.outcome}}`. The editor and `workflow validate` warn when an outcome (including `expired` with a `timeout` and `onTimeout: "expire"`) has no path in that `case` and the `case` has no `default`, since choosing it would fail the run, and when a path matches no outcome of the task. Only that exact `match` is checked; a `match` that uses the outcome in another form (a function call, text around it) gets a warning that its coverage is not checked.
 
@@ -296,7 +296,7 @@ The status of every stored run, of all workflows, in one list (`{ runId, status 
 
 ### GET /ext/workflows/runs/:runId
 
-Get run status with per-step states. `if`/`case` steps carry an `evaluation` (expression, resolved value, branch), and a step that failed without a job (e.g. a `case` with no matching path) carries the failure reason as `error`. A failed run carries `failureReason`. With `?include=results`, each step that produced a result carries it as `result` and the run carries its `triggerPayload` (`null` for none), but only when the caller started the run or is an admin (results can hold resolved secrets). Everyone else gets statuses only and `resultsHidden: true`.
+Get run status with per-step states. `if`/`case` steps carry an `evaluation` (expression, resolved value, branch), and a step that failed without a job (e.g. a `case` with no matching path) carries the failure reason as `error`. A failed run carries `failureReason`. A waiting `humanTask` step carries its open task as `humanTask`, where `answerable` is `false` when none of the assignees can answer it right now. With `?include=results`, each step that produced a result carries it as `result` and the run carries its `triggerPayload` (`null` for none), but only when the caller started the run or is an admin (results can hold resolved secrets). Everyone else gets statuses only and `resultsHidden: true`.
 
 ### GET /ext/workflows/runs/:runId/logs
 

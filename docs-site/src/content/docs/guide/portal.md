@@ -156,7 +156,11 @@ stay open with nobody to answer it. The same goes for **Allowed roles** of a
 portal trigger that nobody could use to start the workflow.
 
 While a run waits, its run page shows the task with its assignees and due
-date, and a link to open it in the portal.
+date, and a link to open it in the portal. If none of the assignees can
+answer it right now, because their account is disabled, they may not answer
+tasks, or nobody has the role, the page shows a warning. The run keeps
+waiting: someone with `hitl:manage` can answer or reassign the task, or an
+admin changes the accounts on the Users page.
 
 Palim doesn't notify the assignees of a new task yet. Add a notification
 step, such as ntfy or Telegram, that runs next to the Human Task step and

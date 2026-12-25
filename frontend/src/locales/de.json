@@ -870,6 +870,7 @@
     "role": "Rolle {role}",
     "created": "Erstellt {time}",
     "due": "fällig {time}",
+    "unanswerable": "Keiner der Zugewiesenen kann diese Aufgabe beantworten: Das Konto ist deaktiviert, die Berechtigung zum Beantworten fehlt oder niemand hat die Rolle. Wer Aufgaben verwaltet, kann sie beantworten, oder ein Admin ändert die Konten auf der Benutzerseite.",
     "openInPortal": "Im Portal öffnen",
     "cancel": "Aufgabe abbrechen",
     "confirmCancel": "Aufgabe abbrechen? Der Lauf schlägt fehl.",

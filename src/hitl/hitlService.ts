@@ -72,6 +72,8 @@ export interface HitlDirectory {
   roleExists(name: string): boolean;
   /** Describes a user for display (null if unknown). */
   describeUser(id: string): HumanTaskUserRef | null;
+  /** Whether at least one of the assigned users and role holders is enabled and may answer tasks. */
+  anyCanAnswer(assignees: TaskAssignees): boolean;
   /** Lists the users and roles that can be named as assignees. */
   listPeople(): HitlPeople;
 }
@@ -799,6 +801,18 @@ export function createHitlService(deps: HitlServiceDeps) {
      */
     describeUser(id: string): HumanTaskUserRef | null {
       return directory.describeUser(id);
+    },
+
+    /**
+     * Whether any assignee can answer a task right now. Computed from the
+     * current accounts, so it follows reassignments, disabled accounts and role
+     * changes. When false, only people who manage tasks can still answer it.
+     *
+     * @param task - The task
+     * @returns True if at least one assignee is enabled and may answer tasks
+     */
+    anyAssigneeCanAnswer(task: TaskRecord): boolean {
+      return directory.anyCanAnswer(task.assignees);
     },
 
     /**

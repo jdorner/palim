@@ -32,6 +32,8 @@ interface WaitingTask {
   dueAt: number | null;
   createdAt: number;
   assignees: { users: string[]; roles: string[] };
+  /** Whether any assignee can answer right now. */
+  answerable: boolean;
 }
 
 let { runId, stepSlug, onCancelled }: Props = $props();
@@ -117,6 +119,10 @@ async function cancelTask() {
         {/if}
       </p>
     </div>
+
+    {#if !task.answerable && !cancelled}
+      <p class="warning-box px-3 py-2 text-sm">{t("humanTask.unanswerable")}</p>
+    {/if}
 
     {#if cancelled}
       <p class="text-xs text-muted-foreground">{t("humanTask.cancelled")}</p>
