@@ -14,6 +14,7 @@ import {
   type Suggestion,
 } from "$lib/templates/templateScope";
 import { variablePicker } from "$lib/templates/variablePicker.svelte";
+import { portal } from "$lib/ui/portal";
 import { allowsSelfReference, selfReferenceOrder } from "$lib/workflows/stepTypes";
 
 interface Props {
@@ -473,21 +474,6 @@ $effect(() => {
 });
 
 /**
- * Svelte action that portals the popup to document.body. The popup is
- * `position: fixed` at viewport coordinates; rendered in place, a transformed
- * ancestor (e.g. the floating step panel inside the graph viewport) would
- * become its containing block and misplace or clip it.
- */
-function portal(node: HTMLElement) {
-  document.body.appendChild(node);
-  return {
-    destroy() {
-      node.remove();
-    },
-  };
-}
-
-/**
  * Effect that attaches event listeners and ResizeObserver to the target element.
  * Cleans up on target change or component destruction.
  */
@@ -520,7 +506,7 @@ $effect(() => {
 
 {#if targetElement && visible}
   <div
-    use:portal
+    {@attach portal}
     id={popupId}
     class="fixed z-9999 min-w-45 max-w-80 rounded-md border border-border bg-background shadow-md"
     style={flipAbove
@@ -540,11 +526,12 @@ $effect(() => {
             role="option"
             tabindex="-1"
             aria-selected={i === highlightIndex}
-            class="w-full cursor-pointer rounded-sm px-3 py-1.5 text-left text-xs text-foreground transition-colors"
-            class:bg-accent={i === highlightIndex}
-            class:text-accent-foreground={i === highlightIndex}
-            class:hover:bg-accent={i !== highlightIndex}
-            class:hover:text-accent-foreground={i !== highlightIndex}
+            class={[
+              "w-full cursor-pointer rounded-sm px-3 py-1.5 text-left text-xs text-foreground transition-colors",
+              i === highlightIndex
+                ? "bg-accent text-accent-foreground"
+                : "hover:bg-accent hover:text-accent-foreground",
+            ]}
             onmousedown={(e) => {
               e.preventDefault();
               acceptSuggestion(i);

@@ -213,7 +213,7 @@ function permissionSummary(role: RoleRow): { resource: string; actions: string }
           </TableHeader>
           <TableBody>
             {#each visibleUsers as user (user.id)}
-              {@const system = isSystemUser(user)}
+              {const system = $derived(isSystemUser(user))}
               <TableRow class={system ? "bg-muted/30" : ""}>
                 <TableCell class={user.disabled ? "opacity-60" : ""}>
                   <div class="flex flex-wrap items-center gap-2">
@@ -269,7 +269,7 @@ function permissionSummary(role: RoleRow): { resource: string; actions: string }
                     {#if system}
                       <span class="col-start-3 pl-2 text-xs text-muted-foreground">{t("users.readOnly")}</span>
                     {:else}
-                      {@const lock = shortDisableLock(user)}
+                      {const lock = $derived(shortDisableLock(user))}
                       <IconAction
                         label={t("common.edit")}
                         icon={PencilSimpleIcon}

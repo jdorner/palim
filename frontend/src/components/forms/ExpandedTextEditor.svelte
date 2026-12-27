@@ -19,6 +19,7 @@ import { Textarea } from "$lib/components/ui/textarea";
 import { t } from "$lib/i18n.svelte";
 import type { OutputSchemas, SlugEdge } from "$lib/templates/templateScope";
 import { variablePicker } from "$lib/templates/variablePicker.svelte";
+import { portal } from "$lib/ui/portal";
 import TemplateAutocomplete from "./TemplateAutocomplete.svelte";
 
 /** Context for template autocomplete in the dialog. */
@@ -71,20 +72,10 @@ function edit(next: string) {
   text = next;
   oninput(next);
 }
-
-/** Svelte action that portals the element to document.body. */
-function portal(node: HTMLElement) {
-  document.body.appendChild(node);
-  return {
-    destroy() {
-      node.remove();
-    },
-  };
-}
 </script>
 
 <div
-  use:portal
+  {@attach portal}
   role="presentation"
   onkeydown={(e) => {
     if (e.key === "Escape") e.preventDefault();

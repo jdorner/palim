@@ -10,42 +10,41 @@
  */
 
 /**
- * Svelte action for the backdrop element, which contains the overlay's panel.
- * @param backdrop - The full-screen element behind the panel
+ * Creates the Svelte attachment for the backdrop element, which contains the
+ * overlay's panel: `{@attach backdropDismiss(() => onClose?.())}`. Pass an
+ * arrow function that reads the callback when it is called: reading it in the
+ * tag attaches the listeners anew whenever the callback changes.
+ *
  * @param onDismiss - Called when the backdrop itself was pressed and released
- * @returns The action's lifecycle: `update` swaps the callback, `destroy` removes the listeners
+ * @returns The attachment, whose cleanup removes the listeners
  */
-export function backdropDismiss(backdrop: HTMLElement, onDismiss: () => void) {
-  let dismiss = onDismiss;
-  let pressed = false;
-  let released = false;
+export function backdropDismiss(onDismiss: () => void) {
+  return (backdrop: HTMLElement): (() => void) => {
+    let pressed = false;
+    let released = false;
 
-  const onPointerDown = (e: Event) => {
-    pressed = e.target === backdrop;
-    released = false;
-  };
-  const onPointerUp = (e: Event) => {
-    released = e.target === backdrop;
-  };
-  const onClick = (e: Event) => {
-    const onBackdrop = pressed && released && e.target === backdrop;
-    pressed = false;
-    released = false;
-    if (onBackdrop) dismiss();
-  };
+    const onPointerDown = (e: Event) => {
+      pressed = e.target === backdrop;
+      released = false;
+    };
+    const onPointerUp = (e: Event) => {
+      released = e.target === backdrop;
+    };
+    const onClick = (e: Event) => {
+      const onBackdrop = pressed && released && e.target === backdrop;
+      pressed = false;
+      released = false;
+      if (onBackdrop) onDismiss();
+    };
 
-  backdrop.addEventListener("pointerdown", onPointerDown);
-  backdrop.addEventListener("pointerup", onPointerUp);
-  backdrop.addEventListener("click", onClick);
+    backdrop.addEventListener("pointerdown", onPointerDown);
+    backdrop.addEventListener("pointerup", onPointerUp);
+    backdrop.addEventListener("click", onClick);
 
-  return {
-    update(next: () => void) {
-      dismiss = next;
-    },
-    destroy() {
+    return () => {
       backdrop.removeEventListener("pointerdown", onPointerDown);
       backdrop.removeEventListener("pointerup", onPointerUp);
       backdrop.removeEventListener("click", onClick);
-    },
+    };
   };
 }

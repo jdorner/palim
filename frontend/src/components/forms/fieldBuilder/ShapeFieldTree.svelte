@@ -55,8 +55,8 @@ function toggle(index: number): void {
 
 <ul class="flex flex-col">
   {#each rows as row, i (i)}
-    {@const nested = row.children.length > 0}
-    {@const open = nested && isOpen(i)}
+    {const nested = $derived(row.children.length > 0)}
+    {const open = $derived(nested && isOpen(i))}
     <li class="text-xs">
       <div class="flex min-h-6 items-center gap-1">
         {#if nested}

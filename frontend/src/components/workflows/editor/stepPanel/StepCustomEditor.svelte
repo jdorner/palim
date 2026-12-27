@@ -75,7 +75,7 @@ function onJsonInput(raw: string) {
 
 <div class="flex flex-col flex-1 min-h-0 gap-4">
   {#if stepType?.configSchema && !editAsJson}
-    {@const schema = stepType.configSchema}
+    {const schema = $derived(stepType.configSchema)}
     <StepConfigForm
       {schema}
       i18nScope={stepType.extensionName

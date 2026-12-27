@@ -85,9 +85,9 @@ function gridColumns(count: number, widths: number[] | undefined): string {
     {#if !shown(item)}
       <!-- hidden by a rule -->
     {:else if typeof item === "string" || item.type === "field"}
-      {@const field = fields.get(typeof item === "string" ? item : item.key)}
+      {const field = $derived(fields.get(typeof item === "string" ? item : item.key))}
       {#if field}
-        {@const key = field.key}
+        {const key = $derived(field.key)}
         <FormField
           {field}
           computed={rules?.computed.has(key) ?? false}
@@ -136,8 +136,8 @@ function gridColumns(count: number, widths: number[] | undefined): string {
     {:else if item.type === "markdown"}
       <div class="task-markdown"><Markdown value={item.text} options={MARKDOWN_PARSER_OPTIONS} {plugins} /></div>
     {:else if item.type === "notice"}
-      {@const tone = item.tone ?? "info"}
-      {@const Icon = noticeIcons[tone]}
+      {const tone = $derived(item.tone ?? "info")}
+      {const Icon = $derived(noticeIcons[tone])}
       <div class="flex gap-2 px-3 py-2 text-sm {noticeClasses[tone]}" role={tone === "info" ? undefined : "note"}>
         <Icon size={16} class="mt-0.5 shrink-0" aria-hidden="true" />
         <div class="task-markdown min-w-0 flex-1">

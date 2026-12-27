@@ -45,7 +45,7 @@ function cell(value: unknown): string {
           {#each rows as row, r (r)}
             <TableRow>
               {#each columns as column (column.key)}
-                {@const text = format ? format(column.key, row[column.key]) : cell(row[column.key])}
+                {const text = $derived(format ? format(column.key, row[column.key]) : cell(row[column.key]))}
                 <TableCell
                   class="max-w-xs truncate {typeof row[column.key] === "number" ? "text-right tabular-nums" : ""}"
                   title={text}

@@ -19,6 +19,7 @@ import {
   type ScopeTreeNode,
 } from "$lib/templates/templateScope";
 import { variablePicker } from "$lib/templates/variablePicker.svelte";
+import { portal } from "$lib/ui/portal";
 import { visualForStepType } from "$lib/workflows/graph/nodeVisuals";
 import { categoryForType, iconIdForType } from "$lib/workflows/stepTypes";
 
@@ -106,17 +107,11 @@ function insert(node: ScopeTreeNode) {
 function stepVisual(type: string) {
   return visualForStepType(type, { iconId: iconIdForType(type), category: categoryForType(type) });
 }
-
-/** Moves the panel to the document body, so transformed ancestors do not clip it. */
-function portal(node: HTMLElement) {
-  document.body.appendChild(node);
-  return { destroy: () => node.remove() };
-}
 </script>
 
 {#snippet treeRows(list: ScopeTreeNode[], depth: number)}
   {#each list as node (keyOf(node))}
-    {@const open = searching || expanded.has(keyOf(node))}
+    {const open = $derived(searching || expanded.has(keyOf(node)))}
     <div class="flex items-center gap-1 py-0.5 min-w-0" style="padding-left: {depth * 14}px">
       {#if node.children}
         <button
@@ -133,12 +128,12 @@ function portal(node: HTMLElement) {
         <span class="w-4 shrink-0"></span>
       {/if}
       {#if node.stepType}
-        {@const v = stepVisual(node.stepType)}
+        {const v = $derived(stepVisual(node.stepType))}
         <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded text-white {v.tileClass}">
           <v.icon size={10} weight="bold" aria-hidden="true" />
         </span>
       {:else if depth === 0 && node.label === "trigger"}
-        {@const v = visualForStepType("trigger")}
+        {const v = $derived(visualForStepType("trigger"))}
         <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded text-white {v.tileClass}">
           <v.icon size={10} weight="bold" aria-hidden="true" />
         </span>
@@ -179,7 +174,7 @@ function portal(node: HTMLElement) {
 
 {#if variablePicker.open && variablePicker.target && rect}
   <div
-    use:portal
+    {@attach portal}
     bind:this={panelElement}
     class="fixed z-50 flex flex-col rounded-lg border border-border bg-background shadow-xl"
     style="top: {rect.top}px; left: {rect.left}px; width: {WIDTH}px; height: {rect.height}px;"

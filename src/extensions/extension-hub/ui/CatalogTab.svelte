@@ -164,11 +164,11 @@ const extensionCount = $derived(view?.sources.reduce((n, s) => n + s.extensions.
 <!-- Cell snippets, shared by the table and the card layout -->
 
 {#snippet nameCell(entry: CatalogEntry)}
-  {@const reason = problem(entry)}
+  {const reason = $derived(problem(entry))}
   <span class="inline-flex items-center gap-1.5">
     <span class="font-medium">{entry.name}</span>
     {#if entry.deprecated}
-      {@const notice = $i18n.t("catalog.deprecatedNotice", { reason: entry.deprecated })}
+      {const notice = $derived($i18n.t("catalog.deprecatedNotice", { reason: entry.deprecated }))}
       <Badge
         class="px-1.5 py-0 whitespace-nowrap cursor-help"
         variant="warning-outline"
@@ -275,7 +275,7 @@ const extensionCount = $derived(view?.sources.reduce((n, s) => n + s.extensions.
 
 {#snippet enabledCell(name: string, installed: InstalledView | null)}
   {#if installed?.loaded && !installed.loaded.error}
-    {@const loaded = installed.loaded}
+    {const loaded = $derived(installed.loaded)}
     <ToggleSwitch
       checked={loaded.enabled}
       disabled={!canWrite || busy !== null}

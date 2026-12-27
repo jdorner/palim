@@ -13,6 +13,7 @@ import PlusIcon from "phosphor-svelte/lib/PlusIcon";
  * keeps the button alive while the pointer moves from the edge onto the button.
  */
 import { onDestroy } from "svelte";
+import { fromAction } from "svelte/attachments";
 import { t } from "$lib/i18n.svelte";
 import { type EdgeRoute, routedEdgePath } from "$lib/workflows/graph/edgeRoute";
 
@@ -152,7 +153,7 @@ function handleClick(e: MouseEvent) {
     along the edge so it appears where you hover, not only at the midpoint.
   -->
   <div
-    use:portal={"edge-labels"}
+    {@attach fromAction(portal, () => "edge-labels" as const)}
     class="insert-edge-wrap"
     role="presentation"
     style:z-index={zIndex + 1}

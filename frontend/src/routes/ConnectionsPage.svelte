@@ -175,8 +175,8 @@ $effect(() => {
 </script>
 
 {#snippet typeCell(connection: ConnectionInfo)}
-  {@const type = typeOf(connection)}
-  {@const Icon = type?.icon ? resolveIcon(type.icon) : null}
+  {const type = $derived(typeOf(connection))}
+  {const Icon = $derived(type?.icon ? resolveIcon(type.icon) : null)}
   <span class="inline-flex items-center gap-1.5">
     {#if Icon}
       <Icon class="w-4 h-4 text-muted-foreground" aria-hidden="true" />

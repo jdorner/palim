@@ -465,10 +465,10 @@ onDestroy(() => {
       <!-- Log sidebar (docked mode) -->
       {#if detailPanelMode.current === "sidebar"}
         <div
-          class="shrink-0 overflow-hidden transition-all duration-200 ease-in-out bg-background"
-          class:w-0={!sidebarOpen}
-          class:border-l-0={!sidebarOpen}
-          class:w-[380px]={sidebarOpen}
+          class={[
+            "shrink-0 overflow-hidden transition-all duration-200 ease-in-out bg-background",
+            sidebarOpen ? "w-[380px]" : "w-0 border-l-0",
+          ]}
         >
           {@render logPanel()}
         </div>
@@ -576,7 +576,7 @@ onDestroy(() => {
           {:else if inspectedStep.error}
             {@render stepError(inspectedStep.error)}
           {:else if inspectedStep.evaluation}
-            {@const evaluation = inspectedStep.evaluation}
+            {const evaluation = $derived(inspectedStep.evaluation)}
             <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-xs">
               <dt class="text-muted-foreground">{t("runs.evaluation.expression")}</dt>
               <dd class="font-mono break-all">{evaluation.expression}</dd>

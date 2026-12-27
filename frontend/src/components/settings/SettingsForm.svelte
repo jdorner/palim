@@ -230,12 +230,13 @@ function handleKeydown(event: KeyboardEvent) {
   }}
 >
   {#each propertyKeys as key (key)}
-    {@const prop = properties[key]!}
-    {@const inputType = getInputType(prop)}
-    {@const label = tx(extensionName, `settings.${key}.title`, getLabel(key, prop))}
-    {@const description =
-      typeof prop.description === "string" ? tx(extensionName, `settings.${key}.description`, prop.description) : null}
-    {@const error = fieldErrors[key]}
+    {const prop = $derived(properties[key]!)}
+    {const inputType = $derived(getInputType(prop))}
+    {const label = $derived(tx(extensionName, `settings.${key}.title`, getLabel(key, prop)))}
+    {const description = $derived(
+      typeof prop.description === "string" ? tx(extensionName, `settings.${key}.description`, prop.description) : null,
+    )}
+    {const error = $derived(fieldErrors[key])}
 
     <div class="space-y-1">
       {#if inputType === "boolean"}

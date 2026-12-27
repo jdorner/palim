@@ -135,10 +135,10 @@ function described(row: number, column: string) {
               aria-label={t("form.table.row", { n: r + 1 })}
             >
               {#each columns as column (column.key)}
-                {@const id = cellId(r, column.key)}
-                {@const error = errors[cellPath(r, column.key)]}
-                {@const hint = rowHints[r]?.[column.key]}
-                {@const required = cellRequired(r, column)}
+                {const id = $derived(cellId(r, column.key))}
+                {const error = $derived(errors[cellPath(r, column.key)])}
+                {const hint = $derived(rowHints[r]?.[column.key])}
+                {const required = $derived(cellRequired(r, column))}
                 <td class="block align-top sm:table-cell sm:min-w-32 sm:px-1.5 sm:py-1.5">
                   <div
                     class="space-y-1 {column.kind === "boolean" ? "flex items-center gap-2 space-y-0 sm:min-h-9" : ""}"

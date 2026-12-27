@@ -36,9 +36,8 @@ let ringClass = $derived(data.selected ? "ring-2 ring-primary" : `ring-2 ${statu
 </script>
 
 <div
-  class="relative flex items-center justify-center"
+  class={["relative flex items-center justify-center", { "opacity-50": isSkipped }]}
   style="width: 108px; height: 108px;"
-  class:opacity-50={isSkipped}
 >
   <!-- Diamond face via CSS rotation -->
   <div
@@ -56,7 +55,7 @@ let ringClass = $derived(data.selected ? "ring-2 ring-primary" : `ring-2 ${statu
 
   <!-- Status badge, pinned to the top point of the diamond -->
   {#if statusInfo.icon}
-    {@const StatusIcon = statusInfo.icon}
+    {const StatusIcon = $derived(statusInfo.icon)}
     <div
       class="absolute right-3 top-3 z-20 rounded-full bg-background"
       role="img"
@@ -95,9 +94,9 @@ let ringClass = $derived(data.selected ? "ring-2 ring-primary" : `ring-2 ${statu
          and do not overlap near the source. Each handle gets a small label pill
          so branch names (then/else/path keys) are legible. -->
     {#each branches as branch, i}
-      {@const spacing = branches.length > 4 ? 24 : 18}
-      {@const totalHeight = (branches.length - 1) * spacing}
-      {@const yOffset = branches.length === 1 ? 0 : i * spacing - totalHeight / 2}
+      {const spacing = $derived(branches.length > 4 ? 24 : 18)}
+      {const totalHeight = $derived((branches.length - 1) * spacing)}
+      {const yOffset = $derived(branches.length === 1 ? 0 : i * spacing - totalHeight / 2)}
       <Handle
         type="source"
         position={Position.Right}

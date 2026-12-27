@@ -92,7 +92,7 @@ async function allow(grant: AllowConsumer) {
               <span class="font-mono">{warningLocation(warning)}</span>: {warning.message}
             {/if}
             {#if warning.allowConsumer && canAllow}
-              {@const grant = warning.allowConsumer}
+              {const grant = $derived(warning.allowConsumer)}
               <Button
                 size="xs"
                 variant="outline"

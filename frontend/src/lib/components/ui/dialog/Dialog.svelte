@@ -88,7 +88,7 @@ function handleKeydown(e: KeyboardEvent) {
     role="dialog"
     aria-modal="true"
     aria-labelledby={titleId}
-    use:backdropDismiss={() => onClose?.()}
+    {@attach backdropDismiss(() => onClose?.())}
     onkeydown={handleKeydown}
   >
     <div

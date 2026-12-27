@@ -17,20 +17,23 @@ let {
   still?: boolean;
 } = $props();
 
+/** Color per status; any other status is muted. */
+const COLOR_CLASSES: Record<string, string> = {
+  active: "bg-blue-500",
+  "waiting-signal": "bg-amber-400",
+  completed: "bg-green-500",
+  failed: "bg-destructive dark:bg-red-500",
+};
+
 const sizeClass = $derived(size === "md" ? "w-2.5 h-2.5" : "w-2 h-2");
 </script>
 
 <span
-  class="{sizeClass} rounded-full shrink-0 inline-block"
-  class:bg-muted-foreground={status !== "active" &&
-    status !== "completed" &&
-    status !== "failed" &&
-    status !== "waiting-signal"}
-  class:bg-blue-500={status === "active"}
-  class:animate-pulse={status === "active" && !still}
-  class:bg-amber-400={status === "waiting-signal"}
-  class:bg-green-500={status === "completed"}
-  class:bg-destructive={status === "failed"}
-  class:dark:bg-red-500={status === "failed"}
+  class={[
+    sizeClass,
+    "rounded-full shrink-0 inline-block",
+    COLOR_CLASSES[status] ?? "bg-muted-foreground",
+    { "animate-pulse": status === "active" && !still },
+  ]}
   title={title || undefined}
 ></span>

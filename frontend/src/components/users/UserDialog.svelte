@@ -256,7 +256,7 @@ function saveShortcut() {
       <legend class="text-xs font-medium text-muted-foreground mb-1">{t("users.roles")}</legend>
       <div class="rounded-md border border-border divide-y divide-border">
         {#each roles as role (role.id)}
-          {@const lock = lockReason(role)}
+          {const lock = $derived(lockReason(role))}
           <label
             for="user-role-{role.id}"
             class="flex items-start gap-3 px-3 py-2 {lock ? "opacity-70" : "cursor-pointer hover:bg-muted/50"}"

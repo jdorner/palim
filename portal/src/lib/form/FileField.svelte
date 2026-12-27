@@ -159,8 +159,8 @@ function failure(item: FileItem): string {
   {/if}
 
   {#if !full}
-    {@const padding = items.length > 0 ? "py-3" : "flex-col py-6"}
-    {@const iconSize = items.length > 0 ? 18 : 28}
+    {const padding = $derived(items.length > 0 ? "py-3" : "flex-col py-6")}
+    {const iconSize = $derived(items.length > 0 ? 18 : 28)}
     <div class="grid gap-2 {acceptsImages ? "grid-cols-2" : "grid-cols-1"}">
       {#if acceptsImages}
         <label class="{tile} {padding}">

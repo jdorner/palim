@@ -107,7 +107,7 @@ function remove(index: number) {
 </script>
 
 {#each rows as row, i (row.uid)}
-  {@const id = `${idPrefix}-${row.uid}`}
+  {const id = $derived(`${idPrefix}-${row.uid}`)}
   <div class="rounded-md border border-border p-1.5 flex flex-col gap-1.5">
     <div class="flex items-center gap-1">
       <button
@@ -348,7 +348,7 @@ function remove(index: number) {
             aria-labelledby="{id}-rules"
           >
             {#each rowRuleNames(row.type, column) as name (name)}
-              {@const problem = ruleProblem(name, row.rules[name], column)}
+              {const problem = $derived(ruleProblem(name, row.rules[name], column))}
               <label for="{id}-rule-{name}" class="pt-1.5 text-[11px] text-muted-foreground"
                 >{t(`fieldBuilder.ruleNames.${name}`)}</label
               >

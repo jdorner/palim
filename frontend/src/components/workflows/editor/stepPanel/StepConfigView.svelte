@@ -32,7 +32,7 @@ let customConfig = $derived.by(() => {
 </script>
 
 {#if CF_TYPES.has(step.type)}
-  {@const cfSchema = genericFormSchema(step.type)}
+  {const cfSchema = $derived(genericFormSchema(step.type))}
   {#if viewAsJson}
     <div class="flex flex-col gap-1.5 flex-1 min-h-0">
       <div class="flex items-center justify-between">
@@ -46,7 +46,7 @@ let customConfig = $derived.by(() => {
     <div data-field="condition">
       <ConditionForm condition={(asDraft.condition as Record<string, unknown>) ?? { ref: "" }} readonly={true} />
     </div>
-    {@const labels = asDraft.branchLabels}
+    {const labels = $derived(asDraft.branchLabels)}
     {#if labels && (labels.then || labels.else)}
       <div class="flex flex-col gap-1.5 mt-3">
         <span class="text-xs font-medium text-muted-foreground">{t("stepSidebar.branchLabels")}</span>
@@ -80,7 +80,7 @@ let customConfig = $derived.by(() => {
     {/if}
   {/if}
 {:else}
-  {@const stepType = customStepTypes.find((st) => st.type === step.type)}
+  {const stepType = $derived(customStepTypes.find((st) => st.type === step.type))}
   {#if viewAsJson}
     <div class="flex flex-col gap-1.5 flex-1 min-h-0">
       <div class="flex items-center justify-between">

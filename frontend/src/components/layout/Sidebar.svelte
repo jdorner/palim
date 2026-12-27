@@ -96,10 +96,10 @@ const badgeCounts = derived(
 </script>
 
 {#snippet extensionNavItem(item: (typeof $extensionNavItems)[number])}
-  {@const IconComponent = resolveIcon(item.icon)}
-  {@const isActive = $pathname === item.route || $pathname.startsWith(`${item.route}/`)}
-  {@const badgeCount = $badgeCounts.get(item.route) ?? 0}
-  {@const label = tx(item.extensionName, `nav.${item.route}`, item.label)}
+  {const IconComponent = $derived(resolveIcon(item.icon))}
+  {const isActive = $derived($pathname === item.route || $pathname.startsWith(`${item.route}/`))}
+  {const badgeCount = $derived($badgeCounts.get(item.route) ?? 0)}
+  {const label = $derived(tx(item.extensionName, `nav.${item.route}`, item.label))}
   <button
     type="button"
     class="relative flex items-center rounded-md text-sm font-medium transition-colors w-full

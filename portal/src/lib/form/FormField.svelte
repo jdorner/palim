@@ -74,7 +74,7 @@ function toggleChoice(value: string | number, checked: boolean) {
         {/if}
       </legend>
       {#each field.options as option, i (option.value)}
-        {@const optionId = i === 0 ? id : `${id}-${i}`}
+        {const optionId = $derived(i === 0 ? id : `${id}-${i}`)}
         <div class="flex items-center gap-2">
           <Checkbox
             id={optionId}
