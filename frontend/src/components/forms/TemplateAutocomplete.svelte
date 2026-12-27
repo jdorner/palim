@@ -159,7 +159,7 @@ function computePosition(
   // Compute position (using viewport-relative coords for position: fixed)
   const lineHeight = Number.parseFloat(computedStyle.lineHeight) || Number.parseFloat(computedStyle.fontSize) * 1.2;
   const cursorLineTop = rect.top + window.scrollY + markerTop - scrollTop;
-  let top = cursorLineTop + lineHeight + 4;
+  const top = cursorLineTop + lineHeight + 4;
   let bottom = 0;
   let left = rect.left + window.scrollX + markerLeft - scrollLeft;
 

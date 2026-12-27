@@ -179,7 +179,7 @@ let properties = $derived(getProperties(schema));
 let propertyKeys = $derived(Object.keys(properties));
 
 /** Element refs for text/textarea fields (keyed by property name). */
-let fieldRefs = $state<Record<string, HTMLTextAreaElement | HTMLInputElement | null>>({});
+const fieldRefs = $state<Record<string, HTMLTextAreaElement | HTMLInputElement | null>>({});
 
 /** Sync internal state when external values or schema change. */
 $effect(() => {
