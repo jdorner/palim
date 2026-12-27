@@ -32,7 +32,10 @@ let branches = $derived(data.branches ?? []);
 let strokeClass = $derived(data.selected ? "stroke-primary" : "stroke-sky-400/70");
 </script>
 
-<div class="relative flex items-center justify-center" style="width: 140px; height: 62px;" class:opacity-50={isSkipped}>
+<div
+  class={["relative flex items-center justify-center", { "opacity-50": isSkipped }]}
+  style="width: 140px; height: 62px;"
+>
   <!-- Pentagon shape pointing right via SVG -->
   <svg
     class="absolute inset-0 w-full h-full"
@@ -59,7 +62,7 @@ let strokeClass = $derived(data.selected ? "stroke-primary" : "stroke-sky-400/70
 
   <!-- Status badge -->
   {#if statusInfo.icon}
-    {@const StatusIcon = statusInfo.icon}
+    {const StatusIcon = $derived(statusInfo.icon)}
     <div
       class="absolute right-4 top-1/2 -translate-y-1/2 z-20 rounded-full bg-background"
       role="img"
@@ -96,9 +99,9 @@ let strokeClass = $derived(data.selected ? "stroke-primary" : "stroke-sky-400/70
   <!-- Source handles: right tip area, stacked per branch -->
   {#if branches.length > 0}
     {#each branches as branch, i}
-      {@const spacing = 18}
-      {@const totalHeight = (branches.length - 1) * spacing}
-      {@const yOffset = branches.length === 1 ? 0 : i * spacing - totalHeight / 2}
+      {const spacing = 18}
+      {const totalHeight = $derived((branches.length - 1) * spacing)}
+      {const yOffset = $derived(branches.length === 1 ? 0 : i * spacing - totalHeight / 2)}
       <Handle
         type="source"
         position={Position.Right}

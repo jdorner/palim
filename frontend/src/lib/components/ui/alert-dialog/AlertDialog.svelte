@@ -71,7 +71,7 @@ function handleKeydown(e: KeyboardEvent) {
     role="dialog"
     aria-modal="true"
     aria-labelledby="alert-dialog-title"
-    use:backdropDismiss={() => onCancel?.()}
+    {@attach backdropDismiss(() => onCancel?.())}
     onkeydown={handleKeydown}
   >
     <!-- text-left: the dialog may be rendered inside right-aligned content (e.g. a table actions cell). -->

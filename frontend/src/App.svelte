@@ -323,14 +323,12 @@ let currentExtPageTitle = $derived.by(() => {
                 <pageHeader.icon class="w-6 h-6 shrink-0 {pageHeader.color}" aria-hidden="true" />
                 <span class="truncate" title={pageHeader.label}>{pageHeader.label}</span>
               {:else if isExtensionPage && currentExtNavItem}
-                {@const IconComponent = resolveIcon(currentExtNavItem.icon)}
+                {const IconComponent = $derived(resolveIcon(currentExtNavItem.icon))}
                 {#if IconComponent}
                   <IconComponent class="w-6 h-6 shrink-0 {currentExtNavItem.iconColor ?? ""}" aria-hidden="true" />
                 {/if}
-                {@const label = tx(
-                  currentExtNavItem.extensionName,
-                  `nav.${currentExtNavItem.route}`,
-                  currentExtNavItem.label,
+                {const label = $derived(
+                  tx(currentExtNavItem.extensionName, `nav.${currentExtNavItem.route}`, currentExtNavItem.label),
                 )}
                 <span class="truncate" title={label}>{label}</span>
               {:else if isExtensionPage && currentExtPageTitle}

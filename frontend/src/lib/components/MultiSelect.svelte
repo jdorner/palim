@@ -1,6 +1,7 @@
 <script lang="ts">
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import { useI18n } from "$lib/kitI18n";
+import { portal } from "$lib/ui/portal";
 import { filterMultiSelectItems } from "./multiSelectFilter";
 
 interface Props {
@@ -244,16 +245,6 @@ $effect(() => {
   };
 });
 
-/** Svelte action that portals the element to document.body. */
-function portal(node: HTMLElement) {
-  document.body.appendChild(node);
-  return {
-    destroy() {
-      node.remove();
-    },
-  };
-}
-
 function handleFocus() {
   if (!isDisabled) open = true;
 }
@@ -339,7 +330,7 @@ function handleBlur(event: FocusEvent) {
     <!-- With allowCustom, text that is neither a match nor addable (e.g. an unfinished template) shows no list. -->
     {#if open && !(allowCustom && hasNoResults && !canAddCustom)}
       <div
-        use:portal
+        {@attach portal}
         data-multiselect-dropdown
         class="fixed z-9999 rounded-md border border-border bg-background shadow-md dark:scheme-dark"
         style:left="{dropdownPos.left}px"
@@ -355,8 +346,8 @@ function handleBlur(event: FocusEvent) {
             <div class="{textSize} px-3 py-2 text-muted-foreground">{$i18n.t("common.noResults")}</div>
           {:else}
             {#each filtered as item, i (item)}
-              {@const warning = warningFor?.(item)}
-              {@const description = descriptionFor?.(item)}
+              {const warning = $derived(warningFor?.(item))}
+              {const description = $derived(descriptionFor?.(item))}
               {#if warning && i > 0 && !warningFor?.(filtered[i - 1]!)}
                 <!-- Sets the items with a problem apart from the ones before them. -->
                 <div class="my-1 border-t border-border" role="presentation"></div>
@@ -367,11 +358,13 @@ function handleBlur(event: FocusEvent) {
                 role="option"
                 tabindex="-1"
                 aria-selected={i === highlightIndex}
-                class="{textSize} w-full cursor-pointer rounded-sm px-3 py-1.5 text-left text-foreground transition-colors"
-                class:bg-accent={i === highlightIndex}
-                class:text-accent-foreground={i === highlightIndex}
-                class:hover:bg-accent={i !== highlightIndex}
-                class:hover:text-accent-foreground={i !== highlightIndex}
+                class={[
+                  textSize,
+                  "w-full cursor-pointer rounded-sm px-3 py-1.5 text-left text-foreground transition-colors",
+                  i === highlightIndex
+                    ? "bg-accent text-accent-foreground"
+                    : "hover:bg-accent hover:text-accent-foreground",
+                ]}
                 data-highlighted={i === highlightIndex ? "" : undefined}
                 onmousedown={(e) => {
                   e.preventDefault();

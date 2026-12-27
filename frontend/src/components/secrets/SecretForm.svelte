@@ -286,9 +286,9 @@ async function executeDelete() {
 
       <div class="space-y-2">
         {#each group.entries as entry (entry.key)}
-          {@const isSet = statusMap[entry.key] === "set"}
-          {@const isEditing = editing.has(entry.key)}
-          {@const isMissingRequired = entry.required && !isSet}
+          {const isSet = $derived(statusMap[entry.key] === "set")}
+          {const isEditing = $derived(editing.has(entry.key))}
+          {const isMissingRequired = $derived(entry.required && !isSet)}
 
           <SecretRow
             secretKey={entry.key}

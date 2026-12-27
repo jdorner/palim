@@ -77,7 +77,7 @@ const fileUrl = (fileId: string) =>
   {/if}
 
   {#if submission}
-    {@const next = submission.tasks[0]}
+    {const next = $derived(submission.tasks[0])}
     <header class="space-y-2">
       <h2 class="text-xl font-semibold leading-tight">{submission.title}</h2>
       <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">

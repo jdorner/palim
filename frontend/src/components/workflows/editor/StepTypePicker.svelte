@@ -178,8 +178,8 @@ function handleKeydown(e: KeyboardEvent) {
           {t(SECTION_TITLE_KEYS[section.id])}
         </div>
         {#each section.items as item, i (item.type)}
-          {@const index = start + i}
-          {@const visual = visualForStepType(item.type, { iconId: item.icon, category: item.category })}
+          {const index = $derived(start + i)}
+          {const visual = $derived(visualForStepType(item.type, { iconId: item.icon, category: item.category }))}
           <button
             type="button"
             id={optionId(index)}

@@ -316,9 +316,11 @@ $effect(() => {
                       </span>
                     {/if}
                     {#if ext.deprecated}
-                      {@const notice = t("settings.deprecatedNotice", {
-                        reason: tx(ext.name, "deprecated", ext.deprecated),
-                      })}
+                      {const notice = $derived(
+                        t("settings.deprecatedNotice", {
+                          reason: tx(ext.name, "deprecated", ext.deprecated),
+                        }),
+                      )}
                       <Badge
                         variant="warning-outline"
                         class="px-1.5 py-0 cursor-help"

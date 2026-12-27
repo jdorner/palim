@@ -118,7 +118,7 @@ $effect(() => {
   {#if failed}
     <p class="text-muted-foreground">{entry.summary}</p>
   {/if}
-  <div bind:this={target} class:hidden={failed}></div>
+  <div bind:this={target} class={{ hidden: failed }}></div>
 </PresentCard>
 
 <AlertDialog

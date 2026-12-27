@@ -189,7 +189,7 @@ async function run(payload?: unknown) {
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div class="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted-foreground">
           {#if lastRun}
-            {@const shown = runDisplayStatus(lastRun.status, lastRun.steps)}
+            {const shown = $derived(runDisplayStatus(lastRun.status, lastRun.steps))}
             <span>{t("chat.present.workflow.lastRun")}:</span>
             <StatusDot status={shown} />
             <span>{statusLabel(shown)}</span>

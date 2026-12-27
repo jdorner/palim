@@ -103,7 +103,7 @@ async function copyResponse() {
 
 <div class="space-y-4">
   {#each segments as seg, si (si)}
-    {@const active = streaming && si === segments.length - 1}
+    {const active = $derived(streaming && si === segments.length - 1)}
     {#if seg.type === "text"}
       <div class="flex justify-start">
         <div class="min-w-0 max-w-full overflow-x-auto rounded-lg px-4 py-2 text-sm bg-muted text-foreground">
@@ -111,7 +111,7 @@ async function copyResponse() {
         </div>
       </div>
     {:else if seg.type === "thinking"}
-      {@const expanded = isThinkingExpanded(si)}
+      {const expanded = $derived(isThinkingExpanded(si))}
       <div class="flex justify-start">
         <div class="min-w-0 max-w-[80%]">
           <button
@@ -143,7 +143,7 @@ async function copyResponse() {
         <div class="min-w-0 max-w-[80%] bg-none">
           <div class="flex flex-row flex-wrap items-start gap-1">
             {#each seg.tools as tc, j (j)}
-              {@const running = "running" in tc && tc.running}
+              {const running = $derived("running" in tc && tc.running)}
               <span
                 title={tc.summary}
                 class="inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-mono border-muted border cursor-default

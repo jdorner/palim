@@ -185,7 +185,7 @@ const outcomeVariant = (o: HumanTaskOutcome) =>
   {:else if !task}
     <p class="py-8 text-center text-sm text-muted-foreground">{t("app.loading")}</p>
   {:else}
-    {@const due = dueText(task)}
+    {const due = $derived(dueText(task))}
     <header class="space-y-2">
       <h2 class="text-xl font-semibold leading-tight">{task.title}</h2>
       <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -283,10 +283,10 @@ const outcomeVariant = (o: HumanTaskOutcome) =>
           {#if task.completion.data && typeof task.completion.data === "object"}
             <dl class="grid grid-cols-[minmax(0,auto)_1fr] gap-x-4 gap-y-1">
               {#each Object.entries(task.completion.data as Record<string, unknown>) as [key, value] (key)}
-                {@const field = fields.find((f) => f.key === key)}
-                {@const text = displayValue(field, value)}
+                {const field = $derived(fields.find((f) => f.key === key))}
+                {const text = $derived(displayValue(field, value))}
                 {#if field?.kind === "table" && Array.isArray(value)}
-                  {@const columns = columnFields(field)}
+                  {const columns = $derived(columnFields(field))}
                   <dt class="col-span-2 text-muted-foreground">{field.label}</dt>
                   <dd class="col-span-2 min-w-0">
                     <LayoutTable

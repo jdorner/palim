@@ -38,7 +38,7 @@ $effect(() => {
 });
 </script>
 
-<div class="fixed inset-0 z-9999" use:backdropDismiss={onclose} role="presentation">
+<div class="fixed inset-0 z-9999" {@attach backdropDismiss(() => onclose())} role="presentation">
   <div
     class="fixed z-9999 rounded-xl border border-border bg-background p-1.5 shadow-lg text-sm"
     bind:this={menuEl}

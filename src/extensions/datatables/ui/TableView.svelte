@@ -351,7 +351,7 @@ function goToPage(n: number) {
   {#if row[col.key] === null || row[col.key] === undefined}
     <span class="text-muted-foreground/50">-</span>
   {:else}
-    {@const text = displayValue(col, row[col.key], $i18n.format)}
+    {const text = $derived(displayValue(col, row[col.key], $i18n.format))}
     <span class="block max-w-72 truncate" title={text}>{text}</span>
   {/if}
 {/snippet}

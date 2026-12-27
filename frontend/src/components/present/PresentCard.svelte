@@ -85,7 +85,7 @@ let {
       <p class="text-muted-foreground">{summary}</p>
     {/if}
     {#if keepBody && children}
-      <div class:hidden={loading || gone}>{@render children()}</div>
+      <div class={{ hidden: loading || gone }}>{@render children()}</div>
     {/if}
   </div>
 </Card>

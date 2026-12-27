@@ -307,10 +307,10 @@ function parseNumberList(raw: string): number[] {
 
 <fieldset disabled={isReadonly} class="space-y-3" style={isReadonly ? "opacity: 0.8;" : ""}>
   {#each propertyKeys as key (key)}
-    {@const prop = properties[key]!}
-    {@const inputType = getInputType(prop)}
-    {@const label = fieldTitle(key, prop)}
-    {@const description = fieldDescription(key, prop)}
+    {const prop = $derived(properties[key]!)}
+    {const inputType = $derived(getInputType(prop))}
+    {const label = $derived(fieldTitle(key, prop))}
+    {const description = $derived(fieldDescription(key, prop))}
 
     <div class="space-y-1" data-field={key}>
       {#if fieldEditors?.[key]}
@@ -367,7 +367,7 @@ function parseNumberList(raw: string): number[] {
         </NativeSelect>
       {:else if inputType === "multiselect"}
         {@render fieldLabel(key, label, description)}
-        {@const itemLabels = (prop.itemLabels ?? undefined) as Record<string, string> | undefined}
+        {const itemLabels = $derived((prop.itemLabels ?? undefined) as Record<string, string> | undefined)}
         <MultiSelect
           size="xs"
           id="{idPrefix}{key}"
@@ -699,10 +699,10 @@ function parseNumberList(raw: string): number[] {
         </div>
       {:else if inputType === "objectlist"}
         {@render fieldLabel(key, label, description)}
-        {@const itemSchema = prop.items as SchemaProperty}
+        {const itemSchema = $derived(prop.items as SchemaProperty)}
         <div class="space-y-2">
           {#each listValue(key) as item, i (i)}
-            {@const count = listValue(key).length}
+            {const count = $derived(listValue(key).length)}
             <div class="relative rounded-md border border-border bg-muted/40 p-2 pr-8">
               <div class="absolute top-1.5 right-1.5 flex flex-col">
                 <IconAction

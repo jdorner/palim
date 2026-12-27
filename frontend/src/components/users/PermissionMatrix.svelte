@@ -58,7 +58,7 @@ function toggleRow(perms: Map<string, string>) {
             {/if}
           </td>
           {#each groups.actions as action}
-            {@const perm = perms.get(action)}
+            {const perm = $derived(perms.get(action))}
             <td class="px-3 py-1.5 text-center">
               {#if perm}
                 <Checkbox

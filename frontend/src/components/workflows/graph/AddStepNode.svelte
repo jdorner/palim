@@ -3,6 +3,7 @@ import { Handle, type NodeProps, Position } from "@xyflow/svelte";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import { tick } from "svelte";
 import { t } from "$lib/i18n.svelte";
+import { portal } from "$lib/ui/portal";
 import StepTypePicker from "../editor/StepTypePicker.svelte";
 
 interface Props extends NodeProps {
@@ -74,16 +75,6 @@ function handlePointerDownOutside(e: PointerEvent) {
   if (menuRef?.contains(target)) return;
   menuOpen = false;
 }
-
-/** Svelte action that portals the element to document.body. */
-function portal(node: HTMLElement) {
-  document.body.appendChild(node);
-  return {
-    destroy() {
-      node.remove();
-    },
-  };
-}
 </script>
 
 <svelte:document onpointerdowncapture={handlePointerDownOutside} />
@@ -104,7 +95,7 @@ function portal(node: HTMLElement) {
 
 {#if menuOpen}
   <div
-    use:portal
+    {@attach portal}
     bind:this={menuRef}
     class="fixed z-9999 rounded-xl border border-border bg-background p-1.5 shadow-lg text-sm"
     style="left: {menuPos.x}px; top: {menuPos.y}px; transform: translateX(-50%);"

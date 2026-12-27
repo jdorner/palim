@@ -590,7 +590,7 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
           {/if}
           {#if !isCollapsed(section.group)}
             {#each section.items as wf (wf.name)}
-              {@const style = workflowTriggerStyle(wf.trigger.type, $extensions)}
+              {const style = $derived(workflowTriggerStyle(wf.trigger.type, $extensions))}
               <div
                 class="rounded-md border border-border bg-background p-4 space-y-3 {draggedName === wf.name
                   ? "opacity-50"
@@ -633,8 +633,8 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
                       {:else if style.icon === "camera"}
                         <CameraIcon size={14} class={style.color} aria-hidden="true" />
                       {:else if style.icon === "bell"}
-                        {@const ExtensionIcon = extensionTriggerIcon(
-                          extensionTriggerType(wf.trigger.type, $extensions)?.icon,
+                        {const ExtensionIcon = $derived(
+                          extensionTriggerIcon(extensionTriggerType(wf.trigger.type, $extensions)?.icon),
                         )}
                         <ExtensionIcon size={14} class={style.color} aria-hidden="true" />
                       {/if}
@@ -694,7 +694,7 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
             {@attach dropZone(groupContainer(section.group))}
           >
             {#if showGroupHeaders}
-              {@const totals = sumRunCounts(section.items)}
+              {const totals = $derived(sumRunCounts(section.items))}
               <TableRow class="bg-muted/20 hover:bg-muted/30">
                 <TableCell colspan={2}
                   >{@render groupHeader(
@@ -739,7 +739,7 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
                     </div>
                   </TableCell>
                   <TableCell>
-                    {@const style = workflowTriggerStyle(wf.trigger.type, $extensions)}
+                    {const style = $derived(workflowTriggerStyle(wf.trigger.type, $extensions))}
 
                     <span class="inline-flex items-center gap-1.5">
                       {#if style.icon === "timer"}
@@ -753,8 +753,8 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
                       {:else if style.icon === "camera"}
                         <CameraIcon size={14} class={style.color} aria-hidden="true" />
                       {:else if style.icon === "bell"}
-                        {@const ExtensionIcon = extensionTriggerIcon(
-                          extensionTriggerType(wf.trigger.type, $extensions)?.icon,
+                        {const ExtensionIcon = $derived(
+                          extensionTriggerIcon(extensionTriggerType(wf.trigger.type, $extensions)?.icon),
                         )}
                         <ExtensionIcon size={14} class={style.color} aria-hidden="true" />
                       {/if}
@@ -807,7 +807,7 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
 {/if}
 
 {#if payloadDialogFor}
-  {@const wf = payloadDialogFor}
+  {const wf = $derived(payloadDialogFor)}
   <RunWithPayloadDialog
     open
     workflowName={wf.name}

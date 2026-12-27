@@ -123,10 +123,12 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
   extension registered) via visualForStepType, matching the graph trigger node.
 -->
 {#snippet triggerChip(triggerType: string)}
-  {@const v = visualForStepType("trigger", {
-    triggerType,
-    iconId: extensionTriggerType(triggerType, $extensions)?.icon,
-  })}
+  {const v = $derived(
+    visualForStepType("trigger", {
+      triggerType,
+      iconId: extensionTriggerType(triggerType, $extensions)?.icon,
+    }),
+  )}
   <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded text-white {v.tileClass}">
     <v.icon size={11} weight="bold" aria-hidden="true" />
   </span>
@@ -242,7 +244,7 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
 {/snippet}
 
 {#snippet portalSummary()}
-  {@const config = trigger.portal ?? {}}
+  {const config = $derived(trigger.portal ?? {})}
   <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
     <dt class="text-muted-foreground">{t("triggerPanel.portalTitle")}</dt>
     <dd class="min-w-0 break-words">{config.title || workflowName}</dd>
@@ -300,7 +302,7 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
       {#if draftTrigger.type === "portal"}
         {@render portalEditor()}
       {:else if shownRefMode === "required"}
-        {@const refOptions = availableTriggerRefs[draftTrigger.type] ?? []}
+        {const refOptions = $derived(availableTriggerRefs[draftTrigger.type] ?? [])}
         <div class="flex flex-col gap-1" data-field="ref">
           <label for="sidebar-trigger-ref" class="text-xs font-medium text-muted-foreground"
             >{t("triggerPanel.ref")}</label
@@ -361,7 +363,7 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
         {@render portalSummary()}
       {/if}
       {#if trigger.ref}
-        {@const refHref = triggerRefHref(trigger.type, trigger.ref)}
+        {const refHref = $derived(triggerRefHref(trigger.type, trigger.ref))}
         <div class="flex flex-col gap-1.5" data-field="ref">
           <div class="flex items-center gap-2">
             <span class="text-xs font-medium text-muted-foreground">{t("triggerPanel.refLabel")}</span>

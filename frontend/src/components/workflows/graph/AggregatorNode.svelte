@@ -30,7 +30,10 @@ let statusText = $derived(t("graph.stepStatus", { status: statusLabel(status) })
 let strokeClass = $derived(data.selected ? "stroke-primary" : "stroke-sky-400/70");
 </script>
 
-<div class="relative flex items-center justify-center" style="width: 140px; height: 62px;" class:opacity-50={isSkipped}>
+<div
+  class={["relative flex items-center justify-center", { "opacity-50": isSkipped }]}
+  style="width: 140px; height: 62px;"
+>
   <!-- Pentagon shape pointing left (reversed) via SVG -->
   <svg
     class="absolute inset-0 w-full h-full"
@@ -57,7 +60,7 @@ let strokeClass = $derived(data.selected ? "stroke-primary" : "stroke-sky-400/70
 
   <!-- Status badge -->
   {#if statusInfo.icon}
-    {@const StatusIcon = statusInfo.icon}
+    {const StatusIcon = $derived(statusInfo.icon)}
     <div
       class="absolute right-2.5 top-5.5 z-20 rounded-full bg-background"
       role="img"

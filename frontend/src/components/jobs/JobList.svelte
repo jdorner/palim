@@ -194,7 +194,7 @@ async function handleRetry(jobId: string) {
   }
 }
 /**
- * Svelte action that tracks the parent table's column widths and exposes them as CSS custom properties.
+ * Svelte attachment that tracks the parent table's column widths and exposes them as CSS custom properties.
  * Inner nested tables can use these to stay aligned.
  */
 function trackColumnWidths(container: HTMLElement) {
@@ -209,11 +209,7 @@ function trackColumnWidths(container: HTMLElement) {
   sync();
   const ro = new ResizeObserver(sync);
   ro.observe(container);
-  return {
-    destroy() {
-      ro.disconnect();
-    },
-  };
+  return () => ro.disconnect();
 }
 
 /** A bare UUID, such as the chat session id that names a chat job. */
@@ -279,8 +275,8 @@ function descriptionClass(description: string): string {
   unit); always Logs.
 -->
 {#snippet jobActions(job: JobEntry, compact: boolean)}
-  {@const iconMargin = compact ? "mr-1" : "mr-1.5"}
-  {@const isStep = job.workflowRunId != null}
+  {const iconMargin = $derived(compact ? "mr-1" : "mr-1.5")}
+  {const isStep = $derived(job.workflowRunId != null)}
   {#if isJobCancellable(job.status)}
     <CancelButton url="/api/jobs/{job.id}/cancel" />
   {/if}
@@ -317,7 +313,7 @@ function descriptionClass(description: string): string {
   failed; Delete once completed; always a link to the run page in the Logs slot.
 -->
 {#snippet workflowRunAction(item: WorkflowItem, compact: boolean)}
-  {@const definitionName = item.jobs[0].workflowName}
+  {const definitionName = $derived(item.jobs[0].workflowName)}
   {#if isRunCancellable(item.aggregateStatus)}
     <CancelButton url="/ext/workflows/runs/{item.workflowRunId}/cancel" />
   {/if}
@@ -358,7 +354,7 @@ function descriptionClass(description: string): string {
 <div class="responsive-cards">
   {#each paginatedItems as item}
     {#if item.type === "job"}
-      {@const job = item.job}
+      {const job = $derived(item.job)}
       <div class="rounded-md border border-border p-4 space-y-3 {job.error ? "bg-destructive/5" : ""}">
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0 flex-1">
@@ -377,7 +373,7 @@ function descriptionClass(description: string): string {
         </div>
       </div>
     {:else}
-      {@const isExpanded = expandedWorkflows.has(item.workflowRunId)}
+      {const isExpanded = $derived(expandedWorkflows.has(item.workflowRunId))}
       <!-- biome-ignore lint/a11y/useSemanticElements: role="button" is intentional on a div acting as a clickable workflow group toggle -->
       <div
         class="rounded-md border border-border overflow-hidden cursor-pointer hover:bg-muted/50 transition-colors"
@@ -452,7 +448,7 @@ function descriptionClass(description: string): string {
 </div>
 
 <!-- Desktop: Table layout -->
-<div class="responsive-table rounded-md border border-border" use:trackColumnWidths>
+<div class="responsive-table rounded-md border border-border" {@attach trackColumnWidths}>
   <Table>
     <TableHeader class="bg-muted/30">
       <TableRow>
@@ -468,7 +464,7 @@ function descriptionClass(description: string): string {
     <TableBody>
       {#each paginatedItems as item}
         {#if item.type === "job"}
-          {@const job = item.job}
+          {const job = $derived(item.job)}
           <TableRow class={job.error ? "bg-destructive/5" : ""}>
             <TableCell></TableCell>
             <TableCell> {@render queueBadge(job.queue)} </TableCell>
@@ -494,7 +490,7 @@ function descriptionClass(description: string): string {
             </TableCell>
           </TableRow>
         {:else}
-          {@const isExpanded = expandedWorkflows.has(item.workflowRunId)}
+          {const isExpanded = $derived(expandedWorkflows.has(item.workflowRunId))}
           <TableRow
             class="cursor-pointer hover:bg-muted/50 h-15"
             onclick={() => toggleWorkflow(item.workflowRunId)}

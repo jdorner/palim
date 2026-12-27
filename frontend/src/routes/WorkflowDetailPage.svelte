@@ -1195,10 +1195,10 @@ onDestroy(() => {
           <!-- Step detail sidebar (docked mode) -->
           {#if detailPanelMode.current === "sidebar"}
             <div
-              class="shrink-0 overflow-hidden transition-all duration-200 ease-in-out bg-background"
-              class:w-0={!sidebarOpen}
-              class:border-l-0={!sidebarOpen}
-              class:w-[380px]={sidebarOpen}
+              class={[
+                "shrink-0 overflow-hidden transition-all duration-200 ease-in-out bg-background",
+                sidebarOpen ? "w-[380px]" : "w-0 border-l-0",
+              ]}
             >
               {@render detailPanel()}
             </div>

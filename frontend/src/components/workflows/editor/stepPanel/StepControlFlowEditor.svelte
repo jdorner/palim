@@ -156,7 +156,7 @@ function setBranchLabel(branch: "then" | "else", value: string) {
     </div>
   {:else if !editAsJson && cfSchema}
     <!-- `waitFor` / `emit` / `case` / ...: schema-driven form on flat fields -->
-    {@const schema = cfSchema}
+    {const schema = $derived(cfSchema)}
     <StepConfigForm
       {schema}
       i18nScope={{ prefix: `builtinSteps.${step.type}` }}

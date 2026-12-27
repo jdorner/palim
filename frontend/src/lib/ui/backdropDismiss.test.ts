@@ -11,14 +11,14 @@ function setup() {
   const panel = {} as HTMLElement;
   const send = (type: string, target: HTMLElement) => listeners.get(type)?.({ target } as unknown as Event);
   let dismissed = 0;
-  const action = backdropDismiss(backdrop, () => dismissed++);
+  const detach = backdropDismiss(() => dismissed++)(backdrop);
   /** Presses on one element and releases on another; the click goes to their common ancestor. */
   const clickFromTo = (down: HTMLElement, up: HTMLElement) => {
     send("pointerdown", down);
     send("pointerup", up);
     send("click", down === up ? down : backdrop);
   };
-  return { backdrop, panel, action, listeners, clickFromTo, dismissed: () => dismissed };
+  return { backdrop, panel, detach, listeners, clickFromTo, dismissed: () => dismissed };
 }
 
 describe("backdropDismiss", () => {
@@ -43,13 +43,10 @@ describe("backdropDismiss", () => {
     expect(s.dismissed()).toBe(1);
   });
 
-  test("uses the updated callback and removes its listeners", () => {
+  test("removes its listeners when detached", () => {
     const s = setup();
-    let updated = 0;
-    s.action.update(() => updated++);
-    s.clickFromTo(s.backdrop, s.backdrop);
-    expect([s.dismissed(), updated]).toEqual([0, 1]);
-    s.action.destroy();
+    expect(s.listeners.size).toBe(3);
+    s.detach();
     expect(s.listeners.size).toBe(0);
   });
 });

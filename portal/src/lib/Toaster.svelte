@@ -32,7 +32,7 @@ const KINDS: Record<ToastKind, { icon: Component; class: string }> = {
   aria-live="polite"
 >
   {#each toast.items as item (item.id)}
-    {@const kind = KINDS[item.kind]}
+    {const kind = $derived(KINDS[item.kind])}
     <div
       class="pointer-events-auto flex w-full items-start gap-2 rounded-md border bg-background px-3 py-2 text-sm shadow-md {kind.class}"
       role={item.kind === "error" ? "alert" : "status"}
