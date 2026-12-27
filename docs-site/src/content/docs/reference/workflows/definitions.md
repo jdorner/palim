@@ -81,7 +81,7 @@ In chat, the agent can show a workflow or a run as a card (`present workflow <na
 
 Webhook, schedule, and file-watcher triggers require `ref`, which must match the slug/ID of the corresponding integration. Manual and portal triggers must omit `ref`; a portal trigger uses its optional `portal` configuration instead.
 
-Extensions can add further trigger types for events they detect (see [Custom Workflow Trigger Types](/developers/extensions/workflow-trigger-types/)). They appear in the editor's trigger type picker, come with their own payload schema, and are listed by `workflow trigger-types`. Several workflows can use the same type; each starts when the extension fires it. A type that names sources (refs) needs a `ref`, otherwise none is allowed. A workflow whose trigger type no active extension registers (the extension is disabled or removed) stays loaded and editable, gets a warning, and does not start.
+Extensions can add further trigger types for events they detect (see [Custom Workflow Trigger Types](/developers/extensions/workflow-trigger-types/)). They appear in the editor's trigger type picker, come with their own payload schema, and are listed by `workflow trigger-types`. Several workflows can use the same type; each starts when the extension fires it. Palim itself adds `human-task` and `human-task-due` this way (see [Notifying assignees](#notifying-assignees)). A type that names sources (refs) needs a `ref`, otherwise none is allowed. A workflow whose trigger type no active extension registers (the extension is disabled or removed) stays loaded and editable, gets a warning, and does not start.
 
 ## Step Types
 
@@ -147,6 +147,7 @@ A `humanTask` step asks a person: it creates a task in the [portal](/guide/porta
     "version": 1,
     "schema": { "type": "object", "required": ["costCenter"], "properties": { "costCenter": { "type": "string" } } }
   },
+  "dueIn": 86400000,
   "timeout": 172800000,
   "onTimeout": "expire"
 }
@@ -154,7 +155,7 @@ A `humanTask` step asks a person: it creates a task in the [portal](/guide/porta
 
 `form` describes the fields to fill in; see [Forms](/reference/workflows/forms/) for the field types and limits. The editor edits it as a field list; **Edit as JSON** shows the notation, and a form the list cannot represent opens as JSON so nothing is lost. An outcome with `requiresForm: false` can be chosen without completing the form, and one with `requiresComment: true` needs a comment.
 
-`title`, `body`, `context` values, assignee entries and the form's [prefilled values](/reference/workflows/forms/#prefilled-values) (`initial`) support `{{template}}` expressions. Without `outcomes`, the task offers approve / reject. On timeout the run fails, or with `onTimeout: "expire"` it continues with `outcome: "expired"`. A task cancelled by a manager fails the run, and a run that fails or is deleted cancels its open tasks. The run page shows the waiting task and, with `hitl:manage`, lets you cancel it.
+`title`, `body`, `context` values, assignee entries and the form's [prefilled values](/reference/workflows/forms/#prefilled-values) (`initial`) support `{{template}}` expressions. Without `outcomes`, the task offers approve / reject. `dueIn` says when the task is due, in milliseconds after it was created (up to 365 days): the portal shows it and the trigger [`human-task-due`](#notifying-assignees) fires, but the run keeps waiting. It must be shorter than `timeout`; without `dueIn`, a task with a `timeout` shows the timeout as its due time. On timeout the run fails, or with `onTimeout: "expire"` it continues with `outcome: "expired"`. A task cancelled by a manager fails the run, and a run that fails or is deleted cancels its open tasks. The run page shows the task with its history and, while it is open and with `hitl:manage`, lets you cancel it.
 
 The editor and `workflow validate` warn about assignees who do not exist, are disabled, or may not answer tasks (`hitl:respond`), about roles nobody has, and about `roles` of a portal trigger whose holders may not start portal workflows (`portal:start`). Entries with a `{{template}}` are not checked. An unknown name fails the run when it reaches the step. When the names exist but none of the assignees can answer, the task is created anyway and the run waits: the run page and `workflow wait` warn as long as that is the case, also when accounts change later or the task is reassigned.
 
@@ -296,11 +297,11 @@ The status of every stored run, of all workflows, in one list (`{ runId, status 
 
 ### GET /ext/workflows/runs/:runId
 
-Get run status with per-step states. `if`/`case` steps carry an `evaluation` (expression, resolved value, branch), and a step that failed without a job (e.g. a `case` with no matching path) carries the failure reason as `error`. A failed run carries `failureReason`. A waiting `humanTask` step carries its open task as `humanTask`, where `answerable` is `false` when none of the assignees can answer it right now. With `?include=results`, each step that produced a result carries it as `result` and the run carries its `triggerPayload` (`null` for none), but only when the caller started the run or is an admin (results can hold resolved secrets). Everyone else gets statuses only and `resultsHidden: true`.
+Get run status with per-step states. `if`/`case` steps carry an `evaluation` (expression, resolved value, branch), and a step that failed without a job (e.g. a `case` with no matching path) carries the failure reason as `error`. A failed run carries `failureReason`. A `humanTask` step carries its task as `humanTask` (in a loop, that of the latest pass) with its `status` and `history` (who viewed, answered, reassigned or cancelled it, and when; comment and form data are part of the step result only), where `answerable` is `false` when none of the assignees can answer it right now. With `?include=results`, each step that produced a result carries it as `result` and the run carries its `triggerPayload` (`null` for none), but only when the caller started the run or is an admin (results can hold resolved secrets). Everyone else gets statuses only and `resultsHidden: true`.
 
 ### GET /ext/workflows/runs/:runId/logs
 
-Get per-step execution logs for a run, in run order. Steps that ran as jobs carry their job logs. Steps that ran inline in the coordinator (`humanTask`, `waitFor`, `if`/`case`, dead branches) are listed with their run status; an inline failure carries the run's failure reason as a log line, and `if`/`case` steps carry their decision.
+Get per-step execution logs for a run, in run order. Steps that ran as jobs carry their job logs. Steps that ran inline in the coordinator (`humanTask`, `waitFor`, `if`/`case`, dead branches) are listed with their run status; a `humanTask` step carries the history of its tasks, an inline failure carries the run's failure reason as a log line, and `if`/`case` steps carry their decision.
 
 ### POST /ext/workflows/runs/:runId/steps/:slug/signal
 
@@ -521,37 +522,40 @@ See [Human Tasks](#human-tasks) for the step itself.
 
 ### Notifying assignees
 
-Palim doesn't notify assignees about new tasks. Add a notify step that starts
-from the same predecessor as the `humanTask` step, so the notification goes out
-while the task waits:
+One workflow can tell people about the tasks of all others. It starts on a
+trigger type that Palim fires for human tasks:
+
+- [`human-task`](/reference/trigger-types/human-task/) fires for every new task.
+- [`human-task-due`](/reference/trigger-types/human-task-due/) fires once when a
+  task is still open at its due time (`dueIn` of the step).
+
+Both have the same payload: the task's title, priority, due time, assignees, the
+workflow it comes from, and `url`, a direct link to the task in the portal. The
+link needs [`PORTAL_PUBLIC_URL`](/guide/portal/#tell-palim-the-portals-address)
+and is empty without it.
+
+This workflow sends a push notification for tasks with high priority:
 
 ```json5
 {
+  name: "notify-tasks",
+  trigger: { type: "human-task" },
   steps: {
-    extract: { type: "agent", prompt: "Summarize invoice {{trigger.payload.number}}" },
-    review: {
-      type: "humanTask",
-      title: "Approve invoice {{trigger.payload.number}}",
-      body: "{{steps.extract.result}}",
-      assignees: { roles: ["accounting"] },
-    },
-    "notify-review": {
+    urgent: { type: "if", condition: { ref: "{{trigger.payload.priority}}", eq: "high" } },
+    notify: {
       type: "notify-ntfy",
-      title: "Invoice {{trigger.payload.number}} needs approval",
-      message: "Please review it in the portal.",
-      click: "{{var.PORTAL_URL}}",
+      title: "{{trigger.payload.title}}",
+      message: "A task from {{trigger.payload.workflow.workflowName}} is waiting for you.",
+      click: "{{trigger.payload.url}}",
     },
   },
-  edges: [
-    { from: "extract", to: "review" },
-    { from: "extract", to: "notify-review" },
-  ],
+  edges: [{ from: "urgent", to: "notify", branch: "then" }],
 }
 ```
 
-Keep the portal address in a global variable (here `PORTAL_URL`). The task ID is
-only known after the step started, so the link opens the inbox rather than the
-task. `notify-telegram` works the same way, with the link in the `message`.
+Tasks of workflows that start on one of these two triggers don't fire them, so a
+notification workflow with a human task can't start itself. Reassigning a task
+doesn't fire `human-task` again.
 
 ## Design warnings
 

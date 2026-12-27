@@ -506,3 +506,46 @@ describe("files a task shows", () => {
     expect(await service.prepareTaskForm(plain)).toBe(plain);
   });
 });
+
+describe("reminders", () => {
+  /** The IDs of the tasks announced as due so far. */
+  const announced = () => changes.filter((c) => c.type === "due").map((c) => c.task.id);
+
+  afterEach(() => service.stopReminders());
+
+  test("announces an open task once, also when it became due before the start", async () => {
+    const task = service.createTask(input({ dueAt: 900_000, remindAt: 900_000 }));
+    service.createTask(input({ dueAt: 900_000 }));
+    service.createTask(input({ dueAt: 9_000_000, remindAt: 9_000_000 }));
+    await Bun.sleep(5);
+    expect(announced()).toEqual([]);
+
+    service.startReminders();
+    await Bun.sleep(5);
+    expect(announced()).toEqual([task.id]);
+
+    // Another start (a restart of Palim) does not announce it again.
+    service.stopReminders();
+    service.startReminders();
+    await Bun.sleep(5);
+    expect(announced()).toEqual([task.id]);
+    expect(store.get(task.id)).toMatchObject({ status: "open", version: 1, dueAt: 900_000 });
+  });
+
+  test("arms for a task created later that is due earlier", async () => {
+    service.createTask(input({ remindAt: 9_000_000 }));
+    service.startReminders();
+    const task = service.createTask(input({ remindAt: clock + 10 }));
+    clock += 10;
+    await Bun.sleep(30);
+    expect(announced()).toEqual([task.id]);
+  });
+
+  test("does not announce a task that ended before it was due", async () => {
+    const task = service.createTask(input({ remindAt: 900_000 }));
+    await service.cancelTask(task.id, admin);
+    service.startReminders();
+    await Bun.sleep(5);
+    expect(announced()).toEqual([]);
+  });
+});

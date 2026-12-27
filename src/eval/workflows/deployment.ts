@@ -69,6 +69,8 @@ export interface EvalDeploymentOptions {
   externalExtensionsDir: string;
   /** Model the chat agent runs on, with its reasoning level. */
   model: { id: string; reasoningLevel: ReasoningLevel };
+  /** Workflow definitions the deployment starts with. */
+  workflows?: readonly { name: string }[];
 }
 
 /** A running eval deployment. */
@@ -158,6 +160,10 @@ export async function startEvalDeployment(options: EvalDeploymentOptions): Promi
   const dataDir = join(runDir, "data");
   await mkdir(workDir, { recursive: true });
   await mkdir(join(dataDir, "extensions"), { recursive: true });
+
+  for (const workflow of options.workflows ?? []) {
+    await Bun.write(join(workDir, "workflows", `${workflow.name}.json5`), JSON.stringify(workflow, null, 2));
+  }
 
   // External extensions are copied, never linked: the server installs
   // dependencies and writes a tsconfig into each extension directory.

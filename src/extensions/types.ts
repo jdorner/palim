@@ -1629,6 +1629,7 @@ export type {
   ConnectionTestOptions,
   ConnectionTestResult,
   HitlApi,
+  HitlChange,
   HitlCreateTaskInput,
   HitlPeople,
   HitlPerson,

@@ -9,7 +9,7 @@
  */
 
 import type { FormSpec } from "../../shared/forms";
-import type { HumanTaskOutcome, HumanTaskPriority, HumanTaskStatus } from "../../shared/portal";
+import type { HumanTaskEventKind, HumanTaskOutcome, HumanTaskPriority, HumanTaskStatus } from "../../shared/portal";
 
 /** Who a task is assigned to: user IDs and role names. */
 export interface TaskAssignees {
@@ -54,6 +54,31 @@ export interface TaskRecord {
   assignees: TaskAssignees;
 }
 
+/** An entry of a task's history. */
+export interface TaskEventRecord {
+  taskId: string;
+  /** Timestamp (epoch ms). */
+  at: number;
+  /** Acting user ID (null for system actions). */
+  actorId: string | null;
+  kind: HumanTaskEventKind;
+  /** Details, e.g. the chosen outcome or the cancel reason. */
+  data: Record<string, unknown> | null;
+}
+
+/** A change notification of the HITL service. */
+export interface HitlChange {
+  /**
+   * `created` for new tasks, `due` once when an open task reaches its
+   * `remindAt` (the task itself is unchanged), `updated` for every other change.
+   */
+  type: "created" | "updated" | "due";
+  /** The task after the change. */
+  task: TaskRecord;
+  /** The task before the change (`updated` only), to detect who lost visibility. */
+  previous?: TaskRecord;
+}
+
 /** Input for creating a task. Users are given by username, roles by name. */
 export interface CreateTaskInput {
   /** What creates the task; `id` groups tasks for bulk cancellation (e.g. a workflow run ID). */
@@ -74,6 +99,8 @@ export interface CreateTaskInput {
   priority?: HumanTaskPriority;
   /** Due timestamp (epoch ms). */
   dueAt?: number | null;
+  /** When to announce the task as due if it is still open (epoch ms); omit for never. */
+  remindAt?: number | null;
   /** Who may answer: usernames and role names (at least one entry). */
   assignees: { users?: string[]; roles?: string[] };
   /** User ID of whoever started the work that creates the task. */
@@ -142,6 +169,12 @@ export interface HitlApi {
   expireTask(id: string): boolean;
   /** Lists the open tasks of a source. */
   listOpenBySource(kind: string, sourceId: string): TaskRecord[];
+  /** Lists all tasks of a source in any status, oldest first. */
+  listBySource(kind: string, sourceId: string): TaskRecord[];
+  /** Lists a task's history, oldest first (no visibility checks). */
+  listEvents(taskId: string): TaskEventRecord[];
+  /** Subscribes to task changes; the listener runs synchronously. Returns a function that unsubscribes. */
+  subscribe(listener: (change: HitlChange) => void): () => void;
   /** Returns a task by ID (no visibility checks). */
   getRecord(id: string): TaskRecord | null;
   /** Describes a user for display (null if unknown). */

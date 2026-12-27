@@ -66,6 +66,7 @@ export type {
 export type {
   CreateTaskInput as HitlCreateTaskInput,
   HitlApi,
+  HitlChange,
   HitlPeople,
   HitlPerson,
   HitlRole,

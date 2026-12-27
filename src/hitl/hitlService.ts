@@ -45,14 +45,20 @@ import createLogger from "logging";
 import { nanoid } from "nanoid";
 import { TASK_FILE_PROBLEMS, type TaskFileRecord, type TaskFileSource } from "./taskFiles";
 import { type TaskAssignees, type TaskRecord, TaskStore, type TaskVisibility } from "./taskStore";
-import type { CreateTaskInput, HitlPeople, HitlSourceHandler } from "./types";
+import type { CreateTaskInput, HitlChange, HitlPeople, HitlSourceHandler, TaskEventRecord } from "./types";
 
-export type { CreateTaskInput, HitlSourceHandler } from "./types";
+export type { CreateTaskInput, HitlChange, HitlSourceHandler } from "./types";
 
 const log = createLogger("HitlService");
 
 /** Window for the "due soon" count. */
 const DUE_SOON_MS = 24 * 60 * 60 * 1000;
+
+/** Longest delay `setTimeout` supports; a later reminder is re-armed on the way. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
+/** Pause before reminders are checked again after an error. */
+const REMINDER_RETRY_MS = 60 * 1000;
 
 /** The user acting on tasks. */
 export interface HitlViewer {
@@ -76,16 +82,6 @@ export interface HitlDirectory {
   anyCanAnswer(assignees: TaskAssignees): boolean;
   /** Lists the users and roles that can be named as assignees. */
   listPeople(): HitlPeople;
-}
-
-/** A change notification for live updates (SSE, WebSocket). */
-export interface HitlChange {
-  /** `created` for new tasks, `updated` for every later change. */
-  type: "created" | "updated";
-  /** The task after the change. */
-  task: TaskRecord;
-  /** The task before the change (`updated` only), to detect who lost visibility. */
-  previous?: TaskRecord;
 }
 
 /** Error with an HTTP-style status. */
@@ -140,6 +136,7 @@ const CreateTaskInputSchema = Type.Object(
     requireComment: Type.Optional(Type.Boolean()),
     priority: Type.Optional(Type.Union([Type.Literal("low"), Type.Literal("normal"), Type.Literal("high")])),
     dueAt: Type.Optional(Type.Union([Type.Integer({ minimum: 0 }), Type.Null()])),
+    remindAt: Type.Optional(Type.Union([Type.Integer({ minimum: 0 }), Type.Null()])),
     assignees: Type.Object({
       users: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { maxItems: 50 })),
       roles: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { maxItems: 50 })),
@@ -316,6 +313,31 @@ export function createHitlService(deps: HitlServiceDeps) {
     }
   }
 
+  /** Timer for the next reminder; null while stopped or when none is pending. */
+  let reminderTimer: ReturnType<typeof setTimeout> | null = null;
+  let remindersRunning = false;
+
+  /** Arms the timer for the next pending reminder, if reminders are running. */
+  function armReminders(): void {
+    if (reminderTimer) clearTimeout(reminderTimer);
+    reminderTimer = null;
+    if (!remindersRunning) return;
+    const next = store.nextReminderAt();
+    if (next === null) return;
+    reminderTimer = setTimeout(announceDue, Math.min(Math.max(next - now(), 0), MAX_TIMER_MS));
+  }
+
+  /** Announces the tasks that have become due and waits for the next one. */
+  function announceDue(): void {
+    try {
+      for (const task of store.claimDueReminders(now())) notify({ type: "due", task });
+      armReminders();
+    } catch (err) {
+      log.error("Announcing due tasks failed:", err);
+      reminderTimer = setTimeout(announceDue, REMINDER_RETRY_MS);
+    }
+  }
+
   /** Runs a source callback, logging failures. */
   async function callSource(
     task: TaskRecord,
@@ -456,6 +478,22 @@ export function createHitlService(deps: HitlServiceDeps) {
     },
 
     /**
+     * Starts announcing tasks that reach their `remindAt` while open (`due`
+     * changes). Tasks that became due while Palim was down are announced now,
+     * so call it once the listeners have subscribed.
+     */
+    startReminders(): void {
+      remindersRunning = true;
+      armReminders();
+    },
+
+    /** Stops announcing due tasks. */
+    stopReminders(): void {
+      remindersRunning = false;
+      armReminders();
+    },
+
+    /**
      * Looks up the files a form's layout shows (`files` blocks) and fixes their
      * content: each file gets an id, and its hash is kept with the task. Call
      * it before {@link createTask} and pass the returned form, which is needed
@@ -540,6 +578,7 @@ export function createHitlService(deps: HitlServiceDeps) {
           requireComment: input.requireComment ?? false,
           priority: input.priority ?? "normal",
           dueAt: input.dueAt ?? null,
+          remindAt: input.remindAt ?? null,
           createdBy: input.createdBy ?? null,
           assignees: resolveAssignees(input.assignees),
         },
@@ -548,6 +587,7 @@ export function createHitlService(deps: HitlServiceDeps) {
       );
       if (input.form) prepared.delete(input.form);
       notify({ type: "created", task });
+      if (input.remindAt != null) armReminders();
       return task;
     },
 
@@ -778,6 +818,27 @@ export function createHitlService(deps: HitlServiceDeps) {
      */
     listOpenBySource(kind: string, sourceId: string): TaskRecord[] {
       return store.listOpenBySource(kind, sourceId);
+    },
+
+    /**
+     * Lists all tasks of a source, in any status.
+     *
+     * @param kind - Source kind
+     * @param sourceId - Source grouping ID
+     * @returns The task records, oldest first
+     */
+    listBySource(kind: string, sourceId: string): TaskRecord[] {
+      return store.listBySource(kind, sourceId);
+    },
+
+    /**
+     * Lists a task's history without visibility checks (for sources).
+     *
+     * @param taskId - Task ID
+     * @returns The history entries, oldest first
+     */
+    listEvents(taskId: string): TaskEventRecord[] {
+      return store.listEvents(taskId);
     },
 
     /**

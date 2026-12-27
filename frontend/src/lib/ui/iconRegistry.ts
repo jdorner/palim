@@ -29,6 +29,7 @@ import StackIcon from "phosphor-svelte/lib/StackIcon";
 import TableIcon from "phosphor-svelte/lib/TableIcon";
 import TerminalWindowIcon from "phosphor-svelte/lib/TerminalWindowIcon";
 import TrayIcon from "phosphor-svelte/lib/TrayIcon";
+import UserCheckIcon from "phosphor-svelte/lib/UserCheckIcon";
 import WindowsLogoIcon from "phosphor-svelte/lib/WindowsLogoIcon";
 import type { Component } from "svelte";
 import type { StepIconName } from "$shared/extensions";
@@ -76,6 +77,7 @@ const iconRegistry: Record<StepIconName, Component> & Record<string, Component> 
   TableIcon,
   TerminalWindowIcon,
   TrayIcon,
+  UserCheckIcon,
   WindowsLogoIcon,
   GlobeIcon,
   PuzzlePieceIcon,

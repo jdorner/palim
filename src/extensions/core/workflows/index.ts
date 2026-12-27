@@ -30,7 +30,7 @@ import type { Extension, ExtensionContext, ExtensionManifest, Logger, WorkflowDi
 import type { AgentEvent } from "@mariozechner/pi-agent-core";
 import { setDefaultTimeZone } from "@shared/templateFunctions";
 import type { WorkflowLoadError } from "@shared/workflows";
-import { WORKFLOW_TIMEZONE } from "@src/config";
+import { PORTAL_PUBLIC_URL, WORKFLOW_TIMEZONE } from "@src/config";
 import { setTriggerFireFn, setWorkflowDispatchFn, setWorkflowNamesFn } from "@src/extensions/engine/extensionContext";
 import { resolveAmbientUserId } from "@src/utils/fetch";
 import { registerTriggerOwnerCounter } from "@src/web/triggerOwnership";
@@ -44,6 +44,7 @@ import { loadDagWorkflowFiles, loadSingleWorkflow } from "./dagLoader";
 import { get as getDagRun, initDagRunStore } from "./dagRunStore";
 import { createDagStepProcessor } from "./dagWorker";
 import { readStepDocs } from "./engineStepTypes";
+import { installHumanTaskTriggers } from "./humanTaskTriggers";
 import { countPortalWorkflowsRunAs, createPortalLauncherProvider } from "./portalLaunchers";
 import { createPortalMessageHandler, PORTAL_MESSAGE_STEP } from "./portalMessage";
 import { registerWorkflowPresentTypes } from "./presentTypes";
@@ -65,7 +66,7 @@ import { createWorkflowRuns, type WorkflowRuns } from "./workflowRuns";
 
 const manifest = {
   name: "workflows",
-  version: "4.17.0",
+  version: "4.18.0",
   description: "DAG job pipelines defined in JSON5",
   dependencies: [],
   core: true,
@@ -105,6 +106,7 @@ export function createExtension(): Extension {
     uninstallRunHooks: (() => void) | null;
     uninstallWebhooks: (() => void) | null;
     uninstallPortal: (() => void) | null;
+    uninstallTaskTriggers: (() => void) | null;
     uninstallPresentTypes: (() => void) | null;
   } = {
     watcher: null,
@@ -114,6 +116,7 @@ export function createExtension(): Extension {
     uninstallRunHooks: null,
     uninstallWebhooks: null,
     uninstallPortal: null,
+    uninstallTaskTriggers: null,
     uninstallPresentTypes: null,
   };
 
@@ -329,6 +332,17 @@ export function createExtension(): Extension {
         ),
       );
 
+      // New and due human tasks start the workflows that notify people about them.
+      if (hitl) {
+        state.uninstallTaskTriggers = installHumanTaskTriggers({
+          triggerTypes: ctx.triggerTypes,
+          hitl,
+          getWorkflowDefinition: (name) => store.get(name),
+          portalUrl: PORTAL_PUBLIC_URL,
+          log: logger,
+        });
+      }
+
       // Webhook calls come in directly, not as an event: a workflow may answer them.
       state.uninstallWebhooks = registerWebhookWorkflows(
         createWebhookWorkflows({
@@ -383,6 +397,8 @@ export function createExtension(): Extension {
       state.runs = null;
       state.uninstallPortal?.();
       state.uninstallPortal = null;
+      state.uninstallTaskTriggers?.();
+      state.uninstallTaskTriggers = null;
       state.uninstallPresentTypes?.();
       state.uninstallPresentTypes = null;
       store.clear();

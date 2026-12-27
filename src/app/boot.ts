@@ -687,6 +687,9 @@ export class AppBootstrap {
     // Portal uploads whose answer was never sent.
     this.portalUploads?.startCleanup();
 
+    // Announce due human tasks; the extensions have subscribed by now.
+    this.registryInitDeps.hitlService?.startReminders();
+
     // ---------------------------------------------------------------------------
     // Periodic WebSocket revalidation - closes sockets whose token expired or was
     // revoked outside the web routes (e.g. `bun run reset-admin`).
@@ -712,6 +715,8 @@ export class AppBootstrap {
     this.isShuttingDown = true;
 
     log.info("Received signal, shutting down...");
+
+    this.registryInitDeps.hitlService?.stopReminders();
 
     await this.extensionWatcher?.stop();
     await this.registry.shutdownAll();

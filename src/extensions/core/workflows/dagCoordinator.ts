@@ -666,6 +666,7 @@ async function registerHumanTaskNode(
     return;
   }
 
+  const remindAt = stepDef.dueIn ? signalRecord.createdAt + stepDef.dueIn : null;
   let taskId: string;
   try {
     const task = hitl.createTask({
@@ -681,7 +682,9 @@ async function registerHumanTaskNode(
       form: fields.form,
       requireComment: stepDef.requireComment ?? false,
       priority: stepDef.priority ?? "normal",
-      dueAt: stepDef.timeout ? signalRecord.createdAt + stepDef.timeout : null,
+      // Without a due time of its own, a task is due when it times out (no reminder: it ends then).
+      dueAt: remindAt ?? (stepDef.timeout ? signalRecord.createdAt + stepDef.timeout : null),
+      remindAt,
       assignees: fields.assignees,
       createdBy: run.createdByUserId,
     });

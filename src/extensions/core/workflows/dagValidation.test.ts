@@ -640,3 +640,20 @@ describe("validateDag - output schemas", () => {
     expect(validateDag(def)).toEqual([]);
   });
 });
+
+describe("validateDag - due times", () => {
+  const review = (times: { dueIn?: number; timeout?: number }) =>
+    validateDag(
+      makeDag({
+        steps: { a: { type: "humanTask", title: "Check", assignees: { users: ["joe"] }, ...times } },
+        edges: [],
+      }),
+    ).map((e) => e.code);
+
+  test("dueIn must be shorter than timeout", () => {
+    expect(review({ dueIn: 2000, timeout: 2000 })).toEqual(["invalid_due_time"]);
+    expect(review({ dueIn: 1000, timeout: 2000 })).toEqual([]);
+    expect(review({ dueIn: 5000 })).toEqual([]);
+    expect(review({ timeout: 2000 })).toEqual([]);
+  });
+});

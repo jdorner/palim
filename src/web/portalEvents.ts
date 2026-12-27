@@ -191,6 +191,8 @@ export class PortalEventHub {
 
   /** Sends the matching event for a task change to every client. */
   #onChange(change: HitlChange): void {
+    // A task that became due is unchanged: the portal shows overdue tasks by their due date.
+    if (change.type === "due") return;
     for (const client of [...this.#clients]) {
       const principal = this.#revalidate(client);
       if (!principal || !canUseHitl(principal)) continue;

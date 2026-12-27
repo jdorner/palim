@@ -165,6 +165,26 @@ describe("humanTask node", () => {
     expect(deps.dispatched).not.toContain("book");
   });
 
+  test("dueIn sets the due time and the reminder; a timeout alone sets only the due time", async () => {
+    const due: unknown[] = [];
+    service.subscribe((change) => change.type === "due" && due.push(change.task.title));
+
+    const timedOnly = approvalDef({ timeout: 60_000 });
+    const first = await reachReview(timedOnly, createDeps(timedOnly));
+    const [timed] = service.listOpenBySource("workflow", first.id);
+    expect(timed!.dueAt! - timed!.createdAt).toBeWithin(59_000, 60_001);
+
+    const def = approvalDef({ dueIn: 1000, timeout: 60_000, title: "Due soon" });
+    const run = await reachReview(def, createDeps(def));
+    const [task] = service.listOpenBySource("workflow", run.id);
+    expect(task!.dueAt! - task!.createdAt).toBeWithin(900, 1001);
+    service.startReminders();
+    await Bun.sleep(1050);
+    service.stopReminders();
+    expect(due).toEqual(["Due soon"]);
+    expect(dagRunStore.get(run.id)!.status).toBe("waiting-signal");
+  });
+
   test("a task no assignee can answer is created anyway, with a warning in the log", async () => {
     const def = approvalDef();
     const deps = createDeps(def);

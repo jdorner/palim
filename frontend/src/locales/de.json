@@ -106,6 +106,10 @@
       "priority": {
         "title": "Priorität"
       },
+      "dueIn": {
+        "title": "Fällig in (ms)",
+        "description": "Wann die Aufgabe fällig ist, in Millisekunden nach dem Anlegen (1 Sekunde bis 365 Tage). Der Lauf wartet weiter; ein Workflow mit dem Trigger „Aufgabe fällig“ kann erinnern. Muss kürzer als das Zeitlimit sein."
+      },
       "timeout": {
         "title": "Zeitlimit (ms)",
         "description": "Wie lange die Aufgabe offen bleibt, in Millisekunden (1 Sekunde bis 7 Tage). Leer lassen, um unbegrenzt zu warten."
@@ -873,7 +877,7 @@
   },
   "humanTask": {
     "heading": "Wartet auf eine Person",
-    "notFound": "Die Aufgabe ist nicht mehr offen.",
+    "notFound": "Dieser Schritt hat keine Aufgabe.",
     "priorityHigh": "Hohe Priorität",
     "priorityLow": "Niedrige Priorität",
     "role": "Rolle {role}",
@@ -884,7 +888,25 @@
     "cancel": "Aufgabe abbrechen",
     "confirmCancel": "Aufgabe abbrechen? Der Lauf schlägt fehl.",
     "cancelled": "Die Aufgabe wurde abgebrochen.",
-    "cancelFailed": "Abbrechen der Aufgabe fehlgeschlagen"
+    "cancelFailed": "Abbrechen der Aufgabe fehlgeschlagen",
+    "headingEnded": "Aufgabe",
+    "history": "Verlauf",
+    "event": {
+      "created": "Erstellt",
+      "viewed": "Angesehen",
+      "completed": "Beantwortet",
+      "cancelled": "Abgebrochen",
+      "expired": "Ohne Antwort abgelaufen",
+      "reassigned": "Neu zugewiesen"
+    },
+    "eventBy": {
+      "created": "Erstellt von {user}",
+      "viewed": "Angesehen von {user}",
+      "completed": "Beantwortet von {user}",
+      "cancelled": "Abgebrochen von {user}",
+      "expired": "Ohne Antwort abgelaufen",
+      "reassigned": "Neu zugewiesen von {user}"
+    }
   },
   "jobs": {
     "allQueues": "Alle Warteschlangen",

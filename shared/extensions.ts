@@ -120,6 +120,7 @@ export const STEP_ICON_NAMES = [
   "TableIcon",
   "TerminalWindowIcon",
   "TrayIcon",
+  "UserCheckIcon",
   "WindowsLogoIcon",
 ] as const;
 

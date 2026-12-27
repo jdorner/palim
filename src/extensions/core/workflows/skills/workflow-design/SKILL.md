@@ -32,6 +32,7 @@ Follow these steps in order.
    - A step returns a list and each item needs its own work: write the steps for one item, then `workflow add-loop`.
    - A value decides the path: `case`.
    - A person decides: `humanTask` + `case`.
+   - People should be told about their tasks ("notify accounting when something waits"): a separate workflow with the trigger `human-task` that sends the message, once for all workflows; look with `workflow list` whether one exists. Reminders: `dueIn` on the `humanTask` and the trigger `human-task-due`.
    - A person checks many extracted entries (bookings from several receipts, lines of an invoice): iterate the extraction, collect it with an `aggregator`, then ONE `humanTask` with a table field prefilled from all results and the files next to it. Not a `humanTask` per item. The extracting agent step's `outputSchema` uses the hint `"date"` for every date, so it fills the table's date column.
    - Someone submits a form in the portal: tell them the result. End every branch after a decision with a `portal-message` step (approved, rejected with the reason, what was saved). They see nothing else of the run.
    - The submitter has to hand something in later (a missing document) or correct their data: a `humanTask` assigned to `{{trigger.payload.submittedBy.username}}` with the needed fields, e.g. a file field; see "Portal" in `workflow-writing`. A run cannot go back to an earlier step, so repeat the review step after it.
