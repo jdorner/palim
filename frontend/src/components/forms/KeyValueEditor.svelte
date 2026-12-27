@@ -63,7 +63,7 @@ interface Row {
 }
 
 let rows = $state<Row[]>([]);
-let valueRefs = $state<Array<HTMLInputElement | null>>([]);
+const valueRefs = $state<Array<HTMLInputElement | null>>([]);
 
 /** Serialized form of the last record emitted, to skip re-syncing our own changes. */
 let lastEmitted: string | undefined;

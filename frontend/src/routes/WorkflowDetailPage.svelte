@@ -386,7 +386,7 @@ function updateDraftStep(index: number, updater: (step: StepDraft) => void) {
  * whenever a builder operation starts. Prevents duplicate slugs when one
  * operation mints several steps synchronously.
  */
-let pendingSlugs = new Set<string>();
+const pendingSlugs = new Set<string>();
 
 /**
  * Generates a unique placeholder slug for a newly added step
