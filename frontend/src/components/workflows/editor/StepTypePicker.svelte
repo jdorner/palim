@@ -105,8 +105,15 @@ onMount(() => {
 });
 
 // Keep the highlighted entry visible while moving through the list by keyboard.
+// Scrolls only the list: scrollIntoView would also scroll the graph around it,
+// and with it the "+" button the menu is positioned against.
 $effect(() => {
-  listEl?.querySelector(`[data-index="${activeIndex}"]`)?.scrollIntoView({ block: "nearest" });
+  const item = listEl?.querySelector(`[data-index="${activeIndex}"]`);
+  if (!listEl || !item) return;
+  const list = listEl.getBoundingClientRect();
+  const { top, bottom } = item.getBoundingClientRect();
+  if (top < list.top) listEl.scrollTop -= list.top - top;
+  else if (bottom > list.bottom) listEl.scrollTop += bottom - list.bottom;
 });
 
 function optionId(index: number): string {

@@ -50,7 +50,7 @@ function adjustMenuPosition() {
 
   if (y + rect.height > vh - 8) {
     const buttonRect = buttonRef?.getBoundingClientRect();
-    y = (buttonRect?.top ?? y) - rect.height - 4;
+    y = Math.max(8, (buttonRect?.top ?? y) - rect.height - 4);
   }
 
   menuPos = { x, y };
