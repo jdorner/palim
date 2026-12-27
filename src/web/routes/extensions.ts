@@ -202,8 +202,10 @@ export function extensionRoutes(getRegistry: () => ExtensionRegistry | undefined
         }
 
         // Persist to SQLite
+        // A new row must keep the current state: the column defaults to enabled, which
+        // would show the extension as active although nothing activated it.
         db.insert(schema.extensionSettings)
-          .values({ name, config: JSON.stringify(merged), updatedAt: Date.now() })
+          .values({ name, enabled: ext.enabled, config: JSON.stringify(merged), updatedAt: Date.now() })
           .onConflictDoUpdate({
             target: schema.extensionSettings.name,
             set: { config: JSON.stringify(merged), updatedAt: Date.now() },
