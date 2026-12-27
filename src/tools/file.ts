@@ -1,4 +1,4 @@
-import type { AgentTool, AgentToolResult, AgentToolUpdateCallback } from "@mariozechner/pi-agent-core";
+import type { AgentTool, AgentToolResult, AgentToolUpdateCallback } from "@earendil-works/pi-agent-core";
 import type { PresentEntry } from "@shared/present";
 import { type Static, Type } from "@sinclair/typebox";
 import { shellLogger as shellLog } from "@src/utils/logger";

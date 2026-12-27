@@ -8,7 +8,7 @@
 
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { AgentTool } from "@mariozechner/pi-agent-core";
+import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { OAUTH_CALLBACK_PATH } from "@shared/connections";
 import { isCancelReason } from "@shared/jobs";
 import type { WebSocketMessage } from "@shared/websocket";

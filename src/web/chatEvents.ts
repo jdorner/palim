@@ -5,7 +5,7 @@
  * Only processes events from jobs with `context.source === "chat"`.
  */
 
-import type { AgentMessage } from "@mariozechner/pi-agent-core";
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ChatWebSocketEvent, TokenUsage } from "@shared/chat";
 import { readPresentEntries } from "@shared/present";
 import type { AgentEventContext, EventParam } from "@src/extensions";

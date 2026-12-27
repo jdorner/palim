@@ -5,7 +5,7 @@
  * `internalTypes.ts` and should not be imported by extensions.
  */
 
-import type { AgentEvent, AgentMessage, AgentTool, ThinkingLevel } from "@mariozechner/pi-agent-core";
+import type { AgentEvent, AgentMessage, AgentTool, ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { type Static, type TObject, type TSchema, Type } from "@sinclair/typebox";
 import type { FlowProducer } from "bunqueue/client";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";

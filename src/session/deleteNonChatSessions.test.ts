@@ -10,7 +10,7 @@
  */
 
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { AgentMessage } from "@mariozechner/pi-agent-core";
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { createTestDb } from "@src/test/db";
 import { deleteNonChatSessions } from "./index";
 import { SessionStore } from "./sessionStore";

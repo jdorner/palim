@@ -4,7 +4,7 @@
  * content passed to the LLM.
  */
 
-import type { ImageContent, TextContent } from "@mariozechner/pi-ai";
+import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
 import type { Bot, Message } from "node-telegram-bot-api";
 
 /** Default and upper bound for the image size limit (Bot API `getFile` cap). */

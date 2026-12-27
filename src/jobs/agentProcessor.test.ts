@@ -1,10 +1,13 @@
 /**
- * Tests for cancelling {@link runAgent} through the job's abort signal: the
- * in-flight LLM request is aborted and the run throws the abort reason.
+ * Tests for {@link runAgent}: what it sends to the LLM and leaves in the
+ * session, and cancelling it through the job's abort signal (the in-flight LLM
+ * request is aborted and the run throws the abort reason).
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import type { Model } from "@mariozechner/pi-ai";
+import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { Model } from "@earendil-works/pi-ai";
+import { Type } from "@sinclair/typebox";
 import { createTestDb, type TestDb } from "@src/auth/testDb";
 import type { QueueJob } from "@src/queue";
 import { SessionStore, setSessionStoreForTests } from "@src/session";
@@ -16,13 +19,20 @@ let server: ReturnType<typeof Bun.serve>;
 let requestArrived: (() => void)[] = [];
 /** Deltas the endpoint streams before it stalls; without any, it does not respond at all. */
 let deltas: object[] = [];
+/** Complete responses for the next requests, in order; once used up, the endpoint stalls as described above. */
+let responses: (() => Response)[] = [];
+/** Body and headers of every request, in order. */
+let requests: { body: Record<string, any>; headers: Headers }[] = [];
 /** Requests whose client went away (the abort reached the network). */
 let requestsAborted = 0;
 
 beforeAll(() => {
   server = Bun.serve({
     port: 0,
-    fetch(req) {
+    async fetch(req) {
+      requests.push({ body: (await req.clone().json()) as Record<string, any>, headers: req.headers });
+      const response = responses.shift();
+      if (response) return response();
       for (const resolve of requestArrived) resolve();
       requestArrived = [];
       req.signal.addEventListener("abort", () => requestsAborted++, { once: true });
@@ -54,6 +64,8 @@ beforeEach(() => {
   setSessionStoreForTests(sessions);
   requestsAborted = 0;
   deltas = [];
+  responses = [];
+  requests = [];
 });
 
 afterEach(() => {
@@ -94,6 +106,108 @@ function fakeJob() {
   };
   return { job, controller, logs };
 }
+
+/** A finished streamed answer made of one delta. */
+function answer(delta: object, finishReason: string): () => Response {
+  const chunks = [
+    { index: 0, delta },
+    { index: 0, delta: {}, finish_reason: finishReason },
+  ];
+  const body = chunks.map((choice) => `data: ${JSON.stringify({ id: "c1", choices: [choice] })}\n\n`).join("");
+  return () => new Response(`${body}data: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } });
+}
+
+/** A tool that repeats its input. */
+const echoTool: AgentTool = {
+  name: "echo",
+  label: "Echo",
+  description: "Repeats the text",
+  parameters: Type.Object({ text: Type.String() }, { additionalProperties: false }),
+  execute: async (_id, params) => ({
+    content: [{ type: "text", text: `echo: ${(params as { text: string }).text}` }],
+    details: {},
+  }),
+};
+
+describe("runAgent", () => {
+  /** Runs the agent with the echo tool on a session. */
+  function run(sessionId: string, model = fakeModel()) {
+    return runAgent(fakeJob().job, {
+      model,
+      tools: ["echo"],
+      toolResolver: (name) => (name === "echo" ? echoTool : undefined),
+      apiKey: "test",
+      systemPrompt: "You are a test.",
+      thinkingLevel: "off",
+      sessionId,
+    });
+  }
+
+  /** A session with one user message. */
+  function newSession(): string {
+    const session = sessions.create({ source: "test", sourceId: crypto.randomUUID() });
+    sessions.append(session.id, { role: "user", content: "Hello", timestamp: Date.now() });
+    return session.id;
+  }
+
+  const roles = (sessionId: string) => sessions.getMessages(sessionId).map((m) => m.role);
+
+  test("sends the system prompt and the tools, runs the tool, and stores only what the run added", async () => {
+    const sessionId = newSession();
+    const call = { index: 0, id: "t1", type: "function", function: { name: "echo", arguments: '{"text":"hi"}' } };
+    responses = [answer({ tool_calls: [call] }, "tool_calls"), answer({ content: "Done" }, "stop")];
+
+    expect((await run(sessionId)).answer).toBe("Done");
+
+    expect(requests).toHaveLength(2);
+    for (const { body } of requests) {
+      expect(body.messages[0]).toEqual({ role: "system", content: "You are a test." });
+      expect(body.messages.filter((m: { role: string }) => m.role === "system")).toHaveLength(1);
+      expect(body.tools.map((t: { function: { name: string } }) => t.function.name)).toEqual(["echo"]);
+    }
+    expect(requests[1]!.body.messages.at(-1)).toMatchObject({ role: "tool", content: "echo: hi" });
+    expect(roles(sessionId)).toEqual(["user", "assistant", "toolResult", "assistant"]);
+  });
+
+  test("a second run sends the stored conversation once", async () => {
+    const sessionId = newSession();
+    responses = [answer({ content: "One" }, "stop"), answer({ content: "Two" }, "stop")];
+    await run(sessionId);
+    sessions.append(sessionId, { role: "user", content: "Again", timestamp: Date.now() });
+    await run(sessionId);
+
+    expect(requests[1]!.body.messages.map((m: { role: string }) => m.role)).toEqual([
+      "system",
+      "user",
+      "assistant",
+      "user",
+    ]);
+    expect(roles(sessionId)).toEqual(["user", "assistant", "user", "assistant"]);
+  });
+
+  test("repeats a request the endpoint answers with 503", async () => {
+    const unavailable = () => new Response("loading", { status: 503, headers: { "retry-after-ms": "1" } });
+    responses = [unavailable, unavailable, answer({ content: "Ready" }, "stop")];
+    expect((await run(newSession())).answer).toBe("Ready");
+    expect(requests).toHaveLength(3);
+  });
+
+  test("leaves the answer length to the model's limit, however full the context looks", async () => {
+    const sessionId = newSession();
+    sessions.append(sessionId, { role: "user", content: "word ".repeat(10_000), timestamp: Date.now() });
+    responses = [answer({ content: "Ok" }, "stop")];
+    await run(sessionId);
+    expect(requests[0]!.body.max_completion_tokens).toBe(1024);
+  });
+
+  test("does not present itself as pi to OpenRouter", async () => {
+    responses = [answer({ content: "Ok" }, "stop")];
+    // pi-ai recognizes OpenRouter by this part of the URL.
+    await run(newSession(), { ...fakeModel(), baseUrl: `http://localhost:${server.port}/openrouter.ai/v1` });
+    expect(requests[0]!.headers.get("x-openrouter-title")).toBeNull();
+    expect(requests[0]!.headers.get("http-referer")).toBeNull();
+  });
+});
 
 describe("runAgent cancellation", () => {
   test("aborting the job's signal mid-request fails the run with the reason", async () => {

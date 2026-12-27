@@ -6,9 +6,9 @@
  * skills, or tools - all of that is injected via {@link AgentProcessorConfig}.
  */
 
-import type { AgentEvent, AgentMessage, AgentTool, ThinkingLevel } from "@mariozechner/pi-agent-core";
-import { Agent } from "@mariozechner/pi-agent-core";
-import type { Model, TextContent } from "@mariozechner/pi-ai";
+import type { AgentEvent, AgentMessage, AgentTool, ThinkingLevel } from "@earendil-works/pi-agent-core";
+import { Agent } from "@earendil-works/pi-agent-core";
+import type { Model, TextContent } from "@earendil-works/pi-ai";
 import type { EventBus } from "@src/extensions/engine/eventBus";
 import type {
   AgentEventContext,
@@ -21,6 +21,7 @@ import type { QueueJob } from "@src/queue";
 import { getSessionStore } from "@src/session";
 import { createSandboxTools, SANDBOX_TOOL_NAMES } from "@src/tools/file";
 import type { Bash } from "just-bash";
+import { streamLlm } from "./llmStream";
 
 /** Dependencies injected into the agent processor at call time. */
 export interface AgentProcessorConfig {
@@ -156,8 +157,14 @@ export async function runAgent(
       },
       // Folds card notes (`uiNote`) into the user message they came with.
       convertToLlm,
+      streamFn: streamLlm,
       getApiKey: () => config.apiKey,
+      // No attribution headers: providers such as OpenRouter would list the requests as pi's.
+      identity: { attribution: null },
     });
+    // The agent starts with a system message (prompt and tools) of its own; it is
+    // rebuilt for every run and must not end up in the session.
+    const initialMessageCount = agent.state.messages.length;
 
     // Cancellation aborts the in-flight LLM request (and the tool loop).
     signal?.throwIfAborted();
@@ -262,7 +269,7 @@ export async function runAgent(
     }
 
     // What this run added after the session's messages.
-    const newMessages = (agent.state.messages ?? []).slice(messages.length);
+    const newMessages = agent.state.messages.slice(initialMessageCount + replayedMessageCount);
 
     // A cancelled run fails the job: its partial answer is no result. The chat
     // user has seen that answer, though, so the conversation keeps it.

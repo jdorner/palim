@@ -3,7 +3,7 @@
  * These are NOT part of the public extension author API.
  */
 
-import type { AgentTool } from "@mariozechner/pi-agent-core";
+import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { ExtensionUiPage, ExtensionUiPresenter } from "@shared/extensions";
 import type { Locale, Messages } from "@shared/i18n";
 import type { RegisteredConnectionType } from "@src/connections/typeRegistry";

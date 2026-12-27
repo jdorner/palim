@@ -6,7 +6,7 @@
 import type { FSWatcher } from "node:fs";
 import { existsSync, watch as fsWatch } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import type { AgentTool } from "@mariozechner/pi-agent-core";
+import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { ExtensionInfo, StepTypeInfo } from "@shared/extensions";
 import { FALLBACK_LOCALE, type Locale } from "@shared/i18n";
 import type { WebSocketMessage } from "@shared/websocket";

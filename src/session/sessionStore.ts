@@ -9,7 +9,7 @@
  * @module
  */
 
-import type { AgentMessage } from "@mariozechner/pi-agent-core";
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { TranscriptSourceMessage } from "@shared/chatTranscript";
 import { type PresentEntry, readPresentEntries } from "@shared/present";
 import * as schema from "@src/db/schema";

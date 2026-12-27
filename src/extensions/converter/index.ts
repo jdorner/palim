@@ -17,6 +17,8 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
 import { formatValidationErrors } from "@ext/sdk";
 import type {
   AgentProcessorResult,
@@ -27,8 +29,6 @@ import type {
   ManagedQueuePort,
   QueueJob,
 } from "@ext/types";
-import type { AgentMessage } from "@mariozechner/pi-agent-core";
-import type { ImageContent, TextContent } from "@mariozechner/pi-ai";
 import { Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import { fileTypeFromBuffer } from "file-type";
