@@ -19,6 +19,7 @@ import type { HitlApi, Logger, WorkflowDispatchResult } from "@ext/types";
 import type { WorkflowWebSocketEvent } from "@shared/workflows";
 import type { FlowProducer } from "bunqueue/client";
 import { evaluateCondition } from "./condition";
+import { type ConditionValue, resolveConditionValue } from "./conditionValue";
 import { buildDagStepJob, type SessionFactory } from "./dagEngine";
 import * as dagRunStore from "./dagRunStore";
 import { type DagWorkflowRun, edgeId } from "./dagRunStore";
@@ -431,17 +432,15 @@ async function evaluateControlFlow(
 
   if (stepDef.type === "if") {
     const { condition } = stepDef as DagIfStep;
-    let value: unknown;
+    let value: ConditionValue;
     try {
-      const { resolved, warnings } = await resolveTemplates(condition.ref, ctx);
-      const unresolvable = warnings.some((w) => w.includes("Unresolvable") || w.includes("Unknown step slug"));
-      value = unresolvable || resolved.includes("{{") ? undefined : resolved;
+      value = await resolveConditionValue(condition as ConditionDef, ctx);
     } catch (err) {
       return fail("Template resolution failed", err);
     }
     try {
-      const result = evaluateCondition(value, condition as ConditionDef);
-      return { type: "ifEvaluated", slug, condition: result, value: typeof value === "string" ? value : null };
+      const result = evaluateCondition(value.tested, condition as ConditionDef);
+      return { type: "ifEvaluated", slug, condition: result, value: value.text ?? null };
     } catch (err) {
       return fail("Condition evaluation failed", err);
     }

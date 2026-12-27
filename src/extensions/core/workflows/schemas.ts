@@ -126,7 +126,7 @@ export const ConditionSchema = Type.Object({
   lte: Type.Optional(Type.Unknown()),
   /** Membership check: resolved value is in the array (String() coercion). */
   in: Type.Optional(Type.Array(Type.Unknown())),
-  /** Case-sensitive substring check. */
+  /** A text contains a part (case-sensitive), or a list contains an element. */
   contains: Type.Optional(Type.Unknown()),
   /** Truthiness check: not null, not undefined, not empty string. */
   exists: Type.Optional(Type.Boolean()),

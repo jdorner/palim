@@ -7,6 +7,8 @@
  * No I/O, deterministic output for identical input.
  */
 
+import { contains } from "@shared/templateFunctions/string";
+
 /** Supported comparison operators for conditions. */
 export type ConditionOperator = "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "in" | "contains" | "exists" | "matches";
 
@@ -33,7 +35,7 @@ export interface Condition {
   lte?: unknown;
   /** Membership check: resolved value is in the array (String() coercion). */
   in?: unknown[];
-  /** Case-sensitive substring check. */
+  /** A text contains a part (case-sensitive), or a list contains an element. */
   contains?: unknown;
   /** Truthiness check: not null, not undefined, not empty string. */
   exists?: boolean;
@@ -155,6 +157,11 @@ export function evaluateCondition(resolvedValue: unknown, condition: Condition):
       // Null/undefined already short-circuited above, but for explicit clarity
       if (resolvedValue === null || resolvedValue === undefined) {
         return false;
+      }
+      if (Array.isArray(resolvedValue)) {
+        // An object in a list has no text of its own to compare: search the JSON.
+        const hasObjects = resolvedValue.some((item) => typeof item === "object" && item !== null);
+        return hasObjects ? JSON.stringify(resolvedValue).includes(String(operand)) : contains(resolvedValue, operand);
       }
       return String(resolvedValue).includes(String(operand));
 

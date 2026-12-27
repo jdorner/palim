@@ -135,16 +135,23 @@ function stringify(value: unknown): string {
  *
  * @param template - The template string with `{{...}}` expressions
  * @param ctx - The resolution context (trigger payload + step results + step configs)
- * @returns The resolved string, with unresolvable expressions left as-is
+ * @returns The resolved string, with unresolvable expressions left as-is, and
+ *   the list itself when the template is a single expression that yields one
  */
 export async function resolveTemplates(
   template: string,
   ctx: TemplateContext,
-): Promise<{ resolved: string; warnings: string[] }> {
+): Promise<{ resolved: string; warnings: string[]; list?: readonly unknown[] }> {
   const warnings: string[] = [];
   const pattern = /\{\{([^}]+)\}\}/g;
   let resolved = "";
   let lastIndex = 0;
+  let lastValue: unknown;
+  /** Keeps the value for `list` and returns its text. */
+  const put = (value: unknown): string => {
+    lastValue = value;
+    return stringify(value);
+  };
 
   for (let match = pattern.exec(template); match !== null; match = pattern.exec(template)) {
     resolved += template.slice(lastIndex, match.index);
@@ -171,6 +178,7 @@ export async function resolveTemplates(
       if (evaluated.ok) {
         if (evaluated.warning) warnings.push(evaluated.warning);
         resolved += evaluated.text;
+        lastValue = evaluated.value;
       } else {
         warnings.push(evaluated.warning);
         resolved += `{{${trimmed}}}`;
@@ -187,10 +195,10 @@ export async function resolveTemplates(
     // {{<as>}} or {{<as>.<path>}} - current iteration item (only inside iterator body)
     if (ctx.iterationContext && parts[0] === ctx.iterationContext.as) {
       if (parts.length === 1) {
-        resolved += stringify(ctx.iterationContext.item);
+        resolved += put(ctx.iterationContext.item);
       } else {
         const value = traversePath(ctx.iterationContext.item, parts.slice(1));
-        resolved += stringify(value);
+        resolved += put(value);
       }
       continue;
     }
@@ -265,14 +273,14 @@ export async function resolveTemplates(
     // {{trigger.payload}} or {{trigger.payload.field.subfield}}
     if (parts[0] === "trigger" && parts[1] === "payload") {
       if (parts.length === 2) {
-        resolved += stringify(ctx.triggerPayload);
+        resolved += put(ctx.triggerPayload);
       } else {
         const value = traversePath(ctx.triggerPayload, parts.slice(2));
         if (typeof value === "undefined") {
           warnings.push(`Unresolvable template path: ${trimmed}`);
           resolved += `{{${trimmed}}}`;
         } else {
-          resolved += stringify(value);
+          resolved += put(value);
         }
       }
       continue;
@@ -292,14 +300,14 @@ export async function resolveTemplates(
         }
         const stepConfig = ctx.stepConfigs[slug!];
         if (parts.length === 3) {
-          resolved += stringify(stepConfig);
+          resolved += put(stepConfig);
         } else {
           const value = traversePath(stepConfig, parts.slice(3));
           if (value === undefined) {
             warnings.push(`Unresolvable template path: ${trimmed}`);
             resolved += `{{${trimmed}}}`;
           } else {
-            resolved += stringify(value);
+            resolved += put(value);
           }
         }
         continue;
@@ -314,14 +322,14 @@ export async function resolveTemplates(
       const stepResult = ctx.stepResults[slug];
       if (parts[2] === "result") {
         if (parts.length === 3) {
-          resolved += stringify(stepResult);
+          resolved += put(stepResult);
         } else {
           const value = traversePath(stepResult, parts.slice(3));
           if (value === undefined) {
             warnings.push(`Unresolvable template path: ${trimmed}`);
             resolved += `{{${trimmed}}}`;
           } else {
-            resolved += stringify(value);
+            resolved += put(value);
           }
         }
         continue;
@@ -333,7 +341,8 @@ export async function resolveTemplates(
   }
 
   resolved += template.slice(lastIndex);
-  return { resolved, warnings };
+  const single = /^\s*\{\{[^}]+\}\}\s*$/.test(template);
+  return { resolved, warnings, ...(single && Array.isArray(lastValue) ? { list: lastValue } : {}) };
 }
 
 /** Matches a `secret.` / `env.` namespace reference outside a member chain. */
@@ -356,7 +365,7 @@ const GUARDED_NAMESPACE_REF = /(?<![A-Za-z0-9_$.])(secret|env)\s*\./;
 function evaluateTemplateExpression(
   trimmed: string,
   ctx: TemplateContext,
-): { ok: true; text: string; warning?: string } | { ok: false; warning: string } {
+): { ok: true; text: string; value: unknown; warning?: string } | { ok: false; warning: string } {
   const guarded = GUARDED_NAMESPACE_REF.exec(maskStringLiterals(trimmed));
   if (guarded) {
     return {
@@ -383,10 +392,11 @@ function evaluateTemplateExpression(
     return {
       ok: true,
       text: String(result.value),
+      value: result.value,
       warning: `Template expression evaluated to ${result.value} (missing value or non-numeric operand?): ${trimmed}`,
     };
   }
-  return { ok: true, text: stringify(result.value) };
+  return { ok: true, text: stringify(result.value), value: result.value };
 }
 
 /**

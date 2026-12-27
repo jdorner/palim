@@ -723,7 +723,7 @@ describe("resolveTemplates", () => {
         ctx.iterationContext = { item: data(), itemIndex: 0, as: "entry" };
         ctx.variableStore = { has: (key: string) => key === "SUFFIX", resolve: () => "!" } as TemplateVariableResolver;
 
-        expect(await resolveTemplates(`{{ ${expr} }}`, ctx)).toEqual({ resolved: expected, warnings: [] });
+        expect(await resolveTemplates(`{{ ${expr} }}`, ctx)).toMatchObject({ resolved: expected, warnings: [] });
 
         expect(ctx.triggerPayload).toEqual(data());
         expect(ctx.stepResults).toEqual({ "my-step": data() });

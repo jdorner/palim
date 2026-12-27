@@ -118,6 +118,18 @@ describe("evaluateCondition", () => {
       expect(evaluateCondition("hello", { ref: "x", contains: "world" })).toBe(false);
     });
 
+    test("contains: a list has the whole element, compared as text", () => {
+      const has = (list: unknown[], contains: unknown) => evaluateCondition(list, { ref: "x", contains });
+      expect(has(["hr", "accounting"], "accounting")).toBe(true);
+      expect(has(["accounting-external"], "accounting")).toBe(false);
+      expect(has([1, 2], "2")).toBe(true);
+      expect(has([], "")).toBe(false);
+    });
+
+    test("contains: a list of objects is searched as JSON", () => {
+      expect(evaluateCondition([{ name: "invoice.pdf" }], { ref: "x", contains: ".pdf" })).toBe(true);
+    });
+
     test("contains: null input returns false", () => {
       expect(evaluateCondition(null, { ref: "x", contains: "x" })).toBe(false);
     });

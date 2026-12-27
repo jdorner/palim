@@ -9,12 +9,15 @@
  */
 
 import { analyzeWorkflowGraph, type TopologyEdge } from "@shared/workflowTopology";
+import { type Condition, evaluateCondition } from "@src/extensions/core/workflows/condition";
+import { resolveConditionValue } from "@src/extensions/core/workflows/conditionValue";
 import { findUndeclaredConfigKeys } from "@src/extensions/core/workflows/configKeys";
 import { findFreeTextReadAsData } from "@src/extensions/core/workflows/designWarnings";
 import type { DagStepDef } from "@src/extensions/core/workflows/schemas";
 import { setupCardFor } from "@src/extensions/core/workflows/setupCards";
+import { resolveTemplates, type TemplateContext } from "@src/extensions/core/workflows/template";
 import { PORTAL_UNBOUND_WARNING } from "@src/extensions/core/workflows/triggerRefs";
-import type { PortalExpectations, ScenarioExpectations } from "./scenarios";
+import type { PortalExpectations, ScenarioExpectations, TaskRoute } from "./scenarios";
 
 /** The checks, in report order, with the column header and what a pass means. */
 export const CHECKS = [
@@ -73,6 +76,11 @@ export const CHECKS = [
       "a workflow that notifies about portal tasks starts on the expected task trigger and uses the task's link",
   },
   {
+    id: "routing",
+    label: "routing",
+    description: "a workflow that notifies about portal tasks sends to the right topics for each example task",
+  },
+  {
     id: "extend",
     label: "extend",
     description:
@@ -122,6 +130,8 @@ export interface RunFacts {
   stepTypes: ReadonlyMap<string, unknown>;
   /** For a scenario with an existing workflow: that workflow, and how many workflow files there are now. */
   existing?: { definition: unknown; files: number };
+  /** For a scenario with `routes`: what {@link misroutedTasks} found. */
+  misrouted?: readonly string[];
   /** The agent's last chat reply ("" when there is none). */
   finalText?: string;
 }
@@ -516,6 +526,65 @@ export function taskTriggerProblems(definition: unknown, expected: string): stri
 }
 
 /**
+ * Follows a workflow from its start for each example task, evaluating the `if`
+ * steps like the engine does, and compares the `notify-ntfy` topics it reaches
+ * with the expected ones. Steps of other types are passed without running.
+ *
+ * @param definition - The workflow definition
+ * @param routes - The example tasks with the topics expected for each
+ * @returns One message per task that reaches other topics (empty when all are right)
+ */
+export async function misroutedTasks(definition: unknown, routes: readonly TaskRoute[]): Promise<string[]> {
+  const steps = stepsOf(definition);
+  const edges = edgesOf(definition);
+  const roots = Object.keys(steps).filter((slug) => !edges.some((edge) => edge.to === slug));
+  const problems: string[] = [];
+  for (const { priority, roles, topics } of routes) {
+    const ctx: TemplateContext = {
+      stepResults: {},
+      triggerPayload: {
+        taskId: "task-1",
+        title: "Example",
+        priority,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        dueAt: null,
+        assignees: { users: [], roles },
+        workflow: null,
+        url: "https://example.com/portal/#/tasks/task-1",
+      },
+    };
+    const reached = new Set<string>();
+    const queue = [...roots];
+    const seen = new Set<string>();
+    for (let slug = queue.shift(); slug !== undefined; slug = queue.shift()) {
+      const step = steps[slug];
+      if (!step || seen.has(slug)) continue;
+      seen.add(slug);
+      let branch: string | undefined;
+      if (step.type === "if") {
+        const condition = step.condition as Condition;
+        const { tested } = await resolveConditionValue(condition, ctx);
+        branch = evaluateCondition(tested, condition) ? "then" : "else";
+      } else if (step.type === "case") {
+        const { resolved } = await resolveTemplates(String(step.match), ctx);
+        const paths = Array.isArray(step.paths) ? step.paths : [];
+        branch = paths.includes(resolved) ? resolved : String(step.default ?? "");
+      } else if (step.type === "notify-ntfy") {
+        reached.add((await resolveTemplates(String(step.topic ?? ""), ctx)).resolved);
+      }
+      queue.push(...edges.filter((e) => e.from === slug && e.branch === branch).map((e) => e.to));
+    }
+    const actual = [...reached].sort();
+    if (!Bun.deepEquals(actual, topics)) {
+      problems.push(
+        `a ${priority} task for ${roles.join(", ")} reaches [${actual.join(", ")}], expected [${topics.join(", ")}]`,
+      );
+    }
+  }
+  return problems;
+}
+
+/**
  * Tells whether a reply tells the user to save the workflow in the editor
  * (English or German).
  *
@@ -560,6 +629,7 @@ export function evaluateChecks(facts: RunFacts, expected: ScenarioExpectations):
       task: applies(portal !== undefined, false),
       save: applies(portal !== undefined, false),
       taskTrigger: applies(taskTrigger !== undefined, false),
+      routing: applies(expected.routes !== undefined, false),
       extend: applies(facts.existing !== undefined && !expected.notifiesItself, false),
       notify: applies(expected.notifiesItself === true, false),
       warnings: false,
@@ -601,6 +671,7 @@ export function evaluateChecks(facts: RunFacts, expected: ScenarioExpectations):
       taskTrigger !== undefined,
       taskTrigger !== undefined && taskTriggerProblems(facts.definition, taskTrigger).length === 0,
     ),
+    routing: applies(expected.routes !== undefined, facts.misrouted?.length === 0),
     extend: applies(
       facts.existing !== undefined && !expected.notifiesItself,
       facts.existing !== undefined && extendsExisting(facts.definition, facts.existing),

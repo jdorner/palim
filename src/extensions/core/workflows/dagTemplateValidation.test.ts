@@ -1189,3 +1189,40 @@ describe("walkSchemaPath open objects", () => {
     expect(walkSchemaPath(schema, ["b"]).resolved).toBe(false);
   });
 });
+
+describe("lists tested with matches or in", () => {
+  const list = { type: "array", items: { type: "string" } } as const;
+  const rows = { type: "array", items: { type: "object", properties: { tags: list } } } as const;
+  const trigger = { type: "object", properties: { roles: list, title: { type: "string" }, rows } } as const;
+  const fields = async (steps: Record<string, unknown>, edges: DagWorkflowDefinition["edges"] = []) =>
+    (
+      await validateDagWorkflowTemplates(wf(steps as DagWorkflowDefinition["steps"], edges), {
+        resolveStepOutputSchema: () => null,
+        resolveTriggerOutputSchema: () => trigger as unknown as OutputSchema,
+      })
+    ).map((w) => `${w.stepSlug}.${w.field}`);
+  const gate = (condition: Record<string, unknown>) => ({ gate: { type: "if", condition } });
+
+  test("warns when the value is a list", async () => {
+    const ref = "{{trigger.payload.roles}}";
+    expect(await fields(gate({ ref, matches: "(^|,)hr(,|$)" }))).toEqual(["gate.condition.matches"]);
+    expect(await fields(gate({ ref, in: ["hr"] }))).toEqual(["gate.condition.in"]);
+    expect(await fields(gate({ ref, contains: "hr" }))).toEqual([]);
+    expect(await fields(gate({ ref: "{{trigger.payload.title}}", matches: "^hr" }))).toEqual([]);
+  });
+
+  test("warns for a list on the loop variable", async () => {
+    const steps = {
+      each: { type: "iterator", items: "{{trigger.payload.rows}}", as: "row" },
+      ...gate({ ref: "{{row.tags}}", matches: "x" }),
+      act: { type: "agent", prompt: "Act" },
+      done: { type: "aggregator", iterator: "each" },
+    };
+    const edges = [
+      { from: "each", to: "gate", branch: "each" },
+      { from: "gate", to: "act", branch: "then" },
+      { from: "act", to: "done" },
+    ];
+    expect(await fields(steps, edges)).toEqual(["gate.condition.matches"]);
+  });
+});
