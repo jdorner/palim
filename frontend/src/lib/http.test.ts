@@ -24,6 +24,6 @@ describe("ensureOk", () => {
 
   test("throws with the extracted message", async () => {
     const res = new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
-    expect(ensureOk(res)).rejects.toThrow("Forbidden");
+    await expect(ensureOk(res)).rejects.toThrow("Forbidden");
   });
 });

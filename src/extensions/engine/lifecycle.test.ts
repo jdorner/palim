@@ -285,7 +285,7 @@ describe("Extension Lifecycle", () => {
     });
 
     test("deactivate throws for unknown extension", async () => {
-      expect(registry.deactivate("nonexistent")).rejects.toThrow("not found");
+      await expect(registry.deactivate("nonexistent")).rejects.toThrow("not found");
     });
 
     test("activate re-initializes a suspended extension", async () => {
@@ -324,7 +324,7 @@ describe("Extension Lifecycle", () => {
     });
 
     test("activate throws for unknown extension", async () => {
-      expect(registry.activate("nonexistent")).rejects.toThrow("not found");
+      await expect(registry.activate("nonexistent")).rejects.toThrow("not found");
     });
 
     test("activate with failed initialize keeps extension suspended", async () => {
@@ -351,7 +351,7 @@ describe("Extension Lifecycle", () => {
       expect(infoBefore.find((e) => e.name === "failing-ext")!.toolCount).toBe(0);
 
       // Attempting to activate should throw
-      expect(registry2.activate("failing-ext")).rejects.toThrow("MISSING_TOKEN");
+      await expect(registry2.activate("failing-ext")).rejects.toThrow("MISSING_TOKEN");
 
       // Extension should still have no tools
       const tools = registry2.getRegisteredTools();

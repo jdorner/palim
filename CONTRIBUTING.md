@@ -14,7 +14,7 @@ bun run dev
 
 Requirements:
 
-- **Bun** 1.4.3+
+- **Bun** >=1.4.3 and <1.6.0
 - **An LLM endpoint** (with OpenAI-compatible API)
 
 ## Code Style

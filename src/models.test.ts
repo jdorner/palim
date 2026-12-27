@@ -228,13 +228,13 @@ describe("detectAndSetProvider", () => {
   });
 
   test("throws when models endpoint is unreachable", async () => {
-    expect(detectAndSetProvider("http://localhost:1/v1")).rejects.toThrow();
+    await expect(detectAndSetProvider("http://localhost:1/v1")).rejects.toThrow();
   });
 
   test("throws when models endpoint returns error status", async () => {
     routes.set("/v1/models", () => new Response("Service Unavailable", { status: 503 }));
 
-    expect(detectAndSetProvider(`${baseUrl}/v1`)).rejects.toThrow("Failed to fetch models for detection");
+    await expect(detectAndSetProvider(`${baseUrl}/v1`)).rejects.toThrow("Failed to fetch models for detection");
   });
 
   test("falls back to the llamacpp provider when no models returned", async () => {
@@ -311,7 +311,7 @@ describe("getModelForIntent", () => {
   });
 
   test("vision intent without override falls back to default model", async () => {
-    expect(async () => await getModelForIntent("vision")).toThrow();
+    await expect(getModelForIntent("vision")).rejects.toThrow();
   });
 
   test("embedding intent with override returns the embedding model", async () => {
