@@ -49,11 +49,24 @@ export interface ScenarioExpectations {
    */
   taskTrigger?: "human-task" | "human-task-due";
   /**
+   * Example tasks, and the `notify-ntfy` topics the workflow must reach for
+   * each: the `routing` check evaluates the workflow's branches with them.
+   */
+  routes?: TaskRoute[];
+  /**
    * The assignees of the existing workflow's task should be notified, which the
    * `humanTask` step does by itself: apart from turning `notify` on where it is
    * off, nothing may be written.
    */
   notifiesItself?: true;
+}
+
+/** An example task of a notification scenario. */
+export interface TaskRoute {
+  priority: "low" | "normal" | "high";
+  roles: string[];
+  /** The topics that must get a message, sorted. */
+  topics: string[];
 }
 
 /** What a portal scenario expects beyond the trigger, the task and the save hint. */
@@ -278,6 +291,10 @@ export const SCENARIOS: readonly Scenario[] = [
       stepTypes: ["if", "notify-ntfy"],
       structuredHandoff: true,
       taskTrigger: "human-task",
+      routes: [
+        { priority: "high", roles: ["hr"], topics: ["tasks"] },
+        { priority: "normal", roles: ["hr"], topics: [] },
+      ],
     },
   },
   {
@@ -325,6 +342,11 @@ export const SCENARIOS: readonly Scenario[] = [
       stepTypes: ["if", "notify-ntfy"],
       structuredHandoff: true,
       taskTrigger: "human-task",
+      routes: [
+        { priority: "normal", roles: ["accounting"], topics: ["accounting"] },
+        { priority: "normal", roles: ["accounting", "hr"], topics: ["accounting"] },
+        { priority: "normal", roles: ["accounting-external"], topics: [] },
+      ],
     },
   },
   {

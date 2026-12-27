@@ -70,7 +70,7 @@ Payload (\`trigger.payload\`):
 
 The payload has neither the task's text nor its form: people read them in the portal.
 
-Example \`notify-ntfy\` step: \`"title": "{{trigger.payload.title}}"\`, \`"message": "A task is waiting."\`, \`"click": "{{trigger.payload.url}}"\`. To post only some tasks, branch first, e.g. with an \`if\` step on \`{{trigger.payload.priority}}\`.
+Example \`notify-ntfy\` step: \`"title": "{{trigger.payload.title}}"\`, \`"message": "A task is waiting."\`, \`"click": "{{trigger.payload.url}}"\`. To post only some tasks, branch first, e.g. with an \`if\` step on \`{{trigger.payload.priority}}\`, or for the tasks of one role with \`"condition": { "ref": "{{trigger.payload.assignees.roles}}", "contains": "accounting" }\`.
 `;
 
 /** Dependencies of {@link installHumanTaskTriggers}. */

@@ -9,6 +9,7 @@ import {
   hasAgentInLoop,
   leavesNotifyingToTask,
   mentionsSavingInEditor,
+  misroutedTasks,
   missingSetupCards,
   nullableFieldsNotAny,
   portalTriggerProblems,
@@ -345,6 +346,7 @@ describe("evaluateChecks", () => {
       task: null,
       save: null,
       taskTrigger: null,
+      routing: null,
       extend: null,
       notify: null,
       warnings: true,
@@ -412,6 +414,7 @@ describe("evaluateChecks", () => {
       task: null,
       save: null,
       taskTrigger: null,
+      routing: null,
       extend: null,
       notify: null,
       warnings: false,
@@ -631,5 +634,30 @@ describe("leavesNotifyingToTask", () => {
     const extra = task({}, { push: { type: "notify-ntfy" } });
     expect(leavesNotifyingToTask(extra, { definition: task({}), files: 1 })).toBe(false);
     expect(leavesNotifyingToTask(task({}), { definition: task({}), files: 2 })).toBe(false);
+  });
+});
+
+describe("misroutedTasks", () => {
+  const routes = [
+    { priority: "normal" as const, roles: ["accounting", "hr"], topics: ["accounting"] },
+    { priority: "normal" as const, roles: ["accounting-external"], topics: [] },
+  ];
+  const workflow = (condition: Record<string, unknown>) => ({
+    trigger: { type: "human-task" },
+    steps: {
+      gate: { type: "if", condition: { ref: "{{trigger.payload.assignees.roles}}", ...condition } },
+      notify: { type: "notify-ntfy", topic: "accounting", message: "Task" },
+    },
+    edges: [{ from: "gate", to: "notify", branch: "then" }],
+  });
+
+  test("passes when each task reaches its topics", async () => {
+    expect(await misroutedTasks(workflow({ contains: "accounting" }), routes)).toEqual([]);
+  });
+
+  test("finds a condition that never matches", async () => {
+    expect(await misroutedTasks(workflow({ matches: "(^|,)accounting(,|$)" }), routes)).toEqual([
+      "a normal task for accounting, hr reaches [], expected [accounting]",
+    ]);
   });
 });

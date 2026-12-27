@@ -30,7 +30,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { isReasoningLevel, type ReasoningLevel } from "@shared/models";
 import { DATA_DIR, EXTERNAL_EXTENSIONS_DIR } from "@src/config";
-import { CHECKS, type CheckId, type CheckResults, evaluateChecks, type PresentedCard } from "./checks";
+import { CHECKS, type CheckId, type CheckResults, evaluateChecks, misroutedTasks, type PresentedCard } from "./checks";
 import { type AnalyzerWarning, type ChatOutcome, type EvalDeployment, startEvalDeployment } from "./deployment";
 import { EVAL_EXTENSIONS, SCENARIOS, type Scenario } from "./scenarios";
 
@@ -207,6 +207,10 @@ async function runOnce(
         stepTypes: await deployment.stepTypes(),
         ...(scenario.existing ? { existing: { definition: scenario.existing, files: written?.files ?? 0 } } : {}),
         finalText: record.finalText,
+        // An invalid definition may have conditions that cannot be evaluated.
+        ...(scenario.checks.routes && record.validationErrors?.length === 0
+          ? { misrouted: await misroutedTasks(definition, scenario.checks.routes) }
+          : {}),
       },
       scenario.checks,
     );

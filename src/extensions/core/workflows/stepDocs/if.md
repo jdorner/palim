@@ -50,8 +50,10 @@ The `condition` object requires a `ref` field (template expression to resolve) a
 | `lt`       | Less than                                                         | `"lt": 50`                               |
 | `lte`      | Less than or equal                                                | `"lte": 1000`                            |
 | `in`       | Membership in array (String coercion per element)                 | `"in": ["draft", "review", "published"]` |
-| `contains` | Case-sensitive substring check                                    | `"contains": "error"`                    |
+| `contains` | Part of a text, or an element of a list (case-sensitive)          | `"contains": "error"`                    |
 | `exists`   | Not null, not undefined, not empty string                         | `"exists": true`                         |
 | `matches`  | Regex test against String(value)                                  | `"matches": "^\\d{4}-\\d{2}-\\d{2}$"`    |
 
 For `null` or `undefined` resolved values, all operators except `exists` return false without performing the comparison.
+
+`contains` on a list compares whole elements: `"ref": "{{trigger.payload.assignees.roles}}", "contains": "accounting"` is true for `["accounting", "hr"]` and false for `["accounting-external"]`. For this, `ref` must be a single expression that yields the list. A list of objects is searched as JSON text. All other operators see a list as its JSON text (`["accounting","hr"]`), so do not test lists with `matches` or `in`.

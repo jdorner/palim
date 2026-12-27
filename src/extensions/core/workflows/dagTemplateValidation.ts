@@ -22,11 +22,12 @@ import {
   type OutputSchemas,
   RUN_TEMPLATE_FIELDS,
   resolveIteratorItemSchema,
+  unwrapArrayItems,
   walkSchemaPath,
 } from "@shared/workflows";
 import justin from "subscript/justin";
 import { definitionTopology } from "./definitionTopology";
-import type { DagStepDef, DagWorkflowDefinition } from "./schemas";
+import type { DagIfStep, DagStepDef, DagWorkflowDefinition } from "./schemas";
 import { findHyphenatedStepRefs, quoteHyphenatedStepRefs } from "./stepRefs";
 import type { TemplateSecretResolver } from "./template";
 import { findMutatingOperator, mutatingOperatorHint, referencesForbiddenKey } from "./templateEval";
@@ -309,6 +310,27 @@ export function templateReferences(text: string, slugs: Iterable<string>): Templ
 }
 
 /**
+ * Warns about an `if` step that tests a list with `matches` or `in`, which see
+ * the list's JSON text instead of its elements.
+ *
+ * @param slug - The step's slug
+ * @param step - The step
+ * @param isList - Whether a `ref` is known to yield a list
+ * @returns The warning, or null when the condition is fine or the value is not known to be a list
+ */
+function listAsTextWarning(slug: string, step: DagStepDef, isList: (ref: string) => boolean): TemplateWarning | null {
+  if (step.type !== "if") return null;
+  const { condition } = step as DagIfStep;
+  const operator = (["matches", "in"] as const).find((key) => condition[key] !== undefined);
+  if (!operator || !isList(condition.ref)) return null;
+  return {
+    stepSlug: slug,
+    field: `condition.${operator}`,
+    message: `"${condition.ref}" is a list, but "${operator}" compares its JSON text, e.g. ["a","b"]. To check whether the list has an element, use "contains".`,
+  };
+}
+
+/**
  * Validate all template expressions in a DAG workflow definition.
  *
  * @param definition - The validated DAG workflow definition
@@ -370,6 +392,15 @@ export async function validateDagWorkflowTemplates(
     // step result or trigger payload path with a known array schema.
     const itemSchema =
       iterator && iterationSchemas ? resolveIteratorItemSchema(iterationSchemas, iterator.items) : null;
+
+    const listWarning = listAsTextWarning(slug, step, (ref) => {
+      if (iterationSchemas && resolveIteratorItemSchema(iterationSchemas, ref) !== null) return true;
+      const path = ref.replace(/^\s*\{\{\s*|\s*\}\}\s*$/g, "").split(".");
+      if (!iterator || !itemSchema || path[0] !== iterator.as) return false;
+      const walked = walkSchemaPath(itemSchema, path.slice(1));
+      return walked.resolved && unwrapArrayItems(walked.node ?? null) !== null;
+    });
+    if (listWarning) warnings.push(listWarning);
 
     for (const [fieldName, fieldValue] of fields) {
       TEMPLATE_PATTERN.lastIndex = 0;
