@@ -2,12 +2,11 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import type { ExtensionContext, Logger, RouteHandler } from "@ext/types";
 import type { ResolvedPrincipal } from "@src/auth";
 import { buildAbility } from "@src/auth";
-import { createTestDb } from "@src/test/db";
+import { createWorkflowTestDb } from "@src/test/db";
 import { setPrincipal } from "@src/web/auth";
 import { requestIsAdmin, requestUserId, requestUsername } from "@src/web/triggerOwnership";
 import type { Context } from "elysia";
 import * as dagRunStore from "../dagRunStore";
-import { initSignalStore } from "../signalStore";
 import { createWorkflowRuns, type StepsQueue } from "../workflowRuns";
 import { registerRunsRoutes } from "./runs";
 import type { WorkflowRouteDeps } from "./types";
@@ -58,9 +57,7 @@ function call(handler: RouteHandler, runId: string, query = "", userId = "owner"
 }
 
 beforeEach(() => {
-  const db = createTestDb();
-  dagRunStore.initDagRunStore(db);
-  initSignalStore(db);
+  createWorkflowTestDb();
   dagRunStore.create({
     id: "run-1",
     workflowName: "wf",
