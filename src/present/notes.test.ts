@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import type { AgentMessage } from "@mariozechner/pi-agent-core";
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { convertToLlm, renderCardNotes, uiNoteMessage } from "./notes";
 import { registerPresentType } from "./registry";
 

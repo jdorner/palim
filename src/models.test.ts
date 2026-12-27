@@ -255,7 +255,8 @@ describe("detectAndSetProvider", () => {
 // getModelForIntent
 // ---------------------------------------------------------------------------
 
-import { streamSimple } from "@mariozechner/pi-ai";
+import { normalizeContext } from "@earendil-works/pi-ai";
+import { streamSimple } from "@earendil-works/pi-ai/api/openai-completions";
 import { MODEL_INTENTS, REASONING_LEVELS, type ReasoningLevel } from "@shared/models";
 import { appConfig, getDb } from "@src/db";
 import { buildModelConfig, getModelForIntent, getReasoningLevel, thinkingLevelFor } from "./models";
@@ -368,19 +369,15 @@ async function sentReasoningEffort(level: ReasoningLevel): Promise<unknown> {
   const model = await buildModelConfig("default-model", level);
   const thinkingLevel = thinkingLevelFor(level);
   let payload: Record<string, unknown> | undefined;
-  const stream = streamSimple(
-    model,
-    { messages: [{ role: "user", content: "hi", timestamp: 0 }] },
-    {
-      apiKey: "test",
-      // Mirrors pi-agent-core: the "off" level is passed as no reasoning at all.
-      reasoning: thinkingLevel === "off" ? undefined : thinkingLevel,
-      onPayload: (p) => {
-        payload = p as Record<string, unknown>;
-        throw new Error("stop before sending");
-      },
+  const stream = streamSimple(model, normalizeContext({ messages: [{ role: "user", content: "hi", timestamp: 0 }] }), {
+    apiKey: "test",
+    // Mirrors pi-agent-core: the "off" level is passed as no reasoning at all.
+    reasoning: thinkingLevel === "off" ? undefined : thinkingLevel,
+    onPayload: (p) => {
+      payload = p as Record<string, unknown>;
+      throw new Error("stop before sending");
     },
-  );
+  });
   for await (const _ of stream) {
     // drain until the stopped request ends the stream
   }

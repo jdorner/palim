@@ -26,8 +26,8 @@
 
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import type { AgentEvent } from "@earendil-works/pi-agent-core";
 import type { Extension, ExtensionContext, ExtensionManifest, Logger, WorkflowDispatchResult } from "@ext/types";
-import type { AgentEvent } from "@mariozechner/pi-agent-core";
 import { setDefaultTimeZone } from "@shared/templateFunctions";
 import type { WorkflowLoadError } from "@shared/workflows";
 import { PORTAL_PUBLIC_URL, WORKFLOW_TIMEZONE } from "@src/config";

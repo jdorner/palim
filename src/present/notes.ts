@@ -12,8 +12,8 @@
  * @module
  */
 
-import type { AgentMessage } from "@mariozechner/pi-agent-core";
-import type { AssistantMessage, Message, TextContent } from "@mariozechner/pi-ai";
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type { AssistantMessage, Message, TextContent } from "@earendil-works/pi-ai";
 import { type CardNote, PRESENT_REF_MAX_LENGTH } from "../../shared/present";
 import { getPresentType } from "./registry";
 
@@ -28,7 +28,7 @@ export interface UiNoteMessage {
   timestamp: number;
 }
 
-declare module "@mariozechner/pi-agent-core" {
+declare module "@earendil-works/pi-agent-core" {
   interface CustomAgentMessages {
     uiNote: UiNoteMessage;
   }
@@ -120,8 +120,9 @@ function cancelledAnswer(message: AssistantMessage): AssistantMessage | undefine
 }
 
 /**
- * Converts session messages for the LLM: user, assistant and tool result
- * messages pass through, `uiNote` messages are folded into the next user
+ * Converts session messages for the LLM: system, user, assistant and tool result
+ * messages pass through (the system message carries the prompt and the tool
+ * declarations: without it the model gets neither), `uiNote` messages are folded into the next user
  * message (some chat templates reject two user messages in a row), a cancelled
  * answer is reduced to its text ({@link cancelledAnswer}), and everything else (e.g. old `push` rows) is dropped. Notes with no user
  * message after them go into the last user message when it ends the
@@ -143,7 +144,7 @@ export function convertToLlm(messages: AgentMessage[]): Message[] {
     } else if (message.role === "assistant" && message.stopReason === "aborted") {
       const answer = cancelledAnswer(message);
       if (answer) out.push(answer);
-    } else if (message.role === "assistant" || message.role === "toolResult") {
+    } else if (message.role === "system" || message.role === "assistant" || message.role === "toolResult") {
       out.push(message);
     }
   }

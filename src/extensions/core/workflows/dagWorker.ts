@@ -8,6 +8,7 @@
  */
 
 import { mkdirSync } from "node:fs";
+import type { AgentEvent } from "@earendil-works/pi-agent-core";
 import type {
   ExtensionContext,
   Logger,
@@ -17,7 +18,6 @@ import type {
   StepTemplateOverrides,
   StepTypeHandler,
 } from "@ext/types";
-import type { AgentEvent } from "@mariozechner/pi-agent-core";
 import { missingCapabilities } from "@shared/connections";
 import type { OutputSchemaShorthand } from "@shared/workflows";
 import { mintIdentityToken, resolveInitiatorToken } from "@src/auth";

@@ -7,7 +7,7 @@
  * @module
  */
 
-import type { AgentTool } from "@mariozechner/pi-agent-core";
+import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { ModelIntent } from "@shared/models";
 import { HITL_ENABLED } from "@src/config";
 import type { CoreQueueName, ExtensionRegistry } from "@src/extensions";

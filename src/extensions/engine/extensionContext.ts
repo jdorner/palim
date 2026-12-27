@@ -5,8 +5,8 @@
  * database, and agent execution).
  */
 
+import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { RouteRegistry } from "@ext/types";
-import type { AgentTool } from "@mariozechner/pi-agent-core";
 import type { StepTypeInfo, TriggerTypeInfo } from "@shared/extensions";
 import type { ModelIntent } from "@shared/models";
 import { PRESENT_TYPE_PATTERN } from "@shared/present";

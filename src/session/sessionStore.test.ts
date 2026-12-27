@@ -6,7 +6,7 @@
  */
 
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { AgentMessage } from "@mariozechner/pi-agent-core";
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import * as schema from "@src/db/schema";
 import { createTestDb } from "@src/test/db";
 import { eq } from "drizzle-orm";

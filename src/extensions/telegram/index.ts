@@ -7,8 +7,8 @@
  * extension easier to test and reason about.
  */
 
+import type { ImageContent } from "@earendil-works/pi-ai";
 import type { Extension, ExtensionContext, ExtensionManifest, Logger } from "@ext/types";
-import type { ImageContent } from "@mariozechner/pi-ai";
 import { Type } from "@sinclair/typebox";
 import { Bot, type Message } from "node-telegram-bot-api";
 import { isChatAllowed, parseChatIdList } from "./allowlist";
