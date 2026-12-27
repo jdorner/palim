@@ -10,7 +10,7 @@ The agent works in a just-bash sandbox: `AGENT_WORK_DIR` is mounted read/write a
 
 ## Runtime & Tooling
 
-- **Runtime:** Bun >=1.4.3 and <1.5.0
+- **Runtime:** Bun >=1.4.3 and <1.6.0
 - **Language:** TypeScript 7.0.2+ (ESNext, bundler module resolution, strict mode)
 - **Linter/Formatter:** Biome (`bun run check`)
 - **Frontend / portal:** Svelte 5 + Vite 8 + Tailwind CSS 4, built to `frontend/dist/` and `portal/dist/`, served by Elysia

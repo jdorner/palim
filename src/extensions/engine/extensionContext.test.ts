@@ -47,7 +47,7 @@ describe("ctx.workflows.dispatch", () => {
       const deps = createMinimalDeps();
       const { context } = createExtensionContext(deps);
 
-      expect(context.workflows.dispatch("any-workflow")).rejects.toThrow("Workflows extension not initialized");
+      await expect(context.workflows.dispatch("any-workflow")).rejects.toThrow("Workflows extension not initialized");
     });
 
     test("succeeds after dispatch function is set", async () => {
@@ -75,7 +75,7 @@ describe("ctx.workflows.dispatch", () => {
       const deps = createMinimalDeps();
       const { context } = createExtensionContext(deps);
 
-      expect(context.workflows.dispatch("nonexistent")).rejects.toThrow("Workflow not found: nonexistent");
+      await expect(context.workflows.dispatch("nonexistent")).rejects.toThrow("Workflow not found: nonexistent");
     });
 
     test("throws when workflow is disabled", async () => {
@@ -86,7 +86,7 @@ describe("ctx.workflows.dispatch", () => {
       const deps = createMinimalDeps();
       const { context } = createExtensionContext(deps);
 
-      expect(context.workflows.dispatch("my-workflow")).rejects.toThrow("Workflow is disabled: my-workflow");
+      await expect(context.workflows.dispatch("my-workflow")).rejects.toThrow("Workflow is disabled: my-workflow");
     });
   });
 

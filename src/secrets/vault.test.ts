@@ -17,12 +17,12 @@ describe("EncryptionService", () => {
 
     test("throws for a key shorter than 32 bytes", async () => {
       const key = Buffer.alloc(16, 0xab);
-      expect(EncryptionService.create(key)).rejects.toThrow("Master key must be at least 32 bytes");
+      await expect(EncryptionService.create(key)).rejects.toThrow("Master key must be at least 32 bytes");
     });
 
     test("throws for an empty key", async () => {
       const key = Buffer.alloc(0);
-      expect(EncryptionService.create(key)).rejects.toThrow("Master key must be at least 32 bytes");
+      await expect(EncryptionService.create(key)).rejects.toThrow("Master key must be at least 32 bytes");
     });
   });
 
@@ -207,7 +207,7 @@ describe("EncryptionService (property-based)", () => {
     await fc.assert(
       fc.property(fc.integer({ min: 0, max: 31 }), async (length) => {
         const shortKey = Buffer.alloc(length, 0xaa);
-        expect(EncryptionService.create(shortKey)).rejects.toThrow();
+        await expect(EncryptionService.create(shortKey)).rejects.toThrow();
       }),
       { numRuns: 100 },
     );

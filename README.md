@@ -37,7 +37,7 @@ You define a working directory where the agent has full read/write access. This 
 
 ## Quick Start
 
-**Prerequisites:** [Bun >=1.4.3 and <1.5.0](https://bun.sh/) and any OpenAI-compatible LLM endpoint.
+**Prerequisites:** [Bun >=1.4.3 and <1.6.0](https://bun.sh/) and any OpenAI-compatible LLM endpoint.
 
 ```bash
 bun install        # Install dependencies
@@ -261,7 +261,7 @@ Key architectural decisions:
 
 | Layer    | Technology                                                                     |
 | -------- | ------------------------------------------------------------------------------ |
-| Runtime  | [Bun >=1.4.3 and <1.5.0](https://bun.sh)                                       |
+| Runtime  | [Bun >=1.4.3 and <1.6.0](https://bun.sh)                                       |
 | Language | TypeScript 7.0 (strict mode)                                                   |
 | Agent    | [pi-agent-core](https://github.com/earendil-works/pi/tree/main/packages/agent) |
 | Server   | [Elysia](https://elysiajs.com/)                                                |

@@ -247,8 +247,8 @@ describe("webhook-response step", () => {
 
   test.each([[{ status: 100 }], [{ status: "200" }], [{ headers: { "bad name": "x" } }], [{ headers: { a: "x\ny" } }]])(
     "fails on %p",
-    (config) => {
-      expect(respond(config, "no-run")).rejects.toThrow();
+    async (config) => {
+      await expect(respond(config, "no-run")).rejects.toThrow();
     },
   );
 });

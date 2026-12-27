@@ -4,7 +4,7 @@ description: Install Palim, connect it to a model, and open the web UI for the f
 ---
 
 This guide gets Palim running on your machine. You need [Bun](https://bun.sh)
-1.4.3 or newer and access to an OpenAI-compatible language model (a local
+1.4.3 or newer (below 1.6) and access to an OpenAI-compatible language model (a local
 llama.cpp server or a remote API).
 
 ## 1. Install dependencies

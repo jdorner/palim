@@ -196,6 +196,6 @@ describe("channel", () => {
   test("asks for a sender when the connection's user is no address", async () => {
     const { access } = await fakeSmtp();
     const { channel } = await setup({ CONNECTION: "office" }, { ...access, user: "smtp-user" });
-    expect(channel.deliver(TASK, ALICE, AbortSignal.timeout(5000))).rejects.toThrow("sender address");
+    await expect(channel.deliver(TASK, ALICE, AbortSignal.timeout(5000))).rejects.toThrow("sender address");
   });
 });
