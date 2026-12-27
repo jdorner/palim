@@ -5,6 +5,7 @@ import {
   agentStepsMissingSchema,
   agentStepsReadingAggregates,
   evaluateChecks,
+  extendsExisting,
   hasAgentInLoop,
   mentionsSavingInEditor,
   missingSetupCards,
@@ -12,6 +13,7 @@ import {
   portalTriggerProblems,
   type RunFacts,
   reviewTaskProblems,
+  taskTriggerProblems,
   undeclaredConfigFields,
 } from "./checks";
 import type { PortalExpectations, ScenarioExpectations } from "./scenarios";
@@ -341,6 +343,8 @@ describe("evaluateChecks", () => {
       portal: null,
       task: null,
       save: null,
+      taskTrigger: null,
+      extend: null,
       warnings: true,
       cards: null,
       types: true,
@@ -405,6 +409,8 @@ describe("evaluateChecks", () => {
       portal: null,
       task: null,
       save: null,
+      taskTrigger: null,
+      extend: null,
       warnings: false,
       cards: null,
       types: false,
@@ -574,5 +580,34 @@ describe("evaluateChecks for portal scenarios", () => {
 
   test("fails save without the hint", () => {
     expect(evaluateChecks(facts(RECEIPTS), expected).save).toBe(false);
+  });
+});
+
+describe("taskTriggerProblems", () => {
+  const notify = (type: string, click?: string) => ({
+    trigger: { type },
+    steps: { notify: { type: "notify-ntfy", message: "Task", ...(click ? { click } : {}) } },
+    edges: [],
+  });
+
+  test("needs the expected trigger and the link to the task", () => {
+    expect(taskTriggerProblems(notify("human-task", "{{trigger.payload.url}}"), "human-task")).toEqual([]);
+    expect(taskTriggerProblems(notify("schedule"), "human-task-due")).toEqual([
+      'the trigger is "schedule", expected "human-task-due"',
+      "no step uses the link to the task",
+    ]);
+  });
+});
+
+describe("extendsExisting", () => {
+  const before = { steps: { a: { type: "emit", event: "a" } }, edges: [] };
+  const extended = { steps: { ...before.steps, b: { type: "emit", event: "b" } }, edges: [] };
+
+  test("needs the old steps unchanged, a new one, and no second workflow", () => {
+    expect(extendsExisting(extended, { definition: before, files: 1 })).toBe(true);
+    expect(extendsExisting(extended, { definition: before, files: 2 })).toBe(false);
+    expect(extendsExisting(before, { definition: before, files: 1 })).toBe(false);
+    const changed = { ...extended, steps: { ...extended.steps, a: { type: "emit", event: "x" } } };
+    expect(extendsExisting(changed, { definition: before, files: 1 })).toBe(false);
   });
 });

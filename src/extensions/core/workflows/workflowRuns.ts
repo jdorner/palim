@@ -12,8 +12,9 @@
  * @module
  */
 
-import type { DomainEvent, HitlApi, Logger, ManagedQueuePort, PortalApi } from "@ext/types";
+import type { DomainEvent, HitlApi, HitlTaskRecord, Logger, ManagedQueuePort, PortalApi } from "@ext/types";
 import { cancelReason, isCancelReason } from "@shared/jobs";
+import { type HumanTaskEventKind, type HumanTaskStatus, WORKFLOW_TASK_SOURCE } from "@shared/portal";
 import type { ControlFlowEvaluation, WorkflowWebSocketEvent } from "@shared/workflows";
 import type { FlowProducer } from "bunqueue/client";
 import { describeControlFlowStep } from "./controlFlowEvaluation";
@@ -95,17 +96,36 @@ export type RemoveRunResult =
   | { ok: true; removed: string[]; total: number }
   | { ok: false; reason: "run_not_found" | "not_finished" | "jobs_live" };
 
-/** The open human task a waiting `humanTask` step shows on the run page. */
-export interface WaitingHumanTask {
+/** An entry of a human task's history, as the run page shows it. */
+export interface RunHumanTaskEvent {
+  /** Timestamp (epoch ms). */
+  at: number;
+  kind: HumanTaskEventKind;
+  /** Display name of who did it (null for Palim itself and for deleted users). */
+  actor: string | null;
+  /** Label of the chosen answer (`completed` only). */
+  outcome?: string;
+  /** Why the task was cancelled, if a reason is known. */
+  reason?: string;
+}
+
+/** The human task of a `humanTask` step; in a loop, that of the latest pass. */
+export interface RunHumanTask {
   id: string;
   title: string;
+  status: HumanTaskStatus;
   priority: string;
   dueAt: number | null;
   createdAt: number;
   /** Assigned usernames and role names. */
   assignees: { users: string[]; roles: string[] };
-  /** Whether any assignee can answer right now; if not, only people with `hitl:manage` can. */
+  /** Whether any assignee can answer right now; if not, only people with `hitl:manage` can. False once it ended. */
   answerable: boolean;
+  /**
+   * What happened to the task, oldest first. Comment and form data are left
+   * out: they belong to the step result, which not everybody may see.
+   */
+  history: RunHumanTaskEvent[];
 }
 
 /** One step of a {@link RunDescription}. */
@@ -120,7 +140,7 @@ export interface RunStepDescription {
   waitSignalId?: string;
   waitScope?: signalStore.SignalScope;
   waitCorrelationKey?: string | null;
-  humanTask?: WaitingHumanTask;
+  humanTask?: RunHumanTask;
   evaluation?: ControlFlowEvaluation;
   error?: string;
   result?: unknown;
@@ -438,6 +458,63 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
     }
   }
 
+  /** The human tasks of a run by step, oldest first (a step in a loop has one per pass). */
+  function tasksOf(runId: string): Map<string, HitlTaskRecord[]> {
+    const byStep = new Map<string, HitlTaskRecord[]>();
+    for (const task of hitl?.listBySource(WORKFLOW_TASK_SOURCE, runId) ?? []) {
+      const { stepSlug } = task.source.ref as { stepSlug?: unknown };
+      if (typeof stepSlug !== "string") continue;
+      byStep.set(stepSlug, [...(byStep.get(stepSlug) ?? []), task]);
+    }
+    return byStep;
+  }
+
+  /** The assignees of a task by name. */
+  const assigneeNames = (task: HitlTaskRecord) => ({
+    users: task.assignees.users.map((id) => hitl?.describeUser(id)?.username ?? id),
+    roles: task.assignees.roles,
+  });
+
+  /** The history of a task with names instead of IDs. */
+  function taskHistory(task: HitlTaskRecord): RunHumanTaskEvent[] {
+    return (hitl?.listEvents(task.id) ?? []).map(({ at, kind, actorId, data }) => {
+      const actor = actorId ? hitl?.describeUser(actorId) : null;
+      const outcome = data?.outcome;
+      return {
+        at,
+        kind,
+        actor: actor ? (actor.displayName ?? actor.username) : null,
+        ...(typeof outcome === "string"
+          ? { outcome: task.outcomes.find((o) => o.id === outcome)?.label ?? outcome }
+          : {}),
+        ...(typeof data?.reason === "string" ? { reason: data.reason } : {}),
+      };
+    });
+  }
+
+  /** Describes a task for the run page. */
+  const describeTask = (task: HitlTaskRecord): RunHumanTask => ({
+    id: task.id,
+    title: task.title,
+    status: task.status,
+    priority: task.priority,
+    dueAt: task.dueAt,
+    createdAt: task.createdAt,
+    assignees: assigneeNames(task),
+    answerable: task.status === "open" && (hitl?.anyAssigneeCanAnswer(task) ?? false),
+    history: taskHistory(task),
+  });
+
+  /** The history of a task as log lines: its step runs without a job and has no logs of its own. */
+  function taskLogs(task: HitlTaskRecord): RunStepLogs["steps"][number]["logs"] {
+    const { users, roles } = assigneeNames(task);
+    const assigned = [...users, ...roles.map((role) => `role ${role}`)].join(", ");
+    return taskHistory(task).map((event) => ({
+      message: `Task "${task.title}" ${taskEventText(event, assigned)}`,
+      timestamp: event.at,
+    }));
+  }
+
   return {
     coordinatorDeps,
     start,
@@ -468,23 +545,7 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
       for (const signal of signalStore.listWaitingForRun(runId)) {
         waitingSignalsByStep.set(signal.stepSlug, signal);
       }
-      const openTasksByStep = new Map<string, WaitingHumanTask>();
-      for (const task of hitl?.listOpenBySource("workflow", runId) ?? []) {
-        const stepSlug = (task.source.ref as { stepSlug?: unknown }).stepSlug;
-        if (typeof stepSlug !== "string") continue;
-        openTasksByStep.set(stepSlug, {
-          id: task.id,
-          title: task.title,
-          priority: task.priority,
-          dueAt: task.dueAt,
-          createdAt: task.createdAt,
-          assignees: {
-            users: task.assignees.users.map((id) => hitl?.describeUser(id)?.username ?? id),
-            roles: task.assignees.roles,
-          },
-          answerable: hitl?.anyAssigneeCanAnswer(task) ?? false,
-        });
-      }
+      const tasksByStep = new Map([...tasksOf(runId)].map(([slug, tasks]) => [slug, tasks[tasks.length - 1]!]));
 
       const chosenBranches: Record<string, string> = {};
       for (const [slug, result] of Object.entries(run.stepResults)) {
@@ -520,9 +581,9 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
           entry.waitSignalId = signal.id;
           entry.waitScope = signal.scope;
           entry.waitCorrelationKey = signal.correlationKey;
-          const task = openTasksByStep.get(slug);
-          if (task) entry.humanTask = task;
         }
+        const task = tasksByStep.get(slug);
+        if (task) entry.humanTask = describeTask(task);
         return entry;
       });
 
@@ -550,6 +611,7 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
       };
 
       const wf = run ? deps.getWorkflowDefinition(run.workflowName) : undefined;
+      const tasks = tasksOf(runId);
       const entries: Promise<RunStepLogs["steps"][number]>[] = [];
       const listed = new Set<string>();
       for (const [slug, status] of Object.entries(run?.stepStatuses ?? {})) {
@@ -562,7 +624,10 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
         // No job: the coordinator handled the step inline, so the run record
         // is its only trace (see `describe`).
         const stepDef = wf?.steps[slug];
-        const logs = inlineStepLogs(status, describeControlFlowStep(stepDef, run?.stepResults[slug]), run);
+        const logs = [
+          ...(tasks.get(slug) ?? []).flatMap(taskLogs),
+          ...inlineStepLogs(status, describeControlFlowStep(stepDef, run?.stepResults[slug]), run),
+        ];
         entries.push(Promise.resolve({ slug, type: stepDef?.type ?? "unknown", status, logs, count: logs.length }));
       }
       // Jobs of steps the run record does not know (the record is gone).
@@ -672,6 +737,28 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
       uninstallHumanTasks?.();
     },
   };
+}
+
+/**
+ * One line about an event of a human task, without the task's title.
+ *
+ * @param event - The event
+ * @param assigned - Who the task is assigned to now
+ * @returns The text, e.g. `answered by Alice: Approve`
+ */
+function taskEventText(event: RunHumanTaskEvent, assigned: string): string {
+  const by = event.actor ? ` by ${event.actor}` : "";
+  const reason = event.reason ? `: ${event.reason}` : "";
+  switch (event.kind) {
+    case "created":
+      return `created, assigned to ${assigned}`;
+    case "completed":
+      return `answered${by}: ${event.outcome ?? "?"}`;
+    case "expired":
+      return "expired without an answer";
+    default:
+      return `${event.kind}${by}${reason}`;
+  }
 }
 
 /**

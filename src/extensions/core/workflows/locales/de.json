@@ -50,5 +50,15 @@
       "description": "Beantwortet den Webhook-Aufruf, der den Workflow gestartet hat. Der Aufrufer wartet auf diesen Schritt, danach läuft der Workflow weiter.",
       "label": "Webhook-Antwort"
     }
+  },
+  "triggers": {
+    "human-task": {
+      "label": "Aufgabe angelegt",
+      "description": "Löst bei jeder neuen Aufgabe im Portal aus, z. B. um die Zuständigen zu benachrichtigen."
+    },
+    "human-task-due": {
+      "label": "Aufgabe fällig",
+      "description": "Löst einmal aus, wenn eine Aufgabe bei Fälligkeit noch offen ist, z. B. als Erinnerung."
+    }
   }
 }

@@ -12,7 +12,7 @@
  * The third module is submissions: what the person started, how far it is, and
  * what the workflow told them.
  *
- * Pure types and constants only, so this module is import-safe from both the
+ * Types, constants and pure helpers only, so this module is import-safe from both the
  * backend and frontends.
  *
  * @module
@@ -28,6 +28,17 @@ export const HUMAN_TASK_STATUSES: readonly HumanTaskStatus[] = ["open", "complet
 
 /** Source kind of tasks created by workflow runs; their source ID is the run ID. */
 export const WORKFLOW_TASK_SOURCE = "workflow";
+
+/**
+ * Address of a task in the portal, which routes by the URL's hash.
+ *
+ * @param portalUrl - The portal's public URL without a trailing slash (`PORTAL_PUBLIC_URL`)
+ * @param taskId - The task ID
+ * @returns The link
+ */
+export function portalTaskUrl(portalUrl: string, taskId: string): string {
+  return `${portalUrl}/#/tasks/${encodeURIComponent(taskId)}`;
+}
 
 /** Priority of a human task. */
 export type HumanTaskPriority = "low" | "normal" | "high";

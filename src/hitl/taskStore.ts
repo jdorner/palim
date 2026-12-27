@@ -15,12 +15,12 @@
  */
 
 import type { HumanTaskEventKind, HumanTaskOutcome, HumanTaskPriority, HumanTaskStatus } from "@shared/portal";
-import type { TaskAssignees, TaskRecord } from "./types";
+import type { TaskAssignees, TaskEventRecord, TaskRecord } from "./types";
 
-export type { TaskAssignees, TaskRecord } from "./types";
+export type { TaskAssignees, TaskEventRecord, TaskRecord } from "./types";
 
 import { normalizeForm } from "@shared/forms";
-import { and, asc, desc, eq, inArray, lt, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, lte, min, or, type SQL, sql } from "drizzle-orm";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
 import { nanoid } from "nanoid";
 import { hitlTaskAssignees, hitlTaskEvents, hitlTaskFiles, hitlTasks } from "./hitlSchema";
@@ -40,16 +40,10 @@ export type NewTask = Pick<
   | "dueAt"
   | "createdBy"
   | "assignees"
->;
-
-/** A persisted history entry. */
-export interface TaskEventRecord {
-  taskId: string;
-  at: number;
-  actorId: string | null;
-  kind: HumanTaskEventKind;
-  data: Record<string, unknown> | null;
-}
+> & {
+  /** When to announce the task as due (epoch ms, null for never). */
+  remindAt?: number | null;
+};
 
 /**
  * Restricts queries to the tasks a user may see: tasks assigned to them
@@ -137,6 +131,7 @@ export class TaskStore {
           priority: task.priority,
           status: "open",
           dueAt: task.dueAt,
+          remindAt: task.remindAt ?? null,
           createdBy: task.createdBy,
           createdAt: now,
           updatedAt: now,
@@ -273,6 +268,56 @@ export class TaskStore {
       .all();
     const assignees = this.#loadAssignees(rows.map((r) => r.id));
     return rows.map((row) => this.#toRecord(row, assignees.get(row.id)));
+  }
+
+  /**
+   * Lists all tasks created by a source, in any status, oldest first.
+   *
+   * @param kind - Source kind
+   * @param sourceId - Source grouping ID
+   * @returns The tasks
+   */
+  listBySource(kind: string, sourceId: string): TaskRecord[] {
+    const rows = this.#db
+      .select()
+      .from(hitlTasks)
+      .where(and(eq(hitlTasks.sourceKind, kind), eq(hitlTasks.sourceId, sourceId)))
+      .orderBy(asc(hitlTasks.createdAt), asc(sql`rowid`))
+      .all();
+    const assignees = this.#loadAssignees(rows.map((r) => r.id));
+    return rows.map((row) => this.#toRecord(row, assignees.get(row.id)));
+  }
+
+  /**
+   * When the next open task is to be announced as due.
+   *
+   * @returns The timestamp (epoch ms), or null when no announcement is pending
+   */
+  nextReminderAt(): number | null {
+    const row = this.#db
+      .select({ at: min(hitlTasks.remindAt) })
+      .from(hitlTasks)
+      .where(eq(hitlTasks.status, "open"))
+      .get();
+    return row?.at ?? null;
+  }
+
+  /**
+   * Takes the open tasks whose announcement is due. Each task is returned by
+   * one call only, also across restarts.
+   *
+   * @param now - Current time (epoch ms)
+   * @returns The tasks
+   */
+  claimDueReminders(now: number): TaskRecord[] {
+    const claimed = this.#db
+      .update(hitlTasks)
+      .set({ remindAt: null })
+      .where(and(eq(hitlTasks.status, "open"), lte(hitlTasks.remindAt, now)))
+      .returning()
+      .all();
+    const assignees = this.#loadAssignees(claimed.map((r) => r.id));
+    return claimed.map((row) => this.#toRecord(row, assignees.get(row.id)));
   }
 
   /**

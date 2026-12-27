@@ -101,6 +101,11 @@ const hasTabs = $derived(
     !inspectedStep.evaluation &&
     (inspectedStep.status === "active" || inspectedStep.status === "completed" || inspectedStep.status === "failed"),
 );
+/** Whether the inspected step is a human task that ended: its panel shows the task and, once answered, the answer. */
+const endedTask = $derived(
+  inspectedStep?.type === "humanTask" &&
+    !["waiting", "pending", "active", "waiting-signal"].includes(inspectedStep.status),
+);
 /** Shown tab: the user's pick, else the result of a finished step and the logs of a running or failed one. */
 const panelTab = $derived(chosenTab ?? (inspectedStep?.status === "completed" ? "result" : "logs"));
 
@@ -113,7 +118,7 @@ const resultsNeed = $derived(
     ? ""
     : inspectingTrigger
       ? "trigger"
-      : hasTabs && inspectedStep?.status !== "active"
+      : (hasTabs && inspectedStep?.status !== "active") || (endedTask && inspectedStep?.status === "completed")
         ? `${inspectedStep!.slug}:${inspectedStep!.status}`
         : "",
 );
@@ -531,14 +536,7 @@ onDestroy(() => {
             {#if inspectedStep.status === "active"}
               {@render emptyState(HourglassIcon, t("runs.result.pending"))}
             {:else}
-              {@render resultValue(
-                runResults?.results[inspectedStep.slug],
-                t("runs.result.none"),
-                !!runResults &&
-                  (runResults.hidden ||
-                    runResults.statuses[inspectedStep.slug] === inspectedStep.status ||
-                    runResults.loadedFor === resultsNeed),
-              )}
+              {@render stepResult(inspectedStep)}
             {/if}
           </TabsContent>
           <TabsContent value="logs" class="flex-1 overflow-y-auto min-h-0 p-4"> {@render logList()} </TabsContent>
@@ -553,7 +551,9 @@ onDestroy(() => {
               <p class="text-sm text-muted-foreground">{t("runs.waitingSignal")}</p>
             </div>
             {#if inspectedStep.type === "humanTask"}
-              <HumanTaskCard runId={run.runId} stepSlug={inspectedStep.slug} />
+              {#key inspectedStep.slug}
+                <HumanTaskCard runId={run.runId} stepSlug={inspectedStep.slug} />
+              {/key}
             {:else if inspectedStep.waitEvent}
               <SignalDeliveryForm
                 runId={run.runId}
@@ -562,6 +562,17 @@ onDestroy(() => {
                 inputSchema={inspectedStep.waitInputSchema}
               />
             {/if}
+          {:else if endedTask}
+            {#if inspectedStep.error}
+              {@render stepError(inspectedStep.error)}
+            {/if}
+            {#if inspectedStep.status === "completed"}
+              <p class="text-xs font-medium text-muted-foreground mb-2">{t("runs.tabs.result")}</p>
+              {@render stepResult(inspectedStep)}
+            {/if}
+            {#key `${inspectedStep.slug}:${inspectedStep.status}`}
+              <HumanTaskCard runId={run.runId} stepSlug={inspectedStep.slug} />
+            {/key}
           {:else if inspectedStep.error}
             {@render stepError(inspectedStep.error)}
           {:else if inspectedStep.evaluation}
@@ -595,6 +606,16 @@ onDestroy(() => {
       {/if}
     </div>
   {/if}
+{/snippet}
+
+<!-- The result of a finished step, once it is loaded for the step's current status. -->
+{#snippet stepResult(step: RunStep)}
+  {@render resultValue(
+    runResults?.results[step.slug],
+    t("runs.result.none"),
+    !!runResults &&
+      (runResults.hidden || runResults.statuses[step.slug] === step.status || runResults.loadedFor === resultsNeed),
+  )}
 {/snippet}
 
 <!-- A run value (step result or trigger payload) with its loading and access states. -->

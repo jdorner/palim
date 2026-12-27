@@ -50,5 +50,15 @@
       "description": "Answers the webhook call that started the workflow. The caller waits for this step; the workflow then continues.",
       "label": "Webhook Response"
     }
+  },
+  "triggers": {
+    "human-task": {
+      "label": "Task created",
+      "description": "Fires for every new human task, e.g. to notify the assignees."
+    },
+    "human-task-due": {
+      "label": "Task due",
+      "description": "Fires once when a human task is still open at its due time, e.g. as a reminder."
+    }
   }
 }

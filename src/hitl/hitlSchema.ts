@@ -43,6 +43,8 @@ export const hitlTasks = sqliteTable(
     status: text("status").notNull().default("open"),
     /** Due timestamp (epoch ms, nullable). */
     dueAt: integer("due_at"),
+    /** When to announce the task as due (epoch ms); null when never, or once announced. */
+    remindAt: integer("remind_at"),
     /** User ID of whoever started the work that created the task (nullable). */
     createdBy: text("created_by"),
     /** Creation timestamp (epoch ms). */

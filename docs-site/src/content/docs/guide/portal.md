@@ -60,6 +60,7 @@ empty when the portal runs on the same address as Palim.
 Set `PORTAL_PUBLIC_URL` in `.env` to the address people open, e.g.
 `https://palim.example.com/portal`. When someone with a portal account
 signs in to the web interface by mistake, Palim shows them a link there.
+Links to tasks, on the run page and in notifications, use it too.
 
 ## Portal accounts
 
@@ -142,6 +143,7 @@ fields:
 | **Form**            | Fields the person fills in: text, e-mail, web address, date, number, yes/no, a choice, files, or a table (its columns are a field list of their own). A [layout](/reference/workflows/forms/#layout) (in the JSON view) adds groups, columns, notes, tables, and files to look at. See [Forms](/reference/workflows/forms/) |
 | **Require comment** | The person must write a comment with the answer                                  |
 | **Priority**        | Shown in the inbox                                                               |
+| **Due in (ms)**     | When the task is due, counted from its creation. The portal shows it; the run keeps waiting |
 | **Timeout (ms)**    | How long the task stays open; empty means it waits indefinitely                  |
 | **On timeout**      | **fail**: the run fails. **expire**: the run continues with the answer `expired` |
 
@@ -167,10 +169,29 @@ tasks, or nobody has the role, the page shows a warning. The run keeps
 waiting: someone with `hitl:manage` can answer or reassign the task, or an
 admin changes the accounts on the Users page.
 
-Palim doesn't notify the assignees of a new task yet. Add a notification
-step, such as ntfy or Telegram, that runs next to the Human Task step and
-tells people there is something in the portal. See
-[Notifying assignees](/reference/workflows/definitions/#notifying-assignees).
+Once the task has ended, the same place shows the answer, who viewed and
+answered the task and when, or why it was cancelled. The answer itself is
+visible only to the person who started the run and to admins.
+
+### Notifying people about their tasks
+
+Palim sends no notifications by itself. Build one workflow that does it for all
+tasks:
+
+1. Create a workflow with the trigger **Task created**. It starts for every new
+   task, whichever workflow it comes from.
+2. Add a notification step, such as ntfy or Telegram. Use
+   `{{trigger.payload.title}}` for the text and `{{trigger.payload.url}}` for
+   the link, which opens the task in the portal. The link is empty until you
+   [tell Palim the portal's address](#tell-palim-the-portals-address).
+3. To notify only some people, put an **If** step before it, e.g. on the
+   priority or the assigned roles.
+
+For a reminder, set **Due in (ms)** on the Human Task step and build a second
+workflow with the trigger **Task due**. It starts once when the task is still
+open at that time. See
+[Notifying assignees](/reference/workflows/definitions/#notifying-assignees)
+for the payload and an example.
 
 ## Starting workflows from the portal
 

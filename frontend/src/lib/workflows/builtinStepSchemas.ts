@@ -182,6 +182,14 @@ const HumanTaskConfigSchema: Record<string, unknown> = {
       anyOf: [{ const: "normal" }, { const: "high" }, { const: "low" }],
       default: "normal",
     },
+    dueIn: {
+      type: "integer",
+      title: "Due in (ms)",
+      description:
+        'When the task is due, in milliseconds after it was created (1 second to 365 days). The run keeps waiting; a workflow with the trigger "Task due" can send a reminder. Must be shorter than the timeout.',
+      minimum: 1000,
+      maximum: 31536000000,
+    },
     timeout: {
       type: "integer",
       title: "Timeout (ms)",

@@ -42,6 +42,12 @@ export interface ScenarioExpectations {
    * editor (the portal starts it only then).
    */
   portal?: PortalExpectations;
+  /**
+   * The workflow notifies people about portal tasks: it starts on this trigger
+   * type, and a step uses the link to the task from the payload. The prompt
+   * must not name the trigger, so the check tells whether the agent finds it.
+   */
+  taskTrigger?: "human-task" | "human-task-due";
 }
 
 /** What a portal scenario expects beyond the trigger, the task and the save hint. */
@@ -61,6 +67,15 @@ export interface Scenario {
   name: string;
   /** The single user message sent to the chat agent. */
   prompt: string;
+  /**
+   * A workflow the deployment already has. The request then is about something
+   * it should be extended for: `checks` apply to it after the turn, and the
+   * `extend` check fails when the agent writes a second workflow or drops a
+   * step of this one.
+   */
+  existing?: { name: string; steps: Record<string, unknown>; [key: string]: unknown };
+  /** The answer when the agent ends its turn without writing anything (default: a plain go-ahead). */
+  reply?: string;
   /** What the written workflow is checked against. */
   checks: ScenarioExpectations;
 }
@@ -202,6 +217,68 @@ export const SCENARIOS: readonly Scenario[] = [
       stepTypes: ["humanTask", "notify-ntfy"],
       structuredHandoff: true,
       portal: { files: false, reviewTable: false },
+    },
+  },
+  {
+    name: "task-notify",
+    prompt: [
+      'Build me a workflow named "eval-task-notify".',
+      "Whenever someone gets a new task in the portal, no matter which workflow it comes from, they should hear about it, but only when the task has high priority.",
+      'It sends a notification with the notify-ntfy step to the topic "tasks" with the title of the task. Tapping the notification opens this task in the portal.',
+      NO_QUESTIONS,
+    ].join(" "),
+    checks: {
+      loop: "forbidden",
+      stepTypes: ["if", "notify-ntfy"],
+      structuredHandoff: true,
+      taskTrigger: "human-task",
+    },
+  },
+  {
+    name: "task-reminder",
+    prompt: [
+      'Build me a workflow named "eval-task-reminder".',
+      "When a task in the portal has reached its due date and nobody has answered it yet, it sends a reminder, no matter which workflow the task comes from.",
+      'The reminder is a notification with the notify-ntfy step to the topic "tasks" with the title of the task and who it is assigned to. Tapping the notification opens this task in the portal.',
+      NO_QUESTIONS,
+    ].join(" "),
+    checks: {
+      loop: "forbidden",
+      stepTypes: ["notify-ntfy"],
+      structuredHandoff: true,
+      taskTrigger: "human-task-due",
+    },
+  },
+  {
+    name: "task-notify-extend",
+    // Does not mention the existing workflow: the agent has to find it.
+    prompt: [
+      'When someone with the role accounting gets a new task in the portal, no matter which workflow it comes from, I want a notification with the notify-ntfy step to the topic "accounting" with the title of the task.',
+      "Tapping the notification opens this task in the portal.",
+    ].join(" "),
+    // The skills tell the agent to ask whether to extend a similar workflow or to write a new one.
+    reply: "Extend the existing workflow.",
+    existing: {
+      name: "notify-urgent-tasks",
+      description: "Tells the team about new portal tasks with high priority",
+      trigger: { type: "human-task" },
+      steps: {
+        "is-urgent": { type: "if", condition: { ref: "{{trigger.payload.priority}}", eq: "high" } },
+        "notify-team": {
+          type: "notify-ntfy",
+          topic: "tasks",
+          title: "{{trigger.payload.title}}",
+          message: "An urgent task is waiting in the portal.",
+          click: "{{trigger.payload.url}}",
+        },
+      },
+      edges: [{ from: "is-urgent", to: "notify-team", branch: "then" }],
+    },
+    checks: {
+      loop: "forbidden",
+      stepTypes: ["if", "notify-ntfy"],
+      structuredHandoff: true,
+      taskTrigger: "human-task",
     },
   },
 ];

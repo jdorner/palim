@@ -39,6 +39,7 @@ function createHarness(definitions: DagWorkflowDefinition[], withHitl = true) {
   const appendedLogs: { jobId: string; message: string }[] = [];
   const portalCalls: string[] = [];
   const openTasks: Record<string, unknown>[] = [];
+  const taskEvents: Record<string, unknown>[] = [];
   const answerable = { value: true };
   let counter = 0;
 
@@ -87,8 +88,9 @@ function createHarness(definitions: DagWorkflowDefinition[], withHitl = true) {
       cancelledTasks.push({ runId, reason });
       return 0;
     },
-    listOpenBySource: () => openTasks,
-    describeUser: () => null,
+    listBySource: () => openTasks,
+    listEvents: () => taskEvents,
+    describeUser: (id: string) => (id === "u-alice" ? { id, username: "alice", displayName: "Alice" } : null),
     anyAssigneeCanAnswer: () => answerable.value,
   } as unknown as HitlApi;
 
@@ -131,6 +133,7 @@ function createHarness(definitions: DagWorkflowDefinition[], withHitl = true) {
     cancelledTasks,
     portalCalls,
     openTasks,
+    taskEvents,
     answerable,
     appendedLogs,
     fire,
@@ -467,6 +470,7 @@ describe("describe", () => {
     harness.openTasks.push({
       id: "task-1",
       title: "Check it",
+      status: "open",
       priority: "normal",
       dueAt: null,
       createdAt: 1,
@@ -478,6 +482,46 @@ describe("describe", () => {
     expect(await task()).toMatchObject({ id: "task-1", answerable: true });
     harness.answerable.value = false;
     expect(await task()).toMatchObject({ id: "task-1", answerable: false });
+  });
+});
+
+describe("human task history", () => {
+  test("shows an ended task with who did what, and the same as log lines", async () => {
+    harness = createHarness([waiting]);
+    const { workflowRunId } = await harness.runs.start(waiting, null);
+    harness.openTasks.push({
+      id: "task-1",
+      title: "Check it",
+      status: "completed",
+      priority: "normal",
+      dueAt: null,
+      createdAt: 1,
+      outcomes: [{ id: "approve", label: "Approve it" }],
+      comment: "confidential",
+      assignees: { users: ["u-alice"], roles: ["accounting"] },
+      source: { kind: "workflow", id: workflowRunId, ref: { stepSlug: "wait" } },
+    });
+    harness.taskEvents.push(
+      { at: 1, kind: "created", actorId: null, data: null },
+      { at: 2, kind: "completed", actorId: "u-alice", data: { outcome: "approve" } },
+    );
+
+    const task = (await harness.runs.describe(workflowRunId))?.steps[0]?.humanTask;
+    expect(task).toMatchObject({
+      status: "completed",
+      answerable: false,
+      history: [
+        { at: 1, kind: "created", actor: null },
+        { at: 2, kind: "completed", actor: "Alice", outcome: "Approve it" },
+      ],
+    });
+    expect(JSON.stringify(task)).not.toContain("confidential");
+
+    const logs = await harness.runs.stepLogs(workflowRunId);
+    expect(logs?.steps[0]?.logs).toEqual([
+      { message: 'Task "Check it" created, assigned to alice, role accounting', timestamp: 1 },
+      { message: 'Task "Check it" answered by Alice: Approve it', timestamp: 2 },
+    ]);
   });
 });
 

@@ -70,7 +70,7 @@ function describeLeads(step: Record<string, unknown>, outgoing: readonly Topolog
 
 /**
  * Key details of a step shown after its leads (human tasks only for now):
- * assignees, outcomes, and the timeout behavior.
+ * assignees, outcomes, due time, and the timeout behavior.
  *
  * @param step - The step definition
  * @returns The details, or an empty string
@@ -87,6 +87,7 @@ function describeDetails(step: Record<string, unknown>): string {
   parts.push(`outcomes: ${outcomes.join(", ")}`);
   const fields = formFields(normalizeForm(step.form));
   if (fields.length > 0) parts.push(`form: ${fields.map((f) => f.key).join(", ")}`);
+  if (typeof step.dueIn === "number") parts.push(`due in ${step.dueIn} ms`);
   if (step.onTimeout === "expire") {
     parts.push(typeof step.timeout === "number" ? "on timeout: expired" : "on timeout: expired (no timeout set)");
   } else if (typeof step.timeout === "number") {

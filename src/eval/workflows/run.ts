@@ -49,6 +49,8 @@ interface RunRecord {
   finalText: string;
   /** True when the agent asked for permission instead of writing and got one "go ahead". */
   confirmed: boolean;
+  /** What the agent wrote instead of a workflow before it got the answer. */
+  question?: string;
   /** The chat cards the agent showed. */
   presented: PresentedCard[];
 }
@@ -88,13 +90,19 @@ function readDeploymentModel(): { id: string; reasoningLevel: ReasoningLevel } |
  * in the deployment's `workflows/` directory.
  *
  * @param workDir - The deployment's work directory
- * @returns File name and parsed content (`null` content when it does not parse), or `null` when no file exists
+ * @param existing - The workflow the deployment started with, which counts as written only once it was changed
+ * @returns File name, parsed content (`null` when it does not parse) and the number of files, or `null` when nothing was written
  */
-async function readWrittenWorkflow(workDir: string): Promise<{ file: string; definition: unknown } | null> {
+async function readWrittenWorkflow(
+  workDir: string,
+  existing?: Scenario["existing"],
+): Promise<{ file: string; definition: unknown; files: number } | null> {
   const dir = join(workDir, "workflows");
   let newest: { file: string; mtime: number } | null = null;
+  let files = 0;
   try {
     for await (const file of new Bun.Glob("*.json5").scan({ cwd: dir, onlyFiles: true })) {
+      files++;
       const mtime = Bun.file(join(dir, file)).lastModified;
       if (!newest || mtime > newest.mtime) newest = { file, mtime };
     }
@@ -103,9 +111,11 @@ async function readWrittenWorkflow(workDir: string): Promise<{ file: string; def
   }
   if (!newest) return null;
   try {
-    return { file: newest.file, definition: Bun.JSON5.parse(await Bun.file(join(dir, newest.file)).text()) };
+    const definition = Bun.JSON5.parse(await Bun.file(join(dir, newest.file)).text());
+    if (existing && files === 1 && Bun.deepEquals(definition, existing)) return null;
+    return { file: newest.file, definition, files };
   } catch {
-    return { file: newest.file, definition: null };
+    return { file: newest.file, definition: null, files };
   }
 }
 
@@ -155,6 +165,7 @@ async function runOnce(
       extensions: EVAL_EXTENSIONS,
       externalExtensionsDir: EXTERNAL_EXTENSIONS_DIR,
       model,
+      workflows: scenario.existing ? [scenario.existing] : [],
     });
     for (const skipped of deployment.skippedExtensions) {
       if (run === 1) console.log(`  note: extension "${skipped.name}" not enabled (${skipped.reason})`);
@@ -162,15 +173,16 @@ async function runOnce(
 
     let chat = await deployment.chat(scenario.prompt, timeoutMs);
     await Bun.write(join(runDir, "job-log.json"), JSON.stringify(await deployment.jobLogs(chat.jobId), null, 2));
-    let written = await readWrittenWorkflow(deployment.workDir);
+    let written = await readWrittenWorkflow(deployment.workDir, scenario.existing);
     if (!written && chat.outcome === "done") {
       record.confirmed = true;
-      chat = await deployment.chat(CONFIRMATION, timeoutMs, chat.sessionId);
+      record.question = chat.text;
+      chat = await deployment.chat(scenario.reply ?? CONFIRMATION, timeoutMs, chat.sessionId);
       await Bun.write(
         join(runDir, "job-log-confirmed.json"),
         JSON.stringify(await deployment.jobLogs(chat.jobId), null, 2),
       );
-      written = await readWrittenWorkflow(deployment.workDir);
+      written = await readWrittenWorkflow(deployment.workDir, scenario.existing);
     }
     record.outcome = chat.outcome;
     record.finalText = chat.text;
@@ -189,6 +201,7 @@ async function runOnce(
         warnings: record.warnings?.map((w) => w.message) ?? null,
         presented: record.presented,
         stepTypes: await deployment.stepTypes(),
+        ...(scenario.existing ? { existing: { definition: scenario.existing, files: written?.files ?? 0 } } : {}),
         finalText: record.finalText,
       },
       scenario.checks,
@@ -294,7 +307,9 @@ for (const scenario of scenarios) {
 await Bun.write(join(outDir, "results.json"), JSON.stringify({ model, runs, records }, null, 2));
 
 console.log(`\n${formatTable(records, scenarios)}\n`);
-console.log(`asked first: runs where the agent asked for permission and got one "${CONFIRMATION}" (not a check)`);
+console.log(
+  `asked first: runs where the agent asked for permission and got one "${CONFIRMATION}" or the scenario's reply (not a check)`,
+);
 for (const check of CHECKS) console.log(`${check.label}: ${check.description}`);
 console.log(`\nPer-run details: ${join(outDir, "results.json")}`);
 process.exit(0);

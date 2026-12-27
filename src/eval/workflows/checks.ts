@@ -67,6 +67,18 @@ export const CHECKS = [
     description: "a portal scenario's reply tells the user to save the workflow once in the editor",
   },
   {
+    id: "taskTrigger",
+    label: "trigger",
+    description:
+      "a workflow that notifies about portal tasks starts on the expected task trigger and uses the task's link",
+  },
+  {
+    id: "extend",
+    label: "extend",
+    description:
+      "a scenario with an existing workflow extends that one: no second workflow, its steps unchanged, new ones added",
+  },
+  {
     id: "warnings",
     label: "no-warn",
     description:
@@ -102,6 +114,8 @@ export interface RunFacts {
    * each with its config JSON Schema when it declares one.
    */
   stepTypes: ReadonlyMap<string, unknown>;
+  /** For a scenario with an existing workflow: that workflow, and how many workflow files there are now. */
+  existing?: { definition: unknown; files: number };
   /** The agent's last chat reply ("" when there is none). */
   finalText?: string;
 }
@@ -441,6 +455,42 @@ export function reviewTaskProblems(definition: unknown, expected: PortalExpectat
 }
 
 /**
+ * Tells whether an existing workflow was extended: it is still the only
+ * workflow, has all its steps unchanged, and got at least one more.
+ *
+ * @param definition - The workflow after the turn
+ * @param existing - The workflow before the turn, and the number of workflow files after it
+ * @returns True when it was extended
+ */
+export function extendsExisting(definition: unknown, existing: NonNullable<RunFacts["existing"]>): boolean {
+  const before = stepsOf(existing.definition);
+  const after = stepsOf(definition);
+  return (
+    existing.files === 1 &&
+    Object.keys(after).length > Object.keys(before).length &&
+    Object.entries(before).every(([slug, step]) => Bun.deepEquals(after[slug], step))
+  );
+}
+
+/**
+ * Lists what is wrong with a workflow that notifies about portal tasks:
+ * another trigger type, or no step that uses the link to the task.
+ *
+ * @param definition - The parsed workflow file
+ * @param expected - The trigger type it must start on
+ * @returns The problems (empty when it fits)
+ */
+export function taskTriggerProblems(definition: unknown, expected: string): string[] {
+  const problems: string[] = [];
+  const type = asRecord(asRecord(definition)?.trigger)?.type;
+  if (type !== expected) problems.push(`the trigger is "${String(type)}", expected "${expected}"`);
+  const strings: string[] = [];
+  collectStrings(stepsOf(definition), strings);
+  if (!strings.some((text) => text.includes("trigger.payload.url"))) problems.push("no step uses the link to the task");
+  return problems;
+}
+
+/**
  * Tells whether a reply tells the user to save the workflow in the editor
  * (English or German).
  *
@@ -467,6 +517,7 @@ export function evaluateChecks(facts: RunFacts, expected: ScenarioExpectations):
   const wantsNullable = (expected.nullableFields?.length ?? 0) > 0;
   const wantsCount = expected.countWithFunctions === true;
   const portal = expected.portal;
+  const taskTrigger = expected.taskTrigger;
 
   if (facts.definition === null || facts.definition === undefined) {
     return {
@@ -483,6 +534,8 @@ export function evaluateChecks(facts: RunFacts, expected: ScenarioExpectations):
       portal: applies(portal !== undefined, false),
       task: applies(portal !== undefined, false),
       save: applies(portal !== undefined, false),
+      taskTrigger: applies(taskTrigger !== undefined, false),
+      extend: applies(facts.existing !== undefined, false),
       warnings: false,
       cards: null,
       types: false,
@@ -497,7 +550,8 @@ export function evaluateChecks(facts: RunFacts, expected: ScenarioExpectations):
   return {
     file: true,
     valid,
-    draft: (facts.definition as { draft?: unknown }).draft === true,
+    // An existing workflow keeps its state: only new ones are asked for as a draft.
+    draft: applies(facts.existing === undefined, (facts.definition as { draft?: unknown }).draft === true),
     loop: expected.loop === "required" ? hasAgentInLoop(facts.definition) : !usedTypes.has("iterator"),
     steps: applies(
       wantsSteps,
@@ -517,6 +571,14 @@ export function evaluateChecks(facts: RunFacts, expected: ScenarioExpectations):
     ),
     task: applies(portal !== undefined, portal ? reviewTaskProblems(facts.definition, portal).length === 0 : false),
     save: applies(portal !== undefined, mentionsSavingInEditor(facts.finalText ?? "")),
+    taskTrigger: applies(
+      taskTrigger !== undefined,
+      taskTrigger !== undefined && taskTriggerProblems(facts.definition, taskTrigger).length === 0,
+    ),
+    extend: applies(
+      facts.existing !== undefined,
+      facts.existing !== undefined && extendsExisting(facts.definition, facts.existing),
+    ),
     warnings: valid && facts.warnings !== null && facts.warnings.every((w) => w === PORTAL_UNBOUND_WARNING),
     cards: applies(
       warnings.some((w) => setupCardFor(w) !== null),
