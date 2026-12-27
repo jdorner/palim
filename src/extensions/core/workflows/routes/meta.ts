@@ -6,6 +6,7 @@
  * @module
  */
 
+import type { AssignablesResponse } from "@shared/portal";
 import type { OutputSchemas } from "@shared/workflows";
 import { Value } from "@sinclair/typebox/value";
 import { resolveHandlerOutputSchema } from "@src/extensions/engine/stepTypeSerialization";
@@ -174,14 +175,19 @@ export function registerMetaRoutes(deps: WorkflowRouteDeps): void {
 
   /**
    * Lists the users and roles a human task or a portal trigger can name, and
-   * whether they can answer or start. Users and roles are not open to read, so
+   * whether they can answer or start, and the channels assignees are notified
+   * through. Users and roles are not open to read, so
    * the route needs `workflows:manage` (`src/web/authorize.ts`). Backs the
    * `workflow assignees` command. 404 while human tasks are disabled.
    */
   ctx.routes.register("GET", "/meta/assignees", async () => {
     const hitl = ctx.internal?.hitl;
     if (!hitl) return Response.json({ error: "Human tasks are disabled (set HITL_ENABLED=true)" }, { status: 404 });
-    return Response.json(listAssignable(hitl.listPeople()));
+    const response: AssignablesResponse = {
+      ...listAssignable(hitl.listPeople()),
+      notificationChannels: hitl.notificationChannels(),
+    };
+    return Response.json(response);
   });
 
   /**

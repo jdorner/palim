@@ -15,7 +15,7 @@ import { Button } from "$lib/components/ui/button";
 import { buttonVariants } from "$lib/components/ui/button/button.svelte";
 import { i18n, t } from "$lib/i18n.svelte";
 import { identity } from "$lib/identity.svelte";
-import { type HumanTaskEventKind, portalTaskUrl } from "$shared/portal";
+import { type HumanTaskEventKind, isNotificationEvent, portalTaskUrl } from "$shared/portal";
 
 interface Props {
   /** The workflow run ID. */
@@ -38,7 +38,17 @@ interface RunTask {
   /** Whether any assignee can answer right now. */
   answerable: boolean;
   /** What happened to the task, oldest first. */
-  history: { at: number; kind: HumanTaskEventKind; actor: string | null; outcome?: string; reason?: string }[];
+  history: {
+    at: number;
+    kind: HumanTaskEventKind;
+    actor: string | null;
+    outcome?: string;
+    reason?: string;
+    /** Who the entry is about (notification entries). */
+    users?: string[];
+    /** Why notifying them failed. */
+    error?: string;
+  }[];
 }
 
 let { runId, stepSlug, onCancelled }: Props = $props();
@@ -67,6 +77,10 @@ onMount(async () => {
 
 /** One history entry as text, e.g. "Answered by Alice: Approve". */
 function eventText(entry: RunTask["history"][number]): string {
+  if (isNotificationEvent(entry.kind)) {
+    const text = t(`humanTask.event.${entry.kind}`, { users: entry.users?.join(", ") ?? "" });
+    return entry.error ? `${text} (${entry.error})` : text;
+  }
   const text = entry.actor
     ? t(`humanTask.eventBy.${entry.kind}`, { user: entry.actor })
     : t(`humanTask.event.${entry.kind}`);

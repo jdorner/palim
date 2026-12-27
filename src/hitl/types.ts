@@ -39,6 +39,8 @@ export interface TaskRecord {
   outcomes: HumanTaskOutcome[];
   form: FormSpec | null;
   requireComment: boolean;
+  /** Whether the assignees are notified personally. */
+  notify: boolean;
   priority: HumanTaskPriority;
   status: HumanTaskStatus;
   dueAt: number | null;
@@ -101,6 +103,8 @@ export interface CreateTaskInput {
   dueAt?: number | null;
   /** When to announce the task as due if it is still open (epoch ms); omit for never. */
   remindAt?: number | null;
+  /** Whether to notify the assignees personally, through the channel of their account (default true). */
+  notify?: boolean;
   /** Who may answer: usernames and role names (at least one entry). */
   assignees: { users?: string[]; roles?: string[] };
   /** User ID of whoever started the work that creates the task. */
@@ -137,6 +141,55 @@ export interface HitlPeople {
   users: HitlPerson[];
   /** All roles. */
   roles: HitlRole[];
+}
+
+/** Who a notification goes to. */
+export interface HitlRecipient {
+  /** User ID. */
+  id: string;
+  /** Username. */
+  username: string;
+  /** Display name (null when none is set). */
+  displayName: string | null;
+  /** E-mail address (null when none is set). */
+  email: string | null;
+  /** Language of the account, e.g. `de` (null when it follows the browser). */
+  locale: string | null;
+}
+
+/**
+ * What to tell a recipient. It names the task but carries neither its text nor
+ * its form: a channel may pass through third parties, and people read the rest
+ * in the portal.
+ */
+export interface HitlNotification {
+  /** A new task, one reassigned to the recipient, one at its due time, or a test the recipient asked for. */
+  reason: "created" | "reassigned" | "due" | "test";
+  /** Title of the task; null for a test. */
+  title: string | null;
+  priority: HumanTaskPriority;
+  /** When the task is due (epoch ms), or null. */
+  dueAt: number | null;
+  /** Time zone to show {@link dueAt} in (IANA name). */
+  timeZone: string;
+  /** Link to the task in the portal; null while `PORTAL_PUBLIC_URL` is not set. */
+  url: string | null;
+}
+
+/** A way to reach people personally, registered by an extension. */
+export interface HitlChannel {
+  /** Name shown in the account settings, e.g. `E-Mail`. */
+  label: string;
+  /** Whether the channel is set up, so that it can send at all. */
+  isReady(): boolean;
+  /** Whether it can reach this account, e.g. because it has an e-mail address. */
+  canReach(recipient: HitlRecipient): boolean;
+  /**
+   * Sends one notification. A throw is tried again later; set `permanent: true`
+   * on the error when that is pointless. The message shows up in the task's
+   * history, so it must not contain credentials.
+   */
+  deliver(notification: HitlNotification, recipient: HitlRecipient, signal: AbortSignal): Promise<void>;
 }
 
 /** Callbacks of a task source, invoked after a task it created ends. */
@@ -185,4 +238,11 @@ export interface HitlApi {
   listPeople(): HitlPeople;
   /** Registers the callbacks for a source kind; returns a function that unregisters them. */
   registerSourceHandler(kind: string, handler: HitlSourceHandler): () => void;
+  /**
+   * Registers a channel that notifies people about their tasks; returns a
+   * function that unregisters it (call it in `shutdown()`).
+   */
+  registerChannel(id: string, channel: HitlChannel): () => void;
+  /** Labels of the notification channels that are set up (empty: nobody is notified of tasks). */
+  notificationChannels(): string[];
 }

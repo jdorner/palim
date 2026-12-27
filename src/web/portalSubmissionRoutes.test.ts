@@ -116,6 +116,8 @@ describe("portal submission API", () => {
         portalRoutes({
           getService: () => service,
           getHub: () => hub,
+          getNotifier: () => undefined,
+          getUserStore: () => undefined,
           getLaunchers: () => launchers,
           getUploads: () => undefined,
           getSubmissions: () => submissions,

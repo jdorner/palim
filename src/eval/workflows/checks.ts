@@ -79,6 +79,12 @@ export const CHECKS = [
       "a scenario with an existing workflow extends that one: no second workflow, its steps unchanged, new ones added",
   },
   {
+    id: "notify",
+    label: "notify",
+    description:
+      "a request to notify the assignees of a task is left to its humanTask step: notify is on, no step or workflow added",
+  },
+  {
     id: "warnings",
     label: "no-warn",
     description:
@@ -473,6 +479,25 @@ export function extendsExisting(definition: unknown, existing: NonNullable<RunFa
 }
 
 /**
+ * Tells whether an existing workflow leaves notifying the assignees to its
+ * `humanTask` steps: `notify` is not off, and nothing else was added or changed.
+ *
+ * @param definition - The workflow after the turn (the existing one when nothing was written)
+ * @param existing - The workflow before the turn, and the number of workflow files after it
+ * @returns True when the tasks notify by themselves and the rest is unchanged
+ */
+export function leavesNotifyingToTask(definition: unknown, existing: NonNullable<RunFacts["existing"]>): boolean {
+  const withoutNotify = (steps: ReturnType<typeof stepsOf>) =>
+    Object.fromEntries(Object.entries(steps).map(([slug, { notify: _notify, ...step }]) => [slug, step]));
+  const after = stepsOf(definition);
+  return (
+    existing.files === 1 &&
+    Object.values(after).every((step) => step.notify !== false) &&
+    Bun.deepEquals(withoutNotify(after), withoutNotify(stepsOf(existing.definition)))
+  );
+}
+
+/**
  * Lists what is wrong with a workflow that notifies about portal tasks:
  * another trigger type, or no step that uses the link to the task.
  *
@@ -535,7 +560,8 @@ export function evaluateChecks(facts: RunFacts, expected: ScenarioExpectations):
       task: applies(portal !== undefined, false),
       save: applies(portal !== undefined, false),
       taskTrigger: applies(taskTrigger !== undefined, false),
-      extend: applies(facts.existing !== undefined, false),
+      extend: applies(facts.existing !== undefined && !expected.notifiesItself, false),
+      notify: applies(expected.notifiesItself === true, false),
       warnings: false,
       cards: null,
       types: false,
@@ -576,8 +602,12 @@ export function evaluateChecks(facts: RunFacts, expected: ScenarioExpectations):
       taskTrigger !== undefined && taskTriggerProblems(facts.definition, taskTrigger).length === 0,
     ),
     extend: applies(
-      facts.existing !== undefined,
+      facts.existing !== undefined && !expected.notifiesItself,
       facts.existing !== undefined && extendsExisting(facts.definition, facts.existing),
+    ),
+    notify: applies(
+      expected.notifiesItself === true,
+      facts.existing !== undefined && leavesNotifyingToTask(facts.definition, facts.existing),
     ),
     warnings: valid && facts.warnings !== null && facts.warnings.every((w) => w === PORTAL_UNBOUND_WARNING),
     cards: applies(

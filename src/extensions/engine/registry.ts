@@ -16,7 +16,7 @@ import { PROJECT_DIR } from "@src/config";
 import type { ConnectionService } from "@src/connections/service";
 import type { RegisteredConnectionType } from "@src/connections/typeRegistry";
 import { getDb, schema } from "@src/db";
-import type { HitlService } from "@src/hitl";
+import type { HitlService, TaskNotifier } from "@src/hitl";
 import type { PortalApi } from "@src/portal";
 import type { ManagedQueuePort, QueueJob } from "@src/queue";
 import type { SecretVault } from "@src/secrets/vault";
@@ -94,6 +94,8 @@ export interface RegistryInitDeps {
   connectionService?: ConnectionService;
   /** The human task service (optional in tests). */
   hitlService?: HitlService;
+  /** Notifies assignees about their tasks (set together with `hitlService`). */
+  taskNotifier?: TaskNotifier;
   /** The portal workflow launcher registry (absent when the portal is disabled). */
   portalApi?: PortalApi;
   /** The authentication service resolving tokens to principals (optional in tests). */
@@ -1043,6 +1045,7 @@ export class ExtensionRegistry {
         variableStore: deps.variableStore,
         connectionService: deps.connectionService,
         hitlService: deps.hitlService,
+        taskNotifier: deps.taskNotifier,
         portalApi: deps.portalApi,
         externalExtensionsApi: this.externalExtensionsApi,
         identityApi: deps.userStore

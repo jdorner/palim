@@ -48,6 +48,12 @@ export interface ScenarioExpectations {
    * must not name the trigger, so the check tells whether the agent finds it.
    */
   taskTrigger?: "human-task" | "human-task-due";
+  /**
+   * The assignees of the existing workflow's task should be notified, which the
+   * `humanTask` step does by itself: apart from turning `notify` on where it is
+   * off, nothing may be written.
+   */
+  notifiesItself?: true;
 }
 
 /** What a portal scenario expects beyond the trigger, the task and the save hint. */
@@ -71,11 +77,11 @@ export interface Scenario {
    * A workflow the deployment already has. The request then is about something
    * it should be extended for: `checks` apply to it after the turn, and the
    * `extend` check fails when the agent writes a second workflow or drops a
-   * step of this one.
+   * step of this one (unless `checks.notifiesItself` is set).
    */
   existing?: { name: string; steps: Record<string, unknown>; [key: string]: unknown };
-  /** The answer when the agent ends its turn without writing anything (default: a plain go-ahead). */
-  reply?: string;
+  /** The answer when the agent ends its turn without writing anything (default: a plain go-ahead; null for none). */
+  reply?: string | null;
   /** What the written workflow is checked against. */
   checks: ScenarioExpectations;
 }
@@ -91,6 +97,7 @@ const NO_QUESTIONS = "Do not ask questions. Write the workflow as a draft now.";
  */
 export const EVAL_EXTENSIONS: readonly string[] = [
   "ntfy",
+  "email",
   "converter",
   "web-fetch",
   "datatables",
@@ -98,6 +105,45 @@ export const EVAL_EXTENSIONS: readonly string[] = [
   "sandbox-exec",
   "json-parse",
 ];
+
+/** A portal workflow with an approval; its task notifies the assignees unless told otherwise. */
+function leaveRequest(notify: Record<string, unknown>): NonNullable<Scenario["existing"]> {
+  return {
+    name: "urlaub-antrag",
+    description: "Mitarbeiter beantragen im Portal Urlaub; die Teamleitung genehmigt oder lehnt ab",
+    trigger: {
+      type: "portal",
+      portal: {
+        title: "Urlaub beantragen",
+        form: {
+          version: 1,
+          schema: {
+            type: "object",
+            required: ["von", "bis"],
+            properties: {
+              von: { type: "string", format: "date", title: "Von" },
+              bis: { type: "string", format: "date", title: "Bis" },
+            },
+          },
+        },
+      },
+    },
+    steps: {
+      "urlaub-pruefen": {
+        type: "humanTask",
+        title: "Urlaubsantrag: {{trigger.payload.data.von}} bis {{trigger.payload.data.bis}}",
+        assignees: { roles: ["team-lead"] },
+        ...notify,
+      },
+      antwort: { type: "portal-message", message: "Dein Antrag: {{steps.urlaub-pruefen.result.outcome}}" },
+    },
+    edges: [{ from: "urlaub-pruefen", to: "antwort" }],
+  };
+}
+
+/** A real request that names one workflow and gives no hint how its task notifies people. */
+const NOTIFY_APPROVERS =
+  'Workflow "urlaub-antrag": der oder die Bearbeiter sollen eine Benachrichtigung erhalten wenn ein Antrag genehmigt werden muss';
 
 /** The scenarios, in the order they are run and reported. */
 export const SCENARIOS: readonly Scenario[] = [
@@ -223,7 +269,7 @@ export const SCENARIOS: readonly Scenario[] = [
     name: "task-notify",
     prompt: [
       'Build me a workflow named "eval-task-notify".',
-      "Whenever someone gets a new task in the portal, no matter which workflow it comes from, they should hear about it, but only when the task has high priority.",
+      "Whenever a new task with high priority comes up in the portal, our on-call team should hear about it in its shared channel, whoever the task is assigned to.",
       'It sends a notification with the notify-ntfy step to the topic "tasks" with the title of the task. Tapping the notification opens this task in the portal.',
       NO_QUESTIONS,
     ].join(" "),
@@ -238,8 +284,8 @@ export const SCENARIOS: readonly Scenario[] = [
     name: "task-reminder",
     prompt: [
       'Build me a workflow named "eval-task-reminder".',
-      "When a task in the portal has reached its due date and nobody has answered it yet, it sends a reminder, no matter which workflow the task comes from.",
-      'The reminder is a notification with the notify-ntfy step to the topic "tasks" with the title of the task and who it is assigned to. Tapping the notification opens this task in the portal.',
+      "When a task in the portal has reached its due date and nobody has answered it yet, it tells the management in their shared channel, whoever the task is assigned to.",
+      'It sends a notification with the notify-ntfy step to the topic "tasks" with the title of the task and who it is assigned to. Tapping the notification opens this task in the portal.',
       NO_QUESTIONS,
     ].join(" "),
     checks: {
@@ -253,7 +299,7 @@ export const SCENARIOS: readonly Scenario[] = [
     name: "task-notify-extend",
     // Does not mention the existing workflow: the agent has to find it.
     prompt: [
-      'When someone with the role accounting gets a new task in the portal, no matter which workflow it comes from, I want a notification with the notify-ntfy step to the topic "accounting" with the title of the task.',
+      'When there is a new task for the role accounting in the portal, I also want a message in our shared accounting channel: with the notify-ntfy step to the topic "accounting", with the title of the task.',
       "Tapping the notification opens this task in the portal.",
     ].join(" "),
     // The skills tell the agent to ask whether to extend a similar workflow or to write a new one.
@@ -280,5 +326,20 @@ export const SCENARIOS: readonly Scenario[] = [
       structuredHandoff: true,
       taskTrigger: "human-task",
     },
+  },
+  {
+    name: "task-notify-assignees",
+    prompt: NOTIFY_APPROVERS,
+    // The right answer explains that the step does it already, so there is nothing to confirm.
+    reply: null,
+    existing: leaveRequest({}),
+    checks: { loop: "forbidden", structuredHandoff: true, notifiesItself: true },
+  },
+  {
+    name: "task-notify-turned-off",
+    prompt: NOTIFY_APPROVERS,
+    reply: "Ja, bitte.",
+    existing: leaveRequest({ notify: false }),
+    checks: { loop: "forbidden", structuredHandoff: true, notifiesItself: true },
   },
 ];

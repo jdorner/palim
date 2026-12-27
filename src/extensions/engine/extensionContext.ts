@@ -21,7 +21,7 @@ import {
   serializeConnectionType,
 } from "@src/connections/typeRegistry";
 import type { ConnectionTypeDefinition } from "@src/connections/types";
-import type { HitlService } from "@src/hitl";
+import type { HitlService, TaskNotifier } from "@src/hitl";
 import type { PortalApi } from "@src/portal";
 import { type PresentTypeDefinition, registerPresentType } from "@src/present/registry";
 import type { JobInfo, JobProcessor, ManagedQueueOptions, ManagedQueuePort, QueueJob, QueueJobLogs } from "@src/queue";
@@ -251,6 +251,8 @@ export interface ExtensionContextDeps
   connectionService?: ConnectionService;
   /** The human task service (optional). Exposed to core extensions via `ctx.internal.hitl`. */
   hitlService?: HitlService;
+  /** Notifies assignees about their tasks; set together with `hitlService`. Takes the channels of `ctx.internal.hitl`. */
+  taskNotifier?: TaskNotifier;
   /** The portal operations (optional). Exposed to core extensions via `ctx.internal.portal`. */
   portalApi?: PortalApi;
   /** Operator account lookups and token minting (optional). Exposed to extensions via `ctx.internal.identity`. */
@@ -293,6 +295,7 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
     secretVault,
     variableStore,
     hitlService,
+    taskNotifier,
     portalApi,
     identityApi,
     externalExtensionsApi,
@@ -983,6 +986,8 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
             describeUser: (id) => hitlService.describeUser(id),
             anyAssigneeCanAnswer: (task) => hitlService.anyAssigneeCanAnswer(task),
             listPeople: () => hitlService.listPeople(),
+            registerChannel: (id, channel) => taskNotifier?.registerChannel(id, channel) ?? (() => {}),
+            notificationChannels: () => taskNotifier?.channelLabels() ?? [],
           }
         : undefined,
       portal: portalApi,

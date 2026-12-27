@@ -7,6 +7,7 @@
  * - `hitl_task_events`: append-only audit history per task.
  * - `hitl_task_files`: the work-directory files a task shows (layout `files`
  *   blocks), with the hash they had when the task was created.
+ * - `hitl_notifications`: notifications about tasks that are still to be sent.
  *
  * @module
  */
@@ -45,6 +46,8 @@ export const hitlTasks = sqliteTable(
     dueAt: integer("due_at"),
     /** When to announce the task as due (epoch ms); null when never, or once announced. */
     remindAt: integer("remind_at"),
+    /** Whether the assignees are notified personally (0/1). */
+    notify: integer("notify", { mode: "boolean" }).notNull().default(true),
     /** User ID of whoever started the work that created the task (nullable). */
     createdBy: text("created_by"),
     /** Creation timestamp (epoch ms). */
@@ -128,4 +131,24 @@ export const hitlTaskFiles = sqliteTable(
     sha256: text("sha256").notNull(),
   },
   (table) => [primaryKey({ columns: [table.taskId, table.id] })],
+);
+
+/** Notifications to send; a row is deleted once it was sent or given up. */
+export const hitlNotifications = sqliteTable(
+  "hitl_notifications",
+  {
+    /** Auto-incrementing ID (keeps the order). */
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    /** FK to hitl_tasks.id. */
+    taskId: text("task_id").notNull(),
+    /** User ID of the recipient. */
+    userId: text("user_id").notNull(),
+    /** Why: created, reassigned, due. */
+    reason: text("reason").notNull(),
+    /** Failed attempts so far. */
+    attempts: integer("attempts").notNull().default(0),
+    /** When to try next (epoch ms). */
+    nextAttemptAt: integer("next_attempt_at").notNull(),
+  },
+  (table) => [index("idx_hitl_notifications_next").on(table.nextAttemptAt)],
 );

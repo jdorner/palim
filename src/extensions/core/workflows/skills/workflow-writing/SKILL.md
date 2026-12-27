@@ -434,7 +434,7 @@ Extensions can add their own trigger types for events they detect. `workflow tri
 "trigger": { "type": "extension-update" }
 ```
 
-`human-task` fires for every new task in the portal and `human-task-due` when a task is still open at its `dueIn`: use them for a workflow that notifies people about tasks, with `{{trigger.payload.title}}` and the link `{{trigger.payload.url}}`.
+`human-task` fires for every new task in the portal and `human-task-due` when a task is still open at its `dueIn`: use them for a workflow that posts tasks to a shared channel or another system, with `{{trigger.payload.title}}` and the link `{{trigger.payload.url}}`. The assignees themselves are notified without any workflow (`notify` of the `humanTask`).
 
 Several workflows may use the same trigger type; each one starts when it fires. A type marked `[needs ref]` takes a `ref` and starts only the workflows with that ref. A workflow whose trigger type no active extension registers (the extension is disabled or removed) does not start; `workflow validate` warns about it.
 

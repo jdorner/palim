@@ -83,6 +83,18 @@ describe("getDesignWarnings", () => {
     expect(getDesignWarnings(LOOP, schemas)).toEqual([]);
   });
 
+  test("warns about a human task that ends before it is due", () => {
+    const fields = (times: { dueIn?: number; timeout?: number }) => {
+      const task = { type: "humanTask", title: "Check", assignees: { users: ["joe"] }, ...times };
+      return getDesignWarnings(wf({ review: task }, []), schemas).map((w) => `${w.stepSlug}.${w.field}`);
+    };
+    expect(fields({ dueIn: 3000, timeout: 2000 })).toEqual(["review.dueIn"]);
+    expect(fields({ dueIn: 2000, timeout: 2000 })).toEqual(["review.dueIn"]);
+    expect(fields({ dueIn: 1000, timeout: 2000 })).toEqual([]);
+    expect(fields({ dueIn: 5000 })).toEqual([]);
+    expect(fields({ timeout: 2000 })).toEqual([]);
+  });
+
   describe("whole list in a prompt", () => {
     const promptWarnings = (prompt: string, resolve = schemas) =>
       getDesignWarnings(

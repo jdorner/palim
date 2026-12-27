@@ -11,6 +11,8 @@
  * - **Loop step read after the loop:** a step outside an iterator body reads
  *   the result of a step inside it. Body results are kept from pass to pass,
  *   so after the loop the reference gets the last pass's result only.
+ * - **Task that ends before it is due:** a human task whose `timeout` is not
+ *   longer than its `dueIn`. It works, but nobody is ever reminded.
  *
  * @module
  */
@@ -19,7 +21,7 @@ import { isObjectSchemaNode, type OutputSchema, unwrapArrayItems, walkSchemaPath
 import type { WorkflowTopology } from "@shared/workflowTopology";
 import { getTemplateFields, type TemplateWarning, templateReferences } from "./dagTemplateValidation";
 import { definitionTopology } from "./definitionTopology";
-import type { DagStepDef, DagWorkflowDefinition } from "./schemas";
+import type { DagHumanTaskStep, DagStepDef, DagWorkflowDefinition } from "./schemas";
 
 /** A `steps.<slug>.result[.<path>]` reference, split. */
 interface ResultRef {
@@ -226,9 +228,31 @@ function getReadAfterLoopWarnings(definition: DagWorkflowDefinition): TemplateWa
 }
 
 /**
+ * Warns about human tasks that end before they are due, so their reminder
+ * never comes.
+ *
+ * @param definition - The workflow definition
+ * @returns One warning per such step, on its `dueIn`
+ */
+function getDueAfterTimeoutWarnings(definition: DagWorkflowDefinition): TemplateWarning[] {
+  return Object.entries(definition.steps).flatMap(([slug, step]) => {
+    if (step.type !== "humanTask") return [];
+    const { dueIn, timeout } = step as DagHumanTaskStep;
+    if (dueIn === undefined || timeout === undefined || dueIn < timeout) return [];
+    return [
+      {
+        stepSlug: slug,
+        field: "dueIn",
+        message: `The task ends at its timeout (${timeout} ms) before it is due (${dueIn} ms), so nobody is reminded. Make dueIn shorter than timeout.`,
+      },
+    ];
+  });
+}
+
+/**
  * Collects the design warnings of a workflow: whole lists pasted into agent
- * prompts, agent results read as data without an `outputSchema`, and loop
- * steps read after the loop.
+ * prompts, agent results read as data without an `outputSchema`, loop steps
+ * read after the loop, and human tasks that end before they are due.
  *
  * Pure: the output schemas are passed in, resolved once by the analyzer.
  *
@@ -244,5 +268,6 @@ export function getDesignWarnings(
     ...getWholeListWarnings(definition, resolveStepOutputSchema),
     ...getFreeTextAsDataWarnings(definition),
     ...getReadAfterLoopWarnings(definition),
+    ...getDueAfterTimeoutWarnings(definition),
   ];
 }

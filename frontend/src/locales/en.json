@@ -106,9 +106,13 @@
       "priority": {
         "title": "Priority"
       },
+      "notify": {
+        "title": "Notify assignees",
+        "description": "Tells everyone the task is assigned to, through the channel of their account (e.g. e-mail): when it is created, reassigned to them, or due."
+      },
       "dueIn": {
         "title": "Due in (ms)",
-        "description": "When the task is due, in milliseconds after it was created (1 second to 365 days). The run keeps waiting; a workflow with the trigger \"Task due\" can send a reminder. Must be shorter than the timeout."
+        "description": "When the task is due, in milliseconds after it was created (1 second to 365 days). The assignees get a reminder then; the run keeps waiting. Must be shorter than the timeout."
       },
       "timeout": {
         "title": "Timeout (ms)",
@@ -897,7 +901,10 @@
       "completed": "Answered",
       "cancelled": "Cancelled",
       "expired": "Expired without an answer",
-      "reassigned": "Reassigned"
+      "reassigned": "Reassigned",
+      "notified": "Notified: {users}",
+      "notify_failed": "Could not be notified: {users}",
+      "notify_unreachable": "Not notified, no channel reaches them: {users}"
     },
     "eventBy": {
       "created": "Created by {user}",
@@ -1557,7 +1564,9 @@
     "updatedUser": "Updated {username}",
     "username": "Username",
     "usernameRequired": "Username is required",
-    "you": "you"
+    "you": "you",
+    "email": "E-mail",
+    "emailHint": "Address task notifications are sent to. Only administrators can change it."
   },
   "validation": {
     "conditionRequired": "Condition ref is required",

@@ -94,7 +94,47 @@ export interface HumanTaskCompletion {
 }
 
 /** Kind of an audit event in a task's history. */
-export type HumanTaskEventKind = "created" | "viewed" | "completed" | "cancelled" | "expired" | "reassigned";
+export type HumanTaskEventKind =
+  | "created"
+  | "viewed"
+  | "completed"
+  | "cancelled"
+  | "expired"
+  | "reassigned"
+  | "notified"
+  | "notify_failed"
+  | "notify_unreachable";
+
+/**
+ * Whether a history entry is about notifying the assignees. Its `data` is
+ * `{ users: string[], error?: string }` with the usernames.
+ *
+ * @param kind - The kind of the entry
+ * @returns True for the notification kinds
+ */
+export function isNotificationEvent(
+  kind: HumanTaskEventKind,
+): kind is "notified" | "notify_failed" | "notify_unreachable" {
+  return kind === "notified" || kind === "notify_failed" || kind === "notify_unreachable";
+}
+
+/** Stored as an account's channel when it wants no notifications. */
+export const NOTIFY_CHANNEL_OFF = "off";
+
+/** How an account is notified about its tasks (`GET /api/portal/notifications`). */
+export interface PortalNotificationSettings {
+  /** The chosen channel, {@link NOTIFY_CHANNEL_OFF}, or null for the default (any channel that reaches the account). */
+  channel: string | null;
+  /** The account's e-mail address (null when none is set; an administrator sets it). */
+  email: string | null;
+  /** The channels that are set up. */
+  channels: {
+    id: string;
+    label: string;
+    /** Whether the channel can reach the account. */
+    reachable: boolean;
+  }[];
+}
 
 /** One entry of a task's history. */
 export interface HumanTaskHistoryEntry {
@@ -317,10 +357,16 @@ export interface AssignableRole {
   canStart: boolean;
 }
 
-/** Who a workflow can name (`GET /ext/workflows/meta/assignees`), sorted by name. */
+/** Who a workflow can name, sorted by name. */
 export interface Assignables {
   /** Enabled users. */
   users: AssignableUser[];
   /** All roles. */
   roles: AssignableRole[];
+}
+
+/** Response of `GET /ext/workflows/meta/assignees`. */
+export interface AssignablesResponse extends Assignables {
+  /** Labels of the channels assignees are notified through (empty: nobody is notified of tasks). */
+  notificationChannels: string[];
 }

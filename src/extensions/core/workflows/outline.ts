@@ -87,6 +87,7 @@ function describeDetails(step: Record<string, unknown>): string {
   parts.push(`outcomes: ${outcomes.join(", ")}`);
   const fields = formFields(normalizeForm(step.form));
   if (fields.length > 0) parts.push(`form: ${fields.map((f) => f.key).join(", ")}`);
+  parts.push(`notify assignees: ${step.notify === false ? "off" : "on"}`);
   if (typeof step.dueIn === "number") parts.push(`due in ${step.dueIn} ms`);
   if (step.onTimeout === "expire") {
     parts.push(typeof step.timeout === "number" ? "on timeout: expired" : "on timeout: expired (no timeout set)");

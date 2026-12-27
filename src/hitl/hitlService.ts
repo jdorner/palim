@@ -38,6 +38,7 @@ import {
   type HumanTaskDetail,
   type HumanTaskStatus,
   type HumanTaskUserRef,
+  isNotificationEvent,
 } from "@shared/portal";
 import { type Static, Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
@@ -137,6 +138,7 @@ const CreateTaskInputSchema = Type.Object(
     priority: Type.Optional(Type.Union([Type.Literal("low"), Type.Literal("normal"), Type.Literal("high")])),
     dueAt: Type.Optional(Type.Union([Type.Integer({ minimum: 0 }), Type.Null()])),
     remindAt: Type.Optional(Type.Union([Type.Integer({ minimum: 0 }), Type.Null()])),
+    notify: Type.Optional(Type.Boolean()),
     assignees: Type.Object({
       users: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { maxItems: 50 })),
       roles: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { maxItems: 50 })),
@@ -576,6 +578,7 @@ export function createHitlService(deps: HitlServiceDeps) {
           outcomes,
           form,
           requireComment: input.requireComment ?? false,
+          notify: input.notify ?? true,
           priority: input.priority ?? "normal",
           dueAt: input.dueAt ?? null,
           remindAt: input.remindAt ?? null,
@@ -593,7 +596,8 @@ export function createHitlService(deps: HitlServiceDeps) {
 
     /**
      * Returns a task with its history. The first view by an assignee of an
-     * open task is recorded in the history.
+     * open task is recorded in the history. Who was notified is shown to
+     * managers only: it lists everyone who holds an assigned role.
      *
      * @param id - Task ID
      * @param viewer - The acting user
@@ -607,12 +611,10 @@ export function createHitlService(deps: HitlServiceDeps) {
       }
       return {
         ...toView(task, viewer),
-        history: store.listEvents(id).map((e) => ({
-          at: e.at,
-          kind: e.kind,
-          actor: userRef(e.actorId),
-          data: e.data,
-        })),
+        history: store
+          .listEvents(id)
+          .filter((e) => viewer.canManage || !isNotificationEvent(e.kind))
+          .map((e) => ({ at: e.at, kind: e.kind, actor: userRef(e.actorId), data: e.data })),
       };
     },
 

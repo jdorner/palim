@@ -116,8 +116,9 @@ The first answer wins. When someone else answered or changed the task while
 you had it open, the portal tells you so and your answer is not saved.
 Cancelled or expired tasks can no longer be answered.
 
-**Settings** shows who is signed in and sets the language and the
-appearance (light, dark, or as the system). It also signs you out. On a
+**Settings** shows who is signed in and sets the language, the
+appearance (light, dark, or as the system), and how you are
+[notified about tasks](#notifying-people-about-their-tasks). It also signs you out. On a
 phone, you can add the portal to the home screen to use it like an app.
 
 ## Asking people from a workflow
@@ -175,22 +176,37 @@ visible only to the person who started the run and to admins.
 
 ### Notifying people about their tasks
 
-Palim sends no notifications by itself. Build one workflow that does it for all
-tasks:
+Palim tells everyone a task is assigned to, directly or through a role, that
+it is waiting: when it is created, when it is reassigned to them, and as a
+reminder when it is still open at its due time (**Due in (ms)** on the Human
+Task step). You don't build anything for it in the workflow. To keep a task
+quiet, switch off **Notify assignees** on the step.
 
-1. Create a workflow with the trigger **Task created**. It starts for every new
-   task, whichever workflow it comes from.
-2. Add a notification step, such as ntfy or Telegram. Use
-   `{{trigger.payload.title}}` for the text and `{{trigger.payload.url}}` for
-   the link, which opens the task in the portal. The link is empty until you
-   [tell Palim the portal's address](#tell-palim-the-portals-address).
-3. To notify only some people, put an **If** step before it, e.g. on the
-   priority or the assigned roles.
+To set it up, as an administrator:
 
-For a reminder, set **Due in (ms)** on the Human Task step and build a second
-workflow with the trigger **Task due**. It starts once when the task is still
-open at that time. See
-[Notifying assignees](/reference/workflows/definitions/#notifying-assignees)
+1. Enable the extension [email](/extensions/email/) and select the mail
+   connection it sends through.
+2. Enter each person's **E-mail** address on the
+   [Users](/guide/users-and-roles/#adding-a-user) page. Whoever joins a role
+   later is notified about its new tasks from then on.
+3. [Tell Palim the portal's address](#tell-palim-the-portals-address), so the
+   messages link to the task.
+
+Once a channel is set up, all Human Task steps use it, including those in
+workflows you built earlier. Until then, nobody is notified.
+
+People choose for themselves how they are told, or turn it off, under
+**Settings** in the portal, and can send themselves a test. A message contains
+the title, priority, due time and link, not the task's text or files.
+
+A message that can't be sent is tried again for about two and a half hours and
+never stops the workflow; the task stays in the portal either way. The task's
+history on the run page shows who was notified, for whom it failed and why, and
+whom no channel reaches. In the portal, only people who manage tasks see this.
+
+To tell someone else than the assignees, such as a team channel or another
+system, build a workflow with the trigger **Task created** or **Task due**. See
+[Posting tasks elsewhere](/reference/workflows/definitions/#posting-tasks-elsewhere)
 for the payload and an example.
 
 ## Starting workflows from the portal

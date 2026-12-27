@@ -43,7 +43,21 @@
     "themeLight": "Light",
     "themeDark": "Dark",
     "logout": "Sign out",
-    "saveFailed": "Could not save: {message}"
+    "saveFailed": "Could not save: {message}",
+    "notifications": {
+      "title": "Notify me about tasks",
+      "default": "Automatic",
+      "off": "Do not notify me",
+      "unreachable": "{label} (not set up for you)",
+      "none": "Notifications are not set up yet.",
+      "unreachableHint": "No channel reaches you yet. Ask your administrator to add your e-mail address.",
+      "email": "E-mails go to {email}.",
+      "test": "Send a test",
+      "testing": "Sending…",
+      "testSent": "Test sent.",
+      "testFailed": "Test failed: {message}",
+      "testTooSoon": "A test was sent just now. Please wait a moment."
+    }
   },
   "form": {
     "required": "Required",
@@ -181,7 +195,10 @@
       "completed": "Answered by {user}",
       "cancelled": "Cancelled",
       "expired": "Expired",
-      "reassigned": "Reassigned"
+      "reassigned": "Reassigned",
+      "notified": "Notified: {users}",
+      "notify_failed": "Could not be notified: {users}",
+      "notify_unreachable": "Not notified, no channel reaches them: {users}"
     }
   },
   "launch": {

@@ -36,6 +36,10 @@ export const users = sqliteTable(
     displayName: text("display_name"),
     /** Preferred UI locale (e.g. "de"); null follows the browser language. */
     locale: text("locale"),
+    /** E-mail address for notifications; set by administrators (nullable). */
+    email: text("email"),
+    /** Channel for task notifications: a channel ID or "off"; null for the default. */
+    notifyChannel: text("notify_channel"),
     /** Identity provider: "local" for password accounts (reserved for SSO). */
     provider: text("provider").notNull().default("local"),
     /** Provider-specific subject id for SSO accounts (null for local). */

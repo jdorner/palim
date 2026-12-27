@@ -182,11 +182,18 @@ const HumanTaskConfigSchema: Record<string, unknown> = {
       anyOf: [{ const: "normal" }, { const: "high" }, { const: "low" }],
       default: "normal",
     },
+    notify: {
+      type: "boolean",
+      title: "Notify assignees",
+      description:
+        "Tells everyone the task is assigned to, through the channel of their account (e.g. e-mail): when it is created, reassigned to them, or due.",
+      default: true,
+    },
     dueIn: {
       type: "integer",
       title: "Due in (ms)",
       description:
-        'When the task is due, in milliseconds after it was created (1 second to 365 days). The run keeps waiting; a workflow with the trigger "Task due" can send a reminder. Must be shorter than the timeout.',
+        "When the task is due, in milliseconds after it was created (1 second to 365 days). The assignees get a reminder then; the run keeps waiting. Must be shorter than the timeout.",
       minimum: 1000,
       maximum: 31536000000,
     },

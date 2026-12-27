@@ -155,7 +155,7 @@ A `humanTask` step asks a person: it creates a task in the [portal](/guide/porta
 
 `form` describes the fields to fill in; see [Forms](/reference/workflows/forms/) for the field types and limits. The editor edits it as a field list; **Edit as JSON** shows the notation, and a form the list cannot represent opens as JSON so nothing is lost. An outcome with `requiresForm: false` can be chosen without completing the form, and one with `requiresComment: true` needs a comment.
 
-`title`, `body`, `context` values, assignee entries and the form's [prefilled values](/reference/workflows/forms/#prefilled-values) (`initial`) support `{{template}}` expressions. Without `outcomes`, the task offers approve / reject. `dueIn` says when the task is due, in milliseconds after it was created (up to 365 days): the portal shows it and the trigger [`human-task-due`](#notifying-assignees) fires, but the run keeps waiting. It must be shorter than `timeout`; without `dueIn`, a task with a `timeout` shows the timeout as its due time. On timeout the run fails, or with `onTimeout: "expire"` it continues with `outcome: "expired"`. A task cancelled by a manager fails the run, and a run that fails or is deleted cancels its open tasks. The run page shows the task with its history and, while it is open and with `hitl:manage`, lets you cancel it.
+`title`, `body`, `context` values, assignee entries and the form's [prefilled values](/reference/workflows/forms/#prefilled-values) (`initial`) support `{{template}}` expressions. Without `outcomes`, the task offers approve / reject. `dueIn` says when the task is due, in milliseconds after it was created (up to 365 days): the portal shows it and the [assignees are reminded](#notifying-assignees), but the run keeps waiting. Keep it shorter than `timeout`: otherwise the task ends before anyone is reminded, and the editor shows a warning. Without `dueIn`, a task with a `timeout` shows the timeout as its due time. On timeout the run fails, or with `onTimeout: "expire"` it continues with `outcome: "expired"`. A task cancelled by a manager fails the run, and a run that fails or is deleted cancels its open tasks. The run page shows the task with its history and, while it is open and with `hitl:manage`, lets you cancel it.
 
 The editor and `workflow validate` warn about assignees who do not exist, are disabled, or may not answer tasks (`hitl:respond`), about roles nobody has, and about `roles` of a portal trigger whose holders may not start portal workflows (`portal:start`). Entries with a `{{template}}` are not checked. An unknown name fails the run when it reaches the step. When the names exist but none of the assignees can answer, the task is created anyway and the run waits: the run page and `workflow wait` warn as long as that is the case, also when accounts change later or the task is reassigned.
 
@@ -522,8 +522,18 @@ See [Human Tasks](#human-tasks) for the step itself.
 
 ### Notifying assignees
 
-One workflow can tell people about the tasks of all others. It starts on a
-trigger type that Palim fires for human tasks:
+A `humanTask` step notifies everyone it is assigned to through the channel of
+their account, e.g. by [e-mail](/extensions/email/): when the task is created,
+reassigned to them, or still open at its `dueIn`. No step or workflow is needed
+for it. `"notify": false` turns it off for a step. See
+[Notifying people about their tasks](/guide/portal/#notifying-people-about-their-tasks)
+for the setup.
+
+### Posting tasks elsewhere
+
+To tell someone else than the assignees, such as a team channel or another
+system, build a workflow that starts on a trigger type Palim fires for human
+tasks. One workflow covers the tasks of all others, whatever their `notify`:
 
 - [`human-task`](/reference/trigger-types/human-task/) fires for every new task.
 - [`human-task-due`](/reference/trigger-types/human-task-due/) fires once when a
@@ -534,18 +544,19 @@ workflow it comes from, and `url`, a direct link to the task in the portal. The
 link needs [`PORTAL_PUBLIC_URL`](/guide/portal/#tell-palim-the-portals-address)
 and is empty without it.
 
-This workflow sends a push notification for tasks with high priority:
+This workflow posts tasks with high priority to a shared ntfy topic:
 
 ```json5
 {
-  name: "notify-tasks",
+  name: "post-urgent-tasks",
   trigger: { type: "human-task" },
   steps: {
     urgent: { type: "if", condition: { ref: "{{trigger.payload.priority}}", eq: "high" } },
     notify: {
       type: "notify-ntfy",
+      topic: "on-call",
       title: "{{trigger.payload.title}}",
-      message: "A task from {{trigger.payload.workflow.workflowName}} is waiting for you.",
+      message: "A task from {{trigger.payload.workflow.workflowName}} is waiting in the portal.",
       click: "{{trigger.payload.url}}",
     },
   },

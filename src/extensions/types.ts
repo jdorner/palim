@@ -1504,7 +1504,8 @@ export interface ExtensionContext {
     /**
      * Human tasks (HITL), answered by users in the portal. Undefined when the
      * HITL service is not configured (e.g. in tests). A registered source
-     * handler must be removed with the returned function in `shutdown()`.
+     * handler or channel must be removed with the returned function in
+     * `shutdown()`.
      */
     hitl?: HitlApi;
     /**
@@ -1630,9 +1631,12 @@ export type {
   ConnectionTestResult,
   HitlApi,
   HitlChange,
+  HitlChannel,
   HitlCreateTaskInput,
+  HitlNotification,
   HitlPeople,
   HitlPerson,
+  HitlRecipient,
   HitlRole,
   HitlSourceHandler,
   HitlTaskRecord,

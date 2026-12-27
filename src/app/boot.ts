@@ -22,12 +22,14 @@ import {
   DATA_DIR,
   EXTERNAL_EXTENSIONS_DIR,
   HITL_ENABLED,
+  PORTAL_PUBLIC_URL,
   PORTAL_UPLOADS_DIR,
   PROJECT_DIR,
   publicBaseUrl,
   WEB_HOST,
   WEB_PORT,
   WORK_DIR,
+  WORKFLOW_TIMEZONE,
 } from "@src/config";
 import { oauthClientMetadataUrl } from "@src/connections/oauth/clientMetadata";
 import { defaultOAuthHttp } from "@src/connections/oauth/protocol";
@@ -48,7 +50,14 @@ import { ExtensionRegistry } from "@src/extensions";
 import type { EventBus } from "@src/extensions/engine/eventBus";
 import { ExtensionWatcher } from "@src/extensions/engine/extensionWatcher";
 import { ExternalDependencyResolver } from "@src/extensions/engine/externalDependencyResolver";
-import { createHitlService, createUserDirectory, TaskStore, workDirTaskFiles } from "@src/hitl";
+import {
+  createHitlService,
+  createRecipientDirectory,
+  createTaskNotifier,
+  createUserDirectory,
+  TaskStore,
+  workDirTaskFiles,
+} from "@src/hitl";
 import type { AgentJob, AgentProcessorConfig, AgentProcessorResult, ChatJob } from "@src/jobs";
 import { runAgent as coreRunAgent } from "@src/jobs";
 import { detectAndSetProvider, fetchAvailableModels, getModelForIntent, type ResolvedModel } from "@src/models";
@@ -276,12 +285,23 @@ export class AppBootstrap {
       ? new PortalUploads({ db: getDb(), dir: PORTAL_UPLOADS_DIR, workDir: WORK_DIR })
       : undefined;
     const taskFiles = workDirTaskFiles(WORK_DIR);
+    const taskStore = new TaskStore(getDb());
     const hitlService = HITL_ENABLED
       ? createHitlService({
-          store: new TaskStore(getDb()),
+          store: taskStore,
           uploads: portalUploads,
           files: taskFiles,
           directory: createUserDirectory(userStore),
+        })
+      : undefined;
+    const taskNotifier = hitlService
+      ? createTaskNotifier({
+          db: getDb(),
+          store: taskStore,
+          hitl: hitlService,
+          directory: createRecipientDirectory(userStore),
+          portalUrl: PORTAL_PUBLIC_URL,
+          timeZone: WORKFLOW_TIMEZONE,
         })
       : undefined;
     if (!HITL_ENABLED) log.info("Human tasks (HITL) are disabled (set HITL_ENABLED=true to enable)");
@@ -425,6 +445,7 @@ export class AppBootstrap {
       authService,
       userStore,
       hitlService,
+      taskNotifier,
       portalLaunchers,
       portalUploads,
       portalSubmissions,
@@ -472,6 +493,7 @@ export class AppBootstrap {
       authService,
       userStore,
       hitlService,
+      taskNotifier,
       portalApi:
         portalLaunchers && portalSubmissions
           ? createPortalApi({ launchers: portalLaunchers, submissions: portalSubmissions, files: taskFiles })
@@ -687,7 +709,9 @@ export class AppBootstrap {
     // Portal uploads whose answer was never sent.
     this.portalUploads?.startCleanup();
 
-    // Announce due human tasks; the extensions have subscribed by now.
+    // Notify assignees and announce due human tasks; the extensions have registered their
+    // channels and subscribed by now.
+    this.registryInitDeps.taskNotifier?.start();
     this.registryInitDeps.hitlService?.startReminders();
 
     // ---------------------------------------------------------------------------
@@ -717,6 +741,7 @@ export class AppBootstrap {
     log.info("Received signal, shutting down...");
 
     this.registryInitDeps.hitlService?.stopReminders();
+    await this.registryInitDeps.taskNotifier?.stop();
 
     await this.extensionWatcher?.stop();
     await this.registry.shutdownAll();

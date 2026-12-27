@@ -92,7 +92,7 @@ describe("renderOutline", () => {
       } as Partial<DagWorkflowDefinition>),
     );
     expect(out).toContain(
-      "review  humanTask  -> route  roles: portal-user · users: joe · outcomes: approve, rework · form: costCenter · on timeout: expired",
+      "review  humanTask  -> route  roles: portal-user · users: joe · outcomes: approve, rework · form: costCenter · notify assignees: on · on timeout: expired",
     );
     // A long branch list does not push the details column.
     expect(out).toContain("route   case       approve -> (end)");
@@ -104,7 +104,7 @@ describe("renderOutline", () => {
         steps: { review: { type: "humanTask", title: "R", assignees: { users: ["joe"] }, timeout: 1000 } },
       } as Partial<DagWorkflowDefinition>),
     );
-    expect(out).toContain("users: joe · outcomes: approve, reject · on timeout: fail");
+    expect(out).toContain("users: joe · outcomes: approve, reject · notify assignees: on · on timeout: fail");
   });
 
   test("lists warnings below the steps", () => {

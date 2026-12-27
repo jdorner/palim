@@ -75,6 +75,9 @@ Click **Add User** and fill in:
 - **Display name** (optional): shown alongside the username.
 - **Language**: the interface language for them, or **Browser default**.
   They can change it themselves in the menu under their name.
+- **E-mail** (optional, with the [portal](/guide/portal/) switched on): where
+  [notifications about tasks](/guide/portal/#notifying-people-about-their-tasks)
+  go. Only administrators can change it.
 - **Password**: at least 8 characters, typed twice. **Generate** creates
   one; copy it right away, it is not shown again after saving. Pass it on
   to the person yourself; Palim doesn't send invitations.

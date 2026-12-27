@@ -1,7 +1,8 @@
 /**
  * The trigger types `human-task` (a task was created) and `human-task-due`
- * (an open task reached its `dueIn`). Workflows use them to tell assignees
- * about their tasks.
+ * (an open task reached its `dueIn`). Workflows use them to post tasks to a
+ * shared channel or another system; the assignees themselves are notified by
+ * the core (`src/hitl/taskNotifier.ts`).
  *
  * Tasks of a workflow that itself starts on one of these triggers never fire
  * them, or it would start itself for each of its own tasks. A loop through
@@ -69,7 +70,7 @@ Payload (\`trigger.payload\`):
 
 The payload has neither the task's text nor its form: people read them in the portal.
 
-Example \`notify-ntfy\` step: \`"title": "{{trigger.payload.title}}"\`, \`"message": "A task is waiting for you."\`, \`"click": "{{trigger.payload.url}}"\`. To notify only some people, branch first, e.g. with an \`if\` step on \`{{trigger.payload.priority}}\`.
+Example \`notify-ntfy\` step: \`"title": "{{trigger.payload.title}}"\`, \`"message": "A task is waiting."\`, \`"click": "{{trigger.payload.url}}"\`. To post only some tasks, branch first, e.g. with an \`if\` step on \`{{trigger.payload.priority}}\`.
 `;
 
 /** Dependencies of {@link installHumanTaskTriggers}. */
@@ -102,17 +103,19 @@ export function installHumanTaskTriggers(deps: HumanTaskTriggerDeps): () => void
 
   triggerTypes.register(TASK_CREATED_TRIGGER, {
     label: "Task created",
-    description: "Fires for every new human task, e.g. to notify the assignees.",
+    description:
+      "Fires for every new human task, e.g. to post it to a team channel. The assignees are notified without it.",
     icon: "UserCheckIcon",
     outputSchema: HumanTaskPayloadSchema,
-    docs: `Fires once for every human task a workflow creates in the portal. Every enabled workflow with this trigger starts, so one workflow can notify people about the tasks of all others. Reassigning a task does not fire it again. ${SHARED_DOCS}`,
+    docs: `Fires once for every human task a workflow creates in the portal. Every enabled workflow with this trigger starts, so one workflow covers the tasks of all others. The people a task is assigned to are notified without this trigger (\`notify\` of the \`humanTask\` step); use it to tell someone else, e.g. a team channel or another system. Reassigning a task does not fire it again. ${SHARED_DOCS}`,
   });
   triggerTypes.register(TASK_DUE_TRIGGER, {
     label: "Task due",
-    description: "Fires once when a human task is still open at its due time, e.g. as a reminder.",
+    description:
+      "Fires once when a human task is still open at its due time, e.g. to tell a manager. The assignees are reminded without it.",
     icon: "UserCheckIcon",
     outputSchema: HumanTaskPayloadSchema,
-    docs: `Fires once when a human task is still open \`dueIn\` milliseconds after it was created. Tasks whose \`humanTask\` step sets no \`dueIn\` never fire it; a \`timeout\` alone does not count, because the task ends then. ${SHARED_DOCS}`,
+    docs: `Fires once when a human task is still open \`dueIn\` milliseconds after it was created. Tasks whose \`humanTask\` step sets no \`dueIn\` never fire it; a \`timeout\` alone does not count, because the task ends then. The assignees are reminded without this trigger; use it to tell someone else, e.g. a manager. ${SHARED_DOCS}`,
   });
 
   async function fire(type: string, task: HitlTaskRecord): Promise<void> {

@@ -87,6 +87,14 @@ describe("human task triggers", () => {
     expect(Value.Check(HumanTaskPayloadSchema, fired[0]!.payload)).toBe(true);
   });
 
+  test("document the payload and the loop rule for both types", () => {
+    for (const { docs } of setup().registered.values()) {
+      expect(docs).toContain("cannot start itself in a loop");
+      expect(docs).toContain("Payload (`trigger.payload`)");
+      expect(docs).not.toContain("SHARED_DOCS");
+    }
+  });
+
   test("have an empty url without a portal address, and no workflow for other sources", () => {
     const { fired, emit } = setup("manual", "");
     emit({ type: "created", task: task({ dueAt: null, source: { kind: "other", id: "x", ref: {} } }) });
