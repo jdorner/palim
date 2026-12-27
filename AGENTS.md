@@ -103,7 +103,7 @@ bun run start            # Start (no file watching); UI at http://localhost:3000
 bun run dev              # Start with file watching
 bun run check            # Lint and format (Biome, writes fixes); `bun run lint` only checks
 bun run cli              # Sandbox CLI (interactive shell)
-bun run test             # Backend tests only (forces NODE_ENV=test)
+bun run test             # Backend tests only (forces NODE_ENV=test, loads only .env.test, never .env)
 bun run verify           # Everything CI checks: lint, tsc, backend tests, svelte-check + tests in frontend/ and portal/. Run before reporting work done; also the pre-push hook
 bun run ci:local         # The real CI workflow in Docker via act (clean env, pinned Bun); for ci.yml changes or "green locally, red in CI"
 bun run eval:workflows   # Workflow design eval: chat agent writes workflows, checks print as a table (needs the LLM; --runs, --scenario, --model)

@@ -41,7 +41,7 @@ We use Bun's built-in test runner.
 
 ```bash
 bun run test                        # Run all tests
-bun test path/to/file.test.ts       # Run a single test file
+bun --env-file=.env.test test path/to/file.test.ts  # Run a single test file (without your .env)
 ```
 
 Conventions:
@@ -103,7 +103,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) style (`feat:`,
 Before opening a PR, make sure:
 
 - [ ] `bun run check` passes (no lint errors)
-- [ ] `AGENT=1 bun test` passes
+- [ ] `bun run test` passes
 - [ ] New code has JSDoc comments on exports
 - [ ] New features include co-located tests
 - [ ] The PR description summarizes what changed and why

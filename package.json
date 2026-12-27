@@ -54,7 +54,7 @@
     "publish": "bun scripts/publish.ts",
     "setup": "bun scripts/setup.ts",
     "start": "bun src/main.ts",
-    "test": "NODE_ENV=test AGENT=1 bun test ./src ./shared",
+    "test": "NODE_ENV=test AGENT=1 bun --env-file=.env.test test ./src ./shared",
     "verify": "bun run lint && bun run typecheck && bun run test && bun run verify:frontend && bun run verify:portal",
     "verify:frontend": "cd frontend && bun run check && bun test",
     "verify:portal": "cd portal && bun run check && bun test",
