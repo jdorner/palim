@@ -91,6 +91,11 @@ class VariablePickerState {
     this.#selection = { start: element.selectionStart ?? 0, end: element.selectionEnd ?? 0 };
   }
 
+  /** Moves the focus back to the target field, where its cursor was. */
+  focusTarget(): void {
+    this.target?.element.focus({ preventScroll: true });
+  }
+
   /** Whether the panel is switched on. */
   get open(): boolean {
     return this.#open;

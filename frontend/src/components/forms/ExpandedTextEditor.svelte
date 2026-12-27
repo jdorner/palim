@@ -9,10 +9,11 @@
   The dialog is portaled to document.body so the fixed overlay escapes the
   floating step panel (which can sit inside the graph's transformed viewport).
   Escape is marked as handled so the page does not also close the panel or
-  leave edit mode.
+  leave edit mode. When the dialog closes, the focus goes to the inline textarea
+  it was opened for.
 -->
 <script lang="ts">
-import { untrack } from "svelte";
+import { onMount, tick, untrack } from "svelte";
 import { Button } from "$lib/components/ui/button";
 import { Dialog } from "$lib/components/ui/dialog";
 import { Textarea } from "$lib/components/ui/textarea";
@@ -55,6 +56,26 @@ interface Props {
 }
 
 let { title, description, value, oninput, onClose, maxlength, placeholder, template, readonly }: Props = $props();
+
+/** The button that opened the dialog (read before the dialog takes the focus). */
+const opener = document.activeElement;
+
+onMount(() => () => {
+  // After the dialog is gone, and only if the focus went with it.
+  tick().then(() => {
+    if (document.activeElement === document.body) inlineField()?.focus({ preventScroll: true });
+  });
+});
+
+/** The textarea closest to the opening button, or the button itself if there is none. */
+function inlineField(): HTMLElement | null {
+  if (!(opener instanceof HTMLButtonElement) || !opener.isConnected) return null;
+  for (let el = opener.parentElement; el && el !== document.body; el = el.parentElement) {
+    const field = el.querySelector("textarea");
+    if (field) return field;
+  }
+  return opener;
+}
 
 let textareaEl = $state<HTMLTextAreaElement | null>(null);
 

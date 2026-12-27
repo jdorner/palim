@@ -157,7 +157,7 @@ mode:
 | ---- | ------ |
 | Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y | Undo / redo (outside text fields) |
 | Ctrl+S or Ctrl+Enter | Save |
-| Escape | Close the floating panel, then leave edit mode |
+| Escape | Close the floating panel, then leave edit mode. In Available data: return to the field |
 | Ctrl+Shift+Space | Show or hide Available data |
 
 On a Mac, use Cmd instead of Ctrl.
