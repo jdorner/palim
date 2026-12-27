@@ -104,6 +104,17 @@ function insert(node: ScopeTreeNode) {
   variablePicker.insert(node.kind === "function" ? node.label : node.path.join("."), node.kind);
 }
 
+/**
+ * Escape returns to the field being edited and leaves the panel open. It is
+ * marked as handled so the page does not also close the step panel (and a large
+ * editor opened from it) or leave edit mode.
+ */
+function handleKeydown(e: KeyboardEvent) {
+  if (e.key !== "Escape") return;
+  e.preventDefault();
+  variablePicker.focusTarget();
+}
+
 function stepVisual(type: string) {
   return visualForStepType(type, { iconId: iconIdForType(type), category: categoryForType(type) });
 }
@@ -181,9 +192,7 @@ function stepVisual(type: string) {
     role="dialog"
     aria-label={t("variablePicker.title")}
     tabindex="-1"
-    onkeydown={(e) => {
-      if (e.key === "Escape") variablePicker.open = false;
-    }}
+    onkeydown={handleKeydown}
   >
     <div class="flex items-center gap-2 border-b border-border px-3 py-2">
       <span class="flex-1 text-sm font-semibold">{t("variablePicker.title")}</span>
