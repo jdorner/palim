@@ -16,7 +16,7 @@
  * Endpoints:
  * - `GET    /api/users`               - list users (no hashes)
  * - `POST   /api/users`               - create a user with roles
- * - `PATCH  /api/users/:id`           - update display name, locale, kind, roles, disabled, or password
+ * - `PATCH  /api/users/:id`           - update display name, locale, e-mail address, kind, roles, disabled, or password
  * - `DELETE /api/users/:id`           - delete a user and their chat sessions (refused while they own triggers)
  * - `GET    /api/roles`               - list roles with their permissions and user counts
  * - `POST   /api/roles`               - create a role
@@ -47,6 +47,9 @@ import { LocaleValue } from "./auth";
 /** Account kind ("operator" uses the Palim UI, "portal" only the portal). */
 const UserKindValue = Type.Union([Type.Literal("operator"), Type.Literal("portal")]);
 
+/** E-mail address; an empty string clears it. Deliberately loose: only a delivery shows whether it exists. */
+const EmailValue = Type.String({ maxLength: 254, pattern: '^([^\\s@<>,;"]+@[^\\s@<>,;"]+)?$' });
+
 /** Body schema for creating a user. */
 const CreateUserBody = Type.Object({
   username: Type.String({ minLength: 1, maxLength: 64, description: "Unique login username" }),
@@ -57,6 +60,7 @@ const CreateUserBody = Type.Object({
   }),
   displayName: Type.Optional(Type.String({ maxLength: 128 })),
   locale: Type.Optional(LocaleValue),
+  email: Type.Optional(EmailValue),
   kind: Type.Optional(UserKindValue),
   roleIds: Type.Optional(Type.Array(Type.String(), { description: "Role ids to assign" })),
 });
@@ -65,6 +69,7 @@ const CreateUserBody = Type.Object({
 const UpdateUserBody = Type.Object({
   displayName: Type.Optional(Type.String({ maxLength: 128 })),
   locale: Type.Optional(LocaleValue),
+  email: Type.Optional(EmailValue),
   kind: Type.Optional(UserKindValue),
   disabled: Type.Optional(Type.Boolean()),
   roleIds: Type.Optional(Type.Array(Type.String())),
@@ -147,6 +152,7 @@ export function userRoutes(
           passwordHash,
           ...(body.displayName ? { displayName: body.displayName } : {}),
           ...(body.locale ? { locale: body.locale } : {}),
+          ...(body.email ? { email: body.email } : {}),
           ...(body.kind ? { kind: body.kind } : {}),
         });
         if (body.roleIds && body.roleIds.length > 0) {
@@ -189,6 +195,9 @@ export function userRoutes(
         }
         if (body.locale !== undefined) {
           store.setLocale(user.id, body.locale);
+        }
+        if (body.email !== undefined) {
+          store.setEmail(user.id, body.email || null);
         }
         if (body.password !== undefined) {
           // Revoke the user's sessions; an admin changing their own password keeps the acting one.

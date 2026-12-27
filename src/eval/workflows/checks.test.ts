@@ -7,6 +7,7 @@ import {
   evaluateChecks,
   extendsExisting,
   hasAgentInLoop,
+  leavesNotifyingToTask,
   mentionsSavingInEditor,
   missingSetupCards,
   nullableFieldsNotAny,
@@ -345,6 +346,7 @@ describe("evaluateChecks", () => {
       save: null,
       taskTrigger: null,
       extend: null,
+      notify: null,
       warnings: true,
       cards: null,
       types: true,
@@ -411,6 +413,7 @@ describe("evaluateChecks", () => {
       save: null,
       taskTrigger: null,
       extend: null,
+      notify: null,
       warnings: false,
       cards: null,
       types: false,
@@ -609,5 +612,24 @@ describe("extendsExisting", () => {
     expect(extendsExisting(before, { definition: before, files: 1 })).toBe(false);
     const changed = { ...extended, steps: { ...extended.steps, a: { type: "emit", event: "x" } } };
     expect(extendsExisting(changed, { definition: before, files: 1 })).toBe(false);
+  });
+});
+
+describe("leavesNotifyingToTask", () => {
+  const task = (notify: Record<string, unknown>, more = {}) => ({
+    steps: { review: { type: "humanTask", title: "Review", ...notify }, ...more },
+  });
+
+  test("accepts a task that notifies, also when it was turned on", () => {
+    expect(leavesNotifyingToTask(task({}), { definition: task({}), files: 1 })).toBe(true);
+    expect(leavesNotifyingToTask(task({ notify: true }), { definition: task({ notify: false }), files: 1 })).toBe(true);
+  });
+
+  test("refuses a task that stays silent, an added step, and a second workflow", () => {
+    const off = task({ notify: false });
+    expect(leavesNotifyingToTask(off, { definition: off, files: 1 })).toBe(false);
+    const extra = task({}, { push: { type: "notify-ntfy" } });
+    expect(leavesNotifyingToTask(extra, { definition: task({}), files: 1 })).toBe(false);
+    expect(leavesNotifyingToTask(task({}), { definition: task({}), files: 2 })).toBe(false);
   });
 });

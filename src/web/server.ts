@@ -18,7 +18,7 @@ import {
 import type { OAuthSignIn } from "@src/connections/oauth/signIn";
 import type { ConnectionService } from "@src/connections/service";
 import type { ExtensionRegistry } from "@src/extensions";
-import type { HitlService } from "@src/hitl";
+import type { HitlService, TaskNotifier } from "@src/hitl";
 import type { AgentJob, ChatJob } from "@src/jobs";
 import type { PortalLauncherRegistry, PortalSubmissions, PortalUploads, SubmissionViews } from "@src/portal";
 import type { ManagedQueuePort } from "@src/queue";
@@ -94,6 +94,8 @@ interface WebServerDeps {
   userStore?: UserStore;
   /** Human task (HITL) service backing the portal API. Absent when HITL is disabled. */
   hitlService?: HitlService;
+  /** Notifies assignees about their tasks (set together with `hitlService`). */
+  taskNotifier?: TaskNotifier;
   /** Portal workflow launchers. Absent when HITL (and with it the portal) is disabled. */
   portalLaunchers?: PortalLauncherRegistry;
   /** Files uploaded in the portal. */
@@ -320,6 +322,8 @@ export function apiRoutes(d: ApiRouteDeps) {
       portalRoutes({
         getService: () => d.hitlService,
         getHub: d.getPortalEventHub,
+        getNotifier: () => d.taskNotifier,
+        getUserStore: () => d.userStore,
         getLaunchers: () => d.portalLaunchers,
         getUploads: () => d.portalUploads,
         getSubmissions: () => d.portalSubmissions,

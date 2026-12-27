@@ -682,6 +682,7 @@ async function registerHumanTaskNode(
       form: fields.form,
       requireComment: stepDef.requireComment ?? false,
       priority: stepDef.priority ?? "normal",
+      notify: stepDef.notify ?? true,
       // Without a due time of its own, a task is due when it times out (no reminder: it ends then).
       dueAt: remindAt ?? (stepDef.timeout ? signalRecord.createdAt + stepDef.timeout : null),
       remindAt,

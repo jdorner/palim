@@ -51,6 +51,7 @@ let displayName = $state(initial?.displayName ?? "");
 /** Selected language; "" means "browser default" (stored as null). */
 const initialLocale: Locale | "" = untrack(() => (isLocale(initial?.locale) ? initial.locale : ""));
 let locale = $state<Locale | "">(initialLocale);
+let email = $state(initial?.email ?? "");
 let password = $state("");
 let confirm = $state("");
 let roleIds = $state<string[]>([...initialRoleIds]);
@@ -115,9 +116,10 @@ const rolesChanged = $derived(
   roleIds.length !== initialRoleIds.length || roleIds.some((id) => !initialRoleIds.includes(id)),
 );
 const displayNameChanged = $derived(displayName.trim() !== (user?.displayName ?? ""));
+const emailChanged = $derived(email.trim() !== (user?.email ?? ""));
 const localeChanged = $derived(locale !== initialLocale);
 const kindChanged = $derived(kind !== initialKind);
-const dirty = $derived(isCreate || rolesChanged || displayNameChanged || localeChanged || kindChanged);
+const dirty = $derived(isCreate || rolesChanged || displayNameChanged || localeChanged || emailChanged || kindChanged);
 
 async function save(e: SubmitEvent) {
   e.preventDefault();
@@ -140,6 +142,7 @@ async function save(e: SubmitEvent) {
         ...(displayNameChanged ? { displayName: displayName.trim() } : {}),
         ...(rolesChanged ? { roleIds } : {}),
         ...(localeChanged ? { locale: locale || null } : {}),
+        ...(emailChanged ? { email: email.trim() } : {}),
         ...(kindChanged ? { kind } : {}),
       });
       // Editing your own language applies it right away.
@@ -153,6 +156,7 @@ async function save(e: SubmitEvent) {
         password,
         ...(displayName.trim() ? { displayName: displayName.trim() } : {}),
         ...(locale ? { locale } : {}),
+        ...(email.trim() ? { email: email.trim() } : {}),
         kind,
         roleIds,
       });
@@ -205,6 +209,24 @@ function saveShortcut() {
       </NativeSelect>
       <p id="user-locale-hint" class="text-xs text-muted-foreground">{t("users.languageHint")}</p>
     </div>
+
+    <!-- Used for task notifications only. -->
+    {#if identity.hitlEnabled || initial?.email}
+      <div class="space-y-1">
+        <label for="user-email" class="text-xs font-medium text-muted-foreground">
+          {t("users.email")} <span class="font-normal">{t("common.optional")}</span>
+        </label>
+        <Input
+          id="user-email"
+          type="email"
+          autocomplete="off"
+          bind:value={email}
+          class="sm:w-1/2"
+          aria-describedby="user-email-hint"
+        />
+        <p id="user-email-hint" class="text-xs text-muted-foreground">{t("users.emailHint")}</p>
+      </div>
+    {/if}
 
     <!-- Portal accounts only matter with human tasks; existing ones stay editable so they can be switched back. -->
     {#if identity.hitlEnabled || initialKind === "portal"}

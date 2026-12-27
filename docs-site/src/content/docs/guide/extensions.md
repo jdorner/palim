@@ -50,6 +50,7 @@ have by default. Everyone can see the list and the hub's catalog.
 | [Extension Hub](#the-extension-hub)           | Installs and updates extensions from git repositories                  |
 | [MCP](/extensions/mcp/)                       | Connects MCP servers, whose tools the agent can then use               |
 | [MCP Server](/extensions/mcp-server/)         | Lets MCP clients such as Claude Code start and follow your workflows   |
+| [email](/extensions/email/)                   | E-mails to people about the tasks assigned to them                     |
 | [ntfy](/extensions/ntfy/)                     | A workflow step that sends push notifications                          |
 | [Steering](/extensions/steering/)             | Your own instructions, added to every agent run                        |
 | [Telegram](/extensions/telegram/)             | A Telegram bot that talks to the agent, and a step that sends messages |

@@ -1,0 +1,13 @@
+{
+  "description": "Notify people by e-mail about the tasks assigned to them",
+  "settings": {
+    "connection": {
+      "description": "Connection the e-mails are sent through. It must have SMTP and allow the extension email.",
+      "title": "Mail connection"
+    },
+    "from": {
+      "description": "Address the e-mails come from. Defaults to the user name of the connection.",
+      "title": "Sender address"
+    }
+  }
+}

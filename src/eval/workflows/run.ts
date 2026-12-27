@@ -174,7 +174,7 @@ async function runOnce(
     let chat = await deployment.chat(scenario.prompt, timeoutMs);
     await Bun.write(join(runDir, "job-log.json"), JSON.stringify(await deployment.jobLogs(chat.jobId), null, 2));
     let written = await readWrittenWorkflow(deployment.workDir, scenario.existing);
-    if (!written && chat.outcome === "done") {
+    if (!written && chat.outcome === "done" && scenario.reply !== null) {
       record.confirmed = true;
       record.question = chat.text;
       chat = await deployment.chat(scenario.reply ?? CONFIRMATION, timeoutMs, chat.sessionId);
@@ -188,6 +188,10 @@ async function runOnce(
     record.finalText = chat.text;
     record.presented = (await deployment.presented(chat.sessionId)).map(({ type, ref }) => ({ type, ref }));
 
+    if (!written && scenario.existing && scenario.checks.notifiesItself && chat.outcome === "done") {
+      // Changing nothing may be right here; the check decides.
+      written = { file: `${scenario.existing.name}.json5`, definition: scenario.existing, files: 1 };
+    }
     record.file = written?.file ?? null;
     const definition = written?.definition ?? null;
     if (definition !== null) {

@@ -7,8 +7,11 @@
 
 import { beforeEach, describe, expect, test } from "bun:test";
 import type { ExtensionInfo } from "@shared/extensions";
+import { Type } from "@sinclair/typebox";
+import { getDb, schema } from "@src/db";
 import type { ExtensionRegistry } from "@src/extensions";
 import { clearDynamicProviders, registerDynamicItemProvider } from "@src/web/dynamicProviders";
+import { eq } from "drizzle-orm";
 import { Elysia } from "elysia";
 import { extensionRoutes } from "./extensions";
 
@@ -18,17 +21,21 @@ import { extensionRoutes } from "./extensions";
 
 /**
  * Creates a minimal mock registry that returns a single extension with the
- * given settings schema. The route only calls `getLoadedExtensionInfo()`.
+ * given settings schema, name and state.
  */
-function createMockRegistry(settingsSchema: Record<string, unknown> | null): ExtensionRegistry {
+function createMockRegistry(
+  settingsSchema: Record<string, unknown> | null,
+  { name = "test-ext", enabled = true } = {},
+): ExtensionRegistry {
   return {
+    getEventBus: () => ({ dispatch: () => {} }),
     getLoadedExtensionInfo: (): ExtensionInfo[] => [
       {
-        name: "test-ext",
+        name,
         version: "1.0.0",
         description: "A test extension",
         deprecated: null,
-        enabled: true,
+        enabled,
         source: "builtin",
         core: false,
         toolCount: 0,
@@ -161,5 +168,22 @@ describe("extensionRoutes - dynamic item enrichment", () => {
     await get(app, "/api/extensions/test-ext/settings");
     // Original schema should not be modified
     expect(originalSchema.properties.list.availableItems).toEqual(["a"]);
+  });
+});
+
+describe("extensionRoutes - saving settings", () => {
+  test.each([false, true])("keeps the extension's state when it has no row yet (enabled: %p)", async (enabled) => {
+    const name = `test-ext-${crypto.randomUUID()}`;
+    const registry = createMockRegistry(Type.Object({ topic: Type.String() }), { name, enabled });
+    const res = await new Elysia().use(extensionRoutes(() => registry)).handle(
+      new Request(`http://localhost/api/extensions/${name}/settings`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic: "news" }),
+      }),
+    );
+    expect(res.status).toBe(200);
+    const row = getDb().select().from(schema.extensionSettings).where(eq(schema.extensionSettings.name, name)).get();
+    expect(row).toMatchObject({ enabled, config: '{"topic":"news"}' });
   });
 });

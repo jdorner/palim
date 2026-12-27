@@ -44,6 +44,8 @@ describe("portal API", () => {
         portalRoutes({
           getService: () => service,
           getHub: () => hub,
+          getNotifier: () => undefined,
+          getUserStore: () => undefined,
           getLaunchers: () => undefined,
           getUploads: () => uploads,
           getSubmissions: () => undefined,

@@ -29,6 +29,10 @@ export interface UserRecord {
   displayName?: string;
   /** Preferred UI locale; undefined follows the browser language. */
   locale?: string;
+  /** E-mail address for notifications. */
+  email?: string;
+  /** Channel for task notifications (a channel ID or "off"); undefined for the default. */
+  notifyChannel?: string;
   /** Identity provider ("local" for password accounts). */
   provider: string;
   /** Whether the account is disabled. */
@@ -89,6 +93,8 @@ export interface CreateUserOptions {
   displayName?: string;
   /** Optional preferred UI locale. */
   locale?: string;
+  /** Optional e-mail address. */
+  email?: string;
   /** Identity provider; defaults to "local". */
   provider?: string;
   /** Account kind; defaults to "operator". */
@@ -138,6 +144,7 @@ export class UserStore {
         passwordHash: opts.passwordHash,
         displayName: opts.displayName ?? null,
         locale: opts.locale ?? null,
+        email: opts.email ?? null,
         provider: opts.provider ?? "local",
         disabled: false,
         kind: opts.kind ?? "operator",
@@ -150,6 +157,7 @@ export class UserStore {
       username: opts.username,
       displayName: opts.displayName,
       locale: opts.locale,
+      email: opts.email,
       provider: opts.provider ?? "local",
       disabled: false,
       kind: opts.kind ?? "operator",
@@ -296,6 +304,28 @@ export class UserStore {
    */
   setLocale(id: string, locale: string | null): void {
     this.db.update(users).set({ locale, updatedAt: Date.now() }).where(eq(users.id, id)).run();
+  }
+
+  /**
+   * Set or clear a user's e-mail address.
+   *
+   * @param id - The user id.
+   * @param email - The address (validated by the caller), or null to clear it.
+   * @throws When the write fails.
+   */
+  setEmail(id: string, email: string | null): void {
+    this.db.update(users).set({ email, updatedAt: Date.now() }).where(eq(users.id, id)).run();
+  }
+
+  /**
+   * Set or clear the channel a user is notified about tasks through.
+   *
+   * @param id - The user id.
+   * @param notifyChannel - A channel ID or "off" (validated by the caller), or null for the default.
+   * @throws When the write fails.
+   */
+  setNotifyChannel(id: string, notifyChannel: string | null): void {
+    this.db.update(users).set({ notifyChannel, updatedAt: Date.now() }).where(eq(users.id, id)).run();
   }
 
   // -------------------------------------------------------------------------
@@ -643,6 +673,8 @@ export class UserStore {
       username: row.username,
       displayName: row.displayName ?? undefined,
       locale: row.locale ?? undefined,
+      email: row.email ?? undefined,
+      notifyChannel: row.notifyChannel ?? undefined,
       provider: row.provider,
       disabled: row.disabled,
       kind: row.kind as UserKind,

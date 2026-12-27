@@ -51,6 +51,7 @@ export interface CreateUserInput {
   password: string;
   displayName?: string;
   locale?: Locale;
+  email?: string;
   kind?: UserKind;
   roleIds: string[];
 }
@@ -77,6 +78,8 @@ export async function updateUser(
   patch: {
     displayName?: string;
     locale?: Locale | null;
+    /** An empty string clears it. */
+    email?: string;
     kind?: UserKind;
     disabled?: boolean;
     roleIds?: string[];

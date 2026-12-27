@@ -14,7 +14,12 @@
 
 import type { DomainEvent, HitlApi, HitlTaskRecord, Logger, ManagedQueuePort, PortalApi } from "@ext/types";
 import { cancelReason, isCancelReason } from "@shared/jobs";
-import { type HumanTaskEventKind, type HumanTaskStatus, WORKFLOW_TASK_SOURCE } from "@shared/portal";
+import {
+  type HumanTaskEventKind,
+  type HumanTaskStatus,
+  isNotificationEvent,
+  WORKFLOW_TASK_SOURCE,
+} from "@shared/portal";
 import type { ControlFlowEvaluation, WorkflowWebSocketEvent } from "@shared/workflows";
 import type { FlowProducer } from "bunqueue/client";
 import { describeControlFlowStep } from "./controlFlowEvaluation";
@@ -107,6 +112,10 @@ export interface RunHumanTaskEvent {
   outcome?: string;
   /** Why the task was cancelled, if a reason is known. */
   reason?: string;
+  /** Usernames the entry is about (notification entries only). */
+  users?: string[];
+  /** Why they could not be notified (`notify_failed` only). */
+  error?: string;
 }
 
 /** The human task of a `humanTask` step; in a loop, that of the latest pass. */
@@ -488,6 +497,8 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
           ? { outcome: task.outcomes.find((o) => o.id === outcome)?.label ?? outcome }
           : {}),
         ...(typeof data?.reason === "string" ? { reason: data.reason } : {}),
+        ...(isNotificationEvent(kind) && Array.isArray(data?.users) ? { users: data.users as string[] } : {}),
+        ...(typeof data?.error === "string" ? { error: data.error } : {}),
       };
     });
   }
@@ -756,6 +767,12 @@ function taskEventText(event: RunHumanTaskEvent, assigned: string): string {
       return `answered${by}: ${event.outcome ?? "?"}`;
     case "expired":
       return "expired without an answer";
+    case "notified":
+      return `announced to ${event.users?.join(", ")}`;
+    case "notify_failed":
+      return `could not be announced to ${event.users?.join(", ")}: ${event.error ?? "?"}`;
+    case "notify_unreachable":
+      return `not announced to ${event.users?.join(", ")}: no notification channel reaches them`;
     default:
       return `${event.kind}${by}${reason}`;
   }

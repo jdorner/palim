@@ -36,6 +36,16 @@ This skill covers the concept and the CLI. For the details, read the companion s
 - When the user asks about chaining agent tasks, automations, or pipelines
 - When the user needs parallel execution, joins, conditional logic, data-driven loops, approval gates, or inter-workflow coordination
 
+## Telling people about their tasks
+
+A `humanTask` step notifies everyone it is assigned to by itself, through the channel of their account (e.g. e-mail): when the task is created, reassigned to them, or due (`dueIn`). So when the user wants the people who handle a task to be notified ("the approvers should get a message when a request comes in"), do NOT add a `notify-*` step or a workflow for it:
+
+1. Run `workflow outline <name>`: it shows `notify assignees: on` or `off` for the task. If it is off, offer to remove `"notify": false` from the step.
+2. Run `workflow assignees`: it says whether a notification channel is set up. If none is, tell the user that an administrator enables the extension **email**, selects a mail connection in its settings, and enters the people's e-mail addresses on the Users page.
+3. Tell the user the result. If it is on and a channel is set up, nothing has to be changed.
+
+Only a message to someone else than the assignees (a shared team channel, a manager, another system) is a workflow of its own, with the trigger `human-task` (new tasks) or `human-task-due` (tasks still open when due): see `workflow trigger-types human-task`.
+
 ## Duplicate/Similar Workflow Guardrail
 
 **CRITICAL: Before creating a new workflow, you MUST check if a similar workflow already exists. If a user requests a new workflow (e.g., a new schedule or a new webhook trigger) that is highly similar to an existing one (e.g., same purpose, same target like Telegram, similar frequency), you MUST list the existing workflow(s) to the user and ask for clarification on whether they want to modify the existing one or create a new one.**

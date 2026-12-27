@@ -6,7 +6,7 @@
  */
 
 import { createCommand, formatFetchError, type ParsedArgs, registerProgram, type SkillScriptContext } from "@ext/sdk";
-import type { Assignables } from "@shared/portal";
+import type { AssignablesResponse } from "@shared/portal";
 import type { WorkflowLoadError } from "@shared/workflows";
 import { analyzeWorkflowGraph } from "@shared/workflowTopology";
 import { Value } from "@sinclair/typebox/value";
@@ -1525,7 +1525,7 @@ function describeAbilities(entry: { canAnswer: boolean; canStart: boolean }): st
 
 function buildAssigneesHandler(scriptCtx: SkillScriptContext) {
   return async (): Promise<ExecResult> => {
-    let people: Assignables;
+    let people: AssignablesResponse;
     try {
       const resp = await scriptCtx.fetch(`${scriptCtx.baseUrl}/meta/assignees`);
       if (resp.status === 403) {
@@ -1559,6 +1559,9 @@ function buildAssigneesHandler(scriptCtx: SkillScriptContext) {
         return `  ${user.username}${user.displayName ? ` "${user.displayName}"` : ""} (${roles}; ${describeAbilities(user)})`;
       }),
       "",
+      people.notificationChannels.length > 0
+        ? `Assignees are notified of their tasks through: ${people.notificationChannels.join(", ")}.`
+        : "No notification channel is set up: nobody is notified of tasks until an administrator enables the extension email, selects a mail connection in its settings, and enters the people's e-mail addresses on the Users page.",
       'humanTask: "assignees": { "roles": ["<role>"], "users": ["<username>"] }, only names that can answer tasks.',
       'Portal trigger: "roles": ["<role>"], only roles that can start portal workflows.',
       "The user decides who it is, and creates missing users and roles on the Users page.",

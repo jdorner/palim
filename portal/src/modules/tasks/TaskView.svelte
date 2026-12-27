@@ -18,7 +18,7 @@ import { Textarea } from "$lib/components/ui/textarea";
 import { createMarkdownPlugins, MARKDOWN_PARSER_OPTIONS } from "$lib/ui/markdownPlugins";
 import { columnFields, type FormError, prefill } from "$shared/forms";
 import type { HumanTaskDetail, HumanTaskOutcome } from "$shared/portal";
-import { dueText, isUrgent, outcomeLabel, userName } from "./labels";
+import { dueText, eventText, isUrgent, outcomeLabel, userName } from "./labels";
 import { tasks } from "./store.svelte";
 
 interface Props {
@@ -342,7 +342,7 @@ const outcomeVariant = (o: HumanTaskOutcome) =>
               {#each task.history as entry, i (i)}
                 <li class="flex gap-2">
                   <span class="shrink-0 tabular-nums">{i18n.current.format.date(entry.at)}</span>
-                  <span>{t(`tasks.event.${entry.kind}`, { user: userName(entry.actor) })}</span>
+                  <span class="min-w-0 wrap-break-word">{eventText(entry)}</span>
                 </li>
               {/each}
             </ol>

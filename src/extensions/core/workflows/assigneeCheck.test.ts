@@ -107,7 +107,7 @@ describe("wiring", () => {
       stepTypes: { get: () => undefined, list: () => [] },
       triggerTypes: { get: () => undefined, list: () => [] },
       routes: { register: (method: string, path: string, h: RouteHandler) => routes.set(`${method} ${path}`, h) },
-      internal: hitl ? { hitl: { listPeople: () => PEOPLE } } : {},
+      internal: hitl ? { hitl: { listPeople: () => PEOPLE, notificationChannels: () => ["E-Mail"] } } : {},
     } as unknown as ExtensionContext;
     return { ctx, routes };
   }
@@ -127,7 +127,7 @@ describe("wiring", () => {
       return (await routes.get("GET /meta/assignees")!({} as never)) as Response;
     };
     const listed = await call(true);
-    expect(await listed.json()).toEqual(listAssignable(PEOPLE));
+    expect(await listed.json()).toEqual({ ...listAssignable(PEOPLE), notificationChannels: ["E-Mail"] });
     expect((await call(false)).status).toBe(404);
   });
 });

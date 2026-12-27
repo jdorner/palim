@@ -1,4 +1,4 @@
-<!-- Account settings: language, appearance, sign-out. -->
+<!-- Account settings: language, appearance, notifications, sign-out. -->
 <script lang="ts">
 import { Button } from "@palim/ui";
 import SignOutIcon from "phosphor-svelte/lib/SignOutIcon";
@@ -6,6 +6,7 @@ import { session } from "$app/auth.svelte";
 import { t } from "$app/i18n.svelte";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { isLocale, LOCALE_NAMES, SUPPORTED_LOCALES } from "$shared/i18n";
+import NotificationSettings from "./NotificationSettings.svelte";
 
 type Theme = "system" | "light" | "dark";
 
@@ -74,6 +75,10 @@ async function changeLocale(next: string) {
       <option value="dark">{t("settings.themeDark")}</option>
     </NativeSelect>
   </div>
+
+  {#if session.canUseTasks}
+    <NotificationSettings />
+  {/if}
 
   {#if error}
     <p class="text-sm text-destructive" role="alert">{error}</p>

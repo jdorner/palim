@@ -7,7 +7,6 @@
  * - Cycle detection (topological sort)
  * - Root node existence (at least one step with no incoming edges)
  * - Connected graph (all steps reachable from a root)
- * - Due times of human tasks that lie before their timeout
  * - Forms in the versioned format (portal trigger, human tasks)
  *
  * Pure functions — no I/O, deterministic results.
@@ -17,7 +16,7 @@
 
 import { analyzeWorkflowGraph } from "@shared/workflowTopology";
 import { findJsonSchemaStyle } from "./outputSchemaCompiler";
-import type { DagHumanTaskStep, DagWorkflowDefinition, Edge } from "./schemas";
+import type { DagWorkflowDefinition, Edge } from "./schemas";
 import { DAG_CF_TYPES } from "./schemas";
 import { findFormProblems } from "./workflowForms";
 
@@ -41,7 +40,6 @@ export interface DagValidationError {
     | "iterator_aggregator_mismatch"
     | "aggregator_unreachable"
     | "invalid_form"
-    | "invalid_due_time"
     | "invalid_output_schema";
   /** Human-readable error message. */
   message: string;
@@ -55,21 +53,6 @@ function validateForms(definition: DagWorkflowDefinition): DagValidationError[] 
       code: "invalid_form",
       message: `${p.stepSlug ? `Step "${p.stepSlug}"` : "Trigger"}: ${p.message}`,
     }));
-}
-
-/** Reports human tasks that time out before they are due: nobody would ever be reminded. */
-function validateDueTimes(definition: DagWorkflowDefinition): DagValidationError[] {
-  return Object.entries(definition.steps).flatMap(([slug, step]) => {
-    if (step.type !== "humanTask") return [];
-    const { dueIn, timeout } = step as DagHumanTaskStep;
-    if (dueIn === undefined || timeout === undefined || dueIn < timeout) return [];
-    return [
-      {
-        code: "invalid_due_time" as const,
-        message: `Step "${slug}": dueIn (${dueIn}) must be shorter than timeout (${timeout}), or the task ends before it is due`,
-      },
-    ];
-  });
 }
 
 /**
@@ -104,7 +87,7 @@ function validateOutputSchemas(definition: DagWorkflowDefinition): DagValidation
  * @returns Array of validation errors (empty means valid)
  */
 export function validateDag(definition: DagWorkflowDefinition): DagValidationError[] {
-  const errors = [...validateForms(definition), ...validateDueTimes(definition), ...validateOutputSchemas(definition)];
+  const errors = [...validateForms(definition), ...validateOutputSchemas(definition)];
   const { steps, edges } = definition;
   const slugs = new Set(Object.keys(steps));
 

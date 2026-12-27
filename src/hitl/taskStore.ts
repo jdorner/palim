@@ -36,6 +36,7 @@ export type NewTask = Pick<
   | "outcomes"
   | "form"
   | "requireComment"
+  | "notify"
   | "priority"
   | "dueAt"
   | "createdBy"
@@ -128,6 +129,7 @@ export class TaskStore {
           outcomes: JSON.stringify(task.outcomes),
           formSchema: task.form ? JSON.stringify(task.form) : null,
           requireComment: task.requireComment,
+          notify: task.notify,
           priority: task.priority,
           status: "open",
           dueAt: task.dueAt,
@@ -430,7 +432,7 @@ export class TaskStore {
   }
 
   /**
-   * Appends a history entry (used for `viewed`).
+   * Appends a history entry (`viewed`, and the outcome of notifications).
    *
    * @param event - The entry
    */
@@ -550,6 +552,7 @@ export class TaskStore {
       outcomes: parseJson<HumanTaskOutcome[]>(row.outcomes) ?? [],
       form: normalizeForm(parseJson(row.formSchema)),
       requireComment: row.requireComment,
+      notify: row.notify,
       priority: row.priority as HumanTaskPriority,
       status: row.status as HumanTaskStatus,
       dueAt: row.dueAt,

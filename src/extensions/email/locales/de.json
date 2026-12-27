@@ -1,0 +1,13 @@
+{
+  "description": "Personen per E-Mail über die ihnen zugewiesenen Aufgaben benachrichtigen",
+  "settings": {
+    "connection": {
+      "description": "Verbindung, über die die E-Mails verschickt werden. Sie braucht SMTP und muss die Erweiterung email zulassen.",
+      "title": "Mail-Verbindung"
+    },
+    "from": {
+      "description": "Adresse, von der die E-Mails kommen. Standard ist der Benutzername der Verbindung.",
+      "title": "Absenderadresse"
+    }
+  }
+}

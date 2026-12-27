@@ -106,9 +106,13 @@
       "priority": {
         "title": "Priorität"
       },
+      "notify": {
+        "title": "Zugewiesene benachrichtigen",
+        "description": "Sagt allen Bescheid, denen die Aufgabe zugewiesen ist, über den Kanal ihres Kontos (z. B. E-Mail): beim Anlegen, beim Neuzuweisen und bei Fälligkeit."
+      },
       "dueIn": {
         "title": "Fällig in (ms)",
-        "description": "Wann die Aufgabe fällig ist, in Millisekunden nach dem Anlegen (1 Sekunde bis 365 Tage). Der Lauf wartet weiter; ein Workflow mit dem Trigger „Aufgabe fällig“ kann erinnern. Muss kürzer als das Zeitlimit sein."
+        "description": "Wann die Aufgabe fällig ist, in Millisekunden nach dem Anlegen (1 Sekunde bis 365 Tage). Die Zugewiesenen werden dann erinnert; der Lauf wartet weiter. Muss kürzer als das Zeitlimit sein."
       },
       "timeout": {
         "title": "Zeitlimit (ms)",
@@ -897,7 +901,10 @@
       "completed": "Beantwortet",
       "cancelled": "Abgebrochen",
       "expired": "Ohne Antwort abgelaufen",
-      "reassigned": "Neu zugewiesen"
+      "reassigned": "Neu zugewiesen",
+      "notified": "Benachrichtigt: {users}",
+      "notify_failed": "Benachrichtigung fehlgeschlagen: {users}",
+      "notify_unreachable": "Nicht benachrichtigt, kein Kanal erreicht sie: {users}"
     },
     "eventBy": {
       "created": "Erstellt von {user}",
@@ -1557,7 +1564,9 @@
     "updatedUser": "{username} aktualisiert",
     "username": "Benutzername",
     "usernameRequired": "Benutzername ist erforderlich",
-    "you": "du"
+    "you": "du",
+    "email": "E-Mail",
+    "emailHint": "Adresse für Benachrichtigungen über Aufgaben. Nur Admins können sie ändern."
   },
   "validation": {
     "conditionRequired": "Bedingungs-Ref ist erforderlich",

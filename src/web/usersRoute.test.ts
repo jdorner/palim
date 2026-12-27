@@ -75,6 +75,21 @@ describe("admin user/role management API", () => {
   });
 
   describe("authorization", () => {
+    test("sets, checks and clears a user's e-mail address", async () => {
+      await seed("admin", ROLE_ADMIN);
+      const token = await login("admin");
+      const created = await app.handle(
+        req("POST", "/api/users", token, { username: "pat", password: "password1", email: "pat@example.com" }),
+      );
+      const { user } = (await created.json()) as { user: { id: string; email?: string } };
+      expect(user.email).toBe("pat@example.com");
+      for (const email of ["not an address", "a@b\r\nBcc: x@y", "a@b, c@d"]) {
+        expect((await app.handle(req("PATCH", `/api/users/${user.id}`, token, { email }))).status).toBe(422);
+      }
+      expect((await app.handle(req("PATCH", `/api/users/${user.id}`, token, { email: "" }))).status).toBe(200);
+      expect(store.getUserById(user.id)!.email).toBeUndefined();
+    });
+
     test("a non-admin cannot list users (403)", async () => {
       const token = await login("alice");
       const res = await app.handle(req("GET", "/api/users", token));

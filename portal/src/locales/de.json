@@ -43,7 +43,21 @@
     "themeLight": "Hell",
     "themeDark": "Dunkel",
     "logout": "Abmelden",
-    "saveFailed": "Speichern fehlgeschlagen: {message}"
+    "saveFailed": "Speichern fehlgeschlagen: {message}",
+    "notifications": {
+      "title": "Über Aufgaben benachrichtigen",
+      "default": "Automatisch",
+      "off": "Nicht benachrichtigen",
+      "unreachable": "{label} (für dich nicht eingerichtet)",
+      "none": "Benachrichtigungen sind noch nicht eingerichtet.",
+      "unreachableHint": "Bisher erreicht dich kein Kanal. Bitte die Administration, deine E-Mail-Adresse einzutragen.",
+      "email": "E-Mails gehen an {email}.",
+      "test": "Test senden",
+      "testing": "Wird gesendet…",
+      "testSent": "Test gesendet.",
+      "testFailed": "Test fehlgeschlagen: {message}",
+      "testTooSoon": "Gerade wurde schon ein Test gesendet. Bitte warte kurz."
+    }
   },
   "form": {
     "required": "Erforderlich",
@@ -181,7 +195,10 @@
       "completed": "Beantwortet von {user}",
       "cancelled": "Abgebrochen",
       "expired": "Abgelaufen",
-      "reassigned": "Neu zugewiesen"
+      "reassigned": "Neu zugewiesen",
+      "notified": "Benachrichtigt: {users}",
+      "notify_failed": "Benachrichtigung fehlgeschlagen: {users}",
+      "notify_unreachable": "Nicht benachrichtigt, kein Kanal erreicht sie: {users}"
     }
   },
   "launch": {

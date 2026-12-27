@@ -17,6 +17,8 @@ export interface UserRow {
   displayName?: string;
   /** Preferred UI locale; undefined follows the browser language. */
   locale?: string;
+  /** E-mail address for notifications. */
+  email?: string;
   disabled: boolean;
   /** Account kind: "operator" (Palim UI) or "portal" (portal only). */
   kind: UserKind;

@@ -44,8 +44,10 @@ Creates a task for people in the portal and pauses its own branch until one of t
   "requireComment": false,
   "priority": "high",
   "context": { "Vendor": "{{trigger.payload.vendor}}" },
+  // Optional: false = do not notify the assignees (default true)
+  "notify": true,
   // Optional due time in ms after creation (1 second to 365 days), shorter than the timeout. The portal shows it and
-  // the trigger `human-task-due` fires if the task is still open; the run keeps waiting
+  // the assignees are reminded if the task is still open; the run keeps waiting
   "dueIn": 86400000,
   // Optional timeout in ms (1 second to 7 days); onTimeout: "fail" (default) or "expire"
   "timeout": 172800000,
@@ -74,5 +76,6 @@ Behavior:
 - The task is answered in the portal only; the signal routes reject it.
 - If a manager cancels the task, or the timeout passes without `onTimeout: "expire"`, the run fails.
 - If the run fails or is deleted, its open tasks are cancelled.
-- Nobody is notified about a new task by itself. One workflow with the trigger `human-task` (reminders: `human-task-due`) does it for the tasks of all workflows, with a direct link in `{{trigger.payload.url}}`; see `workflow trigger-types human-task`. Do not add a notification step next to each `humanTask`.
+- Everyone the task is assigned to is notified through the channel of their account (e.g. e-mail) when it is created, reassigned to them, or reaches its `dueIn`, as soon as an administrator has set up a channel (`workflow assignees` says so). Do not add a notification step for them. `"notify": false` turns it off for this step.
+- To post tasks to a shared channel or another system, use a workflow with the trigger `human-task` (or `human-task-due`), see `workflow trigger-types human-task`.
 - `workflow assignees` lists the users and roles to choose from and who of them can answer tasks. `workflow validate` warns about assignees who do not exist, are disabled, or may not answer. Unknown users or roles fail the run when the step is reached; when nobody assigned can answer, the task stays open until someone with `hitl:manage` answers or reassigns it, and the run page and `workflow wait` warn about it.

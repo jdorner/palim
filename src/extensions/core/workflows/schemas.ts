@@ -282,6 +282,8 @@ export const DagHumanTaskStepSchema = Type.Object(
     form: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
     requireComment: Type.Optional(Type.Boolean()),
     priority: Type.Optional(Type.Union([Type.Literal("low"), Type.Literal("normal"), Type.Literal("high")])),
+    /** Whether the assignees are notified personally, through the channel of their account (default true). */
+    notify: Type.Optional(Type.Boolean()),
     /** Due this many milliseconds after creation (1 second to 365 days); shown and used for reminders, the run keeps waiting. */
     dueIn: Type.Optional(Type.Integer({ minimum: 1000, maximum: 31536000000 })),
     /** Timeout in milliseconds (1 second to 7 days). */

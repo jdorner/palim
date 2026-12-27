@@ -91,7 +91,7 @@ function createDeps(def: DagWorkflowDefinition): DagCoordinatorDeps & { dispatch
     broadcast: () => {},
     getWorkflowDefinition: (name) => (name === def.name ? def : undefined),
     cancelJob: async () => {},
-    hitl: service,
+    hitl: hitlApi(),
   };
 }
 
@@ -130,9 +130,14 @@ afterEach(() => {
   signalTimers.cleanup();
 });
 
+/** The service as the extension context hands it out. */
+function hitlApi() {
+  return { ...service, registerChannel: () => () => {}, notificationChannels: () => [] };
+}
+
 function install(deps: DagCoordinatorDeps) {
   uninstall = installHumanTaskSource({
-    hitl: service,
+    hitl: hitlApi(),
     coordinatorDeps: deps,
     inFlightJobIds: async () => [],
     log: deps.log,
@@ -183,6 +188,17 @@ describe("humanTask node", () => {
     service.stopReminders();
     expect(due).toEqual(["Due soon"]);
     expect(dagRunStore.get(run.id)!.status).toBe("waiting-signal");
+  });
+
+  test("the assignees are notified unless the step turns it off", async () => {
+    for (const [step, expected] of [
+      [{}, true],
+      [{ notify: false }, false],
+    ] as const) {
+      const def = approvalDef(step);
+      const run = await reachReview(def, createDeps(def));
+      expect(service.listOpenBySource("workflow", run.id)[0]!.notify).toBe(expected);
+    }
   });
 
   test("a task no assignee can answer is created anyway, with a warning in the log", async () => {
@@ -412,7 +428,7 @@ describe("humanTask node", () => {
     install(deps);
     const run = await reachReview(def, deps);
 
-    expect(cancelRunTasks(service, run.id, "Workflow run deleted")).toBe(1);
+    expect(cancelRunTasks(hitlApi(), run.id, "Workflow run deleted")).toBe(1);
     expect(service.listOpenBySource("workflow", run.id)).toEqual([]);
     expect(cancelRunTasks(undefined, run.id, "x")).toBe(0);
   });

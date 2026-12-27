@@ -659,6 +659,7 @@ describe("workflow command", () => {
 
   describe("assignees", () => {
     test("lists roles and users with what they can do", async () => {
+      let channels: string[] = [];
       assigneesResponse = () =>
         Response.json({
           roles: [
@@ -669,6 +670,7 @@ describe("workflow command", () => {
             { username: "guest", displayName: null, roles: [], canAnswer: false, canStart: false },
             { username: "rita", displayName: "Rita R.", roles: ["accounting"], canAnswer: true, canStart: true },
           ],
+          notificationChannels: channels,
         });
       const result = await command(["assignees"], makeCtx());
       expect(result.exitCode).toBe(0);
@@ -683,6 +685,9 @@ describe("workflow command", () => {
           '  rita "Rita R." (roles: accounting; can answer tasks and start portal workflows)',
         ].join("\n"),
       );
+      expect(result.stdout).toContain("No notification channel is set up");
+      channels = ["E-Mail"];
+      expect((await command(["assignees"], makeCtx())).stdout).toContain("notified of their tasks through: E-Mail.");
     });
 
     test("explains a missing permission and disabled human tasks", async () => {
