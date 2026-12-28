@@ -25,9 +25,12 @@ export interface ConditionValue {
  * @returns The resolved text and the value to test
  */
 export async function resolveConditionValue(condition: Condition, ctx: TemplateContext): Promise<ConditionValue> {
-  const { resolved, warnings, list } = await resolveTemplates(condition.ref, ctx);
+  const { resolved, warnings, notices, list } = await resolveTemplates(condition.ref, ctx);
   if (list) return { text: resolved, tested: condition.contains === undefined ? resolved : list };
-  const unresolvable = warnings.some((w) => w.includes("Unresolvable") || w.includes("Unknown step slug"));
+  // A missing field of the loop variable is only a notice elsewhere. Here it has
+  // to count as missing: as an empty text it would pass tests like `lt: 5`.
+  const unresolvable =
+    notices.length > 0 || warnings.some((w) => w.includes("Unresolvable") || w.includes("Unknown step slug"));
   const text = unresolvable || resolved.includes("{{") ? undefined : resolved;
   return { text, tested: text };
 }

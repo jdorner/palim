@@ -50,6 +50,8 @@ export interface ResolvedHumanTaskFields {
   form: Record<string, unknown> | null;
   /** Prefilled values that do not fit their field, by field key (the task shows them as hints). */
   unfitInitial: Record<string, string>;
+  /** Hints for the log, such as a missing field of the loop variable. */
+  notices: string[];
 }
 
 /**
@@ -75,7 +77,7 @@ export function guardedReference(text: string): string | null {
 async function resolveForm(
   form: Record<string, unknown> | undefined,
   ctx: TemplateContext,
-  problems: string[],
+  found: Findings,
 ): Promise<Record<string, unknown> | null> {
   if (!form) return null;
   const out = { ...form };
@@ -85,35 +87,44 @@ async function resolveForm(
     for (const [key, value] of Object.entries(initial)) {
       const guarded = guardedReference(JSON.stringify(value) ?? "");
       if (guarded) {
-        problems.push(`form.initial.${key} must not use "${guarded}"`);
+        found.problems.push(`form.initial.${key} must not use "${guarded}"`);
         continue;
       }
-      resolved[key] = await resolveDeep(value, ctx, problems);
+      resolved[key] = await resolveDeep(value, ctx, found);
     }
     out.initial = resolved;
   }
   if (Array.isArray(form.layout)) {
     const guarded = guardedReference(JSON.stringify(form.layout));
-    if (guarded) problems.push(`form.layout must not use "${guarded}"`);
-    else out.layout = await resolveDeep(form.layout, ctx, problems);
+    if (guarded) found.problems.push(`form.layout must not use "${guarded}"`);
+    else out.layout = await resolveDeep(form.layout, ctx, found);
   }
   return out;
 }
 
+/** What resolving the fields of a task turns up. */
+interface Findings {
+  /** Unresolved expressions and forbidden references; they fail the step. */
+  problems: string[];
+  /** Hints for the log. */
+  notices: string[];
+}
+
 /** Resolves one template string, collecting unresolved expressions. */
-async function resolveOne(template: string, ctx: TemplateContext, problems: string[]): Promise<string> {
-  const { resolved, warnings } = await resolveTemplates(template, ctx);
-  problems.push(...warnings);
+async function resolveOne(template: string, ctx: TemplateContext, found: Findings): Promise<string> {
+  const { resolved, warnings, notices } = await resolveTemplates(template, ctx);
+  found.problems.push(...warnings);
+  found.notices.push(...notices);
   return resolved;
 }
 
 /** Resolves templates in every string of a JSON-like value. */
-async function resolveDeep(value: unknown, ctx: TemplateContext, problems: string[]): Promise<unknown> {
-  if (typeof value === "string") return resolveOne(value, ctx, problems);
-  if (Array.isArray(value)) return Promise.all(value.map((v) => resolveDeep(v, ctx, problems)));
+async function resolveDeep(value: unknown, ctx: TemplateContext, found: Findings): Promise<unknown> {
+  if (typeof value === "string") return resolveOne(value, ctx, found);
+  if (Array.isArray(value)) return Promise.all(value.map((v) => resolveDeep(v, ctx, found)));
   if (value && typeof value === "object") {
     const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value)) out[k] = await resolveDeep(v, ctx, problems);
+    for (const [k, v] of Object.entries(value)) out[k] = await resolveDeep(v, ctx, found);
     return out;
   }
   return value;
@@ -134,15 +145,17 @@ export async function resolveHumanTaskFields(
   step: DagHumanTaskStep,
   ctx: TemplateContext,
 ): Promise<ResolvedHumanTaskFields> {
-  const problems: string[] = [];
-  const title = (await resolveOne(step.title, ctx, problems)).trim();
-  const body = step.body ? await resolveOne(step.body, ctx, problems) : "";
-  const context = step.context ? ((await resolveDeep(step.context, ctx, problems)) as Record<string, unknown>) : null;
+  const found: Findings = { problems: [], notices: [] };
+  const title = (await resolveOne(step.title, ctx, found)).trim();
+  const body = step.body ? await resolveOne(step.body, ctx, found) : "";
+  const context = step.context ? ((await resolveDeep(step.context, ctx, found)) as Record<string, unknown>) : null;
 
   const expand = async (entries: string[] | undefined): Promise<string[]> => {
     const out: string[] = [];
+    // A missing field of the loop variable must fail here: the task would reach nobody.
+    const strict: Findings = { problems: found.problems, notices: found.problems };
     for (const entry of entries ?? []) {
-      for (const part of (await resolveOne(entry, ctx, problems)).split(",")) {
+      for (const part of (await resolveOne(entry, ctx, strict)).split(",")) {
         const trimmed = part.trim();
         if (trimmed) out.push(trimmed);
       }
@@ -150,12 +163,13 @@ export async function resolveHumanTaskFields(
     return [...new Set(out)];
   };
   const assignees = { users: await expand(step.assignees.users), roles: await expand(step.assignees.roles) };
-  const form = await resolveForm(step.form, ctx, problems);
+  const form = await resolveForm(step.form, ctx, found);
 
-  if (problems.length > 0) {
-    throw new Error(`Unresolved template expressions: ${problems.join("; ")}`);
+  if (found.problems.length > 0) {
+    throw new Error(`Unresolved template expressions: ${found.problems.join("; ")}`);
   }
-  return { title, body, context, assignees, form, unfitInitial: prefill(normalizeForm(form)).hints };
+  const unfitInitial = prefill(normalizeForm(form)).hints;
+  return { title, body, context, assignees, form, unfitInitial, notices: found.notices };
 }
 
 /**

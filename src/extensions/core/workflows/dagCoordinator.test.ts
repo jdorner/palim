@@ -1059,3 +1059,117 @@ describe("startRun", () => {
     expect(run.stepStatuses).toEqual({ a: "failed", b: "dead", c: "dead" });
   });
 });
+
+describe("loop variable in steps the coordinator evaluates", () => {
+  /** A loop `mails` (as `mail`) around `steps`; every step without a successor leads to the aggregator. */
+  function loopDef(
+    steps: DagWorkflowDefinition["steps"],
+    first: string,
+    edges: DagWorkflowDefinition["edges"] = [],
+  ): DagWorkflowDefinition {
+    const last = Object.keys(steps).filter((slug) => !edges.some((e) => e.from === slug));
+    return {
+      name: "loop-wf",
+      trigger: { type: "manual" },
+      steps: {
+        mails: { type: "iterator", items: "{{trigger.payload}}", as: "mail" },
+        ...steps,
+        collected: { type: "aggregator", iterator: "mails" },
+      },
+      edges: [
+        { from: "mails", to: first, branch: "each" },
+        ...edges,
+        ...last.map((slug) => ({ from: slug, to: "collected" })),
+      ],
+    };
+  }
+
+  /** Runs the loop over `items`, completing every job; returns the job steps in order and the run. */
+  async function runLoop(def: DagWorkflowDefinition, items: unknown[]) {
+    const deps = createTestDeps(def);
+    const { workflowRunId } = await startRun(def, items, deps);
+    for (let i = 0; i < deps.dispatched.length; i++) {
+      await handleDagStepCompletion(workflowRunId, deps.dispatched[i]!, "ok", `job-${i + 1}`, deps);
+    }
+    return { dispatched: deps.dispatched, run: dagRunStore.get(workflowRunId)! };
+  }
+
+  const ifDef = (condition: Record<string, unknown>) =>
+    loopDef(
+      {
+        check: { type: "if", condition: condition as never },
+        yes: { type: "agent", prompt: "y" },
+        no: { type: "agent", prompt: "n" },
+      },
+      "check",
+      [
+        { from: "check", to: "yes", branch: "then" },
+        { from: "check", to: "no", branch: "else" },
+      ],
+    );
+
+  test("if tests the current element on every pass", async () => {
+    const { dispatched, run } = await runLoop(ifDef({ ref: "{{mail.size}}", gt: "5" }), [
+      { size: 9 },
+      { size: 1 },
+      { size: 7 },
+    ]);
+    expect(dispatched).toEqual(["yes", "no", "yes"]);
+    expect(run.status).toBe("completed");
+  });
+
+  test("if knows the index and searches a list of the element", async () => {
+    expect((await runLoop(ifDef({ ref: "{{itemIndex}}", eq: "1" }), ["a", "b"])).dispatched).toEqual(["no", "yes"]);
+    const { dispatched } = await runLoop(ifDef({ ref: "{{mail.tags}}", contains: "a" }), [
+      { tags: ["ab"] },
+      { tags: ["a"] },
+    ]);
+    expect(dispatched).toEqual(["no", "yes"]);
+  });
+
+  test.each([{ lt: "5" }, { neq: "x" }, { exists: true }])(
+    "if treats a field the element lacks as missing: %j",
+    async (operator) => {
+      const { dispatched } = await runLoop(ifDef({ ref: "{{mail.size}}", ...operator }), [{ size: 1 }, {}]);
+      expect(dispatched).toEqual(["yes", "no"]);
+    },
+  );
+
+  test("case matches the current element", async () => {
+    const def = loopDef(
+      {
+        route: { type: "case", match: "{{mail.kind}}", paths: ["ad", "bill"], default: "other" },
+        "on-ad": { type: "agent", prompt: "a" },
+        "on-bill": { type: "agent", prompt: "b" },
+        "on-other": { type: "agent", prompt: "o" },
+      },
+      "route",
+      [
+        { from: "route", to: "on-ad", branch: "ad" },
+        { from: "route", to: "on-bill", branch: "bill" },
+        { from: "route", to: "on-other", branch: "other" },
+      ],
+    );
+    const { dispatched } = await runLoop(def, [{ kind: "bill" }, { kind: "ad" }, {}]);
+    expect(dispatched).toEqual(["on-bill", "on-ad", "on-other"]);
+  });
+
+  test("waitFor correlates by the current element", async () => {
+    const def = loopDef(
+      { paid: { type: "waitFor", event: "paid", scope: "broadcast", correlate: "{{mail.order}}" } },
+      "paid",
+    );
+    const { run } = await runLoop(def, [{ order: "A-1" }]);
+    expect(signalStore.listWaitingForRun(run.id)).toMatchObject([{ correlationKey: "A-1" }]);
+  });
+
+  test("waitFor fails when the element lacks the correlation field", async () => {
+    const def = loopDef(
+      { paid: { type: "waitFor", event: "paid", scope: "broadcast", correlate: "{{mail.order}}" } },
+      "paid",
+    );
+    const { run } = await runLoop(def, [{}]);
+    expect(run.status).toBe("failed");
+    expect(run.failureReason).toContain('Correlation key could not be resolved: The current element has no "order"');
+  });
+});

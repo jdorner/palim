@@ -397,6 +397,13 @@ Inside an iterator body you also get `{{<alias>}}` for the current element and
 have (`{{<alias>.<field>}}`) is empty and leaves a `Template notice` in the step's
 log. The step does not fail, because elements may leave out optional fields.
 
+Steps without a job of their own (`if`, `case`, `iterator`, `waitFor`, `humanTask`)
+treat such a field like this:
+
+- An `if` counts it as missing, so every operator is false.
+- The `correlate` of a `waitFor` and the assignees of a `humanTask` need a value: the step fails.
+- Everywhere else it is empty, and the notice is in the server log.
+
 ### Expressions: calculations and functions
 
 Anything inside `{{...}}` that is not a plain dot-path is an expression. A safe

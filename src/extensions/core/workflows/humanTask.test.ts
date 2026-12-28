@@ -170,6 +170,56 @@ describe("humanTask node", () => {
     expect(deps.dispatched).not.toContain("book");
   });
 
+  describe("inside a loop", () => {
+    /** Runs a loop over one invoice whose body is the `review` task. */
+    async function reviewInLoop(invoice: Record<string, unknown>, review: Partial<DagHumanTaskStep> = {}) {
+      const def = {
+        name: "loop-approval",
+        trigger: { type: "manual" },
+        steps: {
+          invoices: { type: "iterator", items: "{{trigger.payload}}", as: "invoice" },
+          review: {
+            type: "humanTask",
+            title: "Approve {{invoice.number}}",
+            body: "Note: {{invoice.note}}",
+            assignees: { users: ["{{invoice.owner}}"] },
+            ...review,
+          },
+          reviewed: { type: "aggregator", iterator: "invoices" },
+        },
+        edges: [
+          { from: "invoices", to: "review", branch: "each" },
+          { from: "review", to: "reviewed" },
+        ],
+      } as DagWorkflowDefinition;
+      const deps = createDeps(def);
+      const logged: string[] = [];
+      deps.log = { ...deps.log, info: (message: string) => void logged.push(message) } as never;
+      const { workflowRunId } = await startRun(def, [invoice], deps);
+      return {
+        run: dagRunStore.get(workflowRunId)!,
+        tasks: service.listOpenBySource("workflow", workflowRunId),
+        logged,
+      };
+    }
+
+    test("the task shows the current element; a missing field is empty and logged", async () => {
+      const { run, tasks, logged } = await reviewInLoop({ number: "INV-7", owner: "alice" });
+      expect(run.status).toBe("waiting-signal");
+      expect(tasks).toMatchObject([{ title: "Approve INV-7", body: "Note: ", assignees: { users: ["u-alice"] } }]);
+      expect(logged).toContain(
+        `Template notice for step "review" in run ${run.id}: The current element has no "note", used as empty: invoice.note`,
+      );
+    });
+
+    test("an element without the assignee field fails the step instead of creating a task for nobody", async () => {
+      const { run, tasks } = await reviewInLoop({ number: "INV-7" });
+      expect(run.status).toBe("failed");
+      expect(run.failureReason).toContain('The current element has no "owner"');
+      expect(tasks).toEqual([]);
+    });
+  });
+
   test("dueIn sets the due time and the reminder; a timeout alone sets only the due time", async () => {
     const due: unknown[] = [];
     service.subscribe((change) => change.type === "due" && due.push(change.task.title));
