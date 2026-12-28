@@ -106,7 +106,9 @@ async function syncServer(name: string) {
     const resp = await authFetch(`/ext/mcp/servers/${name}/sync`, { method: "POST" });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
-    toast.success(data.changed ? t("mcp.skillRegenerated", { name }) : t("mcp.noChanges", { name }));
+    // The request succeeds even when the server could not be reached.
+    if (data.lastError) toast.error(t("mcp.syncFailed", { error: data.lastError }));
+    else toast.success(data.changed ? t("mcp.skillRegenerated", { name }) : t("mcp.noChanges", { name }));
     await loadServers();
   } catch (err) {
     toast.error(t("mcp.syncFailed", { error: err instanceof Error ? err.message : String(err) }));
@@ -260,23 +262,30 @@ async function importServers() {
       return;
     }
     const data = await resp.json();
-    const results = data.results as Array<{ name: string; status: string; reason?: string }>;
+    const results = data.results as Array<{ name: string; status: string; reason?: string; syncError?: string }>;
     const created = results.filter((r) => r.status === "created");
     const skipped = results.filter((r) => r.status === "skipped");
     const errors = results.filter((r) => r.status === "error");
+    const unsynced = created.filter((r) => r.syncError);
+    // Reasons are free text (may hold commas), so they stay "; "-separated rather than list-formatted.
+    const joinReasons = (failed: typeof results) =>
+      failed
+        .map((r) =>
+          t("mcp.importFailedItem", { name: r.name, reason: r.reason ?? r.syncError ?? t("mcp.importUnknownError") }),
+        )
+        .join("; ");
 
     const parts: string[] = [];
     if (created.length) parts.push(t("mcp.importAdded", { count: created.length }));
+    if (unsynced.length) {
+      parts.push(t("mcp.importSyncFailedCount", { count: unsynced.length, reasons: joinReasons(unsynced) }));
+    }
     if (skipped.length) parts.push(t("mcp.importSkipped", { count: skipped.length }));
     if (errors.length) {
-      // Reasons are free text (may hold commas), so they stay "; "-separated rather than list-formatted.
-      const reasons = errors.map((r) =>
-        t("mcp.importFailedItem", { name: r.name, reason: r.reason ?? t("mcp.importUnknownError") }),
-      );
-      parts.push(t("mcp.importFailedCount", { count: errors.length, reasons: reasons.join("; ") }));
+      parts.push(t("mcp.importFailedCount", { count: errors.length, reasons: joinReasons(errors) }));
     }
     const summary = i18n.format.list(parts);
-    if (errors.length) toast.error(summary);
+    if (errors.length || unsynced.length) toast.error(summary);
     else toast.success(summary);
 
     if (created.length > 0) {

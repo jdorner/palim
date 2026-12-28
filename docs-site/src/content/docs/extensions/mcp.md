@@ -29,7 +29,7 @@ Without auto-sync, start a sync from the MCP Servers page.
 The extension registers an **MCP Servers** page in the sidebar where you can:
 
 - Add new MCP servers (stdio, streamable HTTP, or SSE)
-- Import servers from the JSON configuration of Claude Desktop, Cursor, or VS Code
+- Import servers from the JSON configuration of Claude Desktop, Cursor, or VS Code. A server that cannot be reached is added too; the page reports the error, and you can sync it later
 - Enable/disable individual servers
 - Trigger manual sync to regenerate skills
 - View connected server status and available tools

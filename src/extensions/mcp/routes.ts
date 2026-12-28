@@ -39,6 +39,27 @@ function validationFailed(errors: Iterable<{ path: string; message: string }>): 
 }
 
 /**
+ * Builds an error response.
+ *
+ * @param status - HTTP status
+ * @param error - The message, which the UI shows
+ * @returns A JSON response `{ error }`
+ */
+function errorResponse(status: number, error: string): Response {
+  return Response.json({ error }, { status });
+}
+
+/** The 404 response for an unknown server name. */
+function serverNotFound(): Response {
+  return errorResponse(404, "Server not found");
+}
+
+/** The message of a thrown value. */
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/**
  * Checks a transport config against its type and, when it names a
  * connection, that the connection can serve as the server's access.
  *
@@ -64,6 +85,22 @@ function configProblem(ctx: ExtensionContext, type: ServerType, config: Transpor
 export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientManager): void {
   const db = ctx.db;
 
+  /**
+   * Regenerates a server's skill and makes it available. The server is saved
+   * by then, so a failure is logged and does not fail the request; a failed
+   * sync is recorded as the server's `lastError`.
+   */
+  async function syncAndRescan(name: string): Promise<void> {
+    const server = getServer(db, name);
+    if (!server) return;
+    try {
+      await syncServer(ctx, clientManager, server);
+      await ctx.skills.rescan();
+    } catch (err) {
+      ctx.log.error(`Failed to update the skill of MCP server "${name}":`, err);
+    }
+  }
+
   // GET /ext/mcp/servers - list all configured servers
   ctx.routes.register("GET", "servers", async () => {
     const servers = getAllServers(db);
@@ -85,10 +122,7 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
 
     const server = getServer(db, name);
     if (!server) {
-      return new Response(JSON.stringify({ error: "Server not found" }), {
-        status: 404,
-        headers: { "Content-Type": "application/json" },
-      });
+      return serverNotFound();
     }
 
     return Response.json(redactServer(server));
@@ -107,30 +141,15 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
     // Check for duplicate
     const existing = getServer(db, body.name);
     if (existing) {
-      return new Response(JSON.stringify({ error: `Server "${body.name}" already exists` }), {
-        status: 409,
-        headers: { "Content-Type": "application/json" },
-      });
+      return errorResponse(409, `Server "${body.name}" already exists`);
     }
 
-    insertServer(db, body.name, body.type, body.config as TransportConfig, body.enabled ?? true);
-    let created = getServer(db, body.name);
-    if (created?.enabled) {
-      // Enabled: generate skills from the server
-      try {
-        await syncServer(ctx, clientManager, created);
-        await ctx.skills.rescan();
-      } catch (err) {
-        ctx.log.error(`Failed to sync MCP server "${created.name}" on creation:`, err);
-      }
+    const enabled = body.enabled ?? true;
+    insertServer(db, body.name, body.type, body.config as TransportConfig, enabled);
+    if (enabled) await syncAndRescan(body.name);
 
-      created = getServer(db, created.name);
-    }
-
-    return new Response(JSON.stringify(created && redactServer(created)), {
-      status: 201,
-      headers: { "Content-Type": "application/json" },
-    });
+    const created = getServer(db, body.name);
+    return Response.json(created && redactServer(created), { status: 201 });
   });
 
   // PUT /ext/mcp/servers/:name - update server config
@@ -140,10 +159,7 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
 
     const existing = getServer(db, name);
     if (!existing) {
-      return new Response(JSON.stringify({ error: "Server not found" }), {
-        status: 404,
-        headers: { "Content-Type": "application/json" },
-      });
+      return serverNotFound();
     }
 
     if (!Value.Check(UpdateServerSchema, body)) {
@@ -166,35 +182,16 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
       await clientManager.disconnect(name);
     }
 
-    // Handle enable/disable side effects for skill visibility
-    if (body.enabled === false && existing.enabled) {
+    const enabled = body.enabled ?? existing.enabled;
+    if (!enabled && existing.enabled) {
       await clientManager.disconnect(name);
       await removeSkillDir(ctx.paths.data, name);
       // Clear tools_hash so re-enable always regenerates even if tools haven't changed
       updateServer(db, name, { toolsHash: null });
       await ctx.skills.rescan();
-    } else if (body.enabled === true && !existing.enabled) {
-      // Re-enabled: regenerate skills from the server
-      const refreshed = getServer(db, name);
-      if (refreshed) {
-        try {
-          await syncServer(ctx, clientManager, refreshed);
-          await ctx.skills.rescan();
-        } catch (err) {
-          ctx.log.error(`Failed to sync MCP server "${name}" on re-enable:`, err);
-        }
-      }
-    } else if (transportChanged && existing.enabled && body.enabled !== false) {
-      // Still enabled with a new transport: regenerate skills against the updated server
-      const refreshed = getServer(db, name);
-      if (refreshed) {
-        try {
-          await syncServer(ctx, clientManager, refreshed);
-          await ctx.skills.rescan();
-        } catch (err) {
-          ctx.log.error(`Failed to sync MCP server "${name}" after config update:`, err);
-        }
-      }
+    } else if (enabled && (!existing.enabled || transportChanged)) {
+      // Enabled again, or reachable another way: regenerate the skill from the server
+      await syncAndRescan(name);
     }
 
     const updated = getServer(db, name);
@@ -207,10 +204,7 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
 
     const existing = getServer(db, name);
     if (!existing) {
-      return new Response(JSON.stringify({ error: "Server not found" }), {
-        status: 404,
-        headers: { "Content-Type": "application/json" },
-      });
+      return serverNotFound();
     }
 
     // Disconnect if connected
@@ -234,21 +228,14 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
 
     const server = getServer(db, name);
     if (!server) {
-      return new Response(JSON.stringify({ error: "Server not found" }), {
-        status: 404,
-        headers: { "Content-Type": "application/json" },
-      });
+      return serverNotFound();
     }
 
     try {
       const tools = await clientManager.listTools(server);
       return Response.json({ server: name, tools });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      return new Response(JSON.stringify({ error: msg }), {
-        status: 502,
-        headers: { "Content-Type": "application/json" },
-      });
+      return errorResponse(502, errorMessage(err));
     }
   });
 
@@ -263,10 +250,7 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
 
     const server = getServer(db, name);
     if (!server) {
-      return new Response(JSON.stringify({ error: "Server not found" }), {
-        status: 404,
-        headers: { "Content-Type": "application/json" },
-      });
+      return serverNotFound();
     }
 
     try {
@@ -278,11 +262,7 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
         isError: result.isError,
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      return new Response(JSON.stringify({ server: name, tool: body.toolName, error: msg }), {
-        status: 502,
-        headers: { "Content-Type": "application/json" },
-      });
+      return Response.json({ server: name, tool: body.toolName, error: errorMessage(err) }, { status: 502 });
     }
   });
 
@@ -294,15 +274,19 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
     const serversObj = (body.mcpServers ?? body.servers ?? body) as Record<string, unknown>;
 
     if (!serversObj || typeof serversObj !== "object" || Array.isArray(serversObj)) {
-      return new Response(
-        JSON.stringify({
-          error: "Expected an object with server definitions (e.g. { mcpServers: { name: { command, args } } })",
-        }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
+      return errorResponse(
+        400,
+        "Expected an object with server definitions (e.g. { mcpServers: { name: { command, args } } })",
       );
     }
 
-    const results: Array<{ name: string; status: "created" | "skipped" | "error"; reason?: string }> = [];
+    // `syncError`: the server was added, but its tools could not be read.
+    const results: Array<{
+      name: string;
+      status: "created" | "skipped" | "error";
+      reason?: string;
+      syncError?: string;
+    }> = [];
 
     for (const [name, rawConfig] of Object.entries(serversObj)) {
       // Validate name format
@@ -363,17 +347,10 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
         insertServer(db, name, type, config);
 
         const created = getServer(db, name);
-        if (created?.enabled) {
-          try {
-            await syncServer(ctx, clientManager, created);
-          } catch (err) {
-            results.push({ name, status: "error", reason: `Failed to sync: "${String(err)}"` });
-            continue;
-          }
-        }
-        results.push({ name, status: "created" });
+        const syncError = created?.enabled ? (await syncServer(ctx, clientManager, created)).error : null;
+        results.push({ name, status: "created", ...(syncError !== null ? { syncError } : {}) });
       } catch (err) {
-        results.push({ name, status: "error", reason: err instanceof Error ? err.message : String(err) });
+        results.push({ name, status: "error", reason: errorMessage(err) });
       }
     }
 
@@ -390,13 +367,10 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
 
     const server = getServer(db, name);
     if (!server) {
-      return new Response(JSON.stringify({ error: "Server not found" }), {
-        status: 404,
-        headers: { "Content-Type": "application/json" },
-      });
+      return serverNotFound();
     }
 
-    const changed = await syncServer(ctx, clientManager, server);
+    const { changed } = await syncServer(ctx, clientManager, server);
 
     if (changed) {
       await ctx.skills.rescan();
