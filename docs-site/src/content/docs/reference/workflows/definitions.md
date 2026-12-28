@@ -393,7 +393,9 @@ Plain references pull a value from a named namespace:
 In the editor, typing `{{` in a field opens autocomplete (Ctrl+Space reopens it). To browse instead, open **Available data** from the step panel header (or press Ctrl+Shift+Space in a field): a panel beside the step lists the trigger payload, the results of the steps that run before this one, the loop variable inside an iterator, global variables, secrets, env variables, run fields, and functions. Clicking an entry inserts it at the cursor of the field you were editing. Once switched on, the panel stays on (also across reloads), but it only shows while you are editing a field with expression support.
 
 Inside an iterator body you also get `{{<alias>}}` for the current element and
-`{{itemIndex}}` for its zero-based position.
+`{{itemIndex}}` for its zero-based position. A field the current element does not
+have (`{{<alias>.<field>}}`) is empty and leaves a `Template notice` in the step's
+log. The step does not fail, because elements may leave out optional fields.
 
 ### Expressions: calculations and functions
 

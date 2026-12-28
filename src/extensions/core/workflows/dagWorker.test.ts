@@ -366,6 +366,69 @@ describe("createDagStepProcessor - agent outputSchema", () => {
   });
 });
 
+describe("createDagStepProcessor - missing field of the loop variable", () => {
+  /** A job for the only pass of a loop over one mail without a sender, and what it logs. */
+  function loopJob(stepDef: Record<string, unknown>) {
+    dagRunStore.create({
+      id: "run-loop",
+      workflowName: "test-wf",
+      status: "running",
+      edgeStates: {},
+      stepStatuses: {},
+      stepResults: { loop: { items: [{ subject: "Hi" }], cursor: 0, as: "mail" } },
+      triggerPayload: null,
+      failureReason: null,
+    });
+    const job = fakeJob(stepDef, "run-loop");
+    const logged: string[] = [];
+    job.data.iteratorSlug = "loop";
+    job.log = async (line: string) => void logged.push(line);
+    return { job, logged };
+  }
+
+  const NOTICE = 'Template notice: The current element has no "sender", used as empty: mail.sender';
+
+  test("an agent step logs it and runs with an empty value", async () => {
+    const prompts: string[] = [];
+    const ctx = {
+      ...fakeCtx(),
+      tools: { names: () => [] },
+      sessions: { append: (_id: string, msg: { content: string }) => void prompts.push(msg.content) },
+      agent: { run: async () => ({ answer: "done" }) },
+    } as unknown as DagStepWorkerDeps["ctx"];
+    const { job, logged } = loopJob({ type: "agent", prompt: "From [{{mail.sender}}]: {{mail.subject}}" });
+
+    const result = await createDagStepProcessor({ ctx, emitEvent: () => {}, log: fakeLog })(job);
+
+    expect(result).toBe("done");
+    expect(prompts).toEqual(["From []: Hi"]);
+    expect(logged).toContain(NOTICE);
+  });
+
+  test("a step handler gets no warning; the notice is in the job log", async () => {
+    let seen: unknown;
+    const handler: StepTypeHandler = {
+      schema: Type.Object({}),
+      label: "Fake",
+      async execute(_stepDef, ctx: StepExecutionContext) {
+        seen = await ctx.resolveTemplate("[{{mail.sender}}]");
+        return null;
+      },
+    };
+    const { job, logged } = loopJob({ type: "fake" });
+
+    await createDagStepProcessor({
+      ctx: fakeCtx(),
+      emitEvent: () => {},
+      log: fakeLog,
+      getStepHandler: () => handler,
+    })(job);
+
+    expect(seen).toEqual({ resolved: "[]", warnings: [] });
+    expect(logged).toContain(NOTICE);
+  });
+});
+
 describe("createDagStepProcessor - secrets", () => {
   /** Runs a custom step that resolves `template` and returns what it got. */
   async function resolveInStep(template: string, ctx: DagStepWorkerDeps["ctx"]) {

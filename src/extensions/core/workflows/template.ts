@@ -118,6 +118,38 @@ function stringify(value: unknown): string {
   return JSON.stringify(value);
 }
 
+/** What `resolveTemplates` returns. */
+export interface TemplateResolution {
+  /** The text, with unresolvable expressions left as they are. */
+  resolved: string;
+  /** Problems a step may fail on: agent steps fail on any of them. */
+  warnings: string[];
+  /**
+   * Hints for the job log only, such as a missing field of the loop variable.
+   * Loop items may leave out optional fields, so no caller may fail on these.
+   */
+  notices: string[];
+  /** The list itself, when the template is a single expression that yields one. */
+  list?: readonly unknown[];
+}
+
+/** What one `{{...}}` expression yields. */
+type ExpressionOutcome =
+  | {
+      ok: true;
+      /** The value; it is inserted as text (lists and objects as JSON, null and undefined as nothing). */
+      value: unknown;
+      warning?: string;
+      notice?: string;
+    }
+  /** Not resolvable: the expression stays in the text. */
+  | { ok: false; warning: string };
+
+/** Marks an expression as not resolvable. */
+function unresolved(warning: string): ExpressionOutcome {
+  return { ok: false, warning };
+}
+
 /**
  * Resolve all `{{...}}` template expressions in a string.
  *
@@ -132,217 +164,146 @@ function stringify(value: unknown): string {
  * - `{{secret.<KEY>}}` - encrypted secret (decrypted at access, ACL-checked)
  * - `{{var.<KEY>}}` - plaintext global variable (no ACL, no decryption)
  * - `{{run.id}}` / `{{run.workflow}}` / `{{run.createdBy}}` / `{{run.baseUrl}}` / `{{run.url}}` - the current run
+ * - `{{<alias>}}` / `{{<alias>.<path>}}` / `{{itemIndex}}` - the current element, inside an iterator body
  *
  * @param template - The template string with `{{...}}` expressions
  * @param ctx - The resolution context (trigger payload + step results + step configs)
- * @returns The resolved string, with unresolvable expressions left as-is, and
- *   the list itself when the template is a single expression that yields one
+ * @returns The resolved string with its warnings and notices
  */
-export async function resolveTemplates(
-  template: string,
-  ctx: TemplateContext,
-): Promise<{ resolved: string; warnings: string[]; list?: readonly unknown[] }> {
+export async function resolveTemplates(template: string, ctx: TemplateContext): Promise<TemplateResolution> {
   const warnings: string[] = [];
+  const notices: string[] = [];
   const pattern = /\{\{([^}]+)\}\}/g;
   let resolved = "";
   let lastIndex = 0;
   let lastValue: unknown;
-  /** Keeps the value for `list` and returns its text. */
-  const put = (value: unknown): string => {
-    lastValue = value;
-    return stringify(value);
-  };
 
   for (let match = pattern.exec(template); match !== null; match = pattern.exec(template)) {
     resolved += template.slice(lastIndex, match.index);
     lastIndex = match.index + match[0].length;
 
-    const expr: string = match[1]!;
-    const trimmed = expr.trim();
-    const parts = trimmed.split(".");
-
-    // Sandbox guard (applies to ALL expressions, path and evaluated alike):
-    // refuse any reference to a prototype-chain / constructor escape key. Such
-    // an expression is left literal with a warning and never resolved.
-    if (referencesForbiddenKey(trimmed)) {
-      warnings.push(`Forbidden key reference in template expression: ${trimmed}`);
-      resolved += `{{${trimmed}}}`;
+    const expr = match[1]!.trim();
+    const outcome = await resolveExpression(expr, ctx);
+    if (outcome.warning) warnings.push(outcome.warning);
+    if (!outcome.ok) {
+      resolved += `{{${expr}}}`;
       continue;
     }
-
-    // Anything that is not a plain dot-path (operators, function calls,
-    // literals) goes to the safe evaluator; only plain paths take the
-    // namespace branches below.
-    if (!isPlainPath(trimmed)) {
-      const evaluated = evaluateTemplateExpression(trimmed, ctx);
-      if (evaluated.ok) {
-        if (evaluated.warning) warnings.push(evaluated.warning);
-        resolved += evaluated.text;
-        lastValue = evaluated.value;
-      } else {
-        warnings.push(evaluated.warning);
-        resolved += `{{${trimmed}}}`;
-      }
-      continue;
-    }
-
-    // {{itemIndex}} - zero-based iteration index (only inside iterator body)
-    if (trimmed === "itemIndex" && ctx.iterationContext) {
-      resolved += String(ctx.iterationContext.itemIndex);
-      continue;
-    }
-
-    // {{<as>}} or {{<as>.<path>}} - current iteration item (only inside iterator body)
-    if (ctx.iterationContext && parts[0] === ctx.iterationContext.as) {
-      if (parts.length === 1) {
-        resolved += put(ctx.iterationContext.item);
-      } else {
-        const value = traversePath(ctx.iterationContext.item, parts.slice(1));
-        resolved += put(value);
-      }
-      continue;
-    }
-
-    // {{env.<VAR>}} - restricted to allowlist to prevent template injection
-    if (parts[0] === "env" && parts.length >= 2) {
-      const varName = parts.slice(1).join(".");
-      if (!getEnvAllowlist().has(varName)) {
-        warnings.push(`Access denied for env var "${varName}" - not in workflow allowlist`);
-        resolved += `{{${trimmed}}}`;
-      } else {
-        const value = process.env[varName];
-        if (value === undefined) warnings.push(`Env var "${varName}" is not set`);
-        resolved += value ?? "";
-      }
-      continue;
-    }
-
-    // {{secret.<KEY>}} - decrypt via secret store with workflow identity
-    if (parts[0] === "secret" && parts.length === 2) {
-      const secretName = parts[1]!;
-      if (!ctx.secretStore) {
-        warnings.push(`Secret store not available for template: ${trimmed}`);
-        resolved += `{{${trimmed}}}`;
-        continue;
-      }
-      if (!ctx.workflowName) {
-        warnings.push(`Workflow name not set for secret resolution: ${trimmed}`);
-        resolved += `{{${trimmed}}}`;
-        continue;
-      }
-      const result = await ctx.secretStore.resolve(secretName, `workflow:${ctx.workflowName}`);
-      if (!result.granted) {
-        warnings.push(`Access denied for secret "${secretName}": ${result.reason ?? "no reason"}`);
-        resolved += `{{${trimmed}}}`;
-      } else if (result.value === null) {
-        warnings.push(`Secret "${secretName}" not found`);
-        resolved += `{{${trimmed}}}`;
-      } else {
-        resolved += result.value;
-      }
-      continue;
-    }
-
-    // {{var.<KEY>}} - plaintext global variable (no decryption, no ACL)
-    if (parts[0] === "var" && parts.length === 2) {
-      const key = parts[1]!;
-      if (!ctx.variableStore) {
-        warnings.push(`Variable store not available for template: ${trimmed}`);
-        resolved += `{{${trimmed}}}`;
-        continue;
-      }
-      const value = ctx.variableStore.resolve(key);
-      if (value === null) {
-        warnings.push(`Variable "${key}" not found`);
-        resolved += `{{${trimmed}}}`;
-        continue;
-      }
-      resolved += value;
-      continue;
-    }
-
-    // {{run.<field>}} - the current workflow run (id, workflow, createdBy, baseUrl, url)
-    if (parts[0] === "run" && parts.length === 2 && ctx.run) {
-      const field = parts[1]!;
-      if ((RUN_TEMPLATE_FIELDS as readonly string[]).includes(field)) {
-        resolved += ctx.run[field as keyof RunTemplateInfo] ?? "";
-        continue;
-      }
-    }
-
-    // {{trigger.payload}} or {{trigger.payload.field.subfield}}
-    if (parts[0] === "trigger" && parts[1] === "payload") {
-      if (parts.length === 2) {
-        resolved += put(ctx.triggerPayload);
-      } else {
-        const value = traversePath(ctx.triggerPayload, parts.slice(2));
-        if (typeof value === "undefined") {
-          warnings.push(`Unresolvable template path: ${trimmed}`);
-          resolved += `{{${trimmed}}}`;
-        } else {
-          resolved += put(value);
-        }
-      }
-      continue;
-    }
-
-    // {{steps.<slug>.result}} or {{steps.<slug>.result.field}}
-    // {{steps.<slug>.config}} or {{steps.<slug>.config.field}}
-    if (parts[0] === "steps" && parts.length >= 3) {
-      const slug = parts[1];
-
-      // {{steps.<slug>.config}} or {{steps.<slug>.config.<path>}}
-      if (parts[2] === "config") {
-        if (!ctx.stepConfigs || !(slug! in ctx.stepConfigs)) {
-          warnings.push(`Unknown step slug in config template: ${slug}`);
-          resolved += `{{${trimmed}}}`;
-          continue;
-        }
-        const stepConfig = ctx.stepConfigs[slug!];
-        if (parts.length === 3) {
-          resolved += put(stepConfig);
-        } else {
-          const value = traversePath(stepConfig, parts.slice(3));
-          if (value === undefined) {
-            warnings.push(`Unresolvable template path: ${trimmed}`);
-            resolved += `{{${trimmed}}}`;
-          } else {
-            resolved += put(value);
-          }
-        }
-        continue;
-      }
-
-      // {{steps.<slug>.result}} or {{steps.<slug>.result.<path>}}
-      if (!slug || !(slug in ctx.stepResults)) {
-        warnings.push(`Unknown step slug in template: ${slug}`);
-        resolved += `{{${trimmed}}}`;
-        continue;
-      }
-      const stepResult = ctx.stepResults[slug];
-      if (parts[2] === "result") {
-        if (parts.length === 3) {
-          resolved += put(stepResult);
-        } else {
-          const value = traversePath(stepResult, parts.slice(3));
-          if (value === undefined) {
-            warnings.push(`Unresolvable template path: ${trimmed}`);
-            resolved += `{{${trimmed}}}`;
-          } else {
-            resolved += put(value);
-          }
-        }
-        continue;
-      }
-    }
-
-    warnings.push(`Unrecognized template expression: ${trimmed}`);
-    resolved += `{{${trimmed}}}`;
+    if (outcome.notice) notices.push(outcome.notice);
+    resolved += stringify(outcome.value);
+    lastValue = outcome.value;
   }
 
   resolved += template.slice(lastIndex);
   const single = /^\s*\{\{[^}]+\}\}\s*$/.test(template);
-  return { resolved, warnings, ...(single && Array.isArray(lastValue) ? { list: lastValue } : {}) };
+  return { resolved, warnings, notices, ...(single && Array.isArray(lastValue) ? { list: lastValue } : {}) };
+}
+
+/** Resolves one expression (trimmed, without braces). */
+async function resolveExpression(expr: string, ctx: TemplateContext): Promise<ExpressionOutcome> {
+  // Sandbox guard (applies to ALL expressions, path and evaluated alike):
+  // refuse any reference to a prototype-chain / constructor escape key.
+  if (referencesForbiddenKey(expr)) return unresolved(`Forbidden key reference in template expression: ${expr}`);
+
+  // Operators, function calls and literals go to the safe evaluator; only
+  // plain dot-paths are looked up in the namespaces below.
+  if (!isPlainPath(expr)) return evaluateTemplateExpression(expr, ctx);
+
+  const parts = expr.split(".");
+  // The loop variable comes first: its alias may be named like a namespace.
+  if (ctx.iterationContext) {
+    if (expr === "itemIndex") return { ok: true, value: ctx.iterationContext.itemIndex };
+    if (parts[0] === ctx.iterationContext.as) return resolveLoopVariable(expr, parts, ctx.iterationContext.item);
+  }
+
+  switch (parts[0]) {
+    case "env":
+      if (parts.length >= 2) return resolveEnv(parts.slice(1).join("."));
+      break;
+    case "secret":
+      if (parts.length === 2) return resolveSecret(expr, parts[1]!, ctx);
+      break;
+    case "var":
+      if (parts.length === 2) return resolveVariable(expr, parts[1]!, ctx);
+      break;
+    case "run":
+      if (parts.length === 2 && ctx.run && (RUN_TEMPLATE_FIELDS as readonly string[]).includes(parts[1]!)) {
+        return { ok: true, value: ctx.run[parts[1] as keyof RunTemplateInfo] };
+      }
+      break;
+    case "trigger":
+      if (parts[1] === "payload") return resolvePath(expr, ctx.triggerPayload, parts.slice(2));
+      break;
+    case "steps":
+      if (parts.length >= 3) return resolveStepReference(expr, parts, ctx);
+      break;
+  }
+  return unrecognized(expr);
+}
+
+/** The outcome for a reference that fits no namespace. */
+function unrecognized(expr: string): ExpressionOutcome {
+  return unresolved(`Unrecognized template expression: ${expr}`);
+}
+
+/** Resolves a path into a value; without a path, the whole value (which may be missing). */
+function resolvePath(expr: string, root: unknown, path: string[]): ExpressionOutcome {
+  if (path.length === 0) return { ok: true, value: root };
+  const value = traversePath(root, path);
+  return value === undefined ? unresolved(`Unresolvable template path: ${expr}`) : { ok: true, value };
+}
+
+/**
+ * Resolves `{{<alias>}}` or `{{<alias>.<path>}}`. Unlike other paths, a missing
+ * field yields nothing and only a notice: workflows rely on that for optional
+ * fields of loop items, and a warning would fail their agent steps.
+ */
+function resolveLoopVariable(expr: string, parts: string[], item: unknown): ExpressionOutcome {
+  const value = traversePath(item, parts.slice(1));
+  if (value !== undefined || parts.length === 1) return { ok: true, value };
+  return {
+    ok: true,
+    value,
+    notice: `The current element has no "${parts.slice(1).join(".")}", used as empty: ${expr}`,
+  };
+}
+
+/** Resolves `{{env.<VAR>}}`, restricted to the allowlist to prevent template injection. */
+function resolveEnv(varName: string): ExpressionOutcome {
+  if (!getEnvAllowlist().has(varName)) {
+    return unresolved(`Access denied for env var "${varName}" - not in workflow allowlist`);
+  }
+  const value = process.env[varName];
+  return { ok: true, value, ...(value === undefined ? { warning: `Env var "${varName}" is not set` } : {}) };
+}
+
+/** Resolves `{{secret.<KEY>}}` through the secret store with the workflow's identity. */
+async function resolveSecret(expr: string, name: string, ctx: TemplateContext): Promise<ExpressionOutcome> {
+  if (!ctx.secretStore) return unresolved(`Secret store not available for template: ${expr}`);
+  if (!ctx.workflowName) return unresolved(`Workflow name not set for secret resolution: ${expr}`);
+  const { granted, value, reason } = await ctx.secretStore.resolve(name, `workflow:${ctx.workflowName}`);
+  if (!granted) return unresolved(`Access denied for secret "${name}": ${reason ?? "no reason"}`);
+  return value === null ? unresolved(`Secret "${name}" not found`) : { ok: true, value };
+}
+
+/** Resolves `{{var.<KEY>}}`, a plaintext global variable (no decryption, no ACL). */
+function resolveVariable(expr: string, key: string, ctx: TemplateContext): ExpressionOutcome {
+  if (!ctx.variableStore) return unresolved(`Variable store not available for template: ${expr}`);
+  const value = ctx.variableStore.resolve(key);
+  return value === null ? unresolved(`Variable "${key}" not found`) : { ok: true, value };
+}
+
+/** Resolves `{{steps.<slug>.result[.<path>]}}` and `{{steps.<slug>.config[.<path>]}}`. */
+function resolveStepReference(expr: string, parts: string[], ctx: TemplateContext): ExpressionOutcome {
+  const [, slug, accessor, ...path] = parts as [string, string, string, ...string[]];
+  if (accessor === "config") {
+    if (!ctx.stepConfigs || !(slug in ctx.stepConfigs)) {
+      return unresolved(`Unknown step slug in config template: ${slug}`);
+    }
+    return resolvePath(expr, ctx.stepConfigs[slug], path);
+  }
+  if (!slug || !(slug in ctx.stepResults)) return unresolved(`Unknown step slug in template: ${slug}`);
+  return accessor === "result" ? resolvePath(expr, ctx.stepResults[slug], path) : unrecognized(expr);
 }
 
 /** Matches a `secret.` / `env.` namespace reference outside a member chain. */
@@ -350,7 +311,7 @@ const GUARDED_NAMESPACE_REF = /(?<![A-Za-z0-9_$.])(secret|env)\s*\./;
 
 /**
  * Evaluates an expression body (operators, function calls, literals) with the
- * safe evaluator and stringifies the result.
+ * safe evaluator.
  *
  * The evaluator runs against a NON-SENSITIVE scope only. Guarded namespaces
  * (secret, env) are never placed in the scope; an expression using them is
@@ -360,12 +321,9 @@ const GUARDED_NAMESPACE_REF = /(?<![A-Za-z0-9_$.])(secret|env)\s*\./;
  *
  * @param trimmed - The trimmed expression body (without braces)
  * @param ctx - The template resolution context
- * @returns The substitution text (plus a warning for a non-finite number), or a warning when the expression is left literal
+ * @returns The value (plus a warning for a non-finite number), or a warning when the expression is left literal
  */
-function evaluateTemplateExpression(
-  trimmed: string,
-  ctx: TemplateContext,
-): { ok: true; text: string; value: unknown; warning?: string } | { ok: false; warning: string } {
+function evaluateTemplateExpression(trimmed: string, ctx: TemplateContext): ExpressionOutcome {
   const guarded = GUARDED_NAMESPACE_REF.exec(maskStringLiterals(trimmed));
   if (guarded) {
     return {
@@ -391,12 +349,12 @@ function evaluateTemplateExpression(
   if (typeof result.value === "number" && !Number.isFinite(result.value)) {
     return {
       ok: true,
-      text: String(result.value),
-      value: result.value,
+      // As text: JSON has no NaN or Infinity.
+      value: String(result.value),
       warning: `Template expression evaluated to ${result.value} (missing value or non-numeric operand?): ${trimmed}`,
     };
   }
-  return { ok: true, text: stringify(result.value), value: result.value };
+  return { ok: true, value: result.value };
 }
 
 /**

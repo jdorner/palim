@@ -34,7 +34,7 @@ The body steps between them are regular top-level nodes — they show up in the 
 **Template variables inside the loop body:**
 
 - `{{<as>}}` (e.g. `{{image}}`) — the current array element
-- `{{<as>.<field>}}` (e.g. `{{image.dataUrl}}`) — dot-path into the current element
+- `{{<as>.<field>}}` (e.g. `{{image.dataUrl}}`) — dot-path into the current element; a field the element does not have is empty, with a notice in the step's log
 - `{{itemIndex}}` — zero-based iteration index
 
 **Aggregator result:** After all iterations complete, the aggregator's result is available downstream as `{{steps.<aggregator-slug>.result}}` containing `{ results: [...], totalItems, succeeded, failed }`. Each entry of `results` holds the result of every body step that ran in that pass, keyed by slug (a step on a branch not taken is absent). `succeeded` always equals `totalItems`: a failed pass fails the run.
