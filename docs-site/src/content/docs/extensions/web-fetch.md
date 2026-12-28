@@ -58,11 +58,19 @@ web fetch [options] "<url>"
 
 ### curl and wget
 
-For convenience the extension also registers a `curl` command that accepts the
-common flags (`-X`, `-d`, `-H`, `-s`, `-L`, `-o`, `--max-length`) and runs
-through the same fetch-and-convert path as `web fetch`. A `wget` command is
-registered too, but it only prints a message pointing you at `web fetch` or
-`curl` instead.
+For convenience the extension also registers a `curl` command that runs through
+the same fetch-and-convert path as `web fetch`. It has these options, and short
+ones can be joined (`-sSL`, `-XPOST`):
+
+- `-X`, `-H`, `-s`, `-L`, `-o` and `--max-length`
+- `-d`, `--data-binary` and `--json` for the request body; `@<file>` sends a text file from the sandbox and `@-` sends stdin. `--data-raw` sends a leading `@` as text. As in curl, `--json` sets the JSON headers and the others send `Content-Type: application/x-www-form-urlencoded`, unless `-H` sets another one.
+- `-S`, `-f`, `--compressed`, `-m` and `--connect-timeout` are accepted without effect: an HTTP error always fails the command, and the timeout is always 15 seconds. `-A` only has an effect with `--connection`.
+
+Any other option, or a second URL, fails the command before a request is sent, so
+the agent never takes a different request for the one it asked for.
+
+A `wget` command is registered too, but it only prints a message pointing you at
+`web fetch` or `curl` instead.
 
 ## Examples
 

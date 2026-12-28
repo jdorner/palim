@@ -9,28 +9,14 @@
  */
 
 import { allowHostsFromSetting, createCommand, registerProgram, type SkillScriptContext, safeFetch } from "@ext/sdk";
-import type { CommandContext, ExecResult } from "just-bash";
+import { type CommandContext, type ExecResult, latin1FromBytes } from "just-bash";
 import TurndownService from "turndown";
 import type { AgentConnection, ConnectionRequest, ConnectionResponse } from "../../../connectionRequest";
+import { type CurlRequest, CurlUsageError, parseCurlArgs, parseHeader } from "../../../curlArgs";
 import { MAX_BYTES, MAX_REDIRECTS, TIMEOUT_MS, USER_AGENT } from "../../../limits";
 
 /** Default maximum characters to return from a fetched page. */
 const DEFAULT_MAX_LENGTH = 12_000;
-
-/**
- * Parses a header string in "Key: Value" format.
- *
- * @param raw - Raw header string (e.g. "Authorization: Bearer abc123")
- * @returns Tuple of [name, value] or null if the format is invalid
- */
-export function parseHeader(raw: string): [string, string] | null {
-  const colonIdx = raw.indexOf(":");
-  if (colonIdx < 1) return null;
-  const name = raw.slice(0, colonIdx).trim();
-  const value = raw.slice(colonIdx + 1).trim();
-  if (!name) return null;
-  return [name, value];
-}
 
 /**
  * Parses a semicolon-separated header string into a record of header entries.
@@ -234,207 +220,79 @@ export function buildWebCommand(options: WebCommandOptions = {}) {
 }
 
 /**
+ * Reads what `@<source>` names in a `curl` body option.
+ *
+ * @param source - A file path, or `-` for stdin
+ * @param ctx - The command context
+ * @returns The content
+ * @throws {CurlUsageError} When the file cannot be read or the content is not UTF-8 text
+ */
+async function readCurlData(source: string, ctx: CommandContext): Promise<string> {
+  let bytes: Uint8Array;
+  if (source === "-") {
+    bytes = Buffer.from(latin1FromBytes(ctx.stdin), "latin1");
+  } else {
+    try {
+      bytes = await ctx.fs.readFileBuffer(ctx.fs.resolvePath(ctx.cwd, source));
+    } catch (err) {
+      throw new CurlUsageError(`failed to read ${source}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    // The body travels as text; other bytes would arrive changed.
+    throw new CurlUsageError(`${source === "-" ? "stdin" : source} is not UTF-8 text; only text can be sent`);
+  }
+}
+
+/** Sends a parsed `curl` request, through the host when it names a connection. */
+async function sendCurlRequest(request: CurlRequest, options: WebCommandOptions): Promise<RequestOutcome> {
+  const { url, connection, method, headers, body } = request;
+  if (connection) {
+    return doConnectionRequest(
+      { connection, path: url, method, headers, ...(body === undefined ? {} : { body }) },
+      options,
+    );
+  }
+  return doRequest(url, { method, headers, body, allowHosts: await allowHostsOf(options) });
+}
+
+/**
  * Builds a `curl`-like command handler that uses the same fetch infrastructure
- * as `web fetch`. Supports common curl flags: `-H` (headers), `-s` (silent),
- * `-L` (follow redirects, on by default), `-o` (output file), and
- * `--max-length` to control truncation.
+ * as `web fetch`. The options it knows are those of `parseCurlArgs`; any other
+ * one fails the command before a request is sent.
  *
  * @param options - Command configuration
  * @returns A handler function suitable for `registerProgram()`
  */
 export function buildCurlCommand(options: WebCommandOptions = {}) {
-  const maxLen = options.defaultMaxLength ?? DEFAULT_MAX_LENGTH;
+  const defaultMaxLength = options.defaultMaxLength ?? DEFAULT_MAX_LENGTH;
+  const failed = (message: string): ExecResult => ({ exitCode: 1, stdout: "", stderr: `curl: ${message}` });
+  const succeeded = (stdout: string): ExecResult => ({ exitCode: 0, stdout, stderr: "" });
 
   return async (args: string[], ctx: CommandContext): Promise<ExecResult> => {
-    // Manual arg parsing to match curl's flag style
-    const headerArgs: string[] = [];
-    const dataArgs: string[] = [];
-    let silent = false;
-    let outputFile = "";
-    let maxLength = maxLen;
-    let method = "";
-    let url = "";
-    let connection = "";
-
-    let i = 0;
-    while (i < args.length) {
-      const token = args[i]!;
-
-      if (token === "-X" || token === "--request") {
-        const val = args[i + 1];
-        if (!val) {
-          return { exitCode: 1, stdout: "", stderr: "curl: option -X requires a value" };
-        }
-        method = val.toUpperCase();
-        i += 2;
-        continue;
-      }
-
-      if (token === "-d" || token === "--data" || token === "--data-raw") {
-        const val = args[i + 1];
-        if (!val) {
-          return { exitCode: 1, stdout: "", stderr: "curl: option -d requires a value" };
-        }
-        dataArgs.push(val);
-        i += 2;
-        continue;
-      }
-
-      if (token === "--connection") {
-        const val = args[i + 1];
-        if (!val) {
-          return { exitCode: 1, stdout: "", stderr: "curl: option --connection requires a connection name" };
-        }
-        connection = val;
-        i += 2;
-        continue;
-      }
-
-      if (token === "-H" || token === "--header") {
-        const val = args[i + 1];
-        if (!val) {
-          return { exitCode: 1, stdout: "", stderr: "curl: option -H requires a value" };
-        }
-        headerArgs.push(val);
-        i += 2;
-        continue;
-      }
-
-      if (token === "-s" || token === "--silent") {
-        silent = true;
-        i++;
-        continue;
-      }
-
-      if (token === "-L" || token === "--location") {
-        // Follow redirects - already default behavior, accept silently
-        i++;
-        continue;
-      }
-
-      if (token === "-o" || token === "--output") {
-        const val = args[i + 1];
-        if (!val) {
-          return { exitCode: 1, stdout: "", stderr: "curl: option -o requires a filename" };
-        }
-        outputFile = val;
-        i += 2;
-        continue;
-      }
-
-      if (token === "--max-length") {
-        const val = args[i + 1];
-        if (!val) {
-          return { exitCode: 1, stdout: "", stderr: "curl: option --max-length requires a value" };
-        }
-        const parsed = Number.parseInt(val, 10);
-        if (Number.isNaN(parsed) || parsed < 1) {
-          return { exitCode: 1, stdout: "", stderr: "curl: --max-length must be a positive integer" };
-        }
-        maxLength = parsed;
-        i += 2;
-        continue;
-      }
-
-      if (token === "--help" || token === "-h") {
-        return { exitCode: 0, stdout: CURL_HELP, stderr: "" };
-      }
-
-      // Skip unsupported flags that take no value
-      if (token.startsWith("-") && token.length === 2 && !url) {
-        // Unknown single-char flag without value - skip
-        i++;
-        continue;
-      }
-
-      // Skip unsupported long flags
-      if (token.startsWith("--") && !url) {
-        // Check if next arg looks like a value for this flag
-        const next = args[i + 1];
-        if (next && !next.startsWith("-")) {
-          i += 2;
-        } else {
-          i++;
-        }
-        continue;
-      }
-
-      // Positional arg = URL
-      if (!url) {
-        url = token;
-      }
-      i++;
+    let request: CurlRequest | "help";
+    try {
+      request = await parseCurlArgs(args, (source) => readCurlData(source, ctx));
+    } catch (err) {
+      if (err instanceof CurlUsageError) return failed(err.message);
+      throw err;
     }
+    if (request === "help") return succeeded(CURL_HELP);
 
-    if (!url) {
-      return { exitCode: 1, stdout: "", stderr: "curl: no URL specified\n\nUsage: curl [options] <url>" };
+    const result = await sendCurlRequest(request, options);
+    if (!result.ok) return failed(result.error);
+    const text = truncate(result.text, request.maxLength ?? defaultMaxLength);
+
+    const { outputFile } = request;
+    if (!outputFile) return succeeded(text);
+    try {
+      await ctx.fs.writeFile(ctx.fs.resolvePath(ctx.cwd, outputFile), text);
+    } catch (err) {
+      return failed(`failed to write to ${outputFile}: ${err instanceof Error ? err.message : String(err)}`);
     }
-
-    // Validate URL; with a connection it is a path below the connection's base URL
-    if (!connection && !url.startsWith("http://") && !url.startsWith("https://")) {
-      return { exitCode: 1, stdout: "", stderr: "curl: URL must start with http:// or https://" };
-    }
-
-    // If -d is provided without explicit -X, default to POST (like real curl)
-    if (!method && dataArgs.length > 0) {
-      method = "POST";
-    }
-
-    // Validate method
-    const allowedMethods = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
-    if (method && !allowedMethods.includes(method)) {
-      return { exitCode: 1, stdout: "", stderr: `curl: unsupported method: ${method}` };
-    }
-
-    // Parse custom headers
-    const customHeaders: Record<string, string> = {};
-    for (const raw of headerArgs) {
-      const parsed = parseHeader(raw);
-      if (!parsed) {
-        return { exitCode: 1, stdout: "", stderr: `curl: bad header format (expected "Name: Value"): ${raw}` };
-      }
-      customHeaders[parsed[0]] = parsed[1];
-    }
-
-    // Build request body from -d args (multiple -d are concatenated with &, like real curl)
-    const requestBody = dataArgs.length > 0 ? dataArgs.join("&") : undefined;
-
-    const result = connection
-      ? await doConnectionRequest(
-          {
-            connection,
-            path: url,
-            method: (method || "GET") as ConnectionRequest["method"],
-            headers: customHeaders,
-            ...(requestBody === undefined ? {} : { body: requestBody }),
-          },
-          options,
-        )
-      : await doRequest(url, {
-          method: method || "GET",
-          headers: customHeaders,
-          body: requestBody,
-          allowHosts: await allowHostsOf(options),
-        });
-    if (!result.ok) return { exitCode: 1, stdout: "", stderr: `curl: ${result.error}` };
-    const text = truncate(result.text, maxLength);
-
-    // Output to file if -o was specified
-    if (outputFile) {
-      try {
-        const resolvedPath = ctx.fs.resolvePath(ctx.cwd, outputFile);
-        await ctx.fs.writeFile(resolvedPath, text);
-        if (!silent) {
-          return { exitCode: 0, stdout: `Saved to ${outputFile} (${text.length} characters)`, stderr: "" };
-        }
-        return { exitCode: 0, stdout: "", stderr: "" };
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        return { exitCode: 1, stdout: "", stderr: `curl: failed to write to ${outputFile}: ${msg}` };
-      }
-    }
-
-    return { exitCode: 0, stdout: text, stderr: "" };
+    return succeeded(request.silent ? "" : `Saved to ${outputFile} (${text.length} characters)`);
   };
 }
 
@@ -448,8 +306,12 @@ Options:
       --connection <name>        Sign in with a connection (see \`connections list\`); the URL is then a
                                  path below the connection's base URL. The access data stays on the host.
   -X, --request <method>         HTTP method (GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS)
-  -d, --data <data>              Send data in request body (implies POST if -X not set, repeatable)
-      --data-raw <data>          Same as -d
+  -d, --data <data>              Send data in request body (implies POST if -X not set, repeatable);
+                                 @<file> sends a text file without its line breaks, @- sends stdin.
+                                 Sent as a form unless -H sets another Content-Type
+      --data-binary <data>       Same as -d, but keeps the line breaks of a file
+      --data-raw <data>          Same as -d, but @ has no special meaning
+      --json <data>              Same as --data-binary, with JSON Content-Type and Accept headers
   -H, --header <"Name: Value">  Add a custom HTTP header (repeatable)
   -s, --silent                   Suppress progress/info messages
   -L, --location                 Follow redirects (default: on)
@@ -457,8 +319,14 @@ Options:
       --max-length <n>           Max characters to return (default: ${DEFAULT_MAX_LENGTH})
   -h, --help                     Show this help text
 
+Accepted without effect: -S, -f (an HTTP error always fails), --compressed, -A on requests without
+--connection (a browser User-Agent is always sent), -m and --connect-timeout (the timeout is always
+${TIMEOUT_MS / 1000} seconds). Any other option is an error, and nothing is sent.
+
 Examples:
   curl https://example.com
+  curl --json '{"key":"value"}' https://api.example.com/data
+  curl --json @payload.json https://api.example.com/data
   curl -X POST -d '{"key":"value"}' -H "Content-Type: application/json" https://api.example.com/data
   curl -X PUT -d 'name=test' https://api.example.com/resource/1
   curl -H "Authorization: Bearer token" https://api.example.com/data

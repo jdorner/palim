@@ -6,14 +6,14 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { CommandContext, ExecResult } from "just-bash";
-import { EMPTY_BYTES, InMemoryFs } from "just-bash";
+import { EMPTY_BYTES, encodeUtf8ToBytes, InMemoryFs } from "just-bash";
 import type { ConnectionRequest } from "../../../connectionRequest";
+import { parseHeader } from "../../../curlArgs";
 import {
   buildConnectionsCommand,
   buildCurlCommand,
   buildWebCommand,
   type ConnectionOutcome,
-  parseHeader,
   parseHeaders,
 } from "./web";
 
@@ -938,6 +938,144 @@ describe("curl command", () => {
     });
   });
 
+  describe("sends what was asked for, or nothing", () => {
+    let echoServer: ReturnType<typeof Bun.serve>;
+    let url: string;
+    let requests: { method: string; body: string; headers: Headers }[];
+
+    beforeEach(() => {
+      requests = [];
+      echoServer = Bun.serve({
+        port: 0,
+        async fetch(req) {
+          requests.push({ method: req.method, body: await req.text(), headers: req.headers });
+          return new Response("ok");
+        },
+      });
+      url = `http://localhost:${echoServer.port}/`;
+    });
+
+    afterEach(() => {
+      echoServer.stop();
+    });
+
+    test("--json posts the data with JSON headers", async () => {
+      const result = await curl(["--json", '{"a":1}', url], makeCtx());
+      expect(result.exitCode).toBe(0);
+      expect(requests).toHaveLength(1);
+      expect(requests[0]!.method).toBe("POST");
+      expect(requests[0]!.body).toBe('{"a":1}');
+      expect(requests[0]!.headers.get("content-type")).toBe("application/json");
+      expect(requests[0]!.headers.get("accept")).toBe("application/json");
+    });
+
+    test("--json keeps a given Content-Type", async () => {
+      await curl(["-H", "content-type: application/ld+json", "--json", "{}", url], makeCtx());
+      expect(requests[0]!.headers.get("content-type")).toBe("application/ld+json");
+    });
+
+    test.each([["-d"], ["--data-raw"], ["--data-binary"]])(
+      "%s sends a form unless a Content-Type is given",
+      async (option) => {
+        await curl([option, "a=1", url], makeCtx());
+        await curl([option, "{}", "-H", "content-type: application/json", url], makeCtx());
+        expect(requests.map((r) => r.headers.get("content-type"))).toEqual([
+          "application/x-www-form-urlencoded",
+          "application/json",
+        ]);
+      },
+    );
+
+    test("a request without a body has no Content-Type", async () => {
+      await curl([url], makeCtx());
+      expect(requests[0]!.headers.get("content-type")).toBeNull();
+    });
+
+    test("options after the URL count too", async () => {
+      await curl([url, "--data-binary", "x", "-XPUT"], makeCtx());
+      expect(requests[0]).toMatchObject({ method: "PUT", body: "x" });
+    });
+
+    test("an empty -d posts an empty body", async () => {
+      expect((await curl(["-d", "", url], makeCtx())).exitCode).toBe(0);
+      expect(requests[0]).toMatchObject({ method: "POST", body: "" });
+    });
+
+    test.each([
+      [["-sL"]],
+      [["-sSfL"]],
+      [["--fail"]],
+      [["--compressed"]],
+      [["-m", "30"]],
+      [["--connect-timeout", "5"]],
+      [["-A", "Bot/1.0"]],
+    ])("%j before the URL sends a plain GET", async (options) => {
+      const result = await curl([...options, url], makeCtx());
+      expect(result).toEqual({ exitCode: 0, stdout: "ok", stderr: "" });
+      expect(requests[0]).toMatchObject({ method: "GET", body: "" });
+    });
+
+    test("joined short options may end in one with a value", async () => {
+      await curl(["-sXPATCH", "-dname=x", url], makeCtx());
+      expect(requests[0]).toMatchObject({ method: "PATCH", body: "name=x" });
+    });
+
+    test.each([
+      [["-u", "a:b"], "-u"],
+      [["--form", "a=b"], "--form"],
+      [["-sk"], "-k"],
+      [["--max-length=5"], "--max-length=5"],
+    ])("%j is refused and nothing is sent", async (options, shown) => {
+      for (const args of [
+        [...options, url],
+        [url, ...options],
+      ]) {
+        const result = await curl(args, makeCtx());
+        expect(result.exitCode).toBe(1);
+        expect(result.stderr).toContain(`option ${shown} is not supported`);
+      }
+      expect(requests).toHaveLength(0);
+    });
+
+    test("a second URL is refused and nothing is sent", async () => {
+      const result = await curl([url, `${url}b`], makeCtx());
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("only one URL per call");
+      expect(requests).toHaveLength(0);
+    });
+
+    test("@file sends the file: -d without line breaks, --data-binary and --json unchanged", async () => {
+      const ctx = makeCtx();
+      await ctx.fs.writeFile("/home/user/work/data.json", '{\n"a": "ä"\r\n}\n');
+      await curl(["-d", "@data.json", url], ctx);
+      await curl(["--data-binary", "@data.json", url], ctx);
+      await curl(["--json", "@/home/user/work/data.json", url], ctx);
+      expect(requests.map((r) => r.body)).toEqual(['{"a": "ä"}', '{\n"a": "ä"\r\n}\n', '{\n"a": "ä"\r\n}\n']);
+    });
+
+    test("@- sends stdin", async () => {
+      await curl(["--json", "@-", url], { ...makeCtx(), stdin: encodeUtf8ToBytes('{"a":"ä"}') });
+      expect(requests[0]!.body).toBe('{"a":"ä"}');
+    });
+
+    test("--data-raw sends a leading @ as text", async () => {
+      await curl(["--data-raw", "@home", url], makeCtx());
+      expect(requests[0]!.body).toBe("@home");
+    });
+
+    test("a missing or binary file is refused and nothing is sent", async () => {
+      const ctx = makeCtx();
+      await ctx.fs.writeFile("/home/user/work/image.png", new Uint8Array([0x89, 0x50, 0xff, 0xfe]));
+      const missing = await curl(["-d", "@missing.json", url], ctx);
+      expect(missing.exitCode).toBe(1);
+      expect(missing.stderr).toContain("failed to read missing.json");
+      const binary = await curl(["--data-binary", "@image.png", url], ctx);
+      expect(binary.exitCode).toBe(1);
+      expect(binary.stderr).toContain("image.png is not UTF-8 text");
+      expect(requests).toHaveLength(0);
+    });
+  });
+
   describe("help includes method and data options", () => {
     test("help mentions -X", async () => {
       const result = await curl(["--help"], makeCtx());
@@ -1030,6 +1168,22 @@ describe("curl --connection", () => {
     const result = await buildCurlCommand()(["--connection", "gitea", "/repos"], makeCtx());
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("connections are not available");
+  });
+
+  test("sends --json through the connection, and nothing for an unknown option", async () => {
+    const sent: ConnectionRequest[] = [];
+    const curl = curlWith(ok("{}"), sent);
+    await curl(["--connection", "gitea", "--json", '{"a":1}', "/issues"], makeCtx());
+    expect((await curl(["--connection", "gitea", "/issues", "--form", "a=b"], makeCtx())).exitCode).toBe(1);
+    expect(sent).toEqual([
+      {
+        connection: "gitea",
+        path: "/issues",
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: '{"a":1}',
+      },
+    ]);
   });
 
   test("needs a connection name", async () => {
