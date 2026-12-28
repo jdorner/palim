@@ -123,7 +123,8 @@ let jsonActive = $derived(hasForm && (editMode ? editAsJson : viewAsJson));
 let template = $derived<StepTemplateContext>({
   steps: editDraft?.steps ?? [],
   currentStepIndex: selectedStepIndex,
-  secretKeys: cachedSecretKeys,
+  // The backend refuses secrets in the steps it evaluates itself; `emit` runs as a job.
+  secretKeys: CF_TYPES.has(currentType) && currentType !== "emit" ? [] : cachedSecretKeys,
   variableKeys: cachedVariableKeys,
   outputSchemas,
   edges: editDraft ? edgesToSlugEdges(editDraft.steps, editDraft.edges) : [],

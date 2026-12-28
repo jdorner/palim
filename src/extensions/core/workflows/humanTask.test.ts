@@ -286,6 +286,21 @@ describe("humanTask node", () => {
     expect(warnings).toEqual([expect.stringContaining('prefilled value "120 EUR" does not fit field "amount"')]);
   });
 
+  test("takes texts and assignees from variables", async () => {
+    const def = approvalDef({ title: "Approve for {{var.TEAM}}", assignees: { users: ["{{var.APPROVERS}}"] } });
+    const values: Record<string, string> = { TEAM: "Accounting", APPROVERS: "alice" };
+    const deps = {
+      ...createDeps(def),
+      variables: { has: (key: string) => key in values, resolve: (key: string) => values[key] ?? null },
+    };
+    install(deps);
+    const run = await reachReview(def, deps);
+
+    expect(service.listOpenBySource("workflow", run.id)).toMatchObject([
+      { title: "Approve for Accounting", assignees: { users: ["u-alice"] } },
+    ]);
+  });
+
   test("fails the step when initial refers to a secret or env", async () => {
     const form = {
       version: 1,

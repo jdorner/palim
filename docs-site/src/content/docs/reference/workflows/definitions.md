@@ -383,7 +383,7 @@ Plain references pull a value from a named namespace:
 - `{{trigger.payload}}` / `{{trigger.payload.<path>}}` - the trigger event payload (webhook body, file path, etc.) or a dot-path into it
 - `{{steps.<slug>.result}}` / `{{steps.<slug>.result.<path>}}` - the result of any completed step (resolved from the run store, so any ancestor works, not just the direct predecessor)
 - `{{steps.<slug>.config}}` / `{{steps.<slug>.config.<path>}}` - the raw config of any step in the workflow
-- `{{secret.KEY}}` - a secret from the vault, resolved with the `workflow:<name>` identity (ACL-checked)
+- `{{secret.KEY}}` - a secret from the vault, resolved with the `workflow:<name>` identity (ACL-checked). `if`, `case`, `iterator`, `waitFor`, and `humanTask` steps cannot use secrets, because their values are visible in the run, the log, or the task: a workflow that tries is refused
 - `{{var.KEY}}` - a plaintext global variable (no ACL, no decryption)
 - `{{env.VAR}}` - an environment variable, restricted to the allowlist (see below)
 - `{{run.id}}`, `{{run.workflow}}`, `{{run.createdBy}}`, `{{run.baseUrl}}`, `{{run.url}}` - current run metadata; `baseUrl` uses `WEB_PUBLIC_URL` when set

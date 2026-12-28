@@ -8,13 +8,16 @@
  * - Root node existence (at least one step with no incoming edges)
  * - Connected graph (all steps reachable from a root)
  * - Forms in the versioned format (portal trigger, human tasks)
+ * - No secrets in the steps the engine evaluates itself
  *
  * Pure functions — no I/O, deterministic results.
  *
  * @module
  */
 
+import { maskStringLiterals } from "@shared/templateExpression";
 import { analyzeWorkflowGraph } from "@shared/workflowTopology";
+import { getTemplateFields } from "./dagTemplateValidation";
 import { findJsonSchemaStyle } from "./outputSchemaCompiler";
 import type { DagWorkflowDefinition, Edge } from "./schemas";
 import { DAG_CF_TYPES } from "./schemas";
@@ -40,7 +43,8 @@ export interface DagValidationError {
     | "iterator_aggregator_mismatch"
     | "aggregator_unreachable"
     | "invalid_form"
-    | "invalid_output_schema";
+    | "invalid_output_schema"
+    | "secret_not_allowed";
   /** Human-readable error message. */
   message: string;
 }
@@ -75,19 +79,58 @@ function validateOutputSchemas(definition: DagWorkflowDefinition): DagValidation
   );
 }
 
+/** Templated fields of the steps the engine evaluates itself; a human task's form has its own check. */
+const ENGINE_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  if: ["condition.ref"],
+  case: ["match"],
+  iterator: ["items"],
+  waitFor: ["correlate"],
+  humanTask: ["title", "body", "context", "assignees"],
+};
+
+/** Matches a `secret.` reference outside a member chain. */
+const SECRET_REF = /(?<![A-Za-z0-9_$.])secret\s*\./;
+
+/**
+ * Reports secrets in steps the engine evaluates itself. Their values end up in
+ * the run record, the log or a task, so the engine never resolves them there.
+ */
+function validateSecretReferences(definition: DagWorkflowDefinition): DagValidationError[] {
+  const steps = Object.entries(definition.steps);
+  // Inside such a loop, `secret.x` is a field of the current element.
+  if (steps.some(([, step]) => step.type === "iterator" && (step as { as?: string }).as === "secret")) return [];
+  return steps.flatMap(([slug, step]) => {
+    const checked = ENGINE_FIELDS[step.type];
+    if (!checked) return [];
+    return getTemplateFields(step)
+      .filter(([field]) => checked.some((name) => field === name || field.startsWith(`${name}.`)))
+      .filter(([, text]) =>
+        [...text.matchAll(/\{\{([^}]+)\}\}/g)].some(([, expr]) => SECRET_REF.test(maskStringLiterals(expr!))),
+      )
+      .map(([field]) => ({
+        code: "secret_not_allowed" as const,
+        message: `Step "${slug}": ${field} must not use "secret", its value would be visible in the run, the log or the task`,
+      }));
+  });
+}
+
 /**
  * Validates a DAG workflow definition.
  *
  * Performs all structural checks: edge reference integrity, cycle detection,
  * root node existence, and connected graph validation. Also checks versioned
- * forms and output schemas, so every caller refuses a workflow whose form or
- * agent answer cannot work.
+ * forms, output schemas and secret references, so every caller refuses a
+ * workflow whose form, agent answer or condition cannot work.
  *
  * @param definition - The parsed DAG workflow definition (already schema-validated)
  * @returns Array of validation errors (empty means valid)
  */
 export function validateDag(definition: DagWorkflowDefinition): DagValidationError[] {
-  const errors = [...validateForms(definition), ...validateOutputSchemas(definition)];
+  const errors = [
+    ...validateForms(definition),
+    ...validateOutputSchemas(definition),
+    ...validateSecretReferences(definition),
+  ];
   const { steps, edges } = definition;
   const slugs = new Set(Object.keys(steps));
 

@@ -66,7 +66,7 @@ import { createWorkflowRuns, type WorkflowRuns } from "./workflowRuns";
 
 const manifest = {
   name: "workflows",
-  version: "4.18.2",
+  version: "4.18.3",
   description: "DAG job pipelines defined in JSON5",
   dependencies: [],
   core: true,
@@ -199,6 +199,7 @@ export function createExtension(): Extension {
         emitEvent: (event) => ctx.events.emit(event),
         getWorkflowDefinition: (name) => store.get(name),
         hitl,
+        variables: ctx.internal?.variables,
         portal,
       });
       state.runs = runs;

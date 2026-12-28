@@ -21,6 +21,7 @@ import {
   WORKFLOW_TASK_SOURCE,
 } from "@shared/portal";
 import type { ControlFlowEvaluation, WorkflowWebSocketEvent } from "@shared/workflows";
+import type { TemplateVariableResolver } from "@src/variables";
 import type { FlowProducer } from "bunqueue/client";
 import { describeControlFlowStep } from "./controlFlowEvaluation";
 import {
@@ -79,6 +80,8 @@ export interface WorkflowRunsDeps {
   getWorkflowDefinition: (name: string) => DagWorkflowDefinition | undefined;
   /** Human task service (absent when HITL is not configured). */
   hitl: HitlApi | undefined;
+  /** Global variables for the templates of steps without a job. */
+  variables?: TemplateVariableResolver;
   /** The portal, which shows people the runs they started there (absent when it is disabled). */
   portal?: Pick<PortalApi, "runChanged" | "forgetRuns">;
 }
@@ -366,6 +369,7 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
     },
     inFlightJobIds,
     hitl,
+    variables: deps.variables,
   };
 
   // Answers, cancellations, and timeouts of human tasks drive their runs.
