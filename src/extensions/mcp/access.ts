@@ -87,10 +87,14 @@ export function createHttpAccessResolver(ctx: Pick<ExtensionContext, "connection
     }
     const resolved = await ctx.connections.resolve(config.connection, { consumer: MCP_CONSUMER });
     if (!resolved.http) throw new Error(`Connection "${config.connection}" gives no HTTP access`);
-    const { baseUrl, headers, query } = resolved.http;
+    const { baseUrl, headers, query, allowSelfSigned } = resolved.http;
     // The connection's headers win, whatever the case of the server's own.
     const taken = new Set(Object.keys(headers).map((key) => key.toLowerCase()));
     const kept = Object.fromEntries(Object.entries(own).filter(([key]) => !taken.has(key.toLowerCase())));
-    return { url: serverUrl(baseUrl, config.url ?? "", query), headers: { ...kept, ...headers } };
+    return {
+      url: serverUrl(baseUrl, config.url ?? "", query),
+      headers: { ...kept, ...headers },
+      ...(allowSelfSigned ? { allowSelfSigned } : {}),
+    };
   };
 }

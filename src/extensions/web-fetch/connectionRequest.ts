@@ -184,6 +184,7 @@ export async function performConnectionRequest(
       body: request.body,
       allowHosts: [...deps.allowHosts, target.hostname],
       credentialHeaders,
+      allowSelfSigned: connection.http.allowSelfSigned,
       maxBytes: deps.maxBytes,
       timeoutMs: deps.timeoutMs,
       maxRedirects: deps.maxRedirects,

@@ -250,6 +250,11 @@ export interface ConnectionHttpAccess {
   headers: Record<string, string>;
   /** Query parameters that sign in a request (e.g. an API key). */
   query: Record<string, string>;
+  /**
+   * Whether self-signed or otherwise untrusted TLS certificates of the base
+   * URL's origin are accepted. Pass it on to `safeFetch`. Default false.
+   */
+  allowSelfSigned?: boolean;
 }
 
 /** Options for {@link ConnectionTypeDefinition.test}. */

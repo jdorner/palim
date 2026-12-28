@@ -41,6 +41,16 @@ Extensions read their own settings from `EXT_<NAME>_<KEY>` variables; see [Exten
 not contain the Palim project folder; Palim refuses to start otherwise. A
 leading `~` in a path is expanded to your home directory.
 
+### Trusting your own certificate authority
+
+Palim verifies TLS certificates when it calls other servers. If your internal servers use certificates of your own certificate authority, point `NODE_EXTRA_CA_CERTS` to a PEM file with its certificate:
+
+```bash
+NODE_EXTRA_CA_CERTS=/etc/ssl/my-ca.crt bun run start
+```
+
+The runtime reads this variable when the process starts, before Palim loads `.env`, so it has no effect in the `.env` file of a native installation. Set it in the shell, the service definition, or the container's environment (in a container, also mount the file).
+
 ## Extension Settings
 
 Every setting of a bundled extension can be set in the UI (**Settings >

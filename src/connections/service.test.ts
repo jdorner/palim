@@ -70,7 +70,7 @@ describe("ConnectionService.create", () => {
       name: "github",
       type: "http",
       authMode: "bearer",
-      config: { baseUrl: "https://api.example.com" },
+      config: { baseUrl: "https://api.example.com", allowSelfSigned: false },
       secretsSet: ["token"],
       consumers: ["workflow:report"],
       status: "untested",
@@ -88,7 +88,12 @@ describe("ConnectionService.create", () => {
       { ...bearer, authMode: "apiKey", config: { baseUrl: "https://x.example" }, secrets: { key: "k" } },
       ACTOR,
     );
-    expect(created.config).toEqual({ baseUrl: "https://x.example", placement: "header", keyName: "X-API-Key" });
+    expect(created.config).toEqual({
+      baseUrl: "https://x.example",
+      allowSelfSigned: false,
+      placement: "header",
+      keyName: "X-API-Key",
+    });
   });
 
   test("rejects invalid names, taken names, unknown types and modes", async () => {
@@ -244,7 +249,7 @@ describe("ConnectionService.resolve", () => {
       name: "github",
       type: "http",
       authMode: "bearer",
-      config: { baseUrl: "https://api.example.com" },
+      config: { baseUrl: "https://api.example.com", allowSelfSigned: false },
       secrets: { token: "s3cret" },
       http: { baseUrl: "https://api.example.com", headers: { Authorization: "Bearer s3cret" }, query: {} },
     });

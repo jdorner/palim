@@ -62,11 +62,15 @@ export function httpAuthOf(connection: ResolvedConnection): HttpAuth {
  * The HTTP access of an `http` connection: its base URL and auth.
  *
  * @param connection - The resolved connection (type `http`)
- * @returns Base URL, auth headers and query parameters
+ * @returns Base URL, auth headers and query parameters, and whether untrusted certificates are accepted
  * @throws If a secret the sign-in method needs is missing
  */
 export function httpAccessOf(connection: ResolvedConnection): ConnectionHttpAccess {
-  return { baseUrl: String(connection.config.baseUrl ?? ""), ...httpAuthOf(connection) };
+  return {
+    baseUrl: String(connection.config.baseUrl ?? ""),
+    ...httpAuthOf(connection),
+    ...(connection.config.allowSelfSigned === true ? { allowSelfSigned: true } : {}),
+  };
 }
 
 /**
@@ -90,6 +94,7 @@ async function testHttpConnection(
     headers: auth.headers,
     allowHosts: [url.hostname],
     credentialHeaders: Object.keys(auth.headers),
+    allowSelfSigned: auth.allowSelfSigned,
     maxBytes: 64 * 1024,
     signal: options.signal,
   });
@@ -111,6 +116,12 @@ export const httpConnectionType: ConnectionTypeDefinition = {
       title: "Base URL",
       description: "Address the request paths are relative to, e.g. https://api.example.com/v1",
       pattern: "^https?://[^\\s/?#]+[^\\s]*$",
+    }),
+    allowSelfSigned: Type.Boolean({
+      title: "Allow self-signed certificates",
+      description:
+        "Accept any TLS certificate of this server, without verifying it; only for a server in your own network",
+      default: false,
     }),
   }),
   authModes: {

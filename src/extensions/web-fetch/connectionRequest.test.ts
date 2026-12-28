@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { AGENT_CONNECTION_CONSUMER } from "@ext/sdk";
 import type { ConnectionInfo, ResolvedConnection } from "@ext/types";
 import { isValidConsumerPattern } from "@shared/consumers";
+import { SELF_SIGNED_TEST_TLS } from "@src/utils/selfSignedTestTls";
 import {
   agentConnections,
   agentMayUse,
@@ -144,6 +145,25 @@ describe("performConnectionRequest", () => {
     const err = await performConnectionRequest(get("/"), deps(resolve)).catch((e) => e);
     expect(err).toBeInstanceOf(ConnectionRequestError);
     expect(err.status).toBe(400);
+  });
+
+  test("accepts a self-signed certificate only when the connection allows it", async () => {
+    const secure = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      tls: SELF_SIGNED_TEST_TLS,
+      fetch: () => new Response("ok"),
+    });
+    const send = (allowSelfSigned: boolean) => {
+      const http = { baseUrl: `https://127.0.0.1:${secure.port}`, headers: {}, query: {}, allowSelfSigned };
+      return performConnectionRequest(get("/"), deps(resolver({ http }).resolve));
+    };
+    try {
+      await expect(send(false)).rejects.toThrow("self signed certificate");
+      expect((await send(true)).status).toBe(200);
+    } finally {
+      secure.stop(true);
+    }
   });
 
   test("never hands the access data back", async () => {

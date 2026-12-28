@@ -10,6 +10,7 @@ import {
   resolveTarget,
   safeFetch,
 } from "./safeFetch";
+import { SELF_SIGNED_TEST_TLS } from "./selfSignedTestTls";
 
 describe("isBlockedAddress", () => {
   test.each([
@@ -260,6 +261,57 @@ describe("safeFetch", () => {
     const running = safeFetch(`${origin}/slow`, { ...opts, signal: controller.signal });
     setTimeout(() => controller.abort(new Error("cancelled")), 20);
     await expect(running).rejects.toThrow("cancelled");
+  });
+
+  describe("TLS certificates", () => {
+    let secure: ReturnType<typeof Bun.serve>;
+    let secureOrigin: string;
+
+    beforeAll(() => {
+      secure = Bun.serve({
+        port: 0,
+        hostname: "127.0.0.1",
+        tls: SELF_SIGNED_TEST_TLS,
+        fetch: (req) => {
+          const { pathname } = new URL(req.url);
+          if (pathname === "/same") return new Response(null, { status: 302, headers: { location: "/hello" } });
+          if (pathname === "/other") {
+            return new Response(null, {
+              status: 302,
+              headers: { location: `https://other.test:${secure.port}/hello` },
+            });
+          }
+          return new Response("secure");
+        },
+      });
+      secureOrigin = `https://app.test:${secure.port}`;
+    });
+
+    afterAll(() => {
+      secure.stop(true);
+    });
+
+    test("refuses a self-signed certificate by default", async () => {
+      await expect(safeFetch(`${secureOrigin}/hello`, opts)).rejects.toThrow("self signed certificate");
+    });
+
+    test("allowSelfSigned accepts it, by name and by address, also after a same-origin redirect", async () => {
+      const options = { ...opts, allowHosts: [...opts.allowHosts, "127.0.0.1"], allowSelfSigned: true };
+      expect((await safeFetch(`${secureOrigin}/hello`, options)).text()).toBe("secure");
+      expect((await safeFetch(`${secureOrigin}/same`, options)).text()).toBe("secure");
+      expect((await safeFetch(`https://127.0.0.1:${secure.port}/hello`, options)).text()).toBe("secure");
+    });
+
+    test("allowSelfSigned does not cover a redirect to another origin", async () => {
+      await expect(safeFetch(`${secureOrigin}/other`, { ...opts, allowSelfSigned: true })).rejects.toThrow(
+        "self signed certificate",
+      );
+    });
+
+    test("a verified request does not reuse an unverified connection", async () => {
+      expect((await safeFetch(`${secureOrigin}/hello`, { ...opts, allowSelfSigned: true })).status).toBe(200);
+      await expect(safeFetch(`${secureOrigin}/hello`, opts)).rejects.toThrow("self signed certificate");
+    });
   });
 
   test("refuses an invalid URL", async () => {

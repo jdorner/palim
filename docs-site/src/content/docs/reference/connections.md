@@ -135,6 +135,15 @@ Microsoft issues a token for one resource at a time, so mail needs a Microsoft c
 
 The `scopes` field lists the scopes the connection needs. After the sign-in, Palim compares them with the scopes the provider granted. A missing one makes the connection `missing_scopes`: the list shows which, and **Extend permission** signs in again, asking for the scopes granted before plus the missing ones. Adding a scope to an existing connection works the same way: the tokens stay, the status shows the missing scope until the permission is extended.
 
+## TLS Certificates
+
+Palim verifies the TLS certificate of every server a connection talks to: it must come from a trusted certificate authority (CA) and match the hostname. There are two ways to reach a server whose certificate fails that check:
+
+- **Trust your own CA (preferred).** Start Palim with the environment variable `NODE_EXTRA_CA_CERTS` set to a PEM file with the CA's certificate. Certificates are still verified, for every connection type. The variable must be in the environment of the process when it starts; a line in the `.env` file that Palim loads itself has no effect. See [Configuration](/reference/configuration/#trusting-your-own-certificate-authority).
+- **Allow self-signed certificates** (`allowSelfSigned`, types `http` and `mail`). Turns the check off for this one connection: any certificate is accepted, also an expired one or one for another hostname. Someone who can redirect the traffic can then read the access data, so use it only for a server in your own network. For an `http` connection it covers the origin of the base URL, in the test, in `http-request`, in `curl --connection`, and for MCP servers that use the connection; a redirect to another origin is verified again.
+
+The OAuth2 types and `mcp` have no such switch; use your own CA there.
+
 ## Connection Types
 
 ### `http` (core)
@@ -148,7 +157,12 @@ A web API reached at a base URL.
 | `basic`        | `username`, `password` (secret)                                                    | `Authorization: Basic …`                  |
 | `apiKey`       | `placement` (`header` or `query`), `keyName` (default `X-API-Key`), `key` (secret) | Header `<keyName>` or query `?<keyName>=` |
 
-All methods share the field `baseUrl` (must start with `http://` or `https://`). Capability: `http`.
+All methods share these fields. Capability: `http`.
+
+| Field             | Description                                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------------- |
+| `baseUrl`         | Address request paths are relative to; must start with `http://` or `https://`                          |
+| `allowSelfSigned` | Accept any TLS certificate of the server (default: off); see [TLS certificates](#tls-certificates) |
 
 **Use in `http-request`:** the step's `url` is a path relative to the base URL (an absolute URL on the same origin also works); a URL that leads to another origin fails the step. The connection's headers replace same-named headers of the step, and its query parameter is added. The base URL's own host may be a private address, as in the test. Its auth headers (including an API key header) are dropped when a redirect leaves the origin.
 
