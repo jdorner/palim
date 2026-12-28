@@ -528,6 +528,36 @@ describe("resolveTemplates", () => {
   // Expression evaluation (function calls / composed transforms)
   // ---------------------------------------------------------------------------
 
+  describe("loop variable", () => {
+    const loopOver = (item: unknown) => {
+      ctx.iterationContext = { item, itemIndex: 1, as: "mail" };
+    };
+
+    test("resolves the element, its fields and the index", async () => {
+      loopOver({ subject: "Hi", tags: ["a"] });
+      expect(await resolveTemplates("{{itemIndex}}: {{mail.subject}} {{mail.tags}}", ctx)).toEqual({
+        resolved: '1: Hi ["a"]',
+        warnings: [],
+        notices: [],
+      });
+    });
+
+    test("a missing field is empty with a notice, not a warning", async () => {
+      loopOver({ subject: "Hi" });
+      const { resolved, warnings, notices } = await resolveTemplates("[{{mail.sender.name}}]", ctx);
+      expect(resolved).toBe("[]");
+      expect(warnings).toEqual([]);
+      expect(notices).toEqual(['The current element has no "sender.name", used as empty: mail.sender.name']);
+    });
+
+    test("a field that is null or empty gives no notice", async () => {
+      loopOver({ cc: null, subject: "" });
+      const { resolved, notices } = await resolveTemplates("[{{mail.cc}}{{mail.subject}}]", ctx);
+      expect(resolved).toBe("[]");
+      expect(notices).toEqual([]);
+    });
+  });
+
   describe("expression evaluation", () => {
     test("evaluates a function call over the iterator item", async () => {
       ctx.iterationContext = { item: { dataUrl: "data:image/jpeg;base64,ABC123" }, itemIndex: 0, as: "image" };

@@ -196,7 +196,7 @@ Use inside `prompt`, `url`, `body`, and control flow `ref`/`match`/`payload` fie
 - `{{steps.<slug>.result}}` - full result of any completed step
 - `{{steps.<slug>.result.field}}` - dot-path into the step's result
 - `{{item}}` - current array element (inside an iterator body; name configurable via `as`)
-- `{{item.field}}` - dot-path into the current element
+- `{{item.field}}` - dot-path into the current element; a field the element does not have is empty, and the step's log says "Template notice: ..."
 - `{{itemIndex}}` - zero-based iteration index (inside an iterator body)
 - `{{run.id}}` / `{{run.workflow}}` / `{{run.createdBy}}` - the current run's ID, workflow name, and creator's user ID (e.g. to give an external system a callback address for a `waitFor` step)
 - `{{env.VAR_NAME}}` - environment variable value

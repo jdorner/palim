@@ -261,13 +261,17 @@ export function createDagStepProcessor(deps: DagStepWorkerDeps) {
         const context: StepExecutionContext & { triggerPayload: unknown } = {
           // Overrides are overlaid onto a shallow copy so the shared context
           // (and the run's accumulated results) is never mutated.
-          resolveTemplate: async (template: string, overrides?: StepTemplateOverrides) =>
-            resolveTemplates(
+          resolveTemplate: async (template: string, overrides?: StepTemplateOverrides) => {
+            // Notices are logged here: handlers only see warnings, which some of them fail on.
+            const { notices, ...resolution } = await resolveTemplates(
               template,
               overrides?.stepResults
                 ? { ...tmplCtx, stepResults: { ...tmplCtx.stepResults, ...overrides.stepResults } }
                 : tmplCtx,
-            ),
+            );
+            for (const n of notices) await job.log(`Template notice: ${n}`);
+            return resolution;
+          },
           log: deps.log,
           workDir: deps.ctx.paths.work,
           fs: getStepFs(),
@@ -324,7 +328,8 @@ async function executeDagAgentStep(
   tmplCtx: TemplateContext,
   deps: DagStepWorkerDeps,
 ): Promise<unknown> {
-  const { resolved, warnings } = await resolveTemplates(prompt, tmplCtx);
+  const { resolved, warnings, notices } = await resolveTemplates(prompt, tmplCtx);
+  for (const n of notices) await job.log(`Template notice: ${n}`);
   for (const w of warnings) await job.log(`Template warning: ${w}`);
   if (warnings.length > 0) {
     throw new Error(warnings[0]);
