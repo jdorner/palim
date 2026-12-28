@@ -161,14 +161,15 @@ describe("POST /import", () => {
     expect(getServer(testDb.db as never, "taken")?.config).toMatchObject({ command: "a" });
   });
 
-  test("keeps a server whose tool list fails, with the error recorded and no skill", async () => {
+  test("keeps a server whose tool list fails, reports the error and generates no skill", async () => {
     const { call } = loadRoutes(() => {
       throw new Error("connection refused");
     });
 
     const res = await call("POST", "/import", { mcpServers: { down: { url: "https://down.example.com" } } });
 
-    expect(res.body.results).toEqual([{ name: "down", status: "created" }]);
+    expect(res.body.imported).toBe(1);
+    expect(res.body.results).toEqual([{ name: "down", status: "created", syncError: "connection refused" }]);
     expect(getServer(testDb.db as never, "down")?.lastError).toBe("connection refused");
     expect(await skillOf("down")).toBeNull();
   });
@@ -355,6 +356,56 @@ describe("server routes", () => {
       env: { API_KEY: "old", TEAM: "b", NEW: "***" },
     });
     expect(disconnected).toEqual(["local"]);
+  });
+
+  test("PUT /servers/:name syncs only when the server is enabled again or its transport changes", async () => {
+    const synced: string[] = [];
+    const { call, rescans } = loadRoutes((server) => {
+      synced.push(server.name);
+      return SAMPLE_TOOLS;
+    });
+    const put = (body: unknown) => call("PUT", "servers/:name", body, { name: "one" });
+    await call("POST", "servers", { name: "one", type: "stdio", config: { command: "a" } });
+    expect([synced.length, rescans()]).toEqual([1, 1]);
+
+    await put({ config: { command: "a" } });
+    expect([synced.length, rescans()]).toEqual([1, 1]);
+    await put({ config: { command: "b" } });
+    expect([synced.length, rescans()]).toEqual([2, 2]);
+
+    // Disabled: the skill goes, and a new transport waits for the server to be enabled.
+    await put({ enabled: false });
+    expect(await skillOf("one")).toBeNull();
+    await put({ config: { command: "c" } });
+    expect([synced.length, rescans()]).toEqual([2, 3]);
+    await put({ enabled: true });
+    expect([synced.length, rescans()]).toEqual([3, 4]);
+    expect(await skillOf("one")).not.toBeNull();
+  });
+
+  test("a failed sync does not fail POST and POST sync, which report it", async () => {
+    const { call } = loadRoutes(() => {
+      throw new Error("connection refused");
+    });
+    const created = await call("POST", "servers", { name: "down", type: "stdio", config: { command: "a" } });
+    expect(created).toMatchObject({ status: 201, body: { name: "down", lastError: "connection refused" } });
+    const synced = await call("POST", "servers/:name/sync", undefined, { name: "down" });
+    expect(synced).toMatchObject({ status: 200, body: { changed: false, lastError: "connection refused" } });
+  });
+
+  test("an unknown server is a 404 on every route", async () => {
+    const { call } = loadRoutes();
+    const params = { name: "nope" };
+    for (const [method, path, body] of [
+      ["GET", "servers/:name"],
+      ["PUT", "servers/:name", {}],
+      ["DELETE", "servers/:name"],
+      ["GET", "servers/:name/tools"],
+      ["POST", "servers/:name/call", { toolName: "t", arguments: {} }],
+      ["POST", "servers/:name/sync"],
+    ] as const) {
+      expect(await call(method, path, body, params)).toEqual({ status: 404, body: { error: "Server not found" } });
+    }
   });
 
   test("DELETE /servers/:name removes the server and its skill and disconnects it", async () => {

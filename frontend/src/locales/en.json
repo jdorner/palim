@@ -990,6 +990,7 @@
     "importHint": "Paste JSON config from Claude Desktop, Cursor, or VS Code MCP settings.",
     "importSkipped_one": "{count} skipped (already exists)",
     "importSkipped_other": "{count} skipped (already exist)",
+    "importSyncFailedCount": "{count} of them could not be synced: {reasons}",
     "importTitle": "Import MCP Configuration",
     "importUnknownError": "unknown error",
     "invalidJson": "Invalid JSON. Paste a valid MCP server configuration.",

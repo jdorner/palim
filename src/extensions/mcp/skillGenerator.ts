@@ -359,19 +359,28 @@ async function removeSkillDir(dataDir: string, serverName: string): Promise<void
   await rm(getServerSkillDir(dataDir, serverName), { recursive: true, force: true });
 }
 
+/** Outcome of {@link syncServer}. */
+export interface SyncResult {
+  /** Whether the skill was (re)generated. */
+  changed: boolean;
+  /** Why the sync failed (also stored as the server's `lastError`), or null. */
+  error: string | null;
+}
+
 /**
- * Syncs a single server: introspects, checks hash, regenerates if needed.
+ * Syncs a single server: introspects, checks hash, regenerates if needed. A
+ * failure, such as an unreachable server, is returned and not thrown.
  *
  * @param ctx - Extension context (for dataDir and DB access)
  * @param clientManager - The MCP client manager
  * @param server - Server definition to sync
- * @returns `true` if skills were (re)generated, `false` if unchanged
+ * @returns Whether the skill changed, and the error of a failed sync
  */
 export async function syncServer(
   ctx: ExtensionContext,
   clientManager: McpClientManager,
   server: McpServerDefinition,
-): Promise<boolean> {
+): Promise<SyncResult> {
   const db = ctx.db;
   const logger = ctx.log;
 
@@ -382,7 +391,7 @@ export async function syncServer(
     if (hash === server.toolsHash) {
       // No change - update last_error to null in case it was set from a previous failure
       updateServer(db, server.name, { lastError: null });
-      return false;
+      return { changed: false, error: null };
     }
 
     // Tools changed - regenerate
@@ -395,12 +404,12 @@ export async function syncServer(
     });
 
     logger.info(`Generated skill for MCP server "${server.name}" (${tools.length} tools)`);
-    return true;
+    return { changed: true, error: null };
   } catch (err) {
     const errorMsg = err instanceof Error ? err.message : String(err);
     updateServer(db, server.name, { lastError: errorMsg });
     logger.error(`Failed to sync MCP server "${server.name}": ${errorMsg}`);
-    return false;
+    return { changed: false, error: errorMsg };
   }
 }
 
