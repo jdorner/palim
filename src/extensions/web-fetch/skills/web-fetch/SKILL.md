@@ -71,11 +71,12 @@ connections list                                   # the connections you may use
 curl --connection <name> [options] "<path>"        # path relative to the connection's base URL
 ```
 
-The host adds the sign-in (header or query parameter) to the request. All `curl` options work (`-X`, `-H`, `-d`, `-o`, `--max-length`).
+The host adds the sign-in (header or query parameter) to the request. All options of this `curl` work (`-X`, `-H`, `-d`, `--json`, `-o`, `--max-length`; see `curl --help`). An option it does not have is an error and nothing is sent.
 
 ```sh
 curl --connection gitea "/api/v1/repos/acme/app/issues?state=open"
-curl --connection gitea -X POST -H "Content-Type: application/json" -d '{"title":"Bug"}' "/api/v1/repos/acme/app/issues"
+curl --connection gitea --json '{"title":"Bug"}' "/api/v1/repos/acme/app/issues"
+curl --connection gitea --json @issue.json "/api/v1/repos/acme/app/issues"   # body from a text file
 ```
 
 - The path must stay on the connection's server; a full URL to another host is refused.

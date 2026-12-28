@@ -28,7 +28,7 @@ import { MAX_BYTES, MAX_REDIRECTS, TIMEOUT_MS, USER_AGENT } from "./limits";
 
 const manifest = {
   name: "web-fetch",
-  version: "1.3.0",
+  version: "1.4.0",
   description: "Fetch and read webpages",
   settingsSchema: Type.Object({
     allowHosts: Type.Array(Type.String(), {
