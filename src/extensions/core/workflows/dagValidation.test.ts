@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { Value } from "@sinclair/typebox/value";
 import { validateCfEdges, validateDag, validateIteratorPairing } from "./dagValidation";
 import { type DagWorkflowDefinition, DagWorkflowDefinitionSchema } from "./schemas";
+import { resolveTemplates } from "./template";
 
 /** Helper to create a minimal valid DAG definition for testing. */
 function makeDag(overrides: Partial<DagWorkflowDefinition> = {}): DagWorkflowDefinition {
@@ -676,5 +677,66 @@ describe("secrets in steps the engine evaluates", () => {
   test("allows a loop variable named secret", () => {
     const check = { type: "if", condition: { ref: "{{secret.id}}", eq: "x" } } as never;
     expect(codes({ type: "iterator", items: "{{trigger.payload}}", as: "secret" }, { check })).toEqual([]);
+  });
+});
+
+describe("validateDag - loops inside loops", () => {
+  const loop = (iterator: string) => ({ type: "aggregator", iterator }) as const;
+  const agent = { type: "agent", prompt: "x" } as const;
+  const nested = (def: DagWorkflowDefinition) => validateDag(def).filter((e) => e.code === "nested_iterator");
+
+  test("refuses an iterator in the body of another one", () => {
+    const def = makeDag({
+      steps: {
+        mails: { type: "iterator", items: "{{trigger.payload}}", as: "mail" },
+        atts: { type: "iterator", items: "{{mail.attachments}}", as: "att" },
+        save: agent,
+        "atts-done": loop("atts"),
+        "mails-done": loop("mails"),
+      },
+      edges: [
+        { from: "mails", to: "atts", branch: "each" },
+        { from: "atts", to: "save", branch: "each" },
+        { from: "save", to: "atts-done" },
+        { from: "atts-done", to: "mails-done" },
+      ],
+    });
+    const errors = nested(def);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]!.message).toStartWith('Iterator "atts" is inside the loop "mails"');
+  });
+
+  test("accepts loops after and beside each other", () => {
+    const def = makeDag({
+      steps: {
+        a: { type: "iterator", items: "{{trigger.payload}}" },
+        "a-body": agent,
+        "a-done": loop("a"),
+        b: { type: "iterator", items: "{{steps.a-done.result.results}}" },
+        "b-body": agent,
+        "b-done": loop("b"),
+        c: { type: "iterator", items: "{{trigger.payload}}" },
+        "c-body": agent,
+        "c-done": loop("c"),
+      },
+      edges: [
+        { from: "a", to: "a-body", branch: "each" },
+        { from: "a-body", to: "a-done" },
+        { from: "a-done", to: "b" },
+        { from: "b", to: "b-body", branch: "each" },
+        { from: "b-body", to: "b-done" },
+        { from: "c", to: "c-body", branch: "each" },
+        { from: "c-body", to: "c-done" },
+      ],
+    });
+    expect(validateDag(def)).toEqual([]);
+  });
+
+  test("the suggested flat list holds the inner elements", async () => {
+    const { list } = await resolveTemplates("{{ flatten(pluck(trigger.payload.mails, 'attachments')) }}", {
+      stepResults: {},
+      triggerPayload: { mails: [{ attachments: ["a", "b"] }, { attachments: [] }, { attachments: ["c"] }] },
+    });
+    expect(list).toEqual(["a", "b", "c"]);
   });
 });

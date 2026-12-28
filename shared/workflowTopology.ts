@@ -85,7 +85,7 @@ export interface WorkflowTopology {
   aggregatorOf(iterator: string): string | undefined;
   /** The body of an iterator, or `null` when the step is not an iterator with an aggregator. */
   iteratorBody(iterator: string): IteratorBody | null;
-  /** The iterator whose body contains `slug`, if any. */
+  /** The iterator whose body contains `slug`, if any. Only one can: a loop inside a loop is refused (`validateDag`). */
   enclosingIterator(slug: string): string | undefined;
   /**
    * Steps that can no longer run given the branches chosen so far: an edge is
