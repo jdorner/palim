@@ -29,6 +29,7 @@ import { type IFileSystem, ReadWriteFs } from "just-bash";
 import { outputInstruction, parseAgentOutput, repairInstruction } from "./agentOutput";
 import type { DagStepJobData } from "./dagEngine";
 import * as dagRunStore from "./dagRunStore";
+import { iterationContextOf } from "./loopVariable";
 import { runInRunScope } from "./runLineage";
 import type { TemplateContext, TemplateSecretResolver } from "./template";
 import { resolveTemplates } from "./template";
@@ -109,21 +110,6 @@ async function buildDagTemplateContext(data: DagStepJobData, deps: DagStepWorker
       }
     : undefined;
 
-  // Build iteration context if this step is inside an iterator body
-  let iterationContext: TemplateContext["iterationContext"];
-  if (data.iteratorSlug && run) {
-    const iterState = run.stepResults[data.iteratorSlug] as
-      | { items: unknown[]; cursor: number; as: string }
-      | undefined;
-    if (iterState && Array.isArray(iterState.items)) {
-      iterationContext = {
-        item: iterState.items[iterState.cursor],
-        itemIndex: iterState.cursor,
-        as: iterState.as ?? "item",
-      };
-    }
-  }
-
   return {
     triggerPayload,
     stepResults,
@@ -132,7 +118,7 @@ async function buildDagTemplateContext(data: DagStepJobData, deps: DagStepWorker
     run: run ? dagRunStore.toRunTemplateInfo(run) : undefined,
     secretStore,
     variableStore,
-    iterationContext,
+    iterationContext: iterationContextOf(stepResults, data.iteratorSlug),
   };
 }
 

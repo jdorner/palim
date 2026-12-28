@@ -30,6 +30,7 @@ import {
   resolveHumanTaskFields,
   WORKFLOW_TASK_SOURCE,
 } from "./humanTask";
+import { iterationContextOf } from "./loopVariable";
 import { advance, type RunEffect, type RunEvent, type RunPatch, type WaitInputSchema } from "./runKernel";
 import type {
   ConditionDef,
@@ -422,7 +423,7 @@ async function evaluateControlFlow(
 ): Promise<RunEvent | null> {
   const run = dagRunStore.get(runId);
   if (!run || !dagRunStore.isActiveRunStatus(run.status)) return null;
-  const ctx = templateContext(run, definition);
+  const ctx = templateContext(run, slug, definition);
 
   const fail = async (reason: string, err?: unknown): Promise<null> => {
     if (err !== undefined) deps.log.error(`DAG coordinator: ${reason} for "${slug}" in run ${runId}:`, err);
@@ -448,7 +449,8 @@ async function evaluateControlFlow(
 
   if (stepDef.type === "case") {
     try {
-      const { resolved } = await resolveTemplates((stepDef as DagCaseStep).match, ctx);
+      const { resolved, notices } = await resolveTemplates((stepDef as DagCaseStep).match, ctx);
+      logNotices(runId, slug, notices, deps);
       return { type: "caseEvaluated", slug, value: resolved };
     } catch (err) {
       return fail("Template resolution failed", err);
@@ -458,7 +460,9 @@ async function evaluateControlFlow(
   if (stepDef.type === "iterator") {
     let itemsJson: string;
     try {
-      itemsJson = (await resolveTemplates((stepDef as DagIteratorStep).items, ctx)).resolved;
+      const { resolved, notices } = await resolveTemplates((stepDef as DagIteratorStep).items, ctx);
+      logNotices(runId, slug, notices, deps);
+      itemsJson = resolved;
     } catch (err) {
       return fail(`Iterator items template resolution failed: ${errorMessage(err)}`);
     }
@@ -509,16 +513,15 @@ async function registerWaitForNode(
   if (stepDef.correlate) {
     const run = dagRunStore.get(runId);
     if (!run) return;
-    const templateCtx: TemplateContext = {
-      triggerPayload: run.triggerPayload ?? undefined,
-      stepResults: run.stepResults,
-      stepConfigs: buildStepConfigs(definition),
-      run: dagRunStore.toRunTemplateInfo(run),
-    };
     try {
-      const { resolved, warnings } = await resolveTemplates(stepDef.correlate, templateCtx);
-      if (warnings.length > 0 || resolved.includes("{{")) {
-        await failStep(runId, slug, `Correlation key could not be resolved: ${warnings.join("; ") || resolved}`, deps);
+      const { resolved, warnings, notices } = await resolveTemplates(
+        stepDef.correlate,
+        templateContext(run, slug, definition),
+      );
+      // A missing field of the loop variable makes the key as useless as any other one.
+      const problems = [...warnings, ...notices];
+      if (problems.length > 0 || resolved.includes("{{")) {
+        await failStep(runId, slug, `Correlation key could not be resolved: ${problems.join("; ") || resolved}`, deps);
         return;
       }
       correlationKey = resolved;
@@ -610,12 +613,8 @@ async function registerHumanTaskNode(
 
   let fields: ResolvedHumanTaskFields;
   try {
-    fields = await resolveHumanTaskFields(stepDef, {
-      triggerPayload: run.triggerPayload ?? undefined,
-      stepResults: run.stepResults,
-      stepConfigs: buildStepConfigs(definition),
-      run: dagRunStore.toRunTemplateInfo(run),
-    });
+    fields = await resolveHumanTaskFields(stepDef, templateContext(run, slug, definition));
+    logNotices(runId, slug, fields.notices, deps);
     // Looks up and hashes the files the form shows, so they are fixed before the task exists.
     fields = { ...fields, form: await hitl.prepareTaskForm(fields.form) };
   } catch (err) {
@@ -767,13 +766,19 @@ export function signalTimeoutDeps(deps: DagCoordinatorDeps): signalTimers.Signal
  * @param definition - Its workflow definition
  * @returns Trigger payload, step results and configs, and run info
  */
-function templateContext(run: DagWorkflowRun, definition: DagWorkflowDefinition): TemplateContext {
+function templateContext(run: DagWorkflowRun, slug: string, definition: DagWorkflowDefinition): TemplateContext {
   return {
     triggerPayload: run.triggerPayload ?? undefined,
     stepResults: run.stepResults,
     stepConfigs: buildStepConfigs(definition),
     run: dagRunStore.toRunTemplateInfo(run),
+    iterationContext: iterationContextOf(run.stepResults, definitionTopology(definition).enclosingIterator(slug)),
   };
+}
+
+/** Logs template notices to the extension log: the steps evaluated here have no job log. */
+function logNotices(runId: string, slug: string, notices: readonly string[], deps: DagCoordinatorDeps): void {
+  for (const n of notices) deps.log.info(`Template notice for step "${slug}" in run ${runId}: ${n}`);
 }
 
 /**
