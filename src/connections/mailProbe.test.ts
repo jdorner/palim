@@ -1,10 +1,12 @@
 /**
  * Tests for the mail probe against small fake IMAP, POP3 and SMTP servers
- * (plain connections on localhost; TLS is node's job).
+ * on localhost: plain ones for the protocols, TLS ones for the certificate check.
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
 import net from "node:net";
+import tls from "node:tls";
+import { SELF_SIGNED_TEST_TLS } from "@src/utils/selfSignedTestTls";
 import { MailProbeError, type MailProtocol, probeMailServer, xoauth2 } from "./mailProbe";
 import type { MailServerAccess } from "./types";
 
@@ -23,11 +25,16 @@ afterEach(() => {
  *
  * @param greeting - Lines sent on connect
  * @param script - Answers each received line
+ * @param encrypted - Whether the server speaks TLS from the start, with a self-signed certificate
  * @returns The port and the lines received
  */
-async function fakeServer(greeting: string[], script: Script): Promise<{ port: number; received: string[] }> {
+async function fakeServer(
+  greeting: string[],
+  script: Script,
+  encrypted = false,
+): Promise<{ port: number; received: string[] }> {
   const received: string[] = [];
-  const server = net.createServer((socket) => {
+  const onSocket = (socket: net.Socket) => {
     let buffer = "";
     socket.write(greeting.map((l) => `${l}\r\n`).join(""));
     socket.on("data", (chunk) => {
@@ -43,7 +50,8 @@ async function fakeServer(greeting: string[], script: Script): Promise<{ port: n
       }
     });
     socket.on("error", () => {});
-  });
+  };
+  const server = encrypted ? tls.createServer(SELF_SIGNED_TEST_TLS, onSocket) : net.createServer(onSocket);
   servers.push(server);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return { port: (server.address() as net.AddressInfo).port, received };
@@ -205,5 +213,47 @@ describe("probeMailServer (failures)", () => {
   test("refuses a server without credential", async () => {
     const err = await probe("imap", plain(1, {})).catch((e) => e);
     expect(err.message).toContain("no password or access token");
+  });
+});
+
+describe("probeMailServer (TLS certificates)", () => {
+  const pop3: Script = (line) => (line === "QUIT" ? ["+OK bye"] : ["+OK"]);
+
+  test("reports an untrusted certificate at once instead of running into the time limit", async () => {
+    const { port, received } = await fakeServer(["+OK POP3 ready"], pop3, true);
+    const server: MailServerAccess = { ...plain(port, { password: "secret" }), security: "tls" };
+    const err = await probe("pop3", server).catch((e) => e);
+    expect(err).toBeInstanceOf(MailProbeError);
+    expect(err.message).toBe(`Cannot connect to 127.0.0.1:${port}: self signed certificate`);
+    expect(received).toEqual([]);
+  });
+
+  test("accepts it when the connection allows self-signed certificates", async () => {
+    const { port, received } = await fakeServer(["+OK POP3 ready"], pop3, true);
+    await probe("pop3", { ...plain(port, { password: "secret" }), security: "tls", allowSelfSigned: true });
+    expect(received).toEqual(["USER me@example.com", "PASS secret", "QUIT"]);
+  });
+
+  test("reports an untrusted certificate after STARTTLS", async () => {
+    const encrypted = await fakeServer([], pop3, true);
+    // Agrees to STLS, then hands the raw connection to the TLS server.
+    const server = net.createServer((socket) => {
+      socket.on("error", () => {});
+      socket.write("+OK POP3 ready\r\n");
+      socket.once("data", () => {
+        const upstream = net.connect(encrypted.port, "127.0.0.1", () => {
+          socket.pipe(upstream).pipe(socket);
+          socket.write("+OK begin TLS\r\n");
+        });
+        upstream.on("error", () => {});
+      });
+    });
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as net.AddressInfo;
+    const err = await probe("pop3", { ...plain(port, { password: "secret" }), security: "starttls" }).catch((e) => e);
+    expect(err).toBeInstanceOf(MailProbeError);
+    expect(err.message).toBe("TLS handshake failed: self signed certificate");
+    expect(encrypted.received).toEqual([]);
   });
 });
