@@ -144,7 +144,8 @@ connection type.
 
 A workflow reads a secret with `{{secret.KEY}}`. If the secret does not allow
 that workflow, the reference resolves to an empty text and the run log gets
-a warning. Every read is logged.
+a warning. Every read is logged. Conditions, loops, waits, and human tasks
+cannot use secrets, because their values are visible in the run or the task.
 
 When the agent needs a secret for a workflow, it shows a secret card in the
 chat. The card says whether the secret is set, but never shows its value.

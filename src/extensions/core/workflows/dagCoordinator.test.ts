@@ -1173,3 +1173,51 @@ describe("loop variable in steps the coordinator evaluates", () => {
     expect(run.failureReason).toContain('Correlation key could not be resolved: The current element has no "order"');
   });
 });
+
+describe("variables in steps the coordinator evaluates", () => {
+  const variables: Record<string, string> = { MODE: "live", LIMIT: "5", ITEMS: '["a","b"]', ORDER: "A-1" };
+
+  /** Runs a workflow whose root is `step`, with one agent step per branch. */
+  async function runStep(step: DagWorkflowDefinition["steps"][string], branches: string[]) {
+    const def: DagWorkflowDefinition = {
+      name: "var-wf",
+      trigger: { type: "manual" },
+      steps: { root: step, ...Object.fromEntries(branches.map((b) => [`on-${b}`, { type: "agent", prompt: b }])) },
+      edges: branches.map((b) => ({ from: "root", to: `on-${b}`, branch: b })),
+    };
+    const deps = {
+      ...createTestDeps(def),
+      variables: { has: (key: string) => key in variables, resolve: (key: string) => variables[key] ?? null },
+    };
+    const { workflowRunId } = await startRun(def, null, deps);
+    return { dispatched: deps.dispatched, run: dagRunStore.get(workflowRunId)! };
+  }
+
+  test.each([
+    ["{{var.MODE}}", { eq: "live" }, "on-then"],
+    ["{{var.MODE}}", { eq: "test" }, "on-else"],
+    ["{{ num(var.LIMIT) + 1 }}", { eq: "6" }, "on-then"],
+    ["{{var.MISSING}}", { exists: true }, "on-else"],
+  ])("if tests %s with %j", async (ref, operator, expected) => {
+    const { dispatched } = await runStep({ type: "if", condition: { ref, ...operator } as never }, ["then", "else"]);
+    expect(dispatched).toEqual([expected]);
+  });
+
+  test("case matches a variable", async () => {
+    const step = { type: "case", match: "{{var.MODE}}", paths: ["live", "test"], default: "test" } as const;
+    expect((await runStep(step as never, ["live", "test"])).dispatched).toEqual(["on-live"]);
+  });
+
+  test("iterator loops over a variable holding a JSON list", async () => {
+    const { run } = await runStep({ type: "iterator", items: "{{var.ITEMS}}" }, ["each"]);
+    expect(run.stepResults.root).toMatchObject({ items: ["a", "b"] });
+  });
+
+  test("waitFor correlates by a variable", async () => {
+    const { run } = await runStep(
+      { type: "waitFor", event: "paid", scope: "broadcast", correlate: "{{var.ORDER}}" } as never,
+      [],
+    );
+    expect(signalStore.listWaitingForRun(run.id)).toMatchObject([{ correlationKey: "A-1" }]);
+  });
+});

@@ -17,6 +17,7 @@
 
 import type { HitlApi, Logger, WorkflowDispatchResult } from "@ext/types";
 import type { WorkflowWebSocketEvent } from "@shared/workflows";
+import type { TemplateVariableResolver } from "@src/variables";
 import type { FlowProducer } from "bunqueue/client";
 import { evaluateCondition } from "./condition";
 import { type ConditionValue, resolveConditionValue } from "./conditionValue";
@@ -75,6 +76,8 @@ export interface DagCoordinatorDeps {
   inFlightJobIds?: (runId: string) => Promise<string[]>;
   /** Human task service for `humanTask` nodes (absent when HITL is not configured). */
   hitl?: HitlApi;
+  /** Resolves `{{var.KEY}}` in the steps the coordinator evaluates itself. */
+  variables?: TemplateVariableResolver;
 }
 
 // ---------------------------------------------------------------------------
@@ -423,7 +426,7 @@ async function evaluateControlFlow(
 ): Promise<RunEvent | null> {
   const run = dagRunStore.get(runId);
   if (!run || !dagRunStore.isActiveRunStatus(run.status)) return null;
-  const ctx = templateContext(run, slug, definition);
+  const ctx = templateContext(run, slug, definition, deps);
 
   const fail = async (reason: string, err?: unknown): Promise<null> => {
     if (err !== undefined) deps.log.error(`DAG coordinator: ${reason} for "${slug}" in run ${runId}:`, err);
@@ -516,7 +519,7 @@ async function registerWaitForNode(
     try {
       const { resolved, warnings, notices } = await resolveTemplates(
         stepDef.correlate,
-        templateContext(run, slug, definition),
+        templateContext(run, slug, definition, deps),
       );
       // A missing field of the loop variable makes the key as useless as any other one.
       const problems = [...warnings, ...notices];
@@ -613,7 +616,7 @@ async function registerHumanTaskNode(
 
   let fields: ResolvedHumanTaskFields;
   try {
-    fields = await resolveHumanTaskFields(stepDef, templateContext(run, slug, definition));
+    fields = await resolveHumanTaskFields(stepDef, templateContext(run, slug, definition, deps));
     logNotices(runId, slug, fields.notices, deps);
     // Looks up and hashes the files the form shows, so they are fixed before the task exists.
     fields = { ...fields, form: await hitl.prepareTaskForm(fields.form) };
@@ -760,18 +763,28 @@ export function signalTimeoutDeps(deps: DagCoordinatorDeps): signalTimers.Signal
 // ---------------------------------------------------------------------------
 
 /**
- * Builds the template context of a run.
+ * Builds the template context of a step the coordinator evaluates itself. It
+ * has no secrets on purpose: `validateDag` refuses them in these steps, whose
+ * values end up in the run record, the log or a task.
  *
  * @param run - The run
- * @param definition - Its workflow definition
- * @returns Trigger payload, step results and configs, and run info
+ * @param slug - The step
+ * @param definition - The run's workflow definition
+ * @param deps - Injected dependencies
+ * @returns Trigger payload, step results and configs, variables, run info and loop variable
  */
-function templateContext(run: DagWorkflowRun, slug: string, definition: DagWorkflowDefinition): TemplateContext {
+function templateContext(
+  run: DagWorkflowRun,
+  slug: string,
+  definition: DagWorkflowDefinition,
+  deps: DagCoordinatorDeps,
+): TemplateContext {
   return {
     triggerPayload: run.triggerPayload ?? undefined,
     stepResults: run.stepResults,
     stepConfigs: buildStepConfigs(definition),
     run: dagRunStore.toRunTemplateInfo(run),
+    variableStore: deps.variables,
     iterationContext: iterationContextOf(run.stepResults, definitionTopology(definition).enclosingIterator(slug)),
   };
 }

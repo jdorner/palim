@@ -640,3 +640,41 @@ describe("validateDag - output schemas", () => {
     expect(validateDag(def)).toEqual([]);
   });
 });
+
+describe("secrets in steps the engine evaluates", () => {
+  const codes = (step: Record<string, unknown>, more: DagWorkflowDefinition["steps"] = {}) =>
+    validateDag(
+      makeDag({ steps: { a: step as never, ...more }, edges: Object.keys(more).map((to) => ({ from: "a", to })) }),
+    )
+      .filter((e) => e.code === "secret_not_allowed")
+      .map((e) => e.message);
+  const task = { type: "humanTask", title: "t", assignees: { users: ["alice"] } };
+
+  test.each([
+    ["condition.ref", { type: "if", condition: { ref: "{{secret.KEY}}", eq: "x" } }],
+    ["condition.ref", { type: "if", condition: { ref: "{{ secret.KEY == 'x' }}", eq: "true" } }],
+    ["match", { type: "case", match: "{{secret.KEY}}", paths: ["x"], default: "x" }],
+    ["items", { type: "iterator", items: "{{secret.KEY}}" }],
+    ["correlate", { type: "waitFor", event: "e", correlate: "{{secret.KEY}}" }],
+    ["title", { ...task, title: "{{secret.KEY}}" }],
+    ["body", { ...task, body: "Key: {{secret.KEY}}" }],
+    ["context.nested.key", { ...task, context: { nested: { key: "{{secret.KEY}}" } } }],
+    ["assignees.users.0", { ...task, assignees: { users: ["{{secret.KEY}}"] } }],
+  ])("refuses a secret in %s", (field, step) => {
+    const messages = codes(step);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toStartWith(`Step "a": ${field} must not use "secret"`);
+  });
+
+  test("allows secrets in steps with a job, and text or paths that only look like one", () => {
+    expect(codes({ type: "agent", prompt: "{{secret.KEY}}" })).toEqual([]);
+    expect(codes({ type: "if", condition: { ref: "{{var.KEY}} secret.KEY", eq: "x" } })).toEqual([]);
+    expect(codes({ type: "if", condition: { ref: "{{trigger.payload.secret.id}}", eq: "x" } })).toEqual([]);
+    expect(codes({ type: "if", condition: { ref: "{{ trigger.payload == 'secret.KEY' }}", eq: "x" } })).toEqual([]);
+  });
+
+  test("allows a loop variable named secret", () => {
+    const check = { type: "if", condition: { ref: "{{secret.id}}", eq: "x" } } as never;
+    expect(codes({ type: "iterator", items: "{{trigger.payload}}", as: "secret" }, { check })).toEqual([]);
+  });
+});
