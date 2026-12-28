@@ -8,7 +8,8 @@
  */
 
 import type { ImageContent } from "@earendil-works/pi-ai";
-import type { Extension, ExtensionContext, ExtensionManifest, Logger } from "@ext/types";
+import type { AgentEventContext, Extension, ExtensionContext, ExtensionManifest, Logger } from "@ext/types";
+import { isCancelReason } from "@shared/jobs";
 import { Type } from "@sinclair/typebox";
 import { Bot, type Message } from "node-telegram-bot-api";
 import { isChatAllowed, parseChatIdList } from "./allowlist";
@@ -28,10 +29,12 @@ const CHAT_ACTION_DELAY_MS = 3000;
 /** Telegram delivers album items as separate updates; wait this long for the rest of the group. */
 const MEDIA_GROUP_DEBOUNCE_MS = 1000;
 const TELEGRAM_BOT_TOKEN = "TELEGRAM_BOT_TOKEN" as const;
+/** Sent when a run fails. The reason stays in the log: it may name internal hosts, and groups can read the chat. */
+const RUN_FAILED_MESSAGE = "Something went wrong, so I could not answer your message. Please try again.";
 
 const manifest = {
   name: "telegram",
-  version: "2.0.1",
+  version: "2.0.2",
   description: "Telegram bot integration with message queuing and persistent conversation history",
   dependencies: ["workflows"],
   settingsSchema: Type.Object({
@@ -78,6 +81,15 @@ interface PendingMediaGroup {
   timer: ReturnType<typeof setTimeout>;
 }
 
+/** Payload of the agents queue's `failed` event. */
+type RunFailure = Parameters<Parameters<ExtensionContext["queues"]["onEvent"]>[2]>[0];
+
+/** The chat a run answers to, or undefined when it was not started from a Telegram chat. */
+function telegramChatId(context: AgentEventContext): number | undefined {
+  if (context?.source !== manifest.name) return undefined;
+  return Number(context.id) || undefined;
+}
+
 /** Test seams for {@link createExtension}. */
 export interface TelegramExtensionOptions {
   /** Creates the bot client for a token; defaults to the real Bot API client. */
@@ -104,6 +116,9 @@ export function createExtension(options: TelegramExtensionOptions = {}): Extensi
 
   // Album items buffered per media_group_id
   const mediaGroups = new Map<string, PendingMediaGroup>();
+
+  // Removes the queue subscription, which the engine does not do on unload
+  let unsubscribeFailures: (() => void) | null = null;
 
   // Per-chat typing indicator intervals
   const typingIntervals = new Map<number, ReturnType<typeof setInterval>>();
@@ -295,10 +310,9 @@ export function createExtension(options: TelegramExtensionOptions = {}): Extensi
       ctx.events.on("agent_end", async (event) => {
         if (event.type !== "agent_end") return;
 
-        const chatId = Number(event.context?.id);
-
         // Ignore events not originating from a telegram chat
-        if (!chatId || event.context?.source !== this.manifest.name) return;
+        const chatId = telegramChatId(event.context);
+        if (!chatId) return;
 
         // Extract assistant messages
         const newAssistantMsgs = (event.messages ?? []).filter(
@@ -308,15 +322,11 @@ export function createExtension(options: TelegramExtensionOptions = {}): Extensi
         const lastMsg = newAssistantMsgs.at(-1);
         if (lastMsg?.role !== "assistant") return;
 
-        // Skip sending if the last assistant message was aborted
-        if (lastMsg.stopReason !== "stop") {
-          logger.info(`Agent job for chat ${chatId} was cancelled; not sending partial response`);
-          stopTyping(chatId);
-          return;
-        }
-
         // Stop typing indicator before sending the final response
         stopTyping(chatId);
+
+        // Cancelled or failed: the job fails too, and onRunFailed handles it
+        if (lastMsg.stopReason !== "stop") return;
 
         const finalText = (lastMsg.content as Array<{ type: string; text?: string }>)
           .filter((block) => block.type === "text")
@@ -331,6 +341,31 @@ export function createExtension(options: TelegramExtensionOptions = {}): Extensi
           logger.error(`Failed to send response to chat ${chatId}:`, err);
         }
       });
+
+      /**
+       * Tells the chat that its run failed; a cancelled run stays silent.
+       * Uses the queue's event because a run can fail before the agent starts
+       * (no model, no sandbox), and then there is no agent_end.
+       */
+      async function onRunFailed({ jobId, failedReason, job }: RunFailure): Promise<void> {
+        const chatId = telegramChatId((job?.data as { context?: AgentEventContext } | undefined)?.context);
+        if (!chatId) return;
+
+        stopTyping(chatId);
+        if (isCancelReason(failedReason)) {
+          logger.info(`Agent job ${jobId} for chat ${chatId} was cancelled; not sending a response`);
+          return;
+        }
+
+        logger.error(`Agent job ${jobId} for chat ${chatId} failed: ${failedReason ?? "unknown error"}`);
+        try {
+          await bot?.api.sendMessage({ chat_id: chatId, text: RUN_FAILED_MESSAGE });
+        } catch (err) {
+          logger.error(`Failed to send the failure notice to chat ${chatId}:`, err);
+        }
+      }
+      ctx.queues.onEvent("agents", "failed", onRunFailed);
+      unsubscribeFailures = () => ctx.queues.offEvent("agents", "failed", onRunFailed);
 
       /**
        * Sends a message to a Telegram chat and persists it in the session so
@@ -495,6 +530,8 @@ export function createExtension(options: TelegramExtensionOptions = {}): Extensi
     },
 
     async shutdown() {
+      unsubscribeFailures?.();
+      unsubscribeFailures = null;
       if (bot) {
         try {
           // Clear all timers

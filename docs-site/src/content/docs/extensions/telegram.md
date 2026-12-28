@@ -40,6 +40,8 @@ The agent's `send_telegram_message` tool can only reach these chats too. The `no
 4. When the agent finishes, the response is sent back to the originating chat
 5. A typing indicator is shown while the agent is processing
 
+If the run fails (for example because the LLM is unreachable or the answer exceeds the maximum response length), the bot sends a short notice instead. The reason is not sent to the chat; find it in the extension log and in the job's log. A cancelled run sends nothing.
+
 ## Formatting
 
 Outgoing messages (agent replies, the `send_telegram_message` tool, and the `notify-telegram` workflow step) are rendered as Markdown by default. They are sent as Telegram rich messages, which support GitHub Flavored Markdown: headings, bold/italic, links, lists, task lists, tables, quotes, and fenced code blocks.

@@ -1,6 +1,7 @@
 /**
- * Tests the Telegram extension's chat allowlist against a fake bot: which
- * incoming messages reach the agent, and where the agent tool may send.
+ * Tests the Telegram extension against a fake bot: which incoming messages
+ * reach the agent, where the agent tool may send, and what a chat hears when
+ * its run ends.
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
@@ -50,11 +51,18 @@ function createFakeBot() {
 function createFakeContext(config: Record<string, unknown>) {
   const enqueued: string[] = [];
   const warnings: string[] = [];
+  const errors: string[] = [];
   const tools: Tool[] = [];
   const handlers = new Map<string, Handler[]>();
+  const queueHandlers = new Map<string, Handler>();
   const session = { id: "session-1", append: () => {} };
   const ctx = {
-    log: { info: () => {}, debug: () => {}, error: () => {}, warn: (msg: string) => warnings.push(msg) },
+    log: {
+      info: () => {},
+      debug: () => {},
+      error: (msg: string) => errors.push(msg),
+      warn: (msg: string) => warnings.push(msg),
+    },
     secrets: { get: async () => "bot-token" },
     config: { get: (key: string) => config[key] },
     sessions: { getOrCreate: () => session },
@@ -67,6 +75,12 @@ function createFakeContext(config: Record<string, unknown>) {
     events: {
       on: (name: string, handler: Handler) => handlers.set(name, [...(handlers.get(name) ?? []), handler]),
     },
+    queues: {
+      onEvent: (queue: string, event: string, handler: Handler) => queueHandlers.set(`${queue}:${event}`, handler),
+      offEvent: (queue: string, event: string, handler: Handler) => {
+        if (queueHandlers.get(`${queue}:${event}`) === handler) queueHandlers.delete(`${queue}:${event}`);
+      },
+    },
     tools: { register: (tool: Tool) => tools.push(tool) },
     stepTypes: { register: () => {} },
   };
@@ -74,30 +88,35 @@ function createFakeContext(config: Record<string, unknown>) {
     ctx: ctx as unknown as ExtensionContext,
     enqueued,
     warnings,
+    errors,
     tool: (name: string) => tools.find((t) => t.name === name)!,
     emit: (name: string, event: Record<string, unknown>) => {
       for (const handler of handlers.get(name) ?? []) handler(event);
     },
+    /** Fails a job of the agents queue, as the queue announces it. */
+    failJob: async (context: Record<string, unknown>, failedReason: string) => {
+      await queueHandlers.get("agents:failed")?.({ jobId: "job-1", failedReason, job: { data: { context } } });
+    },
   };
 }
 
+let extension: Extension | undefined;
+
+afterEach(async () => {
+  await extension?.shutdown?.();
+  extension = undefined;
+});
+
+/** Starts the extension with a fake bot and the given settings. */
+async function start(config: Record<string, unknown>) {
+  const fake = createFakeBot();
+  const context = createFakeContext(config);
+  extension = createExtension({ createBot: () => fake.bot });
+  await extension.initialize(context.ctx);
+  return { ...fake, ...context };
+}
+
 describe("telegram chat allowlist", () => {
-  let extension: Extension | undefined;
-
-  afterEach(async () => {
-    await extension?.shutdown?.();
-    extension = undefined;
-  });
-
-  /** Starts the extension with a fake bot and the given settings. */
-  async function start(config: Record<string, unknown>) {
-    const fake = createFakeBot();
-    const context = createFakeContext(config);
-    extension = createExtension({ createBot: () => fake.bot });
-    await extension.initialize(context.ctx);
-    return { ...fake, ...context };
-  }
-
   test("ignores every chat when neither allowedChatIds nor a default chat is set", async () => {
     const t = await start({});
     await t.receive(111, "hello");
@@ -151,5 +170,60 @@ describe("telegram chat allowlist", () => {
     await send.execute("call-2", { message: "listed", chat_id: "111" });
     await send.execute("call-3", { message: "default" });
     expect(t.sent.map((m) => m.chat_id)).toEqual([111, 222]);
+  });
+});
+
+describe("telegram run results", () => {
+  const context = { source: "telegram", id: "111" };
+
+  /** The agent_end event of a run whose last message ended with `stopReason`. */
+  const agentEnd = (stopReason: string, text: string) => ({
+    type: "agent_end",
+    context,
+    messages: [{ role: "assistant", stopReason, content: [{ type: "text", text }] }],
+  });
+
+  test("sends the answer of a finished run", async () => {
+    const t = await start({});
+    t.emit("agent_end", agentEnd("stop", "the answer"));
+    expect(t.sent).toEqual([{ chat_id: 111, text: "the answer" }]);
+  });
+
+  test("reports a failed run once, and logs the reason instead of sending it", async () => {
+    const t = await start({});
+    t.emit("agent_end", agentEnd("error", "partial"));
+    await t.failJob(context, "connect ECONNREFUSED 10.0.0.5:8080");
+    expect(t.sent).toHaveLength(1);
+    expect(t.sent[0]!.chat_id).toBe(111);
+    expect(t.sent[0]!.text).toContain("could not answer");
+    expect(t.sent[0]!.text).not.toContain("10.0.0.5");
+    expect(t.errors.join()).toContain("ECONNREFUSED 10.0.0.5:8080");
+  });
+
+  test("reports a run that failed before the agent started", async () => {
+    const t = await start({});
+    await t.failJob(context, "No model available");
+    expect(t.sent).toHaveLength(1);
+  });
+
+  test("stays silent when the run was cancelled", async () => {
+    const t = await start({});
+    t.emit("agent_end", agentEnd("aborted", "partial"));
+    await t.failJob(context, "Cancelled by alice");
+    expect(t.sent).toEqual([]);
+    expect(t.errors).toEqual([]);
+  });
+
+  test("ignores failed jobs from other sources", async () => {
+    const t = await start({});
+    await t.failJob({ source: "chat", id: "111" }, "boom");
+    expect(t.sent).toEqual([]);
+  });
+
+  test("stops listening for failed jobs on shutdown", async () => {
+    const t = await start({});
+    await extension!.shutdown!();
+    await t.failJob(context, "boom");
+    expect(t.errors).toEqual([]);
   });
 });
