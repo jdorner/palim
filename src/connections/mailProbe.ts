@@ -140,8 +140,8 @@ class LineConnection {
           : net.connect({ host: server.host, port: server.port }, () => done());
       const onError = (err: Error) => done(err);
       s.once("error", onError);
-      s.once("connect", () => s.off("error", onError));
-      s.once("secureConnect", () => s.off("error", onError));
+      // A TLS socket also emits `connect`, before the handshake that may still fail (e.g. an untrusted certificate).
+      s.once(server.security === "tls" ? "secureConnect" : "connect", () => s.off("error", onError));
       signal.addEventListener("abort", onAbort, { once: true });
     });
     const connection = new LineConnection(socket, server);
