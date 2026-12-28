@@ -463,6 +463,10 @@
       },
       "description": "A web API reached at a base URL, with a token, user name and password, or API key.",
       "fields": {
+        "allowSelfSigned": {
+          "description": "Accept any TLS certificate of this server, without verifying it; only for a server in your own network",
+          "title": "Allow self-signed certificates"
+        },
         "baseUrl": {
           "description": "Address the request paths are relative to, e.g. https://api.example.com/v1",
           "title": "Base URL"

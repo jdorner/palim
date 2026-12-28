@@ -209,6 +209,7 @@ export function createHttpRequestHandler(options: HttpRequestHandlerOptions = {}
       let target: string | URL = url;
       const connectionHosts: string[] = [];
       const credentialHeaders: string[] = [];
+      let allowSelfSigned = false;
       if (config.connection) {
         if (!ctx.resolveConnection) throw new Error("Connections are not available in this context");
         const connection = await ctx.resolveConnection(config.connection, [HTTP_CAPABILITY]);
@@ -225,6 +226,7 @@ export function createHttpRequestHandler(options: HttpRequestHandlerOptions = {}
         }
         // The base URL's host may be internal: whoever may change connections chose it.
         connectionHosts.push(target.hostname);
+        allowSelfSigned = connection.http.allowSelfSigned === true;
       }
 
       // Default Content-Type for requests with a body
@@ -258,6 +260,7 @@ export function createHttpRequestHandler(options: HttpRequestHandlerOptions = {}
         maxBytes: MAX_RESPONSE_BYTES,
         allowHosts: [...(await allowHostsOf(options)), ...connectionHosts],
         credentialHeaders,
+        allowSelfSigned,
       }).catch((err: unknown) => {
         if (err instanceof RequestTimeoutError) {
           throw new Error(`HTTP request timed out after ${timeout}ms`);

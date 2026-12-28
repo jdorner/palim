@@ -6,7 +6,8 @@
  *   rejects loopback, private, link-local (cloud metadata), CGNAT, multicast
  *   and reserved addresses, including IPv4 embedded in IPv6;
  * - the request goes to the checked IP, so a second DNS answer cannot swap in
- *   an internal address (DNS rebinding). TLS still verifies the real hostname;
+ *   an internal address (DNS rebinding). TLS still verifies the real hostname
+ *   (unless `allowSelfSigned` exempts the requested origin);
  * - redirects are followed by hand, at most `maxRedirects` times, and
  *   credentials are dropped when a redirect leaves the origin;
  * - the body is read as a stream and cut at `maxBytes`;
@@ -66,6 +67,12 @@ export interface SafeFetchOptions {
    * redirect leaves the origin.
    */
   credentialHeaders?: readonly string[];
+  /**
+   * Accepts any TLS certificate (self-signed, expired, for another hostname)
+   * from the origin of the requested URL. A redirect to another origin is
+   * verified again. Default false.
+   */
+  allowSelfSigned?: boolean;
   /** Aborts the request (e.g. a cancelled workflow step). */
   signal?: AbortSignal;
   /** Hostname resolver. Default `dns.lookup` with `all: true`. */
@@ -429,6 +436,7 @@ export async function safeFetch(input: string | URL, options: SafeFetchOptions =
   let method = (options.method ?? "GET").toUpperCase();
   let body = method === "GET" || method === "HEAD" ? undefined : options.body;
   const headers = new Headers(options.headers);
+  const unverifiedOrigin = options.allowSelfSigned ? url.origin : undefined;
 
   for (let hop = 0; ; hop++) {
     const address = await resolveTarget(url, list, resolve);
@@ -442,7 +450,14 @@ export async function safeFetch(input: string | URL, options: SafeFetchOptions =
         body,
         redirect: "manual",
         signal,
-        ...(url.protocol === "https:" && !isIP(hostname) ? { tls: { serverName: hostname } } : {}),
+        ...(url.protocol === "https:"
+          ? {
+              tls: {
+                ...(isIP(hostname) ? {} : { serverName: hostname }),
+                ...(url.origin === unverifiedOrigin ? { rejectUnauthorized: false } : {}),
+              },
+            }
+          : {}),
       } as RequestInit);
     } catch (err) {
       throw mapAbort(err);

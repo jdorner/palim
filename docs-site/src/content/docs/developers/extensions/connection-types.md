@@ -34,7 +34,7 @@ async initialize(ctx) {
 - **Names** use lowercase letters, digits, and dashes and are global. `register()` throws on a core type (`http`, `mail`, `google`, `microsoft`, `github`, `oauth2`), a name another extension registered, a missing label or capabilities, no sign-in method, a field that a sign-in method repeats from the shared `fields`, a field name starting with `oauth.` (reserved for tokens), or an invalid `oauth` sign-in method.
 - **`fields`** (shared by all sign-in methods) and each method's `fields` are TypeBox objects. Mark secret properties `sensitive: true`: they are stored in the secret vault, never returned by the API, and shown as password inputs. The form translates field titles and descriptions through `connectionTypes.<type>.fields.<field>.title` / `.description` in the extension's catalogs; the type's label, description, and method labels and descriptions through `connectionTypes.<type>.label`, `.description`, `.authModes.<mode>.label`, and `.authModes.<mode>.description`.
 - **`test()`** gets the connection with its secrets and an abort signal (20 s limit). Return `{ ok, message }`; a throw counts as a failure with the error's message. Without `test`, the page offers no test for the type.
-- **Capability `http`:** a type that has it must provide `httpAccess(connection)`, returning `{ baseUrl, headers, query }` that sign in a request. `register()` throws without it. Steps such as `http-request` use only this, so they work with your type too. It runs on every resolve, so it may refresh a token.
+- **Capability `http`:** a type that has it must provide `httpAccess(connection)`, returning `{ baseUrl, headers, query }` that sign in a request, and optionally `allowSelfSigned: true` to accept untrusted TLS certificates of the base URL's origin. `register()` throws without it. Steps such as `http-request` use only this, so they work with your type too. It runs on every resolve, so it may refresh a token.
 - **Mail capabilities** (`imap`, `pop3`, `smtp`, exported as `IMAP_CAPABILITY` etc. from `@ext/sdk`): a type that has one must provide `mailAccess(connection)`, returning a server per mail capability: `{ host, port, security, allowSelfSigned, user }` plus `password` or `accessToken` (XOAUTH2). `register()` throws without it. It is called when a connection that has a mail capability is resolved, after the OAuth2 access token is fetched.
 - **`capabilitiesOf(connection)`** (optional) narrows the capabilities per connection from its `authMode` and plain `config`, e.g. `imap` or `pop3` by a protocol field, or a capability only with a scope. Values not in `capabilities` are ignored, a throw counts as none. The result is what the connection lists, what connection fields offer, and what `ctx.resolveConnection()` checks.
 - **OAuth2:** a sign-in method with `oauth: { grant, settings }` is an OAuth2 sign-in; see [OAuth2 Sign-in Methods](#oauth2-sign-in-methods).
@@ -109,9 +109,14 @@ const schema = Type.Object({
 
 async execute(stepDef, ctx) {
   const connection = await ctx.resolveConnection!(stepDef.connection as string, ["http"]);
-  const { baseUrl, headers, query } = connection.http!;
+  const { baseUrl, headers, query, allowSelfSigned } = connection.http!;
   const url = connectionUrl(baseUrl, stepDef.path as string, query); // throws if the path leaves the base origin
-  const res = await safeFetch(url, { headers, credentialHeaders: Object.keys(headers), allowHosts: [url.hostname] });
+  const res = await safeFetch(url, {
+    headers,
+    credentialHeaders: Object.keys(headers),
+    allowHosts: [url.hostname],
+    allowSelfSigned,
+  });
   // ...
 }
 ```

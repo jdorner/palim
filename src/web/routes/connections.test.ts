@@ -70,7 +70,7 @@ describe("connection routes", () => {
     expect(list).toMatchObject({ vaultAvailable: true, connections: [{ name: "github" }] });
 
     const one = await call(app, "GET", "/api/connections/github");
-    expect((await json(one)).config).toEqual({ baseUrl: "https://api.example.com" });
+    expect((await json(one)).config).toEqual({ baseUrl: "https://api.example.com", allowSelfSigned: false });
 
     const { name: _name, secrets: _secrets, ...update } = github;
     const updated = await call(app, "PUT", "/api/connections/github", { ...update, description: "GitHub API" });

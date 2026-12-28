@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { StepExecutionContext } from "@ext/types";
+import { SELF_SIGNED_TEST_TLS } from "@src/utils/selfSignedTestTls";
 import { createHttpRequestHandler, ERROR_BODY_EXCERPT_CHARS, MAX_RESPONSE_BYTES } from "./http-request";
 
 /** The test servers listen on localhost, which only an allowlist lets through. */
@@ -199,7 +200,9 @@ describe("http-request with a connection", () => {
    * @returns The context
    */
   function connectionCtx(
-    http: { baseUrl: string; headers: Record<string, string>; query: Record<string, string> } | undefined,
+    http:
+      | { baseUrl: string; headers: Record<string, string>; query: Record<string, string>; allowSelfSigned?: boolean }
+      | undefined,
     seen: Array<{ name: string; capabilities?: readonly string[] }> = [],
   ): StepExecutionContext {
     return {
@@ -288,6 +291,26 @@ describe("http-request with a connection", () => {
     } finally {
       api.stop(true);
       other.stop(true);
+    }
+  });
+
+  test("accepts a self-signed certificate only when the connection allows it", async () => {
+    const secure = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      tls: SELF_SIGNED_TEST_TLS,
+      fetch: () => Response.json({ ok: true }),
+    });
+    const send = (allowSelfSigned: boolean) =>
+      createHttpRequestHandler().execute(
+        { connection: "api", url: "/", method: "GET" },
+        connectionCtx({ baseUrl: `https://127.0.0.1:${secure.port}`, headers: {}, query: {}, allowSelfSigned }),
+      );
+    try {
+      await expect(send(false)).rejects.toThrow("self signed certificate");
+      expect(((await send(true)) as { status: number }).status).toBe(200);
+    } finally {
+      secure.stop(true);
     }
   });
 

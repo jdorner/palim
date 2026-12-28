@@ -4,6 +4,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { SELF_SIGNED_TEST_TLS } from "@src/utils/selfSignedTestTls";
 import { httpAccessOf, httpAuthOf, httpConnectionType } from "./httpType";
 import { connectionUrl } from "./httpUrl";
 import type { ResolvedConnection } from "./types";
@@ -71,6 +72,11 @@ describe("httpAccessOf", () => {
       query: {},
     });
   });
+
+  test("passes on allowSelfSigned only when it is switched on", () => {
+    expect(httpAccessOf(connection("none", { allowSelfSigned: true })).allowSelfSigned).toBe(true);
+    expect(httpAccessOf(connection("none", { allowSelfSigned: false }))).not.toHaveProperty("allowSelfSigned");
+  });
 });
 
 describe("http connection test", () => {
@@ -102,5 +108,24 @@ describe("http connection test", () => {
     const result = await run("bad");
     expect(result.ok).toBe(false);
     expect(result.message).toContain("HTTP 401");
+  });
+
+  test("accepts a self-signed certificate only with allowSelfSigned", async () => {
+    const secure = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      tls: SELF_SIGNED_TEST_TLS,
+      fetch: () => new Response("ok"),
+    });
+    const probe = (allowSelfSigned: boolean) =>
+      httpConnectionType.test!(connection("none", { baseUrl: `https://127.0.0.1:${secure.port}`, allowSelfSigned }), {
+        signal: AbortSignal.timeout(5000),
+      });
+    try {
+      await expect(probe(false)).rejects.toThrow("self signed certificate");
+      expect(await probe(true)).toEqual({ ok: true, message: "HTTP 200 OK" });
+    } finally {
+      secure.stop(true);
+    }
   });
 });

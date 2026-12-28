@@ -463,6 +463,10 @@
       },
       "description": "Eine Web-API unter einer Basis-URL, mit Token, Benutzername und Passwort oder API-Schlüssel.",
       "fields": {
+        "allowSelfSigned": {
+          "description": "Jedes TLS-Zertifikat dieses Servers ungeprüft akzeptieren; nur für einen Server im eigenen Netz",
+          "title": "Selbstsignierte Zertifikate erlauben"
+        },
         "baseUrl": {
           "description": "Adresse, auf die sich die Pfade der Anfragen beziehen, z. B. https://api.example.com/v1",
           "title": "Basis-URL"
