@@ -9,6 +9,7 @@
  * - Connected graph (all steps reachable from a root)
  * - Forms in the versioned format (portal trigger, human tasks)
  * - No secrets in the steps the engine evaluates itself
+ * - No loop inside a loop
  *
  * Pure functions — no I/O, deterministic results.
  *
@@ -44,7 +45,8 @@ export interface DagValidationError {
     | "aggregator_unreachable"
     | "invalid_form"
     | "invalid_output_schema"
-    | "secret_not_allowed";
+    | "secret_not_allowed"
+    | "nested_iterator";
   /** Human-readable error message. */
   message: string;
 }
@@ -183,6 +185,8 @@ export function validateDag(definition: DagWorkflowDefinition): DagValidationErr
 
   // If there are cycles, skip connectivity check (would be misleading)
   if (cycleErrors.length > 0) return errors;
+
+  errors.push(...findNestedIterators(definition));
 
   // 4. Root node existence
   const incomingEdges = new Map<string, Edge[]>();
@@ -324,6 +328,27 @@ export function validateCfEdges(definition: DagWorkflowDefinition): DagValidatio
   }
 
   return errors;
+}
+
+/**
+ * Reports iterators inside the body of another one. A step has one loop
+ * variable, so the inner steps would read the outer loop's element.
+ *
+ * @param definition - The workflow definition (its edges refer to known steps)
+ * @returns One error per inner iterator
+ */
+function findNestedIterators(definition: DagWorkflowDefinition): DagValidationError[] {
+  const topology = analyzeWorkflowGraph(definition.steps, definition.edges);
+  return topology.slugs.flatMap((slug) => {
+    const outer = topology.typeOf(slug) === "iterator" ? topology.enclosingIterator(slug) : undefined;
+    if (outer === undefined) return [];
+    return [
+      {
+        code: "nested_iterator" as const,
+        message: `Iterator "${slug}" is inside the loop "${outer}"; loops inside loops are not supported. Use one loop over all inner elements, e.g. "items": "{{ flatten(pluck(<outer list>, '<field with the inner list>')) }}"`,
+      },
+    ];
+  });
 }
 
 /**

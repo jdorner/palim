@@ -85,5 +85,6 @@ The body steps between them are regular top-level nodes — they show up in the 
 - The aggregator must be reachable from the iterator's `each` branch
 - The iterator's outgoing edges must all carry `branch: "each"` (it is a CF node)
 - The aggregator has regular (unlabeled) outgoing edges
+- A loop cannot contain another loop. Use one loop over all inner elements instead, e.g. `"items": "{{ flatten(pluck(trigger.payload.mails, 'attachments')) }}"`
 - Iteration is sequential — each item runs through the full body before the next starts
 - If a body step fails, the entire run fails (fail-fast)

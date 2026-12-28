@@ -108,6 +108,8 @@ workflow add-loop "<name>" "each-item" --over "{{steps.<slug>.result.<list>}}" -
 
 It adds the iterator `each-item` and the aggregator `each-item-done` around the steps from `--from` to `--to`. Inside the loop, read the current item as `{{item}}` or `{{item.<field>}}`, not the whole list. After the loop, read `{{steps.each-item-done.result.results}}`: one entry per item, keyed by the slug of each body step that ran. See the loop example below.
 
+A loop inside a loop is refused. Use one loop over all inner elements instead, e.g. every attachment of every mail: `--over "{{ flatten(pluck(steps.<slug>.result.mails, 'attachments')) }}"`.
+
 ## Changing a workflow
 
 Change an existing workflow with one edit command per change. Each command validates, writes nothing when the result is invalid, and prints the outline and the warnings:
