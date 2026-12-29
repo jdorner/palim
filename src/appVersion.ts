@@ -6,23 +6,28 @@
  * @module
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { AppVersion } from "@shared/appVersion";
-import { BUILD_COMMIT, PROJECT_DIR } from "@src/config";
+import { PROJECT_DIR } from "@src/config";
 import pkg from "../package.json";
 
 /** Length of the displayed commit hash. */
 const SHORT_COMMIT_LENGTH = 7;
 
+/** File the Docker build writes the commit to (images have no `.git`); empty when none was given. */
+const BUILD_COMMIT_FILE = ".build-commit";
+
 /**
  * Determines the short hash of the commit a project directory is on.
  *
- * @param projectDir - Directory holding the `.git` entry; a repository further up is ignored
- * @param buildCommit - Commit given at build time (Docker images have no `.git`); wins when set
+ * @param projectDir - Directory holding `.build-commit` (wins when it names a commit) or the `.git`
+ *   entry; a repository further up is ignored
  * @returns The short commit hash, or null when it cannot be determined
  */
-export function resolveCommit(projectDir: string, buildCommit = ""): string | null {
+export function resolveCommit(projectDir: string): string | null {
+  const buildCommitFile = path.join(projectDir, BUILD_COMMIT_FILE);
+  const buildCommit = existsSync(buildCommitFile) ? readFileSync(buildCommitFile, "utf8").trim() : "";
   if (buildCommit) return buildCommit.slice(0, SHORT_COMMIT_LENGTH);
   const gitDir = path.join(projectDir, ".git");
   if (!existsSync(gitDir)) return null;
@@ -43,5 +48,5 @@ export function resolveCommit(projectDir: string, buildCommit = ""): string | nu
 /** Version of the running backend. */
 export const APP_VERSION: AppVersion = {
   number: pkg.version,
-  commit: resolveCommit(PROJECT_DIR, BUILD_COMMIT),
+  commit: resolveCommit(PROJECT_DIR),
 };
