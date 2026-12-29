@@ -53,27 +53,55 @@ A workflow **asks for a payload** when its trigger declares an `outputSchema` or
 
 The dialog sends the JSON you enter as the trigger payload (`{{trigger.payload}}`). It starts with the payload you last started this workflow with (remembered per user in this browser, up to 64 KB). Without one, it starts with one placeholder per field of the trigger's payload schema, declared or built into the trigger type (`""` for strings, `0` for numbers, `false` for booleans, `[]` for arrays, nested objects filled in the same way); otherwise with `{}`. **Take from…** above the field puts the schema template, the last used payload, or the payload of one of the workflow's last ten runs into the field (a run's payload only for the user who started it and for admins). Invalid JSON is rejected before anything is sent.
 
-## Drafts
+## Approval
 
-A workflow with `"draft": true` is a draft. It is loaded, listed with a **Draft** badge, and can be run by hand (the Run buttons, `POST /ext/workflows/run/:name`, `workflow trigger`), so you can test it. Nothing else starts it: not its webhook, schedule, or file watcher trigger, not another workflow (`start-workflow`, `ctx.workflows.dispatch`, which fail with `Workflow is a draft: <name>`), and not the portal, which does not offer it. A workflow with a `start-workflow` step that names a draft gets a warning on that step, since the step fails until the draft is activated.
+The workflow file is a **working copy**: the agent, an editor, or a script can change it at any time. What runs is the version a signed-in user with `workflows:manage` **approved**, which Palim keeps in its database. Changing the file therefore changes nothing that runs until someone approves the change.
 
-A draft's page shows a banner with an **Activate** button. Activating removes `draft` from the file as it is on disk (comments and any changes made since you opened the page are kept), and from then on the workflow starts like any other. Saving a draft in the editor keeps it a draft.
+| State | Badge in the list | What runs |
+| ----- | ----------------- | --------- |
+| Not approved | **Not approved** | Nothing, except a test run by the agent |
+| Approved | none | The approved version, which equals the file |
+| Change pending | **Change pending** | The version approved before, until the change is approved |
 
-The agent writes drafts with `workflow write --draft`. Rewriting an existing draft with `workflow write` keeps it a draft, with or without the flag, so a fix after a test run does not put it live. The flag is still a soft gate: anything that can write the workflow file directly can remove it.
+- **Approve** on the workflow's page or on its [card in the chat](#cards-in-chat) approves the definition shown. If the file changed since then, Palim refuses and asks you to look again.
+- **Approve and activate**, offered for the first approval, also turns on the automatic starts. A later approval leaves that switch as it is.
+- **Discard change** writes the approved version back to the file.
+- **Saving in the editor** approves what you save.
+
+Changes to comments, formatting, `description`, and `group` need no approval. While the file is invalid, the approved version keeps running. When the file is deleted, nothing starts any more.
+
+Approval covers the workflow definition only. If a step runs a script from the work directory or tells an agent to read a file there, a change to that script or file takes effect without an approval.
+
+### Automatic starts
+
+The switch **Automatic starts**, in the workflow list and on the workflow's page, decides whether a workflow may start without a person asking for it: from its trigger, from another workflow (`start-workflow`, `ctx.workflows.dispatch`), or from the portal. It needs an approved version. While it is off, you can still run the workflow by hand.
+
+A `start-workflow` step whose target is not approved or has its automatic starts off gets a warning, since the step fails with `Workflow is not approved: <name>` or `Automatic starts are off for workflow: <name>`.
+
+### Test runs
+
+Starting a workflow by hand in the UI, over the API, or over MCP runs the approved version. The agent's `workflow trigger` runs the file instead. While the file is not approved, that is a **test run**, marked with a **Test run** badge:
+
+- Secrets and connections granted to the workflow are refused, and steps that need them fail. The run uses the consumer `workflow-test:<name>`, which `workflow:<name>` and `workflow:*` do not match. To test a workflow that needs them, approve it without activating it.
+- Everything else is real: files are written, messages are sent, and human tasks go to the people they are assigned to.
+
+### Workflows from before approvals
+
+On the first start with a version that has approvals, Palim takes over the existing workflows as approved, with automatic starts on, so they keep running. Workflows with `"draft": true` or `"enabled": false` did not start on their own before and stay unapproved. Both fields have no effect any more and can be removed from the files.
 
 ## From chat to workflow
 
-Solve a task with the agent in chat, then ask it to turn the result into a workflow ("make that a workflow", "do this every morning"). The agent follows its `workflow-crystallize` skill: it lists the calls it made, keeps only the ones whose results were used, turns values that change between runs into `{{trigger.payload.<field>}}` inputs, maps each call to the most deterministic step type, and shows you the mapping for approval. It writes the workflow as a draft with the trigger you asked for, offers one test run with this conversation's values, and leaves activation to you.
+Solve a task with the agent in chat, then ask it to turn the result into a workflow ("make that a workflow", "do this every morning"). The agent follows its `workflow-crystallize` skill: it lists the calls it made, keeps only the ones whose results were used, turns values that change between runs into `{{trigger.payload.<field>}}` inputs, maps each call to the most deterministic step type, and shows you the mapping for approval. It writes the workflow with the trigger you asked for, offers one [test run](#test-runs) with this conversation's values, and leaves the [approval](#approval) to you.
 
 ## Designing a workflow in chat
 
-Describe a process that does not exist yet ("I need an approval process for expenses") and the agent designs it with you, following its `workflow-design` skill. It asks one topic at a time, in this order: what starts the workflow and which values change per run, the main path, where a person decides or supplies data (who, which choices, which form fields, what happens on a deadline), what follows each choice, and how the run ends. It writes a draft as soon as the main path is known, then adds one change per turn, validating each one. After every change it shows an outline of the steps and a list of open points, such as a human task outcome that has no branch yet. It offers one test run per branch; for a human task you give the answer in the portal. Activation stays with you.
+Describe a process that does not exist yet ("I need an approval process for expenses") and the agent designs it with you, following its `workflow-design` skill. It asks one topic at a time, in this order: what starts the workflow and which values change per run, the main path, where a person decides or supplies data (who, which choices, which form fields, what happens on a deadline), what follows each choice, and how the run ends. It writes the workflow as soon as the main path is known, then adds one change per turn, validating each one. After every change it shows an outline of the steps and a list of open points, such as a human task outcome that has no branch yet. It offers one test run per branch; for a human task you give the answer in the portal. The [approval](#approval) stays with you.
 
 ## Cards in chat
 
 In chat, the agent can show a workflow or a run as a card (`present workflow <name>`, `present run <run-id>`). A card loads its object live with your permissions, so an older card shows the current state, and a deleted object shows as no longer available.
 
-- A **workflow** card shows the description, the graph with its warnings, and the last run. A draft can be activated from the card. **Run** asks for confirmation first, or opens the payload field when the trigger declares an `outputSchema`; the new run then shows up as the last run.
+- A **workflow** card shows the description, the graph with its warnings, and the last run. A workflow that is not approved, or has a pending change, can be [approved](#approval) from the card. **Run** asks for confirmation first, or opens the payload field when the trigger declares an `outputSchema`; the new run then shows up as the last run.
 - A **run form** card (`present run-form <name> --data '{"customer":"ACME"}'`) starts a workflow with a payload. Its form is built from the trigger's `outputSchema` and prefilled with the values the agent proposes; without a declared schema it is a JSON field. You check the values and click **Run**; each run you start is linked in the card. `present` refuses proposed fields the trigger does not declare.
 - A **run** card shows the run's status on the graph, why it failed, and, once it is finished, the results of its last steps (to the user who started it and to admins). A step waiting for a signal shows the signal form, a human task its task. A running run can be cancelled, a finished one run again.
 
@@ -205,8 +233,6 @@ The deterministic step types of the Core Workflow Steps extension (`http-request
     "type": "schedule",            // manual, webhook, schedule, filewatcher, portal, or an extension's type
     "ref": "daily-8am"             // only for webhook, schedule, filewatcher and extension types with refs
   },
-  "enabled": true,                 // optional, defaults to true; false skips the file at load
-  "draft": true,                   // optional; runs only by hand until activated (see Drafts)
   "steps": {                       // required: map keyed by slug, at least one step
     "step-a": { "type": "agent", "prompt": "..." },
     "step-b": { "type": "agent", "prompt": "{{steps.step-a.result}}" }
@@ -227,7 +253,11 @@ Definitions are stored as `.json5` files in `workflows/` within the work directo
 
 ### GET /ext/workflows
 
-List all loaded workflow definitions. Each entry carries `enabled` and `draft`.
+List all loaded workflow definitions. Each entry carries its [`approval`](#approval) (`{ state, hash, version, approvedAt }`, with `state` one of `none`, `approved`, `pending`) and `autoStart`.
+
+### GET /ext/workflows/meta/approvals
+
+The approval state and the switch of every loaded workflow, by name: `{ "<name>": { state, autoStart } }`. Backs `workflow list`.
 
 ### GET /ext/workflows/:name
 
@@ -251,7 +281,7 @@ Validate a workflow definition (the JSON body) without storing it. Returns `{ va
 
 ### POST /ext/workflows/meta/analyze
 
-Analyze an unsaved workflow definition (the JSON body) without storing it. Returns `{ valid, outputSchemas, warnings, errors }`, where `outputSchemas` and `warnings` are resolved exactly as for a saved workflow. The editor calls this while you edit, so template autocomplete and template warnings follow the draft instead of the last saved version. A body that is not yet a valid definition still gets best-effort `outputSchemas`; its validation errors are listed in `errors`.
+Analyze an unsaved workflow definition (the JSON body) without storing it. Returns `{ valid, outputSchemas, warnings, errors, approval }`, where `outputSchemas` and `warnings` are resolved exactly as for a saved workflow. The editor calls this while you edit, so template autocomplete and template warnings follow your edits instead of the last saved version. A body that is not yet a valid definition still gets best-effort `outputSchemas`; its validation errors are listed in `errors`.
 
 Warnings include references to unknown fields on an iterator's loop variable (`{{item.<field>}}`) when the iterated array's element schema is known.
 
@@ -281,23 +311,33 @@ Infer an `outputSchema` shorthand from the newest run of a saved workflow. Query
 
 ### PUT /ext/workflows/:name
 
-Update an existing workflow definition; an unknown name answers `404`. There is no create endpoint: new workflows are `.json5` files in `<AGENT_WORK_DIR>/workflows/` (written by the agent or an editor) that the watcher loads. Saving a workflow with a `portal` trigger binds its portal-started runs to the saving user.
+Update an existing workflow definition; an unknown name answers `404`. There is no create endpoint: new workflows are `.json5` files in `<AGENT_WORK_DIR>/workflows/` (written by the agent or an editor) that the watcher loads. Saving also [approves](#approval) the definition; the switch for automatic starts stays as it is. Saving a workflow with a `portal` trigger binds its portal-started runs to the saving user.
 
 ### PATCH /ext/workflows/:name/group
 
 Move a workflow to another group. Body: `{ "group": "<name>" }`, or `{ "group": null }` to remove it from its group. Only the `group` member of the JSON5 file changes; comments and formatting are kept. The definition is not re-validated, so a workflow with errors can still be moved, and a portal workflow's run-as binding stays as it is. The workflow list uses this for drag and drop.
 
-### PATCH /ext/workflows/:name/draft
+### POST /ext/workflows/:name/approve
 
-Activate a draft or turn a workflow back into one. Body: `{ "draft": false }` to activate, `{ "draft": true }` to make it a draft. Only the `draft` member of the JSON5 file changes; comments and formatting are kept, the definition is not re-validated, and a portal workflow's run-as binding stays as it is. The **Activate** button uses this.
+[Approve](#approval) the definition in the file. Body: `{ "hash": "<approval.hash>", "autoStart": true }`. `hash` names the definition you saw; if the file differs by now, the answer is `409`. `autoStart` is optional and sets the switch for automatic starts; without it, the switch stays as it is. Returns `{ ok, version, autoStart }`.
+
+This route, the next two, `PUT`, and `DELETE` need `workflows:manage` **and a signed-in user**: the tokens Palim hands to agents and workflow steps are refused, so the agent cannot approve its own changes.
+
+### POST /ext/workflows/:name/discard
+
+Write the approved version back to the file. Body: `{ "hash": "<approval.hash>" }`, as for approving. Answers `409` when nothing is approved.
+
+### PATCH /ext/workflows/:name/auto-start
+
+Turn the [automatic starts](#automatic-starts) on or off. Body: `{ "autoStart": true }`. Turning them on answers `409` while nothing is approved.
 
 ### DELETE /ext/workflows/:name
 
-Delete a workflow definition (removes the JSON5 file).
+Delete a workflow definition (removes the JSON5 file) and its approval. Needs a signed-in user, like approving.
 
 ### POST /ext/workflows/run/:name
 
-Trigger a manual workflow run. An optional JSON body becomes the trigger payload. Drafts can be run this way. Returns the run ID and per-step job IDs.
+Trigger a manual workflow run. An optional JSON body becomes the trigger payload. Runs the approved version and answers `409` when there is none. With `?workingCopy=true` it runs the file instead, as a [test run](#test-runs) unless the file is approved. Returns the run ID and per-step job IDs.
 
 ### GET /ext/workflows/runs
 
@@ -321,7 +361,7 @@ Deliver a signal by its ID (`waitSignalId` of a waiting step in `GET /ext/workfl
 
 ### POST /ext/workflows/runs/:runId/rerun
 
-Start a fresh run of a finished (completed or failed) run's workflow, in its current definition, with the same trigger payload. The original run is left untouched. Answers `202` with the new `workflowRunId`.
+Start a fresh run of a finished (completed or failed) run's workflow, in its approved version (a [test run](#test-runs) runs the file again), with the same trigger payload. The original run is left untouched. Answers `202` with the new `workflowRunId`.
 
 ### POST /ext/workflows/runs/:runId/cancel
 
@@ -343,18 +383,18 @@ details.
 
 Definition management (operates on `.json5` files in the workflows directory):
 
-- `workflow list` - List all workflow definitions
+- `workflow list` - List all workflow definitions, with a note on those that are not approved, have a change that is not approved, or have automatic starts off
 - `workflow step-types ["<type>"] [--search "<keywords>"]` - List all step types (engine and extensions), show one type's fields, examples, and behavior, or search them
 - `workflow assignees` - List the users and roles a `humanTask` step or a portal trigger can name, and whether they can answer tasks or start portal workflows (needs `workflows:manage`)
 - `workflow connections [--capability <c>]` - List the connections a step can name (name, type, capabilities, status, base URL, consumers; no secrets)
 - `workflow trigger-types ["<type>"]` - List the trigger types extensions add, or show one type's payload fields, refs, and docs
 - `workflow read "<name>"` - Display the full JSON5 content of a workflow
-- `workflow write [--draft] "<name>" "<content>"` - Create or overwrite a workflow JSON5 file. Validates schema, DAG structure, and templates before writing; a parse, schema, or DAG error aborts the write. `--draft` saves it as a [draft](#drafts); an existing draft stays a draft either way. `--file "<path>"` reads the content from a file in the work directory instead of the argument.
+- `workflow write "<name>" "<content>"` - Create or overwrite a workflow JSON5 file. Validates schema, DAG structure, and templates before writing; a parse, schema, or DAG error aborts the write. What it writes runs only once a user [approves](#approval) it. `--file "<path>"` reads the content from a file in the work directory instead of the argument.
 - `workflow outline "<name>"` - Show the steps in execution order, where each leads (per branch for `if` and `case`), human task details, and the warnings, without changing anything
 - `workflow validate "<name>"` - Validate an existing workflow file against the schema, DAG rules, and template expressions without changing it
 - `workflow delete "<name>"` - Delete a workflow JSON5 file
 
-Incremental edits (one change per command; everything else, `draft` included, is kept):
+Incremental edits (one change per command; everything else is kept):
 
 - `workflow set-step "<name>" "<slug>" "<json5>" [--after "<slug>"] [--branch "<key>"]` - Create or replace one step. `--after` also adds the edge from that step, with `--branch` when it is an `if`, `case`, or `iterator`; `--file "<path>"` reads the step from a file instead of the argument.
 - `workflow remove-step "<name>" "<slug>"` - Remove a step and every edge from or to it
@@ -363,11 +403,11 @@ Incremental edits (one change per command; everything else, `draft` included, is
 - `workflow set-meta "<name>" "<json5>"` - Set `description`, `group`, or `trigger` (shallow merge; `null` removes `description` or `group`)
 - `workflow add-loop "<name>" "<slug>" --over "<list>" [--as "<alias>"] --from "<first>" --to "<last>"` - Wrap the steps from `--from` to `--to` in an iterator `<slug>` over `--over` and its aggregator `<slug>-done`: edges into the first step now enter the iterator, edges out of the last step now leave the aggregator. Afterwards it names the body steps that still read the whole list and the steps after the loop that read a body step. It refuses a body with edges to or from outside it, and a body already inside a loop
 
-Each editing command validates the result like `write` and writes nothing when it is invalid; the error says what to change first. On success it prints the outline, with a note when a step lost its last incoming edge and now runs at the start of every run. To rename a `case` path, add the new path next to the old one, move the edge with `add-edge` and `remove-edge`, then drop the old path. On an active workflow the change takes effect at once.
+Each editing command validates the result like `write` and writes nothing when it is invalid; the error says what to change first. On success it prints the outline, with a note when a step lost its last incoming edge and now runs at the start of every run. To rename a `case` path, add the new path next to the old one, move the edge with `add-edge` and `remove-edge`, then drop the old path. The change takes effect once a user approves it.
 
 Run management (talks to the HTTP API):
 
-- `workflow trigger "<name>" ["<payload>"]` - Trigger a run with an optional JSON payload, which becomes `{{trigger.payload}}`. The payload must be valid JSON.
+- `workflow trigger "<name>" ["<payload>"]` - Run the workflow file, as a [test run](#test-runs) while it is not approved, with an optional JSON payload, which becomes `{{trigger.payload}}`. The payload must be valid JSON.
 - `workflow runs "<name>"` - List recent runs for a workflow
 - `workflow logs "<run-id>"` - Show per-step execution details and logs for a run
 - `workflow wait "<run-id>" [--timeout <seconds>]` - Wait until a run completes, fails, or waits for a signal or human task, then show its logs (default timeout 300 s, at most 1800 s)

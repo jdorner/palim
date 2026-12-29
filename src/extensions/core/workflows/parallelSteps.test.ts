@@ -59,6 +59,10 @@ beforeEach(() => {
     broadcast() {},
     emitEvent() {},
     getWorkflowDefinition: (name) => definitions.find((d) => d.name === name),
+    selectManualStart: (name) => {
+      const definition = definitions.find((d) => d.name === name);
+      return definition ? { ok: true, definition, testRun: false } : { ok: false, reason: "not_found" };
+    },
     hitl: undefined,
   });
 });

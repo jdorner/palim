@@ -10,6 +10,7 @@ import { Button } from "$lib/components/ui/button";
 import { extensions } from "$lib/extensions/extensionStore";
 import { t } from "$lib/i18n.svelte";
 import { statusLabel } from "$lib/i18nCore";
+import { identity } from "$lib/identity.svelte";
 import { cardNoter } from "$lib/present/cardNotes";
 import type { PresenterProps } from "$lib/present/presenters";
 import { runHref, workflowHref } from "$lib/present/presentLinks";
@@ -18,7 +19,7 @@ import { formatTimestamp, runDisplayStatus } from "$lib/utils";
 import { startWorkflowRun } from "$lib/workflows/runs/workflowRunStart";
 import { workflowStore } from "$lib/workflows/runs/workflowRunStore.svelte";
 import { localizeStepType } from "$lib/workflows/stepTypes";
-import { activateWorkflow } from "$lib/workflows/workflowActivate";
+import { approveWorkflow, discardWorkflowChange } from "$lib/workflows/workflowApproval";
 import {
   applyWorkflowEvent,
   normalizeWorkflow,
@@ -26,7 +27,7 @@ import {
   warningsBySlug,
 } from "$lib/workflows/workflowDetail";
 import { fetchWorkflow } from "$lib/workflows/workflowFetch";
-import WorkflowDraftBanner from "../workflows/editor/WorkflowDraftBanner.svelte";
+import WorkflowApprovalBanner from "../workflows/editor/WorkflowApprovalBanner.svelte";
 import WorkflowWarningsBanner from "../workflows/editor/WorkflowWarningsBanner.svelte";
 import WorkflowGraph from "../workflows/graph/WorkflowGraph.svelte";
 import RunWithPayloadDialog from "../workflows/runs/RunWithPayloadDialog.svelte";
@@ -34,8 +35,8 @@ import PresentCard from "./PresentCard.svelte";
 
 /**
  * Chat card for a workflow (DESIGN.md §5.11): graph preview, warnings and the
- * last run, loaded live with the viewer's permissions. A draft can be
- * activated; the workflow can be run (after a confirmation, or the payload
+ * last run, loaded live with the viewer's permissions. A new workflow or a
+ * change can be approved or discarded; an approved workflow can be run (after a confirmation, or the payload
  * dialog when its trigger declares a payload). A started run shows up as the
  * last run.
  */
@@ -49,7 +50,7 @@ let loading = $state(true);
 let gone = $state(false);
 let loadError = $state<string | null>(null);
 
-let activating = $state(false);
+let deciding = $state(false);
 let starting = $state(false);
 let confirmingRun = $state(false);
 let payloadDialogOpen = $state(false);
@@ -116,20 +117,37 @@ onDestroy(() => {
   unsubReconnect();
 });
 
-async function activate() {
-  if (!workflow || activating) return;
-  activating = true;
+/**
+ * Approves the shown definition.
+ *
+ * @param autoStart - `true` also turns automatic starts on
+ */
+async function approve(autoStart?: true) {
+  if (!workflow || deciding) return;
+  const wf = workflow;
+  deciding = true;
   try {
-    const result = await activateWorkflow(authFetch, workflow.name);
-    if (!result.ok) {
-      toast.error(t("workflows.activateFailed", { name: workflow.name, error: result.error }));
-      return;
-    }
-    workflow = { ...workflow, draft: false };
-    note("activate");
+    const result = await approveWorkflow(authFetch, wf.name, wf.approval.hash, autoStart);
+    if (result.ok) note(autoStart ? "activate" : "approve");
+    else toast.error(t("workflows.approveFailed", { name: wf.name, error: result.error }));
     await load(true);
   } finally {
-    activating = false;
+    deciding = false;
+  }
+}
+
+/** Discards the shown change. */
+async function discard() {
+  if (!workflow || deciding) return;
+  const wf = workflow;
+  deciding = true;
+  try {
+    const result = await discardWorkflowChange(authFetch, wf.name, wf.approval.hash);
+    if (result.ok) note("discard");
+    else toast.error(t("workflows.discardChangeFailed", { name: wf.name, error: result.error }));
+    await load(true);
+  } finally {
+    deciding = false;
   }
 }
 
@@ -171,8 +189,15 @@ async function run(payload?: unknown) {
       {#if workflow.description}
         <p class="text-muted-foreground line-clamp-2">{workflow.description}</p>
       {/if}
-      {#if workflow.draft}
-        <WorkflowDraftBanner canActivate {activating} onActivate={activate} />
+      {#if workflow.approval.state !== "approved"}
+        <WorkflowApprovalBanner
+          approval={workflow.approval}
+          autoStart={workflow.autoStart}
+          canDecide={identity.can("manage", "Workflow")}
+          busy={deciding}
+          onApprove={approve}
+          onDiscard={discard}
+        />
       {/if}
       <div class="h-56">
         <WorkflowGraph
@@ -201,8 +226,9 @@ async function run(payload?: unknown) {
         </div>
         <Button
           size="sm"
-          variant={workflow.draft ? "outline" : "default"}
-          disabled={starting}
+          variant={workflow.approval.state === "approved" ? "default" : "outline"}
+          disabled={starting || workflow.approval.state === "none"}
+          title={workflow.approval.state === "none" ? t("workflows.runNeedsApproval") : undefined}
           onclick={() => {
             if (hasPayload) payloadDialogOpen = true;
             else confirmingRun = true;

@@ -18,7 +18,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { type AuthenticatedUser, type Permission, ROLE_ADMIN, type SerializedAbility } from "@shared/auth";
 import { type AppAbility, buildAbility } from "./ability";
-import type { UserRecord, UserStore } from "./userStore";
+import type { SessionOrigin, UserRecord, UserStore } from "./userStore";
 
 /** Default lifetime of an issued session token, in milliseconds (7 days). */
 const DEFAULT_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -43,6 +43,8 @@ export interface ResolvedPrincipal {
   permissions: Permission[];
   /** The CASL ability enforcing this principal's authorization. */
   ability: AppAbility;
+  /** Whether a person signed in with the token, or Palim minted it for its own work. */
+  sessionOrigin: SessionOrigin;
 }
 
 /**
@@ -208,9 +210,9 @@ export class AuthService implements AuthResolver {
 
     const token = randomBytes(TOKEN_BYTES).toString("base64url");
     const expiresAt = Date.now() + this.sessionTtlMs;
-    this.store.insertSession({ userId: user.id, tokenHash: hashToken(token), expiresAt });
+    this.store.insertSession({ userId: user.id, tokenHash: hashToken(token), expiresAt, origin: "login" });
 
-    const principal = this.buildPrincipal(user);
+    const principal = this.buildPrincipal(user, "login");
     if (!principal) return null;
     return { token, expiresAt, principal };
   }
@@ -240,7 +242,7 @@ export class AuthService implements AuthResolver {
     if (!user || user.disabled) return null;
 
     this.store.touchSession(session.id, now);
-    return this.buildPrincipal(user);
+    return this.buildPrincipal(user, session.origin);
   }
 
   /**
@@ -261,7 +263,8 @@ export class AuthService implements AuthResolver {
    * Used to give in-process work (agent jobs, workflow steps) a token that
    * resolves to a specific initiating user, so internal calls authorize as that
    * user rather than a shared privileged identity. The token is a normal
-   * DB-backed session token and is revocable/expirable like any other.
+   * DB-backed session token and is revocable/expirable like any other, but its
+   * origin is `internal`, so actions that need a person refuse it.
    *
    * Tokens are cached per user and TTL and reused while at least half of the
    * requested lifetime remains (and the backing row still exists), so busy
@@ -291,7 +294,7 @@ export class AuthService implements AuthResolver {
 
     const token = randomBytes(TOKEN_BYTES).toString("base64url");
     const expiresAt = now + ttl;
-    this.store.insertSession({ userId, tokenHash: hashToken(token), expiresAt });
+    this.store.insertSession({ userId, tokenHash: hashToken(token), expiresAt, origin: "internal" });
     this.internalTokens.set(cacheKey, { token, expiresAt });
     return { token, expiresAt };
   }
@@ -351,16 +354,17 @@ export class AuthService implements AuthResolver {
    * effective permissions and constructing the CASL ability.
    *
    * @param record - The user record (id, username, display name, locale, kind).
+   * @param sessionOrigin - Where the session token comes from.
    * @returns The resolved principal.
    */
-  private buildPrincipal(record: UserRecord): ResolvedPrincipal {
+  private buildPrincipal(record: UserRecord, sessionOrigin: SessionOrigin): ResolvedPrincipal {
     const { id: userId, username, displayName, locale, kind } = record;
     const roleNames = this.store.getUserRoleNames(userId);
     const isAdmin = roleNames.includes(ROLE_ADMIN);
     const permissions = isAdmin ? [] : this.store.getEffectivePermissions(userId);
     const ability = buildAbility({ userId, isAdmin, permissions, kind });
     const user: AuthenticatedUser = { id: userId, username, displayName, locale, roles: roleNames, kind };
-    return { user, isAdmin, permissions, ability };
+    return { user, isAdmin, permissions, ability, sessionOrigin };
   }
 }
 

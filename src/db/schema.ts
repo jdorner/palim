@@ -156,6 +156,7 @@ export { rolePermissions, roles, userRoles, userSessions, users } from "@src/aut
 export { connections } from "@src/connections/schema";
 export { fileWatchers as extFilewatcherWatchers } from "@src/extensions/core/filewatcher/schema";
 export { webhooks as extWebhooksRegistrations } from "@src/extensions/core/webhooks/schema";
+export { workflowBindings as extWorkflowBindings } from "@src/extensions/core/workflows/bindingSchema";
 export { workflowRuns as extWorkflowRuns } from "@src/extensions/core/workflows/runSchema";
 export { workflowVersions as extWorkflowVersions } from "@src/extensions/core/workflows/versionSchema";
 export { workflowWebhookCalls as extWorkflowWebhookCalls } from "@src/extensions/core/workflows/webhookCallSchema";

@@ -43,6 +43,8 @@ export interface RunDetail {
   trigger?: { type: string; ref?: string } | null;
   /** Number of the definition version the run executes; null for runs from before versions were stored. */
   version?: number | null;
+  /** Whether the run executes a definition nobody approved, without the workflow's secrets and connections. */
+  testRun?: boolean;
   /** The definition the run executes, which may differ from the workflow's current one; null when unknown. */
   definition?: RunDefinition | null;
   steps: RunStep[];

@@ -7,6 +7,7 @@ import { onReconnect } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import StatusDot from "$lib/components/StatusDot.svelte";
+import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tabs";
 import { extensions } from "$lib/extensions/extensionStore";
@@ -406,6 +407,9 @@ onDestroy(() => {
           <span class="shrink-0 text-xs text-muted-foreground" title={t("runs.versionHint")}>
             {t("runs.version", { number: run.version })}
           </span>
+        {/if}
+        {#if run.testRun}
+          <Badge variant="outline" class="shrink-0" title={t("runs.testRunHint")}>{t("runs.testRun")}</Badge>
         {/if}
       </div>
       <div class="flex items-center gap-2">

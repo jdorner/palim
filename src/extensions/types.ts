@@ -1142,15 +1142,16 @@ export interface ExtensionContext {
     /**
      * Dispatch a named workflow run.
      *
-     * Looks up the workflow definition by name, validates it is enabled,
-     * creates a new run with the provided payload as trigger data, and
-     * broadcasts a `workflow_started` WebSocket event.
+     * Looks up the workflow definition by name, checks that it is approved
+     * and its automatic starts are on, creates a run of the approved version
+     * with the provided payload as trigger data, and broadcasts a `workflow_started` WebSocket event.
      *
      * @param name - The workflow definition name (matches the `name` field in the workflow JSON5)
      * @param payload - Optional trigger payload passed to the workflow as `{{trigger.*}}`
      * @returns The run ID and step job IDs
      * @throws {Error} If the workflow is not found ("Workflow not found: <name>")
-     * @throws {Error} If the workflow is disabled ("Workflow is disabled: <name>")
+     * @throws {Error} If no version is approved ("Workflow is not approved: <name>")
+     * @throws {Error} If its automatic starts are off ("Automatic starts are off for workflow: <name>")
      * @throws {Error} If the workflows extension has not initialized yet ("Workflows extension not initialized")
      */
     dispatch(name: string, payload?: unknown): Promise<WorkflowDispatchResult>;
@@ -1288,8 +1289,9 @@ export interface ExtensionContext {
     list(): TriggerTypeInfo[];
 
     /**
-     * Start every enabled, non-draft workflow whose trigger is this type (and,
-     * for types with `refs`, whose `trigger.ref` equals `options.ref`). Each
+     * Start every workflow whose trigger is this type (and, for types with
+     * `refs`, whose `trigger.ref` equals `options.ref`), if it is approved and
+     * its automatic starts are on. Each
      * workflow gets `payload` as `{{trigger.payload}}`. A workflow that fails
      * to start is logged and skipped.
      *

@@ -149,7 +149,9 @@ describe("workflow command", () => {
   let server: ReturnType<typeof Bun.serve>;
   let baseUrl: string;
   let command: (args: string[], ctx: CommandContext) => Promise<ExecResult>;
-  let received: Array<{ method: string; path: string; body?: unknown }>;
+  let received: Array<{ method: string; path: string; query: string; body?: unknown }>;
+  /** What the mocked server says about approvals: `GET /meta/approvals`, `POST /meta/analyze` and runs. */
+  let approvals: Record<string, { state: "approved" | "pending" | "none"; autoStart: boolean }>;
   /** What the mocked `GET /meta/load-errors` returns. */
   let loadErrors: unknown[];
   /** How often `GET /runs/:runId` was asked, by run ID. */
@@ -158,6 +160,7 @@ describe("workflow command", () => {
   beforeEach(() => {
     received = [];
     loadErrors = [];
+    approvals = {};
     runPolls = new Map();
 
     server = Bun.serve({
@@ -169,7 +172,9 @@ describe("workflow command", () => {
         if (req.method === "POST") {
           body = await req.json().catch(() => undefined);
         }
-        received.push({ method: req.method, path: reqPath, body });
+        received.push({ method: req.method, path: reqPath, query: url.search, body });
+
+        if (reqPath === "/meta/approvals") return Response.json(approvals);
 
         if (reqPath === "/meta/load-errors" && req.method === "GET") {
           return Response.json(loadErrors);
@@ -213,7 +218,7 @@ describe("workflow command", () => {
               : def?.name === "needs-mail"
                 ? [{ stepSlug: "build", field: "connection", message: 'Connection "gmail" does not exist' }]
                 : [];
-          return Response.json({ valid: true, warnings, errors: [] });
+          return Response.json({ valid: true, warnings, errors: [], approval: approvals[def?.name ?? ""] });
         }
 
         // GET /meta/connections - connections without secrets
@@ -394,7 +399,8 @@ describe("workflow command", () => {
           if (name === "not-found") {
             return Response.json({ error: "Workflow not found" }, { status: 404 });
           }
-          return Response.json({ ok: true, workflowRunId: "run-abc-123" });
+          const testRun = name in approvals && approvals[name]?.state !== "approved";
+          return Response.json({ ok: true, workflowRunId: "run-abc-123", testRun });
         }
 
         // GET /runs/:runId/logs
@@ -586,12 +592,24 @@ describe("workflow command", () => {
       expect(result.stdout).toContain("trigger: webhook");
     });
 
-    test("shows disabled flag for disabled workflows", async () => {
-      const disabled = `{"name": "disabled-wf", "trigger": {"type": "manual"}, "enabled": false, "steps": [{"slug": "s", "type": "agent", "prompt": "x"}]}`;
-      const ctx = await makeCtxWithFiles({ "disabled-wf.json5": disabled });
+    test("shows what is not approved or does not start on its own", async () => {
+      const files = ["new-one", "changed", "off", "live"].map((name) => [
+        `${name}.json5`,
+        VALID_WORKFLOW.replace("deploy-app", name),
+      ]);
+      const ctx = await makeCtxWithFiles(Object.fromEntries(files));
+      approvals = {
+        "new-one": { state: "none", autoStart: false },
+        changed: { state: "pending", autoStart: true },
+        off: { state: "approved", autoStart: false },
+        live: { state: "approved", autoStart: true },
+      };
 
-      const result = await command(["list"], ctx);
-      expect(result.stdout).toContain("[disabled]");
+      const { stdout } = await command(["list"], ctx);
+      expect(stdout).toContain("new-one (new-one.json5) - 1 steps, trigger: manual [not approved]\n");
+      expect(stdout).toContain("trigger: manual [change not approved]\n");
+      expect(stdout).toContain("trigger: manual [automatic starts off]\n");
+      expect(stdout).toContain("live (live.json5) - 1 steps, trigger: manual\n");
     });
 
     test("marks files the server did not load, with the reason", async () => {
@@ -958,10 +976,10 @@ describe("workflow command", () => {
     test("shows the written workflow as a chat card", async () => {
       const { ctx, ran } = makeCtxWithExec({
         exitCode: 0,
-        stdout: "Card shown: Workflow deploy-app (draft, manual trigger, 1 step)\n",
+        stdout: "Card shown: Workflow deploy-app (not approved, manual trigger, 1 step)\n",
         stderr: "",
       });
-      const result = await command(["write", "--draft", "deploy-app", VALID_WORKFLOW], ctx);
+      const result = await command(["write", "deploy-app", VALID_WORKFLOW], ctx);
       expect(result.exitCode).toBe(0);
       expect(ran).toEqual(["present 'workflow' 'deploy-app'"]);
       expect(result.stdout).toContain("Card shown: Workflow deploy-app");
@@ -974,46 +992,22 @@ describe("workflow command", () => {
       expect(result.stdout).toContain("present: Workflow not found: deploy-app");
     });
 
-    test("--draft marks the written workflow as a draft", async () => {
+    test("leaves out the former start fields, which the user decides in the UI", async () => {
       const ctx = makeCtx();
-      const result = await command(["write", "--draft", "deploy-app", VALID_WORKFLOW], ctx);
-      expect(result.exitCode).toBe(0);
-      const content = await ctx.fs.readFile(ctx.fs.resolvePath(WORKFLOWS_DIR, "deploy-app.json5"));
-      expect(Bun.JSON5.parse(content)).toStrictEqual({ ...(Bun.JSON5.parse(VALID_WORKFLOW) as object), draft: true });
+      const old = JSON.stringify({ ...(Bun.JSON5.parse(VALID_WORKFLOW) as object), draft: true, enabled: false });
+      expect((await command(["write", "deploy-app", old], ctx)).exitCode).toBe(0);
+      const saved = await ctx.fs.readFile(ctx.fs.resolvePath(WORKFLOWS_DIR, "deploy-app.json5"));
+      expect(Bun.JSON5.parse(saved)).toStrictEqual(Bun.JSON5.parse(VALID_WORKFLOW));
     });
 
-    test("without --draft, a draft in the content is kept and none is added", async () => {
-      const ctx = makeCtx();
-      const asDraft = JSON.stringify({ ...(Bun.JSON5.parse(VALID_WORKFLOW) as object), draft: true });
-      expect((await command(["write", "deploy-app", asDraft], ctx)).exitCode).toBe(0);
-      const kept = Bun.JSON5.parse(await ctx.fs.readFile(ctx.fs.resolvePath(WORKFLOWS_DIR, "deploy-app.json5")));
-      expect(kept).toHaveProperty("draft", true);
-
-      const other = makeCtx();
-      expect((await command(["write", "deploy-app", VALID_WORKFLOW], other)).exitCode).toBe(0);
-      const plain = Bun.JSON5.parse(await other.fs.readFile(other.fs.resolvePath(WORKFLOWS_DIR, "deploy-app.json5")));
-      expect(plain).not.toHaveProperty("draft");
-    });
-
-    test("rewriting an existing draft without --draft keeps it a draft", async () => {
-      const ctx = makeCtx();
-      expect((await command(["write", "--draft", "deploy-app", VALID_WORKFLOW], ctx)).exitCode).toBe(0);
-      const filePath = ctx.fs.resolvePath(WORKFLOWS_DIR, "deploy-app.json5");
-
-      const plain = await command(["write", "deploy-app", VALID_WORKFLOW], ctx);
-      expect(plain.exitCode).toBe(0);
-      expect(plain.stdout).toContain("stays one");
-      expect(Bun.JSON5.parse(await ctx.fs.readFile(filePath))).toHaveProperty("draft", true);
-
-      const explicit = JSON.stringify({ ...(Bun.JSON5.parse(VALID_WORKFLOW) as object), draft: false });
-      expect((await command(["write", "deploy-app", explicit], ctx)).exitCode).toBe(0);
-      expect(Bun.JSON5.parse(await ctx.fs.readFile(filePath))).toHaveProperty("draft", true);
-    });
-
-    test("list marks drafts", async () => {
-      const draft = JSON.stringify({ ...(Bun.JSON5.parse(VALID_WORKFLOW) as object), draft: true });
-      const ctx = await makeCtxWithFiles({ "deploy-app.json5": draft });
-      expect((await command(["list"], ctx)).stdout).toContain("[draft]");
+    test("says when the written version still waits for the user's approval", async () => {
+      const write = async () => (await command(["write", "deploy-app", VALID_WORKFLOW], makeCtx())).stdout;
+      approvals = { "deploy-app": { state: "none", autoStart: false } };
+      expect(await write()).toContain("Not approved yet: nothing starts it automatically");
+      approvals = { "deploy-app": { state: "pending", autoStart: true } };
+      expect(await write()).toContain("This change is not live: the approved version keeps running");
+      approvals = { "deploy-app": { state: "approved", autoStart: true } };
+      expect(await write()).not.toMatch(/not live|Not approved/);
     });
 
     test("rejects invalid workflow (schema validation)", async () => {
@@ -1173,10 +1167,9 @@ describe("workflow command", () => {
   // ---------------------------------------------------------------------------
 
   describe("outline and editing commands", () => {
-    /** A draft: review (human task) -> route (case) -> notify on approve. */
-    const REVIEW_DRAFT = JSON.stringify({
+    /** Review (human task) -> route (case) -> notify on approve. */
+    const REVIEW_FLOW = JSON.stringify({
       name: "review-flow",
-      draft: true,
       description: "Review",
       trigger: { type: "manual" },
       steps: {
@@ -1196,18 +1189,17 @@ describe("workflow command", () => {
     }
 
     test("outline prints the steps without writing", async () => {
-      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_DRAFT });
+      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_FLOW });
       const result = await command(["outline", "review-flow"], ctx);
       expect(result.exitCode).toBe(0);
-      expect(result.stdout).toStartWith("review-flow (draft) · trigger: manual · inputs: none");
+      expect(result.stdout).toStartWith("review-flow · trigger: manual · inputs: none");
       expect(result.stdout).toContain("route   case       approve -> notify | reject -> (end)");
-      expect(await ctx.fs.readFile(FILE)).toBe(REVIEW_DRAFT);
+      expect(await ctx.fs.readFile(FILE)).toBe(REVIEW_FLOW);
     });
 
     test("add-loop wraps the steps, prints the outline and what is left to change", async () => {
       const LINEAR = JSON.stringify({
         name: "tagging",
-        draft: true,
         trigger: { type: "manual" },
         steps: {
           fetch: { type: "agent", prompt: "Fetch" },
@@ -1258,7 +1250,6 @@ describe("workflow command", () => {
         ].join("\n"),
       );
       const written = Bun.JSON5.parse(await ctx.fs.readFile(file)) as Record<string, any>;
-      expect(written.draft).toBe(true);
       expect(written.edges).toContainEqual({ from: "each-mail", to: "classify", branch: "each" });
 
       // Refused: nothing changes on disk.
@@ -1293,8 +1284,8 @@ describe("workflow command", () => {
       expect(result.stderr).toContain('Workflow "nope" not found');
     });
 
-    test("set-step --after --branch adds the step and the branch edge, and keeps the draft", async () => {
-      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_DRAFT });
+    test("set-step --after --branch adds the step and the branch edge, and keeps the rest", async () => {
+      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_FLOW });
       const result = await command(
         [
           "set-step",
@@ -1314,23 +1305,22 @@ describe("workflow command", () => {
       expect(result.stdout).toContain("approve -> notify | reject -> rejected");
       expect(result.stdout).not.toContain("is active");
       const saved = await load(ctx);
-      expect(saved.draft).toBe(true);
       expect(saved.steps.rejected).toEqual({ type: "agent", prompt: "Say no" });
       expect(saved.edges).toContainEqual({ from: "route", to: "rejected", branch: "reject" });
       // Untouched parts are carried over.
-      expect(saved.steps.review).toEqual(JSON.parse(REVIEW_DRAFT).steps.review);
+      expect(saved.steps.review).toEqual(JSON.parse(REVIEW_FLOW).steps.review);
       expect(saved.description).toBe("Review");
     });
 
     test("set-step --after without --branch links a plain step", async () => {
-      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_DRAFT });
+      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_FLOW });
       const result = await command(["set-step", "review-flow", "log", '{ type: "noop" }', "--after", "notify"], ctx);
       expect(result.exitCode).toBe(0);
       expect((await load(ctx)).edges).toContainEqual({ from: "notify", to: "log" });
     });
 
     test("set-step replaces an existing step; --after with an existing edge is noted, not duplicated", async () => {
-      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_DRAFT });
+      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_FLOW });
       const result = await command(
         [
           "set-step",
@@ -1353,7 +1343,7 @@ describe("workflow command", () => {
     });
 
     test("set-step reads the step from --file", async () => {
-      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_DRAFT });
+      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_FLOW });
       await ctx.fs.writeFile(`${CWD}/step.json5`, '{ type: "agent", prompt: "line 1\\nline \'2\'" }');
       const result = await command(["set-step", "review-flow", "notify", "--file", "step.json5"], ctx);
       expect(result.exitCode).toBe(0);
@@ -1361,7 +1351,7 @@ describe("workflow command", () => {
     });
 
     test("set-step refuses both content and --file, and neither", async () => {
-      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_DRAFT });
+      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_FLOW });
       await ctx.fs.writeFile(`${CWD}/step.json5`, '{ type: "noop" }');
       const both = await command(
         ["set-step", "review-flow", "notify", '{ type: "noop" }', "--file", "step.json5"],
@@ -1372,11 +1362,11 @@ describe("workflow command", () => {
       const neither = await command(["set-step", "review-flow", "notify"], ctx);
       expect(neither.exitCode).toBe(1);
       expect(neither.stderr).toContain("Missing step");
-      expect(await ctx.fs.readFile(FILE)).toBe(REVIEW_DRAFT);
+      expect(await ctx.fs.readFile(FILE)).toBe(REVIEW_FLOW);
     });
 
     test("a refused edit writes nothing and says what to do first", async () => {
-      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_DRAFT });
+      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_FLOW });
       // A new step without --after is not connected.
       const orphan = await command(["set-step", "review-flow", "lonely", '{ type: "noop" }'], ctx);
       expect(orphan.exitCode).toBe(1);
@@ -1396,11 +1386,11 @@ describe("workflow command", () => {
       );
       expect(rename.exitCode).toBe(1);
       expect(rename.stderr).toContain("new path next to the old one");
-      expect(await ctx.fs.readFile(FILE)).toBe(REVIEW_DRAFT);
+      expect(await ctx.fs.readFile(FILE)).toBe(REVIEW_FLOW);
     });
 
     test("a case path is renamed in the order the hint gives, each step valid", async () => {
-      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_DRAFT });
+      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_FLOW });
       const match = "{{steps.review.result.outcome}}";
       const steps = [
         ["set-step", "review-flow", "route", `{ type: "case", match: "${match}", paths: ["approve", "ok", "reject"] }`],
@@ -1421,7 +1411,7 @@ describe("workflow command", () => {
     });
 
     test("an edit that leaves an existing step without incoming edges says it now runs at the start", async () => {
-      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_DRAFT });
+      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_FLOW });
       expect(
         (await command(["set-step", "review-flow", "log", '{ type: "noop" }', "--after", "notify"], ctx)).exitCode,
       ).toBe(0);
@@ -1433,24 +1423,23 @@ describe("workflow command", () => {
     });
 
     test("remove-step removes the step and its edges", async () => {
-      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_DRAFT });
+      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_FLOW });
       const result = await command(["remove-step", "review-flow", "notify"], ctx);
       expect(result.exitCode).toBe(0);
       const saved = await load(ctx);
       expect(saved.steps.notify).toBeUndefined();
       expect(saved.edges).toEqual([{ from: "review", to: "route" }]);
-      expect(saved.draft).toBe(true);
     });
 
     test("remove-step of an unknown step fails", async () => {
-      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_DRAFT });
+      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_FLOW });
       const result = await command(["remove-step", "review-flow", "nope"], ctx);
       expect(result.exitCode).toBe(1);
       expect(result.stderr).toContain('Unknown step "nope"');
     });
 
     test("add-edge and remove-edge", async () => {
-      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_DRAFT });
+      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_FLOW });
       const added = await command(["add-edge", "review-flow", "route", "notify", "--branch", "reject"], ctx);
       expect(added.exitCode).toBe(0);
       expect(added.stdout).toContain("approve -> notify | reject -> notify");
@@ -1464,30 +1453,29 @@ describe("workflow command", () => {
     });
 
     test("add-edge from a case without --branch is refused", async () => {
-      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_DRAFT });
+      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_FLOW });
       const result = await command(["add-edge", "review-flow", "route", "review"], ctx);
       expect(result.exitCode).toBe(1);
-      expect(await ctx.fs.readFile(FILE)).toBe(REVIEW_DRAFT);
+      expect(await ctx.fs.readFile(FILE)).toBe(REVIEW_FLOW);
     });
 
-    test("set-meta changes description and refuses draft", async () => {
-      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_DRAFT });
+    test("set-meta changes description and refuses steps", async () => {
+      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_FLOW });
       const result = await command(["set-meta", "review-flow", '{ description: "New", group: "Demo" }'], ctx);
       expect(result.exitCode).toBe(0);
-      expect(await load(ctx)).toMatchObject({ description: "New", group: "Demo", draft: true });
+      expect(await load(ctx)).toMatchObject({ description: "New", group: "Demo" });
 
-      const refused = await command(["set-meta", "review-flow", "{ draft: false }"], ctx);
+      const refused = await command(["set-meta", "review-flow", "{ steps: {} }"], ctx);
       expect(refused.exitCode).toBe(1);
-      expect(refused.stderr).toContain('Cannot set "draft"');
-      expect((await load(ctx)).draft).toBe(true);
+      expect(refused.stderr).toContain('Cannot set "steps"');
     });
 
-    test("an edit of an active workflow says the change is live", async () => {
-      const active = JSON.stringify({ ...JSON.parse(REVIEW_DRAFT), draft: undefined });
-      const ctx = await makeCtxWithFiles({ "review-flow.json5": active });
+    test("an edit of an approved workflow says that the change is not live", async () => {
+      const ctx = await makeCtxWithFiles({ "review-flow.json5": REVIEW_FLOW });
+      approvals = { "review-flow": { state: "pending", autoStart: true } };
       const result = await command(["set-meta", "review-flow", '{ description: "x" }'], ctx);
       expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain("The workflow is active: this change is live.");
+      expect(result.stdout).toContain("This change is not live");
     });
 
     test("write reads the content from --file and refuses both sources", async () => {
@@ -1542,6 +1530,16 @@ describe("workflow command", () => {
       const req = received.find((r) => r.path === "/run/deploy-app");
       expect(req).toBeDefined();
       expect(req!.method).toBe("POST");
+      // The agent runs the file it wrote, not the approved version.
+      expect(req!.query).toBe("?workingCopy=true");
+      expect(result.stdout).not.toContain("test run");
+    });
+
+    test("says when the run is a test run", async () => {
+      approvals = { "deploy-app": { state: "pending", autoStart: true } };
+      const result = await command(["trigger", "deploy-app"], makeCtx());
+      expect(result.stdout).toContain("This is a test run");
+      expect(result.stdout).toContain("human tasks go to the people they are assigned to");
     });
 
     test("shows the new run as a chat card", async () => {

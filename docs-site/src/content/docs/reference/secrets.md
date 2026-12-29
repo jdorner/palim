@@ -136,6 +136,7 @@ Consumers are identified by a prefix indicating their type:
 | ----------------- | ------------------------------------------------------------ |
 | `ext:<name>`      | Extensions accessing their own scope via `ctx.secrets.get()` |
 | `workflow:<name>` | Workflows resolving `{{secret.KEY}}` templates               |
+| `workflow-test:<name>` | [Test runs](/reference/workflows/definitions/#test-runs) of a workflow version nobody approved. `workflow:*` does not match it |
 | `admin:web`       | Web UI operations (always granted for write/delete)          |
 | `agent:sandbox`   | The agent using a connection with `curl --connection`        |
 

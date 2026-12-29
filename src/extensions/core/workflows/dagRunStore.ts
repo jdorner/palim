@@ -12,6 +12,7 @@ import type { RunTemplateInfo } from "@shared/workflows";
 import { publicBaseUrl } from "@src/config";
 import { count, desc, eq, sql } from "drizzle-orm";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
+import { initApprovalStore } from "./approvalStore";
 import type { DagRunStatus, EdgeState, RunPatch, StepStatus } from "./runKernel";
 import { workflowRuns } from "./runSchema";
 import { initVersionStore } from "./versionStore";
@@ -54,6 +55,8 @@ export interface DagWorkflowRun {
   createdByUserId: string | null;
   /** The definition version the run executes (null for runs from before versions were stored). */
   versionId: string | null;
+  /** Whether the run executes a definition nobody approved (see `runConsumer.ts`). */
+  testRun: boolean;
   /** Creation timestamp (epoch ms). */
   createdAt: number;
   /** Last update timestamp (epoch ms). */
@@ -75,7 +78,7 @@ export { edgeId } from "@shared/workflowTopology";
 let db: BunSQLiteDatabase<Record<string, unknown>>;
 
 /**
- * Initializes the DAG Run Store, and the version store runs depend on, with a database instance.
+ * Initializes the DAG Run Store, and the version and approval stores runs depend on, with a database instance.
  * Must be called before any other store function.
  *
  * @param database - The shared Drizzle database instance
@@ -83,6 +86,7 @@ let db: BunSQLiteDatabase<Record<string, unknown>>;
 export function initDagRunStore(database: BunSQLiteDatabase<Record<string, unknown>>): void {
   db = database;
   initVersionStore(database);
+  initApprovalStore(database);
 }
 
 // ---------------------------------------------------------------------------
@@ -140,6 +144,7 @@ function rowToRun(row: typeof workflowRuns.$inferSelect): DagWorkflowRun {
     createdByUserId: row.createdByUserId ?? null,
     dispatchDepth: row.dispatchDepth ?? 0,
     versionId: row.versionId ?? null,
+    testRun: row.testRun,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -169,10 +174,14 @@ function serializeState(run: Pick<DagWorkflowRun, "edgeStates" | "stepStatuses" 
  * @returns The created run with timestamps
  */
 export function create(
-  run: Omit<DagWorkflowRun, "createdAt" | "updatedAt" | "createdByUserId" | "dispatchDepth" | "versionId"> & {
+  run: Omit<
+    DagWorkflowRun,
+    "createdAt" | "updatedAt" | "createdByUserId" | "dispatchDepth" | "versionId" | "testRun"
+  > & {
     createdByUserId?: string | null;
     dispatchDepth?: number;
     versionId?: string | null;
+    testRun?: boolean;
   },
 ): DagWorkflowRun {
   const now = Date.now();
@@ -187,6 +196,7 @@ export function create(
     createdByUserId: run.createdByUserId ?? null,
     dispatchDepth,
     versionId: run.versionId ?? null,
+    testRun: run.testRun ?? false,
     createdAt: now,
     updatedAt: now,
   };
@@ -198,6 +208,7 @@ export function create(
     createdByUserId: run.createdByUserId ?? null,
     dispatchDepth,
     versionId: run.versionId ?? null,
+    testRun: run.testRun ?? false,
     createdAt: now,
     updatedAt: now,
   };

@@ -31,8 +31,8 @@ The agent then works from what it actually did, not from your wording:
    file name, and makes them the workflow's inputs.
 3. It shows you a **plan**: a table with every command and what becomes of
    it, plus the inputs. Nothing is written yet. Correct the plan or agree.
-4. It writes the workflow as a **draft**, checks it, and shows it as a
-   workflow card.
+4. It writes the workflow, checks it, and shows it as a workflow card. The
+   workflow starts on its own only once you [approve](#approval) it.
 5. It offers one **test run** with the values from the conversation. The run
    has the same side effects as a real one: files are written, messages are
    sent.
@@ -53,7 +53,7 @@ I need a workflow for expense approvals.
 The agent interviews you, a few questions at a time, each with a suggested
 answer you can accept with "ok": what starts the workflow, what it gets as
 input, what happens with it, who decides, and what happens next. As soon as
-the main path is clear, it writes a draft and then grows it one change at a
+the main path is clear, it writes the workflow and then grows it one change at a
 time, showing the steps as a table after each change. Decisions such as who
 approves or which choices a form offers stay yours; the agent asks instead of
 guessing.
@@ -84,17 +84,29 @@ In hn-digest, also send the summary to my phone with ntfy.
 
 The agent changes only what you asked for, step by step, and checks the
 workflow again. You can also change a workflow in the
-[editor](/guide/workflow-editor/); both work on the same file.
+[editor](/guide/workflow-editor/); both work on the same file. The agent's
+change waits for your approval; until then the version you approved before
+keeps running.
 
-## Drafts
+## Approval
 
-A workflow the agent creates is a **draft**. A draft runs only when you start
-it by hand: its schedule, webhook, or file watcher does not start it, and
-neither do other workflows or the portal. That way you can test it first.
+Nothing the agent writes goes live by itself. A workflow it creates or changes
+waits for you to approve it, on the workflow card in the chat or on the
+workflow's page:
 
-When it works, choose **Activate**, on the workflow card in the chat or in the
-Draft banner on the workflow's page. The agent never activates a workflow
-itself.
+- **Approve** lets you run it by hand.
+- **Approve and activate** also lets its schedule, webhook, or file watcher,
+  other workflows, and the portal start it.
+- **Approve change** and **Discard change** appear when the agent changed a
+  workflow you had approved.
+
+The agent can test its file before you approve it. In such a **test run** the
+workflow gets no secrets or connections granted to it, so steps that need them
+fail. Everything else is real: messages are sent, and tasks go to the people
+they are assigned to. To test a workflow with secrets, click **Approve** first
+and activate it later with the switch **Automatic starts**.
+
+The agent never approves or activates a workflow itself.
 
 ## Triggers and inputs
 

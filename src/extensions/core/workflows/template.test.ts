@@ -158,7 +158,7 @@ describe("resolveTemplates", () => {
         },
       };
       ctx.secretStore = secretStore;
-      ctx.workflowName = "test-workflow";
+      ctx.secretConsumer = "workflow:test-workflow";
 
       const { resolved, warnings } = await resolveTemplates("token={{secret.GITEA_API_TOKEN}}", ctx);
       expect(resolved).toBe("token=my-token-123");
@@ -176,7 +176,7 @@ describe("resolveTemplates", () => {
         },
       };
       ctx.secretStore = secretStore;
-      ctx.workflowName = "my-wf";
+      ctx.secretConsumer = "workflow:my-wf";
 
       await resolveTemplates("{{secret.API_KEY}}", ctx);
       expect(receivedName).toBe("API_KEY");
@@ -184,13 +184,13 @@ describe("resolveTemplates", () => {
     });
 
     test("warns when secret store is not available", async () => {
-      ctx.workflowName = "test";
+      ctx.secretConsumer = "workflow:test";
       const { resolved, warnings } = await resolveTemplates("{{secret.TOKEN}}", ctx);
       expect(resolved).toBe("{{secret.TOKEN}}");
       expect(warnings).toContain("Secret store not available for template: secret.TOKEN");
     });
 
-    test("warns when workflow name is not set", async () => {
+    test("warns when no identity is set", async () => {
       ctx.secretStore = {
         async resolve() {
           return { value: "x", granted: true };
@@ -198,7 +198,7 @@ describe("resolveTemplates", () => {
       };
       const { resolved, warnings } = await resolveTemplates("{{secret.TOKEN}}", ctx);
       expect(resolved).toBe("{{secret.TOKEN}}");
-      expect(warnings).toContain("Workflow name not set for secret resolution: secret.TOKEN");
+      expect(warnings).toContain("No identity set for secret resolution: secret.TOKEN");
     });
 
     test("warns when access is denied", async () => {
@@ -207,11 +207,11 @@ describe("resolveTemplates", () => {
           return { value: null, granted: false, reason: "not in ACL" };
         },
       };
-      ctx.workflowName = "denied-wf";
+      ctx.secretConsumer = "workflow:denied-wf";
 
       const { resolved, warnings } = await resolveTemplates("{{secret.PRIVATE}}", ctx);
       expect(resolved).toBe("{{secret.PRIVATE}}");
-      expect(warnings).toContain('Access denied for secret "PRIVATE": not in ACL');
+      expect(warnings).toContain('Access denied for secret "PRIVATE" as "workflow:denied-wf": not in ACL');
     });
 
     test("warns when secret is not found (granted but null value)", async () => {
@@ -220,7 +220,7 @@ describe("resolveTemplates", () => {
           return { value: null, granted: true };
         },
       };
-      ctx.workflowName = "test-wf";
+      ctx.secretConsumer = "workflow:test-wf";
 
       const { resolved, warnings } = await resolveTemplates("{{secret.MISSING}}", ctx);
       expect(resolved).toBe("{{secret.MISSING}}");
@@ -236,7 +236,7 @@ describe("resolveTemplates", () => {
         },
       };
       ctx.secretStore = secretStore;
-      ctx.workflowName = "secret-test";
+      ctx.secretConsumer = "workflow:secret-test";
 
       const { resolved, warnings } = await resolveTemplates("token={{secret.GITEA_API_TOKEN}}", ctx);
       expect(resolved).toBe("token=async-secret-val");
@@ -726,7 +726,7 @@ describe("resolveTemplates", () => {
             return { value: "TOP_SECRET", granted: true };
           },
         };
-        ctx.workflowName = "wf";
+        ctx.secretConsumer = "workflow:wf";
         const { resolved } = await resolveTemplates("{{ trim(secret.API_KEY) }}", ctx);
         // `secret` is undefined in the eval scope -> trim(undefined) -> "".
         expect(resolved).not.toContain("TOP_SECRET");

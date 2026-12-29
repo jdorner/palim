@@ -2,14 +2,15 @@ import { describe, expect, test } from "bun:test";
 import type { WorkflowLoadError } from "@shared/workflows";
 import { allowsAll, createAllowCheck } from "./allowList";
 import { callTool, type ToolDeps, type ToolResult } from "./tools";
-import { type RunDetail, WorkflowsApiError, type WorkflowsClient } from "./workflowsClient";
+import { type RunDetail, type WorkflowSummary, WorkflowsApiError, type WorkflowsClient } from "./workflowsClient";
 
-const WORKFLOWS = [
+const WORKFLOWS: WorkflowSummary[] = [
   {
     name: "motd",
     description: "Message of the day",
     trigger: { type: "manual" },
-    enabled: true,
+    approval: { state: "approved" },
+    autoStart: true,
     stepCount: 1,
     activeRuns: 0,
     completedRuns: 2,
@@ -18,7 +19,8 @@ const WORKFLOWS = [
   {
     name: "secret-cleanup",
     trigger: { type: "schedule" },
-    enabled: true,
+    approval: { state: "approved" },
+    autoStart: true,
     stepCount: 3,
     activeRuns: 0,
     completedRuns: 0,
@@ -54,6 +56,8 @@ function fakeClient(runs: RunDetail[] = [run()], loadErrors: WorkflowLoadError[]
       if (!WORKFLOWS.some((w) => w.name === name)) throw new WorkflowsApiError(404, "Workflow not found");
       return {
         name,
+        approval: { state: "approved" },
+        autoStart: true,
         trigger: { type: "manual" },
         steps: { say: { type: "agent" } },
         edges: [],

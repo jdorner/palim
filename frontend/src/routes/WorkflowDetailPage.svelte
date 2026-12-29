@@ -5,6 +5,7 @@ import { onDestroy, onMount, tick } from "svelte";
 import { onReconnect } from "$lib/appStore";
 import { authFetch } from "$lib/auth";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
+import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tabs";
 import { extensions } from "$lib/extensions/extensionStore";
@@ -21,7 +22,12 @@ import { startWorkflowRun } from "$lib/workflows/runs/workflowRunStart";
 import { type WorkflowEvent, workflowStore } from "$lib/workflows/runs/workflowRunStore.svelte";
 import { localizeStepType } from "$lib/workflows/stepTypes";
 import { extensionTriggerTypes } from "$lib/workflows/triggerTypes";
-import { activateWorkflow } from "$lib/workflows/workflowActivate";
+import {
+  approveWorkflow,
+  type DecisionResult,
+  discardWorkflowChange,
+  setWorkflowAutoStart,
+} from "$lib/workflows/workflowApproval";
 import {
   applyWorkflowEvent,
   normalizeWorkflow,
@@ -66,8 +72,8 @@ import type { Assignables } from "$shared/portal";
 import { BUILTIN_STEP_DESCRIPTORS, type StepTypeDescriptor, WorkflowBuilder } from "$shared/workflowBuilder";
 import DetailPanelModeToggle from "../components/common/DetailPanelModeToggle.svelte";
 import StepTypePickerPopover from "../components/workflows/editor/StepTypePickerPopover.svelte";
+import WorkflowApprovalBanner from "../components/workflows/editor/WorkflowApprovalBanner.svelte";
 import WorkflowDetailToolbar from "../components/workflows/editor/WorkflowDetailToolbar.svelte";
-import WorkflowDraftBanner from "../components/workflows/editor/WorkflowDraftBanner.svelte";
 import WorkflowMetaFields from "../components/workflows/editor/WorkflowMetaFields.svelte";
 import WorkflowSaveError from "../components/workflows/editor/WorkflowSaveError.svelte";
 import WorkflowStepSidebar from "../components/workflows/editor/WorkflowStepSidebar.svelte";
@@ -206,7 +212,6 @@ function enterEditMode() {
   if (!workflow) return;
   editDraft = draftFromWorkflow(workflow);
   editBaseline = JSON.stringify(editDraft);
-  activateError = null;
   saveError = null;
   saveErrorDetails = [];
   validationErrors = new Map();
@@ -787,8 +792,6 @@ async function fetchWorkflow() {
   if (!name) return;
   loading = true;
   error = null;
-  // A failed activation belongs to the workflow and state it happened in.
-  activateError = null;
   try {
     const res = await authFetch(`/ext/workflows/${name}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -826,32 +829,67 @@ async function triggerRun(payload?: unknown) {
 
 let payloadDialogOpen = $state(false);
 
-let activating = $state(false);
-let activateError = $state<string | null>(null);
+const canManage = $derived(identity.can("manage", "Workflow"));
+/** Whether a decision (approve, discard, automatic starts) is in flight. */
+let deciding = $state(false);
 
-/** Activates a draft (see {@link activateWorkflow}) and shows it as active in place. */
-async function activateDraft() {
-  if (!workflow || editMode) return;
-  activating = true;
-  activateError = null;
+/**
+ * Sends a decision about the shown workflow and shows its result; a refusal
+ * shows the reason in a toast. Refreshes either way: a refusal usually means
+ * that the file changed since this page loaded.
+ *
+ * @param decision - Sends the decision
+ * @param failure - Locale key of the message for a refusal
+ * @returns Whether the decision was taken
+ */
+async function decide(
+  decision: (wf: WorkflowDetail) => Promise<DecisionResult>,
+  failure: "workflows.approveFailed" | "workflows.discardChangeFailed" | "workflows.autoStartFailed",
+): Promise<boolean> {
+  if (!workflow || deciding || editMode) return false;
+  const wf = workflow;
+  deciding = true;
   try {
-    const result = await activateWorkflow(authFetch, workflow.name);
-    if (!result.ok) {
-      activateError = result.error;
-      return;
-    }
-    // Flip the flag in place rather than reloading the page (which would drop
-    // the selection and scroll position), then pick up the definition that was
-    // activated in case it changed on disk since this page loaded.
-    workflow = { ...workflow, draft: false };
+    const result = await decision(wf);
+    if (!result.ok) toast.error(t(failure, { name: wf.name, error: result.error }));
     await refreshDefinition();
+    return result.ok;
   } finally {
-    activating = false;
+    deciding = false;
   }
 }
 
+const approve = (autoStart?: true) =>
+  decide((wf) => approveWorkflow(authFetch, wf.name, wf.approval.hash, autoStart), "workflows.approveFailed");
+const discardChange = () =>
+  decide((wf) => discardWorkflowChange(authFetch, wf.name, wf.approval.hash), "workflows.discardChangeFailed");
+const switchAutoStart = (autoStart: boolean) =>
+  decide((wf) => setWorkflowAutoStart(authFetch, wf.name, autoStart), "workflows.autoStartFailed");
+
+/** Whether the user is asked to approve the shown definition before it runs, and with which kind of run. */
+let approveAndRun = $state<{ withPayload: boolean } | null>(null);
+
 /**
- * Replaces the shown workflow with the stored one without the loading state.
+ * Runs the workflow, or asks to approve it first when nobody has.
+ *
+ * @param withPayload - Whether to ask for a payload
+ */
+function requestRun(withPayload: boolean) {
+  if (workflow?.approval.state === "none") approveAndRun = { withPayload };
+  else if (withPayload) payloadDialogOpen = true;
+  else void triggerRun();
+}
+
+/** Approves the shown definition, then starts the run the user asked for. */
+async function confirmApproveAndRun() {
+  const requested = approveAndRun;
+  approveAndRun = null;
+  if (requested && (await approve())) requestRun(requested.withPayload);
+}
+
+/**
+ * Brings the shown workflow up to date without the loading state. The graph
+ * and the selection stay as they are unless the definition itself changed.
  * Best effort: on failure the page keeps what it shows.
  */
 async function refreshDefinition() {
@@ -860,9 +898,16 @@ async function refreshDefinition() {
     const res = await authFetch(`/ext/workflows/${name}`);
     if (!res.ok) return;
     const fresh = normalizeWorkflow(await res.json());
-    if (fresh.name === name && !editMode) workflow = fresh;
+    if (fresh.name !== name || editMode || !workflow) return;
+    if (fresh.approval.hash === workflow.approval.hash) {
+      const { steps, edges } = workflow;
+      workflow = { ...fresh, steps, edges };
+      return;
+    }
+    workflow = fresh;
+    resyncSelectionWithWorkflow();
   } catch {
-    /* the flag is already updated; a reload shows the rest */
+    /* a reload shows the rest */
   }
 }
 
@@ -995,6 +1040,8 @@ $effect(() => {
 
 const unsubWorkflow = workflowStore.subscribe((msg: WorkflowEvent) => {
   if (workflow) workflow = applyWorkflowEvent(workflow, msg, name);
+  // A workflow file changed (e.g. by the agent), or someone approved one elsewhere.
+  if (msg.type === "workflow_reload") void refreshDefinition();
 });
 
 /**
@@ -1103,19 +1150,26 @@ onDestroy(() => {
       onCancelEdit={requestCancelEdit}
       onEdit={enterEditMode}
       asksForPayload={workflow.asksForPayload === true}
-      onRun={() => triggerRun()}
-      onRunWithPayload={() => {
-        payloadDialogOpen = true;
-      }}
+      runBlocked={workflow.approval.state === "none" && !canManage ? t("workflows.runNeedsApproval") : undefined}
+      onApproveAndRun={workflow.approval.state === "pending" && canManage
+        ? () => {
+            approveAndRun = { withPayload: workflow?.asksForPayload === true };
+          }
+        : undefined}
+      onRun={() => requestRun(false)}
+      onRunWithPayload={() => requestRun(true)}
       onDelete={activeTab.value === "definition" ? deleteWorkflow : undefined}
     />
 
-    {#if workflow.draft}
-      <WorkflowDraftBanner canActivate={!editMode} {activating} onActivate={activateDraft} />
-    {/if}
-    {#if activateError}
-      <WorkflowSaveError error={activateError} details={[]} />
-    {/if}
+    <WorkflowApprovalBanner
+      approval={workflow.approval}
+      autoStart={workflow.autoStart}
+      editing={editMode}
+      canDecide={canManage}
+      busy={deciding}
+      onApprove={approve}
+      onDiscard={discardChange}
+    />
 
     {#if saveError}
       <WorkflowSaveError error={saveError} details={saveErrorDetails} />
@@ -1150,9 +1204,22 @@ onDestroy(() => {
             {t("workflows.tabRuns", { count: workflow.runs.length })}
           </TabsTrigger>
         </TabsList>
-        {#if activeTab.value === "definition"}
-          <DetailPanelModeToggle class="ml-auto self-center" />
-        {/if}
+        <div class="ml-auto flex items-center gap-4 self-center">
+          {#if !editMode && workflow.approval.state !== "none"}
+            <span class="flex items-center gap-2 text-xs text-muted-foreground" title={t("workflows.autoStartHint")}>
+              <span aria-hidden="true">{t("workflows.autoStart")}</span>
+              <ToggleSwitch
+                checked={workflow.autoStart}
+                disabled={!canManage || deciding}
+                aria-label={t("workflows.autoStart")}
+                onChange={switchAutoStart}
+              />
+            </span>
+          {/if}
+          {#if activeTab.value === "definition"}
+            <DetailPanelModeToggle />
+          {/if}
+        </div>
       </div>
 
       <TabsContent value="definition" class="flex flex-col flex-1 min-h-0">
@@ -1237,6 +1304,23 @@ onDestroy(() => {
     }}
     onClose={() => {
       payloadDialogOpen = false;
+    }}
+  />
+{/if}
+
+{#if workflow}
+  {const pending = $derived(workflow.approval.state === "pending")}
+  <AlertDialog
+    open={approveAndRun !== null}
+    title={pending ? t("workflows.approveChangeAndRunTitle") : t("workflows.approveAndRunTitle")}
+    description={pending
+      ? t("workflows.approveChangeAndRunMessage", { number: workflow.approval.version ?? "" })
+      : t("workflows.approveAndRunMessage")}
+    confirmLabel={t("workflows.approveAndRun")}
+    confirmVariant="default"
+    onConfirm={confirmApproveAndRun}
+    onCancel={() => {
+      approveAndRun = null;
     }}
   />
 {/if}

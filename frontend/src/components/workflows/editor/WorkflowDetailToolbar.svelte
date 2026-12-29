@@ -7,6 +7,7 @@ import CaretDownIcon from "phosphor-svelte/lib/CaretDownIcon";
 import DotsThreeVerticalIcon from "phosphor-svelte/lib/DotsThreeVerticalIcon";
 import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 import PlayIcon from "phosphor-svelte/lib/PlayIcon";
+import SealCheckIcon from "phosphor-svelte/lib/SealCheckIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Badge } from "$lib/components/ui/badge";
@@ -56,6 +57,10 @@ interface Props {
    * and the menu offers a run without payload instead of one with.
    */
   asksForPayload?: boolean;
+  /** Why Run is not offered; undefined when it is. */
+  runBlocked?: string;
+  /** Approves the pending change and runs it; omit it when there is none or the user may not approve. */
+  onApproveAndRun?: () => void;
   /** Start a workflow run. */
   onRun: () => void;
   /** Open the dialog that starts a run with a JSON payload. */
@@ -84,6 +89,8 @@ let {
   onCancelEdit,
   onEdit,
   asksForPayload = false,
+  runBlocked,
+  onApproveAndRun,
   onRun,
   onRunWithPayload,
   onDelete,
@@ -109,14 +116,19 @@ async function confirmDelete() {
   }
 }
 
-// A closing menu returns focus to its trigger. When the item opens the payload
+// A closing menu returns focus to its trigger. When the item opens a
 // dialog, that would pull focus out of the dialog right after it focused its
 // field, so the menu skips the return for that one close.
-let openingPayloadDialog = false;
+let openingDialog = false;
 
 function selectRunWithPayload() {
-  openingPayloadDialog = true;
+  openingDialog = true;
   onRunWithPayload();
+}
+
+function selectApproveAndRun() {
+  openingDialog = true;
+  onApproveAndRun?.();
 }
 
 /** Run: opens the payload dialog when the workflow asks for one, else starts at once. */
@@ -135,11 +147,20 @@ function runAlternative() {
 const primaryRunLabel = $derived(asksForPayload ? t("workflows.runWorkflowWithPayload") : t("workflows.runWorkflow"));
 
 function keepDialogFocus(e: Event) {
-  if (!openingPayloadDialog) return;
-  openingPayloadDialog = false;
+  if (!openingDialog) return;
+  openingDialog = false;
   e.preventDefault();
 }
 </script>
+
+{#snippet approveAndRunItem()}
+  {#if onApproveAndRun}
+    <DropdownMenu.Item class={menuItemClass} disabled={starting} onSelect={selectApproveAndRun}>
+      <SealCheckIcon size={14} aria-hidden="true" />
+      {t("workflows.approveChangeAndRun")}
+    </DropdownMenu.Item>
+  {/if}
+{/snippet}
 
 <div class="flex items-center justify-between gap-2 mb-4 shrink-0">
   <div class="flex items-center gap-3 min-w-0">
@@ -207,7 +228,8 @@ function keepDialogFocus(e: Event) {
             size="sm"
             variant="default"
             class="text-nowrap rounded-r-none"
-            disabled={starting}
+            disabled={starting || runBlocked !== undefined}
+            title={runBlocked}
             onclick={runPrimary}
           >
             <PlayIcon size={14} class="mr-1.5" aria-hidden="true" />
@@ -217,7 +239,7 @@ function keepDialogFocus(e: Event) {
             <DropdownMenu.Trigger
               class={`${buttonVariants({ variant: "default", size: "sm" })} min-w-0! w-8! p-0! rounded-l-none border-l border-primary-foreground/25`}
               aria-label={t("workflows.runOptions")}
-              disabled={starting}
+              disabled={starting || runBlocked !== undefined}
             >
               <CaretDownIcon size={12} aria-hidden="true" />
             </DropdownMenu.Trigger>
@@ -237,6 +259,7 @@ function keepDialogFocus(e: Event) {
                     {t("workflows.runWithPayload")}
                   {/if}
                 </DropdownMenu.Item>
+                {@render approveAndRunItem()}
               </DropdownMenu.Content>
             </DropdownMenu.Portal>
           </DropdownMenu.Root>
@@ -258,7 +281,14 @@ function keepDialogFocus(e: Event) {
 
       <!-- Narrow: primary action stays inline, the rest collapse into a menu -->
       <div class="flex xl:hidden items-center gap-2">
-        <Button size="sm" variant="default" class="text-nowrap" disabled={starting} onclick={runPrimary}>
+        <Button
+          size="sm"
+          variant="default"
+          class="text-nowrap"
+          disabled={starting || runBlocked !== undefined}
+          title={runBlocked}
+          onclick={runPrimary}
+        >
           <PlayIcon size={14} class="mr-1.5" aria-hidden="true" />
           {starting ? t("workflows.runStarting") : primaryRunLabel}
         </Button>
@@ -276,7 +306,11 @@ function keepDialogFocus(e: Event) {
               onCloseAutoFocus={keepDialogFocus}
               class="z-9999 min-w-40 rounded-md border border-border bg-background p-1 shadow-lg"
             >
-              <DropdownMenu.Item class={menuItemClass} disabled={starting} onSelect={runAlternative}>
+              <DropdownMenu.Item
+                class={menuItemClass}
+                disabled={starting || runBlocked !== undefined}
+                onSelect={runAlternative}
+              >
                 {#if asksForPayload}
                   <PlayIcon size={14} aria-hidden="true" />
                   {t("workflows.runWithoutPayload")}
@@ -285,6 +319,7 @@ function keepDialogFocus(e: Event) {
                   {t("workflows.runWithPayload")}
                 {/if}
               </DropdownMenu.Item>
+              {@render approveAndRunItem()}
               <DropdownMenu.Item class={menuItemClass} onSelect={onEdit}>
                 <PencilSimpleIcon size={14} aria-hidden="true" />
                 {t("common.edit")}

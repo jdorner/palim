@@ -1,13 +1,13 @@
 /**
  * Registers the `workflow` shell command for managing workflow JSON5 definitions.
  *
- * Subcommands: list, step-types, connections, assignees, trigger-types, read, outline, write (`--draft`, `--file`), set-step, remove-step,
+ * Subcommands: list, step-types, connections, assignees, trigger-types, read, outline, write (`--file`), set-step, remove-step,
  * add-edge, remove-edge, set-meta, add-loop, validate, delete, trigger, runs, logs, wait, cancel
  */
 
 import { createCommand, formatFetchError, type ParsedArgs, registerProgram, type SkillScriptContext } from "@ext/sdk";
 import type { AssignablesResponse } from "@shared/portal";
-import type { WorkflowLoadError } from "@shared/workflows";
+import type { WorkflowApproval, WorkflowLoadError } from "@shared/workflows";
 import { analyzeWorkflowGraph } from "@shared/workflowTopology";
 import { Value } from "@sinclair/typebox/value";
 import type { CommandContext, ExecResult, IFileSystem } from "just-bash";
@@ -34,6 +34,7 @@ import {
   formatWorkflowDefinitionErrors,
 } from "../../../schemas";
 import { formatSetupCards, shellQuote } from "../../../setupCards";
+import { startStateFacts } from "../../../startState";
 
 /** Relative path to the workflows directory within the agent's working directory. */
 const WORKFLOWS_DIR = "workflows";
@@ -141,19 +142,13 @@ export function buildWorkflowCommand(scriptCtx: SkillScriptContext, waitOptions:
       },
       {
         name: "write",
-        description: "Create or overwrite a workflow JSON5 file (validates before writing)",
+        description:
+          "Create or overwrite a workflow JSON5 file (validates before writing; live once the user approves it)",
         args: [
           { name: "name", description: "Workflow name (becomes <name>.json5)" },
           { name: "content", required: false, description: "Full JSON5 content of the workflow (or use --file)" },
         ],
-        options: [
-          {
-            name: "draft",
-            boolean: true,
-            description: "Save as a draft: runnable by hand, but its trigger does not start it until activated",
-          },
-          FILE_OPTION,
-        ],
+        options: [FILE_OPTION],
         handler: buildWriteHandler(scriptCtx),
       },
       {
@@ -241,7 +236,8 @@ export function buildWorkflowCommand(scriptCtx: SkillScriptContext, waitOptions:
       },
       {
         name: "trigger",
-        description: "Trigger a workflow run with an optional JSON payload",
+        description:
+          "Run the workflow file with an optional JSON payload (a test run while the user has not approved it)",
         args: [
           { name: "name", description: "Workflow name to trigger" },
           { name: "payload", required: false, description: "Optional JSON payload (becomes {{trigger.payload}})" },
@@ -305,16 +301,24 @@ interface ApiTemplateWarning {
   message: string;
 }
 
+/** What the server says about a definition. */
+interface Analysis {
+  warnings: ApiTemplateWarning[];
+  /** Whether the definition is approved; missing when the server was not reached. */
+  approval?: WorkflowApproval["state"];
+}
+
 /**
- * Fetches the server's advisory warnings (templates, secrets, trigger refs,
- * outcome coverage, ...) for the given definition. The definition is posted,
- * so the result never reflects a stale copy the server has loaded.
- * Returns null if the server is unavailable.
+ * Fetches the server's analysis of the given definition: whether it is
+ * approved, and the advisory warnings (templates, secrets, trigger refs,
+ * outcome coverage, ...). The definition is posted, so the result never
+ * reflects a stale copy the server has loaded. Returns null if the server is
+ * unavailable.
  */
-async function fetchServerWarnings(
+async function fetchServerAnalysis(
   scriptCtx: SkillScriptContext,
   definition: DagWorkflowDefinition,
-): Promise<ApiTemplateWarning[] | null> {
+): Promise<Analysis | null> {
   try {
     const resp = await scriptCtx.fetch(`${scriptCtx.baseUrl}/meta/analyze`, {
       method: "POST",
@@ -322,8 +326,11 @@ async function fetchServerWarnings(
       body: JSON.stringify(definition),
     });
     if (!resp.ok) return null;
-    const data = (await resp.json()) as { warnings?: ApiTemplateWarning[] };
-    return data.warnings ?? null;
+    const { warnings, approval } = (await resp.json()) as {
+      warnings?: ApiTemplateWarning[];
+      approval?: WorkflowApproval;
+    };
+    return warnings ? { warnings, approval: approval?.state } : null;
   } catch {
     return null;
   }
@@ -344,14 +351,29 @@ async function localWarnings(definition: DagWorkflowDefinition): Promise<ApiTemp
 }
 
 /**
- * The server's warnings for a definition, or the local ones when the server
+ * The server's analysis of a definition, or the local warnings when the server
  * is unavailable.
  */
-async function collectWarnings(
-  scriptCtx: SkillScriptContext,
-  definition: DagWorkflowDefinition,
-): Promise<ApiTemplateWarning[]> {
-  return (await fetchServerWarnings(scriptCtx, definition)) ?? (await localWarnings(definition));
+async function analyze(scriptCtx: SkillScriptContext, definition: DagWorkflowDefinition): Promise<Analysis> {
+  return (await fetchServerAnalysis(scriptCtx, definition)) ?? { warnings: await localWarnings(definition) };
+}
+
+/** What a definition that is not approved means for the agent, per approval state. */
+const APPROVAL_NOTES: Partial<Record<WorkflowApproval["state"], string>> = {
+  none: "Not approved yet: nothing starts it automatically until the user approves it in the workflow card or editor. `workflow trigger` makes a test run without its secrets and connections.",
+  pending:
+    "This change is not live: the approved version keeps running until the user approves the change in the workflow card or editor. `workflow trigger` makes a test run of the change without the workflow's secrets and connections.",
+};
+
+/**
+ * Tells what the approval state of a file means.
+ *
+ * @param approval - The state, if known
+ * @returns A line for the output, or `""` when the file is approved or the state is unknown
+ */
+function approvalNote(approval: WorkflowApproval["state"] | undefined): string {
+  const note = approval && APPROVAL_NOTES[approval];
+  return note ? `\n${note}` : "";
 }
 
 /**
@@ -469,6 +491,28 @@ async function fetchLoadErrors(scriptCtx: SkillScriptContext): Promise<Map<strin
   }
 }
 
+/** Whether a workflow is approved and starts on its own, as `GET /meta/approvals` reports it. */
+interface StartState {
+  state: WorkflowApproval["state"];
+  autoStart: boolean;
+}
+
+/**
+ * Fetches which workflows are approved and start on their own.
+ *
+ * @param scriptCtx - Skill script context
+ * @returns The states by workflow name; empty when the server cannot be asked
+ */
+async function fetchApprovals(scriptCtx: SkillScriptContext): Promise<Map<string, StartState>> {
+  try {
+    const resp = await scriptCtx.fetch(`${scriptCtx.baseUrl}/meta/approvals`);
+    if (!resp.ok) return new Map();
+    return new Map(Object.entries((await resp.json()) as Record<string, StartState>));
+  } catch {
+    return new Map();
+  }
+}
+
 function buildListHandler(scriptCtx: SkillScriptContext) {
   return async (ctx: CommandContext): Promise<ExecResult> => {
     const { fs, cwd } = ctx;
@@ -481,7 +525,7 @@ function buildListHandler(scriptCtx: SkillScriptContext) {
       return { exitCode: 0, stdout: `No workflows found in ${dir}`, stderr: "" };
     }
 
-    const loadErrors = await fetchLoadErrors(scriptCtx);
+    const [loadErrors, approvals] = await Promise.all([fetchLoadErrors(scriptCtx), fetchApprovals(scriptCtx)]);
     const lines: string[] = ["Workflows:"];
     for (const entry of entries) {
       const loadError = loadErrors.get(entry);
@@ -498,8 +542,9 @@ function buildListHandler(scriptCtx: SkillScriptContext) {
             ? Object.keys(parsed.steps as Record<string, unknown>).length
             : 0;
         const trigger = (parsed?.trigger as Record<string, unknown>)?.type ?? "?";
-        const enabled = parsed?.enabled !== false;
-        const status = !enabled ? " [disabled]" : parsed?.draft === true ? " [draft]" : "";
+        const start = approvals.get(name);
+        const facts = start ? startStateFacts({ approval: start.state, autoStart: start.autoStart }) : [];
+        const status = facts.length > 0 ? ` [${facts.join(", ")}]` : "";
         lines.push(`  ${name} (${entry}) - ${stepCount} steps, trigger: ${trigger}${status}`);
       } catch {
         lines.push(`  ${entry} - (parse error)`);
@@ -508,7 +553,7 @@ function buildListHandler(scriptCtx: SkillScriptContext) {
     lines.push("", "Use `workflow read <name>` to read a workflow definition.");
     if (loadErrors.size > 0) {
       lines.push(
-        "Files marked NOT LOADED cannot run and their triggers do not fire until fixed; `workflow validate <name>` checks a fix.",
+        "Files marked NOT LOADED are invalid: a version approved before keeps running, the file itself cannot run until fixed; `workflow validate <name>` checks a fix.",
       );
     }
 
@@ -533,20 +578,19 @@ function buildReadHandler() {
 }
 
 /**
- * Tells whether the workflow file at a path currently holds a draft.
+ * Leaves out `draft` and `enabled`, which no longer do anything: whether a
+ * workflow starts is decided by the user in the UI, not in the file.
  *
- * @param fs - The sandbox filesystem
- * @param filePath - Resolved path of the workflow file
- * @returns True when the file exists, parses, and has `draft: true`
+ * @param definition - The parsed definition
+ * @returns The definition without both fields
  */
-async function isDraftOnDisk(fs: IFileSystem, filePath: string): Promise<boolean> {
-  try {
-    if (!(await fs.exists(filePath))) return false;
-    const existing = Bun.JSON5.parse(await fs.readFile(filePath)) as Record<string, unknown> | null;
-    return existing?.draft === true;
-  } catch {
-    return false;
-  }
+function withoutStartFields(definition: RawDefinition): RawDefinition {
+  // COMPAT(workflow-approval): files and habits from before approvals.
+  // Removable in a major release, together with both fields.
+  // See OpenTodo "COMPAT(workflow-approval)".
+  if (!definition || typeof definition !== "object" || Array.isArray(definition)) return definition;
+  const { draft: _draft, enabled: _enabled, ...rest } = definition;
+  return rest as RawDefinition;
 }
 
 /**
@@ -583,21 +627,12 @@ function buildWriteHandler(scriptCtx: SkillScriptContext) {
     // Validate before writing
     let parsed: Record<string, unknown>;
     try {
-      parsed = Bun.JSON5.parse(content) as Record<string, unknown>;
+      parsed = withoutStartFields(Bun.JSON5.parse(content) as RawDefinition);
     } catch (err) {
       return { exitCode: 1, stdout: "", stderr: `JSON5 parse error: ${(err as Error).message}` };
     }
 
-    // `--draft` marks the workflow as a draft. A workflow that is already a
-    // draft on disk stays one whatever the new content says: rewriting it (e.g.
-    // to fix it after a test run) must not put it live. Only the user activates.
-    const dir = getWorkflowsDir(fs, cwd);
-    const filePath = fs.resolvePath(dir, `${name}.json5`);
-    const keptDraft = !args.flag("draft") && (await isDraftOnDisk(fs, filePath));
-    if ((args.flag("draft") || keptDraft) && parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      parsed.draft = true;
-    }
-
+    const filePath = fs.resolvePath(getWorkflowsDir(fs, cwd), `${name}.json5`);
     const checked = await checkDefinition(scriptCtx, parsed);
     if (!checked.ok) return { exitCode: 1, stdout: "", stderr: checked.stderr };
     const { definition } = checked;
@@ -606,15 +641,14 @@ function buildWriteHandler(scriptCtx: SkillScriptContext) {
 
     // Advisory warnings for the definition just written (server-side when
     // available, which adds secret and trigger-ref checks)
-    const warnings = await collectWarnings(scriptCtx, definition);
+    const { warnings, approval } = await analyze(scriptCtx, definition);
     const warningOutput = formatWarnings(warnings, definition.name);
-    const draftNote = keptDraft ? "\nIt was a draft and stays one; the user activates it in the workflow editor." : "";
 
     const card = await presentCard(ctx, "workflow", definition.name);
 
     return {
       exitCode: 0,
-      stdout: `Workflow "${name}" written to ${filePath}${draftNote}${warningOutput}${card}`,
+      stdout: `Workflow "${name}" written to ${filePath}${approvalNote(approval)}${warningOutput}${card}`,
       stderr: "",
     };
   };
@@ -650,7 +684,7 @@ function buildValidateHandler(scriptCtx: SkillScriptContext) {
     const { definition } = checked;
 
     // Advisory warnings (server-side when available, else local)
-    const warnings = await collectWarnings(scriptCtx, definition);
+    const { warnings } = await analyze(scriptCtx, definition);
 
     const stepCount = Object.keys(definition.steps).length;
     const warningOutput = formatWarnings(warnings, definition.name);
@@ -757,8 +791,8 @@ function rootsOf(definition: RawDefinition): Set<string> {
 /**
  * Applies one edit to a workflow file: load, edit, validate with
  * {@link checkDefinition}, write only when there is no hard error, then print
- * the outline with the warnings. Every field the edit does not touch
- * (including `draft`) is carried over. Notes are printed before the outline,
+ * the outline with the warnings. Every field the edit does not touch is
+ * carried over. Notes are printed before the outline,
  * `after` lines below it.
  *
  * @param scriptCtx - Skill script context
@@ -776,7 +810,7 @@ async function runEdit(
   const loaded = await loadDefinition(ctx, name);
   if (!loaded.ok) return { exitCode: 1, stdout: "", stderr: loaded.stderr };
 
-  const edited = edit(loaded.parsed);
+  const edited = edit(withoutStartFields(loaded.parsed));
   if (!edited.ok) return { exitCode: 1, stdout: "", stderr: `Error: ${edited.error}\nNothing was written.` };
 
   const checked = await checkDefinition(scriptCtx, edited.definition);
@@ -787,7 +821,7 @@ async function runEdit(
   }
 
   await ctx.fs.writeFile(loaded.filePath, `${Bun.JSON5.stringify(edited.definition, null, 2)}`);
-  const warnings = await collectWarnings(scriptCtx, checked.definition);
+  const { warnings, approval } = await analyze(scriptCtx, checked.definition);
   const notes = [...(edited.notes ?? [])];
   // An existing step that lost its last incoming edge is a second root now:
   // valid, but it runs at the start of every run.
@@ -800,13 +834,10 @@ async function runEdit(
       );
     }
   }
-  if (checked.definition.draft !== true && checked.definition.enabled !== false) {
-    notes.push("The workflow is active: this change is live.");
-  }
   const noteText = notes.map((n) => `\n${n}`).join("");
   return {
     exitCode: 0,
-    stdout: `Workflow "${name}" updated.${noteText}\n\n${renderOutline(checked.definition, warnings)}${setupCardsFor(warnings, checked.definition.name)}${
+    stdout: `Workflow "${name}" updated.${noteText}${approvalNote(approval)}\n\n${renderOutline(checked.definition, warnings)}${setupCardsFor(warnings, checked.definition.name)}${
       edited.after?.length ? `\n\n${edited.after.join("\n")}` : ""
     }`,
     stderr: "",
@@ -820,10 +851,10 @@ function buildOutlineHandler(scriptCtx: SkillScriptContext) {
     if (!loaded.ok) return { exitCode: 1, stdout: "", stderr: loaded.stderr };
     const checked = await checkDefinition(scriptCtx, loaded.parsed, "Schema validation failed");
     if (!checked.ok) return { exitCode: 1, stdout: "", stderr: checked.stderr };
-    const warnings = await collectWarnings(scriptCtx, checked.definition);
+    const { warnings, approval } = await analyze(scriptCtx, checked.definition);
     return {
       exitCode: 0,
-      stdout: `${renderOutline(checked.definition, warnings)}${setupCardsFor(warnings, checked.definition.name)}`,
+      stdout: `${renderOutline(checked.definition, warnings)}${setupCardsFor(warnings, checked.definition.name)}${approvalNote(approval)}`,
       stderr: "",
     };
   };
@@ -1570,6 +1601,10 @@ function buildAssigneesHandler(scriptCtx: SkillScriptContext) {
   };
 }
 
+/** What a run of a definition nobody approved is, printed when one starts. */
+const TEST_RUN_NOTE =
+  "This is a test run, because the user has not approved this version: it gets no secrets and connections granted to the workflow. Everything else is real: human tasks go to the people they are assigned to.";
+
 function buildTriggerHandler(scriptCtx: SkillScriptContext) {
   return async (ctx: CommandContext, args: ParsedArgs): Promise<ExecResult> => {
     const name = args.get("name");
@@ -1586,17 +1621,23 @@ function buildTriggerHandler(scriptCtx: SkillScriptContext) {
     }
 
     try {
-      const resp = await scriptCtx.fetch(`${scriptCtx.baseUrl}/run/${name}`, {
+      // The file is what the agent sees and changes, so it is what it runs.
+      const resp = await scriptCtx.fetch(`${scriptCtx.baseUrl}/run/${name}?workingCopy=true`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: payload,
       });
 
-      const result = (await resp.json()) as { ok?: boolean; workflowRunId?: string; error?: string };
+      const result = (await resp.json()) as { ok?: boolean; workflowRunId?: string; testRun?: boolean; error?: string };
 
       if (resp.ok && result.ok) {
         const card = result.workflowRunId ? await presentCard(ctx, "run", result.workflowRunId) : "";
-        return { exitCode: 0, stdout: `Workflow "${name}" triggered - run ${result.workflowRunId}${card}`, stderr: "" };
+        const note = result.testRun ? `\n${TEST_RUN_NOTE}` : "";
+        return {
+          exitCode: 0,
+          stdout: `Workflow "${name}" triggered - run ${result.workflowRunId}${note}${card}`,
+          stderr: "",
+        };
       }
 
       return { exitCode: 1, stdout: "", stderr: `Error: ${result.error || `HTTP ${resp.status}`}` };

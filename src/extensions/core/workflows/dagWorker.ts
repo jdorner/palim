@@ -30,6 +30,7 @@ import { outputInstruction, parseAgentOutput, repairInstruction } from "./agentO
 import type { DagStepJobData } from "./dagEngine";
 import * as dagRunStore from "./dagRunStore";
 import { iterationContextOf } from "./loopVariable";
+import { consumerOfRun } from "./runConsumer";
 import { runInRunScope } from "./runLineage";
 import type { TemplateContext, TemplateSecretResolver } from "./template";
 import { resolveTemplates } from "./template";
@@ -47,11 +48,11 @@ export interface DagStepWorkerDeps {
 }
 
 /**
- * Resolves a connection for a step, as consumer `workflow:<workflowName>`,
+ * Resolves a connection for a step, as the consumer of its run,
  * after checking that it has the capabilities the step needs.
  *
  * @param ctx - The workflows extension context
- * @param workflowName - The step's workflow
+ * @param consumer - The consumer identity of the step's run
  * @param name - Connection name
  * @param capabilities - Capabilities the step needs
  * @returns The connection with its secrets
@@ -59,7 +60,7 @@ export interface DagStepWorkerDeps {
  */
 async function resolveStepConnection(
   ctx: ExtensionContext,
-  workflowName: string,
+  consumer: string,
   name: string,
   capabilities: readonly string[] = [],
 ): Promise<ResolvedConnection> {
@@ -69,7 +70,7 @@ async function resolveStepConnection(
   if (info.typeAvailable && missing.length > 0) {
     throw new Error(`Connection "${name}" (type ${info.type}) cannot be used here: it lacks ${missing.join(", ")}`);
   }
-  return ctx.connections.resolve(name, { consumer: `workflow:${workflowName}` });
+  return ctx.connections.resolve(name, { consumer });
 }
 
 /**
@@ -89,7 +90,6 @@ async function buildDagTemplateContext(data: DagStepJobData, deps: DagStepWorker
   // Build a secret resolver from the vault. Left undefined without a vault, in
   // which case {{secret.KEY}} expressions are left literal with a warning by
   // the engine, never sent out as an empty credential.
-  const workflowName = data.workflowName;
   const secrets = deps.ctx.internal?.secrets;
   const secretStore: TemplateSecretResolver | undefined = secrets
     ? {
@@ -114,7 +114,7 @@ async function buildDagTemplateContext(data: DagStepJobData, deps: DagStepWorker
     triggerPayload,
     stepResults,
     stepConfigs: data.allStepDefs,
-    workflowName,
+    secretConsumer: consumerOfRun(data.workflowName, run),
     run: run ? dagRunStore.toRunTemplateInfo(run) : undefined,
     secretStore,
     variableStore,
@@ -264,7 +264,13 @@ export function createDagStepProcessor(deps: DagStepWorkerDeps) {
           jobLog: async (msg: string) => job.log(msg),
           signal: job.signal,
           workflowRunId: job.data.workflowRunId,
-          resolveConnection: (name, capabilities) => resolveStepConnection(deps.ctx, workflowName, name, capabilities),
+          resolveConnection: (name, capabilities) =>
+            resolveStepConnection(
+              deps.ctx,
+              consumerOfRun(workflowName, dagRunStore.get(job.data.workflowRunId)),
+              name,
+              capabilities,
+            ),
           stepSlug,
           stepResults: tmplCtx.stepResults,
           triggerPayload: tmplCtx.triggerPayload,

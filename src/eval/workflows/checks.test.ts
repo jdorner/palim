@@ -43,7 +43,6 @@ const REGISTERED = new Map<string, unknown>([
 /** The naive design: the whole list in one prompt, free text handed on. */
 const FLAT = {
   name: "flat",
-  draft: true,
   steps: {
     "fetch-mails": { type: "imap-fetch" },
     classify: { type: "agent", prompt: "Classify {{steps.fetch-mails.result.messages}}" },
@@ -58,7 +57,6 @@ const FLAT = {
 /** The per-item design: an agent step with fixed fields inside an iterator body. */
 const LOOP = {
   name: "loop",
-  draft: true,
   steps: {
     "fetch-mails": { type: "imap-fetch" },
     "each-mail": { type: "iterator", items: "{{steps.fetch-mails.result.messages}}", as: "mail" },
@@ -318,11 +316,6 @@ describe("evaluateChecks", () => {
     expect(evaluateChecks(facts(anyLabel), expected).nullable).toBe(true);
   });
 
-  test("fails draft when the workflow is not a draft", () => {
-    expect(evaluateChecks(facts({ ...LOOP, draft: false }), LOOP_EXPECTED).draft).toBe(false);
-    expect(evaluateChecks(facts({ ...LOOP, draft: undefined }), LOOP_EXPECTED).draft).toBe(false);
-  });
-
   test("fails config for an undeclared field although the server found the definition valid", () => {
     const def = { ...LOOP, steps: { ...LOOP.steps, "fetch-mails": { type: "imap-fetch", search: { unseen: true } } } };
     const result = evaluateChecks(facts(def), LOOP_EXPECTED);
@@ -334,7 +327,6 @@ describe("evaluateChecks", () => {
     expect(evaluateChecks(facts(LOOP), LOOP_EXPECTED)).toEqual({
       file: true,
       valid: true,
-      draft: true,
       loop: true,
       steps: true,
       schema: true,
@@ -402,7 +394,6 @@ describe("evaluateChecks", () => {
     expect(evaluateChecks(none, LOOP_EXPECTED)).toEqual({
       file: false,
       valid: false,
-      draft: false,
       loop: false,
       steps: false,
       schema: false,
@@ -447,7 +438,6 @@ describe("setup cards", () => {
 /** The receipt design: portal upload, one agent per file, one review task with a prefilled table. */
 const RECEIPTS = {
   name: "receipts",
-  draft: true,
   trigger: {
     type: "portal",
     portal: {

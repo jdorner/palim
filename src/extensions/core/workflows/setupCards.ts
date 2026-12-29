@@ -10,6 +10,8 @@
  * @module
  */
 
+import { workflowConsumer } from "@shared/consumers";
+
 /** A chat card that sets up one missing object. */
 export interface SetupCard {
   /** The card type. */
@@ -66,7 +68,7 @@ export function shellQuote(value: string): string {
  * @returns The command line
  */
 export function setupCardCommand(card: SetupCard, workflowName: string): string {
-  const consumers = [`workflow:${workflowName}`];
+  const consumers = [workflowConsumer(workflowName)];
   const data = (() => {
     switch (card.type) {
       case "connection":

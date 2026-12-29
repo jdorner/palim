@@ -100,7 +100,7 @@ export interface Scenario {
 }
 
 /** Appended to every prompt so the agent writes instead of interviewing. */
-const NO_QUESTIONS = "Do not ask questions. Write the workflow as a draft now.";
+const NO_QUESTIONS = "Do not ask questions. Write the workflow now.";
 
 /**
  * Extensions the eval deployment enables, by name. Built-in ones load from the

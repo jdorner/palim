@@ -70,6 +70,10 @@ beforeEach(() => {
     broadcast() {},
     emitEvent() {},
     getWorkflowDefinition: (name) => definitions.find((d) => d.name === name),
+    selectManualStart: (name) => {
+      const definition = definitions.find((d) => d.name === name);
+      return definition ? { ok: true, definition, testRun: false } : { ok: false, reason: "not_found" };
+    },
     hitl: undefined,
   });
 });
@@ -85,7 +89,7 @@ const workflows = () =>
   createWebhookWorkflows({
     workflowsFor: () => definitions,
     dispatch: async (call, runIds) => {
-      for (const wf of definitions) await runs.start(wf, call.payload, undefined, runIds.get(wf));
+      for (const wf of definitions) await runs.start(wf, call.payload, undefined, { runId: runIds.get(wf.name) });
     },
   });
 
@@ -277,7 +281,6 @@ describe("getWebhookResponseWarnings", () => {
     const wf = chain("one", { reply });
     const other = chain("two", { reply });
     expect(messages(wf, [wf, other])[0]).toContain('also answered by "two"');
-    expect(messages(wf, [{ ...other, draft: true } as DagWorkflowDefinition])).toEqual([]);
     expect(messages(wf, [chain("elsewhere", { reply }, { type: "webhook", ref: "x" })])).toEqual([]);
   });
 });

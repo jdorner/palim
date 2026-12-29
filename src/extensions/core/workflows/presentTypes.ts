@@ -12,12 +12,15 @@ import { Type } from "@sinclair/typebox";
 import { registerPresentType } from "@src/present";
 import type { DagWorkflowRun } from "./dagRunStore";
 import type { DagWorkflowDefinition } from "./schemas";
+import { startStateFacts, type WorkflowStartState } from "./startState";
 import { missingWorkflowMessage } from "./workflowFileIndex";
 
 /** What the card types read from the extension. */
 export interface WorkflowPresentDeps {
-  /** A loaded workflow by name (drafts included; disabled and invalid ones are not loaded). */
+  /** A loaded workflow by name (approved or not; invalid ones are not loaded). */
   getWorkflow: (name: string) => DagWorkflowDefinition | undefined;
+  /** Whether a workflow is approved and may start on its own. */
+  stateOf: (wf: DagWorkflowDefinition) => WorkflowStartState;
   /** Why a workflow is not loaded, if its file is broken. */
   loadErrorFor: (name: string) => WorkflowLoadError | undefined;
   /** A run by ID. */
@@ -48,12 +51,13 @@ export function runIdOfRef(ref: string): string {
  * Describes a workflow in one line: name, state, trigger, step count, description.
  *
  * @param wf - The workflow
+ * @param state - Whether it is approved and may start on its own
  * @returns The summary
  */
-export function summarizeWorkflow(wf: DagWorkflowDefinition): string {
+export function summarizeWorkflow(wf: DagWorkflowDefinition, state: WorkflowStartState): string {
   const steps = Object.keys(wf.steps).length;
   const facts = [
-    ...(wf.draft ? ["draft"] : []),
+    ...startStateFacts(state),
     `${wf.trigger.type} trigger${wf.trigger.ref ? ` "${wf.trigger.ref}"` : ""}`,
     `${steps} step${steps === 1 ? "" : "s"}`,
   ];
@@ -126,7 +130,8 @@ export function registerWorkflowPresentTypes(deps: WorkflowPresentDeps): () => v
     if (slugRe.test(name)) await deps.reloadWorkflow?.(name);
   };
   const offWorkflow = registerPresentType("workflow", {
-    description: "A workflow: its graph, warnings and last run; the user can activate a draft and run it.",
+    description:
+      "A workflow: its graph, warnings and last run; the user can approve it, turn on its automatic starts, and run it.",
     refHint: "<workflow-name>",
     validate: async (ref) => {
       await reload(ref);
@@ -134,10 +139,12 @@ export function registerWorkflowPresentTypes(deps: WorkflowPresentDeps): () => v
     },
     summarize: (ref) => {
       const wf = deps.getWorkflow(ref);
-      return wf ? summarizeWorkflow(wf) : `Workflow ${ref}`;
+      return wf ? summarizeWorkflow(wf, deps.stateOf(wf)) : `Workflow ${ref}`;
     },
     notes: {
-      activate: "The user activated workflow {ref}.",
+      approve: "The user approved workflow {ref}.",
+      activate: "The user approved workflow {ref} and turned on its automatic starts.",
+      discard: "The user discarded the change to workflow {ref}; its file is the approved version again.",
       run: "The user started a run of workflow {ref}.",
     },
   });

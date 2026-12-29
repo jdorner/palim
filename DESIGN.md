@@ -196,13 +196,13 @@ Order from top to bottom:
 
 ### 5.4 Feedback
 
-| Situation                                                              | Pattern                                                                                                       |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Action succeeded (saved, deleted, test ok)                             | `toast.success()`, disappears after a few seconds. A copy button confirms in place (icon turns into a check). |
-| Action failed (save, test, import)                                     | `toast.error()` with the server message; it stays until dismissed. Field errors also go inline at the field.  |
-| Page or data could not be loaded                                       | `.error-card` in place of the content, stays until a retry or reload                                          |
-| Condition the user should know about (draft, missing auth, deprecated) | `.warning-banner` / `.warning-box`                                                                            |
-| Long-running action                                                    | Button disabled with a progress label. Use `LoadingIndicator` for content areas.                              |
+| Situation                                                                         | Pattern                                                                                                       |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Action succeeded (saved, deleted, test ok)                                        | `toast.success()`, disappears after a few seconds. A copy button confirms in place (icon turns into a check). |
+| Action failed (save, test, import)                                                | `toast.error()` with the server message; it stays until dismissed. Field errors also go inline at the field.  |
+| Page or data could not be loaded                                                  | `.error-card` in place of the content, stays until a retry or reload                                          |
+| Condition the user should know about (missing approval, missing auth, deprecated) | `.warning-banner` / `.warning-box`                                                                            |
+| Long-running action                                                               | Button disabled with a progress label. Use `LoadingIndicator` for content areas.                              |
 
 ### 5.5 Forms
 
@@ -223,7 +223,7 @@ Order from top to bottom:
 ### 5.7 Detail and editor pages
 
 - They have their own route, not a modal.
-- Unsaved changes are visible: a draft banner or a dirty indicator next to save. Offer "undo changes" where the form has a saved baseline (`SettingsForm`).
+- Unsaved changes are visible: a dirty indicator next to save. Offer "undo changes" where the form has a saved baseline (`SettingsForm`).
 - A toolbar holds save and run. Destructive actions sit apart and are confirmed.
 
 ### 5.8 Filters, search and pagination
@@ -259,7 +259,7 @@ A card in chat shows one Palim object, or a proposal for one, inside the convers
 | Workflow                      | Path                                                                                                                                                                                          | Pattern                                     |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
 | Chat with the agent           | Sidebar → Chat → conversation list → message input (Enter sends, Shift+Enter adds a line)                                                                                                     | full-height page                            |
-| Build a workflow              | Ask Palim in chat, or add a JSON5 file under `workflows/`, then Workflows → open → graph editor → add steps → configure in the step panel → save → run (there is no create button on purpose) | editor page, draft banner                   |
+| Build a workflow              | Ask Palim in chat, or add a JSON5 file under `workflows/`, then Workflows → open → graph editor → add steps → configure in the step panel → save → run (there is no create button on purpose) | editor page, approval banner                |
 | Run a workflow and inspect it | Workflows → run (row action or toolbar) → run page with step status and logs → fix a step: edit action in its panel opens the editor on that step                                             | detail page, live status                    |
 | Automate with triggers        | Schedules / Webhooks / File watchers → New → dialog → enable                                                                                                                                  | list page + dialog                          |
 | Connect a service             | Connections → New → type → credentials/OAuth → test                                                                                                                                           | list page + dialog, test feedback via toast |

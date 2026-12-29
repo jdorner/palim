@@ -59,19 +59,19 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "list_workflows",
     description:
-      "List the Palim workflows you can use: name, description, group, trigger type, whether it is enabled, and run counts. Workflow files that are not loaded because they are invalid follow as entries with loaded: false, the file name, and the error; they cannot be started until the file is fixed.",
+      "List the Palim workflows you can use: name, description, group, trigger type, whether it is approved and starts automatically (autoStart), and run counts. Only approved workflows can be started. Workflow files that are not loaded because they are invalid follow as entries with loaded: false, the file name, and the error; a version approved earlier keeps running until the file is fixed.",
     inputSchema: z.object({}),
   },
   {
     name: "get_workflow",
     description:
-      "Show one workflow: its steps and edges, the JSON Schema of the trigger payload it expects (payloadSchema, when known), and its recent runs.",
+      'Show one workflow (approval "pending" means its file has changes that runs do not use yet): its steps and edges, the JSON Schema of the trigger payload it expects (payloadSchema, when known), and its recent runs.',
     inputSchema: z.object({ name: nameProp }),
   },
   {
     name: "start_workflow",
     description:
-      "Start a run of a workflow. The payload becomes the run's trigger payload ({{trigger.payload}}); see payloadSchema in get_workflow. Runs are asynchronous: use get_run with the returned runId to follow it.",
+      "Start a run of the approved version of a workflow. The payload becomes the run's trigger payload ({{trigger.payload}}); see payloadSchema in get_workflow. Runs are asynchronous: use get_run with the returned runId to follow it.",
     inputSchema: z.object({
       name: nameProp,
       payload: z.unknown().optional().describe("Trigger payload (any JSON value, usually an object)"),
@@ -139,7 +139,8 @@ async function dispatch(deps: ToolDeps, name: string, args: Record<string, unkno
           ...(w.description ? { description: w.description } : {}),
           ...(w.group ? { group: w.group } : {}),
           triggerType: w.trigger.type,
-          enabled: w.enabled,
+          approval: w.approval.state,
+          autoStart: w.autoStart,
           stepCount: w.stepCount,
           runs: { active: w.activeRuns, completed: w.completedRuns, failed: w.failedRuns },
         }));
@@ -153,7 +154,8 @@ async function dispatch(deps: ToolDeps, name: string, args: Record<string, unkno
         name: wf.name,
         ...(wf.description ? { description: wf.description } : {}),
         ...(wf.group ? { group: wf.group } : {}),
-        enabled: wf.enabled ?? true,
+        approval: wf.approval.state,
+        autoStart: wf.autoStart,
         triggerType: wf.trigger.type,
         payloadSchema: wf.outputSchemas?.trigger ?? null,
         steps: Object.entries(wf.steps).map(([slug, s]) => ({

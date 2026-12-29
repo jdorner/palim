@@ -8,7 +8,7 @@
  * @module
  */
 
-import type { WorkflowLoadError } from "@shared/workflows";
+import type { WorkflowApproval, WorkflowLoadError } from "@shared/workflows";
 
 /** A failed call to a workflows route. */
 export class WorkflowsApiError extends Error {
@@ -31,7 +31,10 @@ export interface WorkflowSummary {
   description?: string;
   group?: string;
   trigger: { type: string };
-  enabled: boolean;
+  /** How the workflow file compares with the version the user approved. */
+  approval: Pick<WorkflowApproval, "state">;
+  /** Whether the workflow may start on its own. */
+  autoStart: boolean;
   stepCount: number;
   activeRuns: number;
   completedRuns: number;
@@ -51,7 +54,8 @@ export interface WorkflowDetail {
   name: string;
   description?: string;
   group?: string;
-  enabled?: boolean;
+  approval: Pick<WorkflowApproval, "state">;
+  autoStart: boolean;
   trigger: { type: string; outputSchema?: unknown };
   steps: Record<string, { type: string; description?: string }>;
   edges: { from: string; to: string; branch?: string }[];

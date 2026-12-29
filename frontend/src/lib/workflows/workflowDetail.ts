@@ -2,7 +2,12 @@
  * Data model for the workflow detail page: the normalized workflow shape,
  * conversion from the API response, and applying live run events.
  */
-import type { OutputSchemaShorthand, PortalTriggerConfig, WorkflowWebSocketEvent } from "$shared/workflows";
+import type {
+  OutputSchemaShorthand,
+  PortalTriggerConfig,
+  WorkflowApproval,
+  WorkflowWebSocketEvent,
+} from "$shared/workflows";
 import type { OutputSchemas } from "../templates/templateScope";
 import { isStaleStepStart, isTerminalRunStatus, settleOpenSteps } from "./runs/workflowRunStatus";
 import { nextStepId } from "./workflowDraft";
@@ -89,6 +94,8 @@ export interface WorkflowRunSummary {
   status: string;
   /** Number of the definition version the run executes; null for runs from before versions were stored. */
   version?: number | null;
+  /** Whether the run executes a definition nobody approved, without the workflow's secrets and connections. */
+  testRun?: boolean;
   startedAt: number;
   completedAt?: number;
   steps: Array<{ slug: string; status: string; jobId: string }>;
@@ -108,9 +115,10 @@ export interface WorkflowDetail {
   description?: string;
   group?: string;
   trigger: WorkflowTrigger;
-  enabled?: boolean;
-  /** A draft runs only by hand; its trigger, other workflows, and the portal do not start it. */
-  draft?: boolean;
+  /** How the definition in the file compares with the version the user approved. */
+  approval: WorkflowApproval;
+  /** Whether the trigger, other workflows, and the portal may start the approved version. */
+  autoStart: boolean;
   /** DAG steps normalized to an array with slug + synthetic id (array editor). */
   steps: StepDef[];
   /**
@@ -216,6 +224,7 @@ export function applyWorkflowEvent(
         runId: msg.workflowRunId,
         status: "queued",
         version: msg.version ?? null,
+        testRun: msg.testRun === true,
         startedAt: Date.now(),
         steps: msg.steps.map((s) => ({ slug: s.slug, status: "waiting", jobId: s.jobId ?? "" })),
       };

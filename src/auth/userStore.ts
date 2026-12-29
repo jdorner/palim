@@ -67,8 +67,17 @@ export interface RoleRecord {
   updatedAt: number;
 }
 
+/**
+ * Where a session token comes from: `login` when a person signed in with it,
+ * `internal` when Palim minted it for work it does on a user's behalf (agent
+ * jobs, workflow steps). Actions that need a person refuse internal tokens.
+ */
+export type SessionOrigin = "login" | "internal";
+
 /** A persisted opaque session token row. */
 export interface SessionTokenRecord {
+  /** Where the token comes from (see {@link SessionOrigin}). */
+  origin: SessionOrigin;
   /** Opaque session id. */
   id: string;
   /** Owning user id. */
@@ -547,11 +556,17 @@ export class UserStore {
   /**
    * Insert a new opaque session-token row.
    *
-   * @param opts - The user id, token hash, and expiry timestamp.
+   * @param opts - The user id, token hash, expiry timestamp, and origin.
    * @returns The created session-token record.
    * @throws When the token hash collides (unique constraint) or the write fails.
    */
-  insertSession(opts: { userId: string; tokenHash: string; expiresAt: number; id?: string }): SessionTokenRecord {
+  insertSession(opts: {
+    userId: string;
+    tokenHash: string;
+    expiresAt: number;
+    origin: SessionOrigin;
+    id?: string;
+  }): SessionTokenRecord {
     const now = Date.now();
     const id = opts.id ?? nanoid();
     this.db
@@ -563,6 +578,7 @@ export class UserStore {
         createdAt: now,
         expiresAt: opts.expiresAt,
         lastUsedAt: now,
+        origin: opts.origin,
       })
       .run();
     return {
@@ -572,6 +588,7 @@ export class UserStore {
       createdAt: now,
       expiresAt: opts.expiresAt,
       lastUsedAt: now,
+      origin: opts.origin,
     };
   }
 
@@ -592,6 +609,7 @@ export class UserStore {
           createdAt: row.createdAt,
           expiresAt: row.expiresAt,
           lastUsedAt: row.lastUsedAt,
+          origin: row.origin,
         }
       : undefined;
   }

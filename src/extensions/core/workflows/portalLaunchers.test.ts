@@ -47,33 +47,32 @@ describe("toPortalLauncher", () => {
     });
   });
 
-  test("skips other trigger types, disabled workflows, and drafts", () => {
+  test("skips other trigger types", () => {
     expect(toPortalLauncher(wf("m", { type: "manual" }), "u1")).toBeNull();
-    expect(toPortalLauncher(wf("p", { type: "portal" }, { enabled: false }), "u1")).toBeNull();
-    expect(toPortalLauncher(wf("d", { type: "portal" }, { draft: true }), "u1")).toBeNull();
-    expect(toPortalLauncher(wf("d", { type: "portal" }, { draft: false }), "u1")).not.toBeNull();
   });
 });
 
 describe("createPortalLauncherProvider", () => {
-  const store = new Map<string, DagWorkflowDefinition>([
-    ["receipts", wf("receipts", { type: "portal" })],
-    ["manual", wf("manual", { type: "manual" })],
-    ["off", wf("off", { type: "portal" }, { enabled: false })],
-    ["sketch", wf("sketch", { type: "portal" }, { draft: true })],
-  ]);
-  const bindings: Record<string, string> = { receipts: "u1", manual: "u1", off: "u1", sketch: "u1" };
+  const receipts = wf("receipts", { type: "portal" });
+  const manual = wf("manual", { type: "manual" });
+  // `off` may not start on its own, so the selection leaves it out.
+  const selection = {
+    autoStartable: () => [receipts, manual],
+    forAutoStart: (name: string) => [receipts, manual].find((d) => d.name === name),
+  };
+  const store = new Map([receipts, manual, wf("off", { type: "portal" })].map((d) => [d.name, d]));
+  const bindings: Record<string, string> = { receipts: "u1", manual: "u1", off: "u1" };
   const runAsOf = (name: string) => bindings[name] ?? null;
 
-  test("lists enabled, non-draft portal workflows with their bindings", () => {
-    const provider = createPortalLauncherProvider(store, async () => ({ workflowRunId: "r" }), runAsOf);
+  test("lists the portal workflows that may start on their own with their bindings", () => {
+    const provider = createPortalLauncherProvider(selection, async () => ({ workflowRunId: "r" }), runAsOf);
     expect(provider.list().map((l) => [l.name, l.runAsUserId])).toEqual([["receipts", "u1"]]);
   });
 
   test("starts a portal workflow as the given initiator and refuses others", async () => {
     const calls: [string, unknown, string, string][] = [];
     const provider = createPortalLauncherProvider(
-      store,
+      selection,
       async (def, payload, initiator, runId) => {
         calls.push([def.name, payload, initiator, runId]);
       },
@@ -83,13 +82,12 @@ describe("createPortalLauncherProvider", () => {
     expect(calls).toEqual([["receipts", { x: 1 }, "u1", "run-9"]]);
     await expect(provider.start("manual", {}, "u1", "r")).rejects.toThrow();
     await expect(provider.start("off", {}, "u1", "r")).rejects.toThrow();
-    await expect(provider.start("sketch", {}, "u1", "r")).rejects.toThrow();
     expect(calls).toHaveLength(1);
     await expect(provider.start("missing", {}, "u1", "r")).rejects.toThrow();
   });
 
-  test("counts the portal workflows bound to the user, disabled ones and drafts included", () => {
-    expect(countPortalWorkflowsRunAs(store, "u1", runAsOf)).toBe(3);
+  test("counts the portal workflows bound to the user, also those that may not start", () => {
+    expect(countPortalWorkflowsRunAs(store, "u1", runAsOf)).toBe(2);
     expect(countPortalWorkflowsRunAs(store, "u2", runAsOf)).toBe(0);
   });
 });

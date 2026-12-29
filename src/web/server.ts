@@ -399,4 +399,7 @@ export function authCheck(
   if (!decision.allowed) {
     return params.status(403, { error: "Forbidden" });
   }
+  if (decision.requiresLogin && principal.sessionOrigin !== "login") {
+    return params.status(403, { error: "Only a signed-in user can do this, not the agent or a workflow" });
+  }
 }

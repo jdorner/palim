@@ -14,7 +14,8 @@ const client: WorkflowsClient = {
     {
       name: "motd",
       trigger: { type: "manual" },
-      enabled: true,
+      approval: { state: "approved" },
+      autoStart: true,
       stepCount: 1,
       activeRuns: 0,
       completedRuns: 0,

@@ -10,7 +10,6 @@ import {
   DagWaitForStepSchema,
   DagWorkflowDefinitionSchema,
   formatWorkflowDefinitionErrors,
-  isAutoStartable,
   OutputSchemaSchema,
   type Trigger,
   workflowDefinitionErrors,
@@ -357,14 +356,6 @@ describe("draft flag", () => {
     expect(Value.Check(DagWorkflowDefinitionSchema, { ...base, draft: false })).toBe(true);
     expect(Value.Check(DagWorkflowDefinitionSchema, base)).toBe(true);
     expect(Value.Check(DagWorkflowDefinitionSchema, { ...base, draft: "yes" })).toBe(false);
-  });
-
-  test("isAutoStartable is false for drafts and disabled workflows only", () => {
-    expect(isAutoStartable({})).toBe(true);
-    expect(isAutoStartable({ enabled: true, draft: false })).toBe(true);
-    expect(isAutoStartable({ draft: true })).toBe(false);
-    expect(isAutoStartable({ enabled: false })).toBe(false);
-    expect(isAutoStartable({ enabled: false, draft: true })).toBe(false);
   });
 });
 

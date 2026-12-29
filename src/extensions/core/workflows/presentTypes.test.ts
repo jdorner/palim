@@ -18,7 +18,6 @@ const ctx = {} as CommandContext;
 const daily: DagWorkflowDefinition = {
   name: "daily-report",
   description: "Mails the report",
-  draft: true,
   trigger: { type: "schedule", ref: "mornings" },
   steps: { fetch: { type: "agent", prompt: "x" }, send: { type: "agent", prompt: "y" } },
   edges: [{ from: "fetch", to: "send" }],
@@ -44,6 +43,7 @@ beforeEach(() => {
   unregister = registerWorkflowPresentTypes({
     getWorkflow: (name) => [daily, invoice].find((wf) => wf.name === name),
     loadErrorFor: (name) => (name === "broken" ? { file: "broken.json5", error: "bad edge", name } : undefined),
+    stateOf: () => ({ approval: "none", autoStart: false }),
     getRun: (id) => (id === run.id ? run : null),
   });
 });
@@ -52,12 +52,18 @@ afterEach(() => unregister());
 
 describe("workflow card type", () => {
   test("summarizes state, trigger, steps and description", () => {
-    expect(summarizeWorkflow(daily)).toBe(
-      'Workflow daily-report (draft, schedule trigger "mornings", 2 steps): Mails the report',
+    expect(summarizeWorkflow(daily, { approval: "none", autoStart: false })).toBe(
+      'Workflow daily-report (not approved, schedule trigger "mornings", 2 steps): Mails the report',
     );
-    expect(summarizeWorkflow({ ...daily, draft: undefined, description: " ", trigger: { type: "manual" } })).toBe(
-      "Workflow daily-report (manual trigger, 2 steps)",
+    expect(summarizeWorkflow(daily, { approval: "pending", autoStart: false })).toContain(
+      "(change not approved, automatic starts off, schedule trigger",
     );
+    expect(
+      summarizeWorkflow(
+        { ...daily, description: " ", trigger: { type: "manual" } },
+        { approval: "approved", autoStart: true },
+      ),
+    ).toBe("Workflow daily-report (manual trigger, 2 steps)");
   });
 
   test("present records a loaded workflow and refuses a missing or broken one", async () => {
@@ -83,6 +89,7 @@ describe("workflow reload before a card", () => {
     unregister = registerWorkflowPresentTypes({
       getWorkflow: (name) => (loaded && name === daily.name ? daily : undefined),
       loadErrorFor: () => undefined,
+      stateOf: () => ({ approval: "none", autoStart: false }),
       getRun: () => null,
       reloadWorkflow: async (name) => {
         reloaded.push(name);

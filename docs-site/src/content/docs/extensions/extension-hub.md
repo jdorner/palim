@@ -79,12 +79,12 @@ behind them:
 
 ## Notifications
 
-To be notified of new versions, create a workflow with the trigger type **Extension update** (`extension-update`). When a check (periodic or **Check for updates**) finds updates it hasn't seen before, the hub starts every enabled workflow with this trigger once, with all of them. What happens next is up to the workflow: a Telegram, ntfy, or Gotify message, an e-mail, a ticket.
+To be notified of new versions, create a workflow with the trigger type **Extension update** (`extension-update`). When a check (periodic or **Check for updates**) finds updates it hasn't seen before, the hub starts every approved workflow with this trigger and **Automatic starts** on once, with all of them. What happens next is up to the workflow: a Telegram, ntfy, or Gotify message, an e-mail, a ticket.
 
 - No workflow with this trigger means no notification. To pause notifications without deleting the workflows, turn off **Update notifications** in the hub settings; the workflows then show a warning. Updates found while it is off are not reported later.
 - An update counts as new per extension, target version (tag or branch), and commit. Each one is reported once; a later release of the same extension is reported again, even when its tag points at the same commit.
 - Updates already known at startup (from the local mirrors) are not reported, so a restart doesn't send anything again. Neither are updates that appear because of something you did yourself, such as installing an older version or turning on **Include prereleases**.
-- Drafts and disabled workflows don't start. If a workflow can't be started, the server log says why; the check itself isn't affected.
+- Workflows that are [not approved](/reference/workflows/definitions/#approval) or have automatic starts off don't start. If a workflow can't be started, the server log says why; the check itself isn't affected.
 - Runs started by the periodic check have no initiating user, so they are visible to admins. A check you start with **Check for updates** attributes the runs to you.
 
 The workflow receives this trigger payload; the editor knows its fields, so you don't declare an output schema. The reference page [Extension update](/reference/trigger-types/extension-update/) describes each field:
@@ -113,7 +113,6 @@ Example with the [Telegram](/extensions/telegram/) notify step:
 {
   name: "extension-updates",
   trigger: { type: "extension-update" },
-  enabled: true,
   steps: {
     notify: {
       type: "notify-telegram",

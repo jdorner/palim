@@ -13,7 +13,7 @@ import { validateCfEdges, validateDag, validateIteratorPairing } from "./dagVali
 import { type DagWorkflowDefinition, DagWorkflowDefinitionSchema, formatWorkflowDefinitionErrors } from "./schemas";
 import type { LoadedWorkflowFile } from "./workflowFileIndex";
 
-/** Receives the reason a file was skipped as invalid (not called for disabled files). */
+/** Receives the reason a file was skipped as invalid. */
 export type WorkflowLoadErrorSink = (error: WorkflowLoadError) => void;
 
 /**
@@ -31,8 +31,7 @@ function nameOf(parsed: unknown): string | undefined {
 /**
  * Loads, parses, validates, and normalizes a single workflow JSON5 file.
  *
- * Returns `null` when the file is invalid, structurally broken, disabled,
- * or has a duplicate name (same rules as the full-scanner skip logic).
+ * Returns `null` when the file is invalid or structurally broken.
  *
  * @param filePath - Absolute path to the JSON5 file
  * @param log - Logger instance for reporting errors
@@ -76,12 +75,6 @@ export async function loadSingleWorkflow(
       log.warn(`Workflow ${filename} has pairing issues: ${pairingErrors.map((e) => e.message).join("; ")}`);
     }
 
-    // Skip disabled workflows
-    if (definition.enabled === false) {
-      log.debug(`Skipping disabled workflow "${definition.name}" from ${filename}`);
-      return null;
-    }
-
     return definition;
   } catch (err) {
     log.error(`Failed to load workflow ${filename}:`, err);
@@ -94,7 +87,7 @@ export async function loadSingleWorkflow(
  * Loads every valid DAG workflow file in a directory, with the file each came from.
  *
  * Scans for `*.json5` files and loads each with {@link loadSingleWorkflow}.
- * Invalid and disabled files are logged and skipped. Duplicate names are
+ * Invalid files are logged and skipped. Duplicate names are
  * kept, so the caller decides which file wins.
  *
  * @param workflowsDir - Absolute path to the workflows directory

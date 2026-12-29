@@ -39,6 +39,7 @@ import { childDispatchDepth } from "./runLineage";
 import type { DagWorkflowDefinition } from "./schemas";
 import * as signalStore from "./signalStore";
 import * as signalTimers from "./signalTimers";
+import type { StartSelection } from "./startSelection";
 import { buildStepJobIdMap, runJobs, stepData } from "./stepJobs";
 import { definitionOfRun, deleteUnusedVersions, versionNumberOfRun } from "./versionStore";
 import * as webhookCalls from "./webhookCalls";
@@ -79,6 +80,8 @@ export interface WorkflowRunsDeps {
   emitEvent: (event: DomainEvent) => void;
   /** Looks up the current definition of a workflow by name. */
   getWorkflowDefinition: (name: string) => DagWorkflowDefinition | undefined;
+  /** Picks the definition a rerun executes. */
+  selectManualStart: StartSelection["forManualStart"];
   /** Human task service (absent when HITL is not configured). */
   hitl: HitlApi | undefined;
   /** Global variables for the templates of steps without a job. */
@@ -95,7 +98,8 @@ export interface StartedRun {
 
 /** Outcome of {@link WorkflowRuns.rerun}. */
 export type RerunResult =
-  ({ ok: true } & StartedRun) | { ok: false; reason: "run_not_found" | "not_finished" | "workflow_not_found" };
+  | ({ ok: true } & StartedRun)
+  | { ok: false; reason: "run_not_found" | "not_finished" | "workflow_not_found" | "not_approved" };
 
 /** Outcome of {@link WorkflowRuns.cancel}. */
 export type CancelRunResult = { ok: true } | { ok: false; reason: "run_not_found" | "not_active" };
@@ -176,6 +180,8 @@ export interface RunDescription {
   trigger: DagWorkflowDefinition["trigger"] | null;
   /** Number of the definition version the run executes (null for runs from before versions were stored). */
   version: number | null;
+  /** Whether nobody approved the definition when the run started. */
+  testRun: boolean;
   /** Steps and edges of the definition the run executes, which may differ from the current one (null when unknown). */
   definition: Pick<DagWorkflowDefinition, "steps" | "edges"> | null;
   /** The payload the run was started with (`null` for none); only with step results. */
@@ -211,14 +217,21 @@ export interface WorkflowRuns {
    * @param wf - The workflow definition
    * @param payload - The trigger payload (`undefined` is stored as `null`)
    * @param initiatorUserId - The user the run acts for, if any
-   * @param runId - The new run's ID, when the caller needs to know it before the run starts
+   * @param opts - `runId`: the new run's ID, when the caller needs to know it before the run starts;
+   *   `testRun`: the definition is not approved, so the run gets no secrets or connections of the workflow
    * @returns The run ID and the IDs of the enqueued root jobs
    * @throws DispatchDepthError when the chain of runs it is started from is too deep
    */
-  start(wf: DagWorkflowDefinition, payload: unknown, initiatorUserId?: string, runId?: string): Promise<StartedRun>;
+  start(
+    wf: DagWorkflowDefinition,
+    payload: unknown,
+    initiatorUserId?: string,
+    opts?: { runId?: string; testRun?: boolean },
+  ): Promise<StartedRun>;
   /**
-   * Starts a fresh run of a finished (completed or failed) run's workflow, in
-   * its current definition, with the same trigger payload. The original run stays unchanged.
+   * Starts a fresh run of a finished (completed or failed) run's workflow with
+   * the same trigger payload, in the version a start by hand uses now: the
+   * approved one, or the file again for a test run. The original run stays unchanged.
    *
    * @param runId - The finished run
    * @param initiatorUserId - The user starting the new run
@@ -452,10 +465,10 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
     wf: DagWorkflowDefinition,
     payload: unknown,
     initiatorUserId?: string,
-    runId?: string,
+    opts: { runId?: string; testRun?: boolean } = {},
   ): Promise<StartedRun> {
     const dispatchDepth = childDispatchDepth(wf.name);
-    return startRun(wf, payload ?? null, coordinatorDeps, initiatorUserId, dispatchDepth, runId);
+    return startRun(wf, payload ?? null, coordinatorDeps, initiatorUserId, dispatchDepth, opts.runId, opts.testRun);
   }
 
   function forget(runs: ReadonlyMap<string, string | undefined>): void {
@@ -544,9 +557,12 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
       const run = dagRunStore.get(runId);
       if (!run) return { ok: false, reason: "run_not_found" };
       if (run.status !== "completed" && run.status !== "failed") return { ok: false, reason: "not_finished" };
-      const wf = deps.getWorkflowDefinition(run.workflowName);
-      if (!wf) return { ok: false, reason: "workflow_not_found" };
-      const started = await start(wf, run.triggerPayload, initiatorUserId);
+      const selected = deps.selectManualStart(run.workflowName, run.testRun);
+      if (!selected.ok) {
+        return { ok: false, reason: selected.reason === "not_found" ? "workflow_not_found" : "not_approved" };
+      }
+      const { definition, testRun } = selected;
+      const started = await start(definition, run.triggerPayload, initiatorUserId, { testRun });
       log.info(`Re-ran ${run.status} workflow run ${runId} as ${started.workflowRunId}`);
       return { ok: true, ...started };
     },
@@ -614,6 +630,7 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
         ...(run.failureReason ? { failureReason: run.failureReason } : {}),
         trigger: wf?.trigger ?? null,
         version: versionNumberOfRun(run),
+        testRun: run.testRun,
         definition: wf ? { steps: wf.steps, edges: wf.edges } : null,
         ...(includeResults ? { triggerPayload: run.triggerPayload ?? null } : {}),
         ...(viewer !== undefined && !includeResults ? { resultsHidden: true as const } : {}),

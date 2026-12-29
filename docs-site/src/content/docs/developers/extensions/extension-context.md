@@ -158,7 +158,8 @@ async initialize(ctx) {
 | Condition                                              | Error message                         |
 | ------------------------------------------------------ | ------------------------------------- |
 | Workflow name not found in loaded definitions          | `Workflow not found: <name>`          |
-| Workflow exists but has `enabled: false`               | `Workflow is disabled: <name>`        |
+| Workflow has no approved version                       | `Workflow is not approved: <name>`    |
+| Its automatic starts are off                           | `Automatic starts are off for workflow: <name>` |
 | Called before the workflows core extension initializes | `Workflows extension not initialized` |
 
 Extensions that use `ctx.workflows.dispatch()` should declare `"workflows"` in their manifest `dependencies` to ensure correct initialization order.

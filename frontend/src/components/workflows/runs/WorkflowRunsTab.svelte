@@ -2,6 +2,7 @@
 import CaretLeftIcon from "phosphor-svelte/lib/CaretLeftIcon";
 import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
 import StatusDot from "$lib/components/StatusDot.svelte";
+import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { t } from "$lib/i18n.svelte";
@@ -51,10 +52,15 @@ $effect(() => {
   </span>
 {/snippet}
 
-{#snippet runLink(runId: string)}
-  <a href="#/workflows/{workflowName}/runs/{runId}" class="text-left">
-    <code class="text-xs font-mono font-medium">{runId.slice(0, 8)}</code>
-  </a>
+{#snippet runLink(runId: string, testRun: boolean | undefined)}
+  <span class="inline-flex items-center gap-2">
+    <a href="#/workflows/{workflowName}/runs/{runId}" class="text-left">
+      <code class="text-xs font-mono font-medium">{runId.slice(0, 8)}</code>
+    </a>
+    {#if testRun}
+      <Badge variant="outline" title={t("runs.testRunHint")}>{t("runs.testRun")}</Badge>
+    {/if}
+  </span>
 {/snippet}
 
 <!-- Cancel while in flight; Run again and Delete once finished. Delete is always rightmost. -->
@@ -94,7 +100,7 @@ $effect(() => {
     {#each paginatedRuns as run (run.runId)}
       <div class="rounded-md border border-border p-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
-          {@render runLink(run.runId)}
+          {@render runLink(run.runId, run.testRun)}
           {@render runStatus(runDisplayStatus(run.status, run.steps))}
         </div>
 
@@ -134,7 +140,7 @@ $effect(() => {
       <TableBody>
         {#each paginatedRuns as run (run.runId)}
           <TableRow>
-            <TableCell> {@render runLink(run.runId)} </TableCell>
+            <TableCell> {@render runLink(run.runId, run.testRun)} </TableCell>
             <TableCell class="w-1 pr-6 text-right text-sm text-muted-foreground tabular-nums"
               >{run.version ?? "—"}</TableCell
             >

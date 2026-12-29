@@ -20,6 +20,7 @@ function principal(userId: string, isAdmin = false): ResolvedPrincipal {
     isAdmin,
     permissions: [],
     ability: buildAbility({ userId, isAdmin, permissions: [] }),
+    sessionOrigin: "login",
   };
 }
 

@@ -118,6 +118,7 @@ export async function handleDagStepCompletion(
  * @param initiatorUserId - The user the run executes as, if any
  * @param dispatchDepth - How many runs deep the run is started from another run (0 = not from a run)
  * @param workflowRunId - The new run's ID, when the caller needs to know it before the run starts
+ * @param testRun - Whether nobody approved the definition, so the run gets no secrets or connections of the workflow
  * @returns The run ID and the job IDs of the enqueued root steps
  * @throws When the run record cannot be created, or a root step cannot be enqueued (the run is failed first)
  */
@@ -128,6 +129,7 @@ export async function startRun(
   initiatorUserId?: string,
   dispatchDepth = 0,
   workflowRunId: string = crypto.randomUUID(),
+  testRun = false,
 ): Promise<WorkflowDispatchResult> {
   const slugs = Object.keys(definition.steps);
   let version: number;
@@ -146,6 +148,7 @@ export async function startRun(
       createdByUserId: initiatorUserId ?? null,
       dispatchDepth,
       versionId: stored.id,
+      testRun,
     });
   } catch (err) {
     deps.log.error(`Failed to create DAG Run Store record for workflow "${definition.name}":`, err);
@@ -157,6 +160,7 @@ export async function startRun(
     workflowRunId,
     workflowName: definition.name,
     version,
+    testRun,
     steps: Object.entries(definition.steps).map(([slug, s]) => ({ slug, type: s.type })),
   });
 

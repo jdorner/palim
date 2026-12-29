@@ -1,15 +1,15 @@
 /**
  * Drizzle schema for the `workflow_versions` table.
  *
- * Persists the workflow definitions that runs were started with, so a run
- * keeps its definition when the workflow file changes or is deleted.
+ * Persists the workflow definitions that people approved or that runs were
+ * started with, so both stay as they are when the workflow file changes.
  *
  * @module
  */
 
 import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
-/** Workflow definition versions; a row never changes once written. */
+/** Workflow definition versions; what a run does with a version never changes once it is written. */
 export const workflowVersions = sqliteTable(
   "workflow_versions",
   {
@@ -25,6 +25,12 @@ export const workflowVersions = sqliteTable(
     definition: text("definition").notNull(),
     /** Creation timestamp (epoch ms). */
     createdAt: integer("created_at").notNull(),
+    /** Id of the user who approved the version last; null when nobody did, or it was taken over on update. */
+    approvedBy: text("approved_by"),
+    /** When the version was approved last (epoch ms); null when it never was. */
+    approvedAt: integer("approved_at"),
+    /** How it was approved: saved in the editor, approved from the file, or taken over on update. */
+    origin: text("origin", { enum: ["editor", "file", "migration"] }),
   },
   (table) => [
     uniqueIndex("idx_workflow_versions_name_hash").on(table.workflowName, table.hash),

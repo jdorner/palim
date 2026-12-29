@@ -14,7 +14,7 @@ import { Value } from "@sinclair/typebox/value";
 import type { ReceivedWebhookCall, WebhookWorkflows } from "@src/web/webhookWorkflows";
 import type { TemplateWarning } from "./dagTemplateValidation";
 import { definitionTopology } from "./definitionTopology";
-import { type DagWorkflowDefinition, isAutoStartable } from "./schemas";
+import type { DagWorkflowDefinition } from "./schemas";
 import { answerCall, callState, openCall, waitForCall } from "./webhookCalls";
 
 /** The step type name. */
@@ -166,9 +166,9 @@ export interface WebhookWorkflowsDeps {
    * Starts those workflows. Must not reject, and must pick them before its first `await`.
    *
    * @param call - The received call
-   * @param runIds - The run IDs to use for the workflows that may answer
+   * @param runIds - The run IDs, by workflow name, to use for the workflows that may answer
    */
-  dispatch(call: ReceivedWebhookCall, runIds: ReadonlyMap<DagWorkflowDefinition, string>): Promise<unknown>;
+  dispatch(call: ReceivedWebhookCall, runIds: ReadonlyMap<string, string>): Promise<unknown>;
 }
 
 /**
@@ -183,7 +183,7 @@ export function createWebhookWorkflows(deps: WebhookWorkflowsDeps): WebhookWorkf
 
     async receive(call) {
       const answering = deps.workflowsFor(call.slug).filter(answersWebhookCalls);
-      const runIds = new Map(answering.map((wf) => [wf, crypto.randomUUID() as string]));
+      const runIds = new Map(answering.map((wf) => [wf.name, crypto.randomUUID() as string]));
       const ids = [...runIds.values()];
       const [runId] = ids;
       if (runId === undefined) {
@@ -207,12 +207,12 @@ export function createWebhookWorkflows(deps: WebhookWorkflowsDeps): WebhookWorkf
  * - another active workflow on the same webhook answers too, and only the first answer is sent
  *
  * @param definition - The workflow definition to check
- * @param loaded - All loaded workflows
+ * @param autoStartable - The workflows that may start on their own
  * @returns The warnings, on the response steps
  */
 export function getWebhookResponseWarnings(
   definition: DagWorkflowDefinition,
-  loaded: Iterable<DagWorkflowDefinition>,
+  autoStartable: Iterable<DagWorkflowDefinition>,
 ): TemplateWarning[] {
   const slugs = responseSteps(definition);
   if (slugs.length === 0) return [];
@@ -240,12 +240,11 @@ export function getWebhookResponseWarnings(
       );
     }
   }
-  const others = [...loaded].filter(
+  const others = [...autoStartable].filter(
     (wf) =>
       wf.name !== definition.name &&
       wf.trigger.type === "webhook" &&
       wf.trigger.ref === trigger.ref &&
-      isAutoStartable(wf) &&
       answersWebhookCalls(wf),
   );
   if (others.length > 0) {

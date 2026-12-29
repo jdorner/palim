@@ -52,7 +52,7 @@ const MAX_REFUSED_PER_MINUTE = 60;
 
 const manifest = {
   name: "mcp-server",
-  version: "0.6.0",
+  version: "0.7.0",
   description:
     "Offers Palim workflows to MCP clients: list and inspect workflows, start runs, follow them, and resume waiting steps",
   dependencies: ["workflows"],

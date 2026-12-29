@@ -518,11 +518,12 @@ export const DagWorkflowDefinitionSchema = Type.Object(
     /** Free-text group name used to organize related workflows in the UI. */
     group: Type.Optional(WorkflowGroupSchema),
     trigger: TriggerSchema,
+    // COMPAT(workflow-approval): `enabled` and `draft` decided whether a workflow starts on its own;
+    // the database does now (`approvalStore.ts`). Files that still have them stay valid. Only the
+    // adoption of existing workflows and the choice between duplicate names read them.
+    // Removable in a major release, once updates from versions without approvals are no longer
+    // supported. See OpenTodo "COMPAT(workflow-approval)".
     enabled: Type.Optional(Type.Boolean()),
-    /**
-     * A draft is loaded, listed, and can be run by hand, but no event trigger,
-     * other workflow, or the portal starts it. See {@link isAutoStartable}.
-     */
     draft: Type.Optional(Type.Boolean()),
     steps: Type.Record(Type.String({ pattern: SLUG_PATTERN }), DagStepDefSchema, {
       minProperties: 1,
@@ -596,19 +597,6 @@ export function formatWorkflowDefinitionErrors(value: unknown, separator = ", ")
   return workflowDefinitionErrors(value)
     .map((e) => `${e.path || "(root)"}: ${e.message}`)
     .join(separator);
-}
-
-/**
- * Decides whether a workflow may start without a person asking for it: from
- * its event trigger, from another workflow (`start-workflow`,
- * `ctx.workflows.dispatch`), or from the portal. A manual run from the editor
- * or the API is always allowed. This is the only place that rule lives.
- *
- * @param def - The workflow definition
- * @returns True when event triggers, other workflows, and the portal may start this workflow
- */
-export function isAutoStartable(def: Pick<DagWorkflowDefinition, "enabled" | "draft">): boolean {
-  return def.enabled !== false && def.draft !== true;
 }
 
 /** Control flow step types in DAG format. */

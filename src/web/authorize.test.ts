@@ -167,6 +167,30 @@ describe("authorizeRequest", () => {
       expect(authorizeRequest("PATCH", "/ext/workflows/wf/group", ability).allowed).toBe(true);
     });
 
+    test("deciding what a workflow does on its own needs a person's login, running and grouping it does not", () => {
+      const ability = buildAbility({ userId: "u2", isAdmin: true, permissions: [] });
+      const needsLogin = (method: string, path: string) =>
+        authorizeRequest(method, `/ext/workflows/${path}`, ability).requiresLogin === true;
+      for (const [method, path] of [
+        ["PUT", "wf"],
+        ["DELETE", "wf"],
+        ["POST", "wf/approve"],
+        ["POST", "wf/discard"],
+        ["PATCH", "wf/auto-start"],
+      ] as const) {
+        expect([method, path, needsLogin(method, path)]).toEqual([method, path, true]);
+      }
+      for (const [method, path] of [
+        ["POST", "run/wf"],
+        ["POST", "meta/validate"],
+        ["PATCH", "wf/group"],
+        ["DELETE", "runs/r1"],
+        ["GET", "wf"],
+      ] as const) {
+        expect([method, path, needsLogin(method, path)]).toEqual([method, path, false]);
+      }
+    });
+
     test("listing assignees names users, so it needs workflows:manage although it is a read", () => {
       const path = "/ext/workflows/meta/assignees";
       const manager = buildAbility({ userId: "u2", isAdmin: false, permissions: [PERMISSIONS.WORKFLOWS_MANAGE] });

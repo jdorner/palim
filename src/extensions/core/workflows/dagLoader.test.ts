@@ -60,8 +60,8 @@ describe("loadSingleWorkflow load errors", () => {
     expect(errors[0]!.error.length).toBeGreaterThan(0);
   });
 
-  test("a disabled file is skipped without an error", async () => {
-    expect(await load("off.json5", VALID.replace("{ name", "{ enabled: false, name"))).toBeNull();
+  test("a file with the former `enabled: false` is loaded: the switch in the UI decides", async () => {
+    expect(await load("off.json5", VALID.replace("{ name", "{ enabled: false, name"))).not.toBeNull();
     expect(errors).toEqual([]);
   });
 });

@@ -32,6 +32,7 @@ function routeHandler(route: string): RouteHandler {
     broadcast() {},
     emitEvent() {},
     getWorkflowDefinition: () => undefined,
+    selectManualStart: () => ({ ok: false, reason: "not_found" }),
     hitl: undefined,
   });
   const deps = { ctx, logger: log, store: new Map(), runs, hitlEnabled: false } as unknown as WorkflowRouteDeps;
@@ -51,6 +52,7 @@ function call(handler: RouteHandler, runId: string, query = "", userId = "owner"
     isAdmin,
     permissions: [],
     ability: buildAbility({ userId, isAdmin, permissions: [] }),
+    sessionOrigin: "login",
   };
   setPrincipal(request, principal);
   return Promise.resolve(handler({ request, params: { runId } } as unknown as Context));

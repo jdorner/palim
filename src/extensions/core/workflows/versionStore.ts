@@ -1,5 +1,6 @@
 /**
- * Workflow Version Store - the definitions that runs were started with.
+ * Workflow Version Store - the definitions people approved and runs were
+ * started with.
  *
  * A run is bound to one version for its whole life. Editing or deleting the
  * workflow file changes only runs started afterwards. {@link definitionOfRun}
@@ -8,7 +9,7 @@
  * @module
  */
 
-import { and, eq, inArray, max, notExists, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, max, notExists, sql } from "drizzle-orm";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
 import { workflowRuns } from "./runSchema";
 import type { DagWorkflowDefinition } from "./schemas";
@@ -20,6 +21,9 @@ let db: BunSQLiteDatabase<Record<string, unknown>>;
 /** How many parsed definitions are kept in memory. */
 const CACHE_LIMIT = 200;
 
+/** How a version was approved: saved in the editor, approved from the file, or taken over on update. */
+export type VersionOrigin = "editor" | "file" | "migration";
+
 /** A version as kept in memory. */
 interface CachedVersion {
   number: number;
@@ -27,8 +31,9 @@ interface CachedVersion {
 }
 
 /**
- * Parsed versions by version ID. Versions never change, so an entry cannot
- * go stale; the stable object also keeps the topology memoized per definition.
+ * Parsed versions by version ID. What a run does with a version never changes,
+ * so an entry stays valid until {@link markVersionApproved} updates its
+ * description; the stable object keeps the topology memoized per definition.
  */
 const cache = new Map<string, CachedVersion>();
 
@@ -147,9 +152,79 @@ export function definitionOfRun(
   return currentDefinition(run.workflowName);
 }
 
+/** The approval data of a version. */
+export interface VersionInfo {
+  number: number;
+  hash: string;
+  /** When it was approved last (epoch ms), or null. */
+  approvedAt: number | null;
+  /** How it was approved, or null. */
+  origin: VersionOrigin | null;
+}
+
 /**
- * Deletes those of the given versions that no run uses any more. The newest
- * version of a workflow always stays, so its number is never given out again.
+ * Reads a version's number, hash, and approval.
+ *
+ * @param versionId - The version ID
+ * @returns The data, or undefined when there is no such version
+ */
+export function getVersionInfo(versionId: string): VersionInfo | undefined {
+  return db
+    .select({
+      number: workflowVersions.number,
+      hash: workflowVersions.hash,
+      approvedAt: workflowVersions.approvedAt,
+      origin: workflowVersions.origin,
+    })
+    .from(workflowVersions)
+    .where(eq(workflowVersions.id, versionId))
+    .get();
+}
+
+/**
+ * Stores a definition as a version and records that it was approved. A version
+ * stored before takes over the new description and group, which the hash leaves
+ * out: the portal shows them.
+ *
+ * @param definition - The validated workflow definition
+ * @param userId - Who approved it, or null
+ * @param origin - How it was approved
+ * @returns The version's ID and number
+ */
+export function markVersionApproved(
+  definition: DagWorkflowDefinition,
+  userId: string | null,
+  origin: VersionOrigin,
+): { id: string; number: number } {
+  const version = ensureVersion(definition);
+  db.update(workflowVersions)
+    .set({ definition: JSON.stringify(definition), approvedBy: userId, approvedAt: Date.now(), origin })
+    .where(eq(workflowVersions.id, version.id))
+    .run();
+  cache.delete(version.id);
+  return version;
+}
+
+/**
+ * Withdraws the approvals of a deleted workflow's versions and deletes those
+ * no run uses.
+ *
+ * @param workflowName - The workflow name
+ */
+export function releaseApprovedVersions(workflowName: string): void {
+  const released = db
+    .update(workflowVersions)
+    .set({ approvedBy: null, approvedAt: null, origin: null })
+    .where(eq(workflowVersions.workflowName, workflowName))
+    .returning({ id: workflowVersions.id })
+    .all();
+  deleteUnusedVersions(released.map((version) => version.id));
+}
+
+/**
+ * Deletes those of the given versions that no run uses any more and nobody
+ * approved. The newest version of a workflow always stays, so its number is
+ * never given out again.
  *
  * @param versionIds - The candidate version IDs
  */
@@ -160,6 +235,7 @@ export function deleteUnusedVersions(versionIds: string[]): void {
     .where(
       and(
         inArray(workflowVersions.id, versionIds),
+        isNull(workflowVersions.approvedAt),
         sql`${workflowVersions.number} < (SELECT max(newest.number) FROM ${workflowVersions} AS newest WHERE newest.workflow_name = ${workflowVersions}.workflow_name)`,
         notExists(
           db.select({ id: workflowRuns.id }).from(workflowRuns).where(eq(workflowRuns.versionId, workflowVersions.id)),

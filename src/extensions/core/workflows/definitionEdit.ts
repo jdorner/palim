@@ -137,8 +137,7 @@ export function removeEdge(definition: RawDefinition, from: string, to: string, 
 /**
  * Shallow-merges `description`, `group`, and `trigger` into the definition. A
  * `null` value removes `description` or `group`. Every other field is refused:
- * `name`, `draft`, `enabled`, `steps`, and `edges` have their own commands or
- * belong to the user.
+ * `steps` and `edges` have their own commands, and `name` belongs to the user.
  *
  * @param definition - The definition to edit
  * @param patch - The fields to set

@@ -31,7 +31,7 @@ async initialize(ctx) {
 ```
 
 - **Names** use lowercase letters, digits, and dashes, and are global: `register()` throws on a name another extension registered or on a built-in type (`manual`, `webhook`, `schedule`, `filewatcher`, `portal`).
-- **`fire()`** starts every enabled, non-draft workflow with this trigger type. A workflow that fails to start is logged and skipped; the others still start. It throws when the type is not registered by the calling extension or the workflows extension is not running. Runs are attributed to `options.initiatorUserId`, else to the user of the job or request `fire()` runs in, else they are unowned.
+- **`fire()`** starts every workflow with this trigger type that is [approved](/reference/workflows/definitions/#approval) and has its automatic starts on. A workflow that fails to start is logged and skipped; the others still start. It throws when the type is not registered by the calling extension or the workflows extension is not running. Runs are attributed to `options.initiatorUserId`, else to the user of the job or request `fire()` runs in, else they are unowned.
 - **`outputSchema`** describes `{{trigger.payload}}`: the editor completes and checks `{{trigger.payload.<field>}}` against it. A workflow may still declare its own `trigger.outputSchema`, which then wins.
 - **`docs`** (Markdown, English only) is shown by the sandbox `workflow trigger-types <type>` command, so the agent learns when the trigger fires and what the payload holds.
 - **Lifecycle:** the registration is removed when the extension is disabled. Its workflows stay loaded and editable, show a warning ("not registered by any active extension"), and do not start until the extension is enabled again.

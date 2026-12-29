@@ -17,16 +17,14 @@ describe("renderOutline", () => {
     expect(out).toBe(["wf · trigger: manual · inputs: none", "", "a  agent  -> b", "b  agent  (end)"].join("\n"));
   });
 
-  test("header shows draft, disabled, trigger ref, and inputs", () => {
+  test("header shows trigger ref and inputs", () => {
     const out = renderOutline(
       wf({
-        draft: true,
-        enabled: false,
         trigger: { type: "webhook", ref: "hook", outputSchema: { city: "string", days: "number" } },
         steps: { a: { type: "agent", prompt: "A" } },
       } as Partial<DagWorkflowDefinition>),
     );
-    expect(out.split("\n")[0]).toBe("wf (draft, disabled) · trigger: webhook hook · inputs: city, days");
+    expect(out.split("\n")[0]).toBe("wf · trigger: webhook hook · inputs: city, days");
   });
 
   test("fan-out lists every target", () => {

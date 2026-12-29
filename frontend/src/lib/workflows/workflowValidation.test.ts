@@ -140,7 +140,6 @@ describe("workflowValidation", () => {
       description: "A test workflow",
       group: "",
       trigger: { type: "manual", ref: "" },
-      enabled: true,
       steps: [{ slug: "step-one", type: "agent", prompt: "Do something" }],
       edges: [],
     };
@@ -214,7 +213,6 @@ describe("workflowValidation", () => {
         description: "",
         group: "",
         trigger: { type: "manual", ref: "some-ref" },
-        enabled: true,
         steps: [{ slug: "step-one", type: "agent", prompt: "Do something" }],
         edges: [],
       };
@@ -229,7 +227,6 @@ describe("workflowValidation", () => {
         description: "",
         group: "",
         trigger: { type: "manual", ref: "" },
-        enabled: true,
         steps: [{ slug: "step-one", type: "agent", prompt: "Do something" }],
         edges: [],
       };
@@ -243,7 +240,6 @@ describe("workflowValidation", () => {
         description: "",
         group: "",
         trigger: { type: "portal", ref: "", portal: { title: "Receipts" } },
-        enabled: true,
         steps: [{ slug: "step-one", type: "agent", prompt: "Do something" }],
         edges: [],
       };
@@ -294,7 +290,6 @@ describe("workflowValidation", () => {
         description: "",
         group: "",
         trigger: { type: "schedule", ref: "*/5 * * * *" },
-        enabled: true,
         steps: [{ slug: "step-one", type: "agent", prompt: "Do something" }],
         edges: [],
       };
@@ -559,14 +554,12 @@ describe("serializeWorkflowDraft", () => {
       description: "",
       group: "",
       trigger: { type: "manual", ref: "" },
-      enabled: true,
       steps: [{ slug: "step-one", type: "agent", prompt: "Do it" }],
       edges: [],
     };
     const result = serializeWorkflowDraft(draft);
     expect(result).not.toHaveProperty("description");
     expect(result.name).toBe("my-workflow");
-    expect(result.enabled).toBe(true);
   });
 
   test("includes non-empty description", () => {
@@ -575,7 +568,6 @@ describe("serializeWorkflowDraft", () => {
       description: "A useful workflow",
       group: "",
       trigger: { type: "manual", ref: "" },
-      enabled: true,
       steps: [{ slug: "step-one", type: "agent", prompt: "Do it" }],
       edges: [],
     };
@@ -588,7 +580,6 @@ describe("serializeWorkflowDraft", () => {
       name: "my-workflow",
       description: "",
       trigger: { type: "manual", ref: "" },
-      enabled: true,
       steps: [{ slug: "step-one", type: "agent", prompt: "Do it" }],
       edges: [],
     };
@@ -602,7 +593,6 @@ describe("serializeWorkflowDraft", () => {
       description: "",
       group: "",
       trigger: { type: "schedule", ref: "" },
-      enabled: true,
       steps: [{ slug: "step-one", type: "agent", prompt: "Do it" }],
       edges: [],
     };
@@ -617,7 +607,6 @@ describe("serializeWorkflowDraft", () => {
       description: "",
       group: "",
       trigger: { type: "schedule", ref: "*/5 * * * *" },
-      enabled: true,
       steps: [{ slug: "step-one", type: "agent", prompt: "Do it" }],
       edges: [],
     };
@@ -662,7 +651,6 @@ describe("serializeWorkflowDraft", () => {
       description: "",
       group: "",
       trigger: { type: "manual", ref: "stale-value" },
-      enabled: true,
       edges: [],
       steps: [{ slug: "step-one", type: "agent", prompt: "Do it" }],
     };
@@ -678,7 +666,6 @@ describe("serializeWorkflowDraft", () => {
       description: "",
       group: "",
       trigger: { type: "portal", ref: "", portal, portalFieldsError: "x" },
-      enabled: true,
       edges: [],
       steps: [{ slug: "step-one", type: "agent", prompt: "Do it" }],
     };
@@ -699,7 +686,6 @@ describe("validateWorkflowDraft - type-specific validation", () => {
       description: "",
       group: "",
       trigger: { type: "manual", ref: "" },
-      enabled: true,
       edges: [],
       steps: [{ slug: "step-one", type: "agent", prompt: "" }],
     };
@@ -714,7 +700,6 @@ describe("validateWorkflowDraft - type-specific validation", () => {
       description: "",
       group: "",
       trigger: { type: "manual", ref: "" },
-      enabled: true,
       edges: [],
       steps: [{ slug: "step-one", type: "agent" }],
     };
@@ -728,7 +713,6 @@ describe("validateWorkflowDraft - type-specific validation", () => {
       description: "",
       group: "",
       trigger: { type: "manual", ref: "" },
-      enabled: true,
       edges: [],
       steps: [{ slug: "step-one", type: "agent", prompt: "   " }],
     };
@@ -742,7 +726,6 @@ describe("validateWorkflowDraft - type-specific validation", () => {
       description: "",
       group: "",
       trigger: { type: "manual", ref: "" },
-      enabled: true,
       edges: [],
       steps: [{ slug: "step-one", type: "agent", prompt: "Do something" }],
     };
@@ -917,7 +900,6 @@ describe("validateWorkflowDraft with step type schemas", () => {
       description: "",
       group: "",
       trigger: { type: "manual", ref: "" },
-      enabled: true,
       steps: [{ slug: "req-step", type: "http-request", config: { method: "GET" } }],
       edges: [],
     };
@@ -932,7 +914,6 @@ describe("validateWorkflowDraft with step type schemas", () => {
       description: "",
       group: "",
       trigger: { type: "manual", ref: "" },
-      enabled: true,
       steps: [{ slug: "req-step", type: "http-request", config: { url: "http://example.com" } }],
       edges: [],
     };
@@ -946,7 +927,6 @@ describe("validateWorkflowDraft with step type schemas", () => {
       description: "",
       group: "",
       trigger: { type: "manual", ref: "" },
-      enabled: true,
       steps: [{ slug: "unknown-step", type: "unknown-type", config: {} }],
       edges: [],
     };
@@ -962,7 +942,6 @@ describe("validateWorkflowDraft with step type schemas", () => {
       description: "",
       group: "",
       trigger: { type: "manual", ref: "" },
-      enabled: true,
       steps: [{ slug: "req-step", type: "http-request", config: {} }],
       edges: [],
     };
@@ -978,7 +957,6 @@ describe("id-based edges (draft edges reference synthetic step ids)", () => {
     description: "",
     group: "",
     trigger: { type: "manual", ref: "" },
-    enabled: true,
     steps: [
       { id: "node-1", slug: "extract", type: "agent", prompt: "x" },
       { id: "node-2", slug: "parse", type: "agent", prompt: "y" },
@@ -1054,7 +1032,6 @@ describe("computeOrphanedStepIndices", () => {
     description: "",
     group: "",
     trigger: { type: "manual", ref: "" },
-    enabled: true,
     steps: steps.map((s) => ({ id: s.id, slug: s.slug, type: "agent", prompt: "x" })),
     edges,
   });

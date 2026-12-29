@@ -13,6 +13,7 @@ describe("triggerOwnership", () => {
       isAdmin,
       permissions: permissions as Permission[],
       ability: buildAbility({ userId, isAdmin, permissions: permissions as Permission[] }),
+      sessionOrigin: "login",
     };
     const request = new Request("http://localhost/ext/webhooks/x");
     setPrincipal(request, principal);

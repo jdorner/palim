@@ -57,7 +57,7 @@ export const JobFailedPayloadSchema = Type.Object({
 export type JobFailedPayload = Static<typeof JobFailedPayloadSchema>;
 
 /** Reference for workflow authors, shown by `workflow trigger-types job-failed`. */
-const JOB_FAILED_TRIGGER_DOCS = `Fires once for every failed job in a monitored source (the error-workflow setting "Monitored Queues": by default agent jobs and workflow steps). Every enabled workflow with this trigger starts. Failures of runs this trigger started never fire it again, so a failing error workflow cannot start itself in a loop.
+const JOB_FAILED_TRIGGER_DOCS = `Fires once for every failed job in a monitored source (the error-workflow setting "Monitored Queues": by default agent jobs and workflow steps). Every workflow with this trigger that is approved and has automatic starts on is started. Failures of runs this trigger started never fire it again, so a failing error workflow cannot start itself in a loop.
 
 Payload (\`trigger.payload\`):
 

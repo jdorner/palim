@@ -139,6 +139,10 @@ export const userSessions = sqliteTable(
     expiresAt: integer("expires_at").notNull(),
     /** Epoch timestamp (ms) of the last authenticated request on this token. */
     lastUsedAt: integer("last_used_at").notNull(),
+    /** Where the token comes from: a person's `login`, or minted for in-process work (`internal`). */
+    origin: text("origin", { enum: ["login", "internal"] })
+      .notNull()
+      .default("login"),
   },
   (table) => [unique("uq_user_sessions_token_hash").on(table.tokenHash)],
 );
