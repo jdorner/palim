@@ -86,6 +86,11 @@ RUN mkdir -p .work/inbox .work/outbox .work/data .palim
 # Default environment
 ENV NODE_ENV=production
 
+# Commit shown in the UI next to the version (.git is not part of the image):
+# > podman build --build-arg PALIM_COMMIT=$(git rev-parse HEAD) -t palim .
+ARG PALIM_COMMIT=""
+ENV PALIM_COMMIT=$PALIM_COMMIT
+
 EXPOSE 3000
 
 

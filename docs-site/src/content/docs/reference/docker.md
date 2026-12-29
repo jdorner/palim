@@ -38,6 +38,22 @@ Everything above works identically with Podman:
 podman compose up --build
 ```
 
+## Version shown in the UI
+
+The user menu shows the version and the commit Palim runs from, for example `Palim 0.1.0 (13664cd)`. The image contains no git history, so pass the commit when you build it:
+
+```bash
+docker build --build-arg PALIM_COMMIT=$(git rev-parse HEAD) -t palim .
+```
+
+Or with compose:
+
+```bash
+PALIM_COMMIT=$(git rev-parse HEAD) docker compose up --build
+```
+
+Without it, the menu shows only the version number.
+
 ## Networking
 
 Set `WEB_HOST=::` so the server binds to all interfaces (IPv4 and IPv6) inside the container, which is required for port mapping to work.

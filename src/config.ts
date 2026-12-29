@@ -9,6 +9,9 @@ const __dirname = dirname(__filename);
 
 export const PROJECT_DIR = path.resolve(__dirname, "..");
 
+/** Commit the Docker image was built from (build argument `PALIM_COMMIT`), empty when not given. */
+export const BUILD_COMMIT = process.env.PALIM_COMMIT?.trim() ?? "";
+
 /**
  * Resolves a directory path from the environment. A leading `~` or `~/` is
  * expanded to the home directory (dotenv files do not expand it), and relative

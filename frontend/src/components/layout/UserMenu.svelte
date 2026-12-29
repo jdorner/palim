@@ -8,7 +8,9 @@ import { forceLogout } from "$lib/auth";
 import { Button } from "$lib/components/ui/button";
 import { i18n, t } from "$lib/i18n.svelte";
 import { identity } from "$lib/identity.svelte";
+import { formatAppVersion } from "$shared/appVersion";
 import { LOCALE_NAMES, type Locale, SUPPORTED_LOCALES } from "$shared/i18n";
+import CopyAction from "../common/CopyAction.svelte";
 import LocaleFlag from "./LocaleFlag.svelte";
 
 /** Whether the dropdown menu is open. */
@@ -18,6 +20,9 @@ let container = $state<HTMLElement | null>(null);
 
 /** Display label for the current user (display name, else username). */
 let label = $derived(identity.user?.displayName || identity.user?.username || t("userMenu.account"));
+
+/** Product name and server version, or null until known. */
+let versionText = $derived(identity.version ? `Palim ${formatAppVersion(identity.version)}` : null);
 
 /** The stored language preference (null follows the browser language). */
 let preference = $derived<Locale | null>((identity.user?.locale as Locale | undefined) ?? null);
@@ -121,6 +126,13 @@ function onWindowKeydown(event: KeyboardEvent) {
         <SignOutIcon size={16} aria-hidden="true" />
         {t("userMenu.logout")}
       </button>
+      {#if versionText}
+        <hr class="my-1 border-border">
+        <div class="flex items-center justify-between gap-2 whitespace-nowrap pl-2 text-xs text-muted-foreground">
+          {versionText}
+          <CopyAction value={versionText} label={t("userMenu.copyVersion")} />
+        </div>
+      {/if}
     </div>
   {/if}
 </div>

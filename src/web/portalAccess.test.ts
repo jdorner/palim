@@ -87,6 +87,7 @@ describe("portal accounts", () => {
       const body = (await me.json()) as { user: { kind: string }; ability: { kind: string } };
       expect(body.user.kind).toBe("portal");
       expect(body.ability.kind).toBe("portal");
+      expect(body).not.toHaveProperty("version");
     });
 
     test("a portal account is refused everywhere else, even for reads", async () => {

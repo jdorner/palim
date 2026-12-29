@@ -1,6 +1,10 @@
 services:
   app:
-    build: .
+    build:
+      context: .
+      args:
+        # Commit shown in the UI: PALIM_COMMIT=$(git rev-parse HEAD) docker compose build
+        PALIM_COMMIT: ${PALIM_COMMIT:-}
     ports:
       - "3000:3000"
     volumes:
