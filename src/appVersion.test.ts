@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { formatAppVersion } from "@shared/appVersion";
@@ -39,8 +39,18 @@ describe("resolveCommit", () => {
     expect(resolveCommit(worktree)).toBe(head.slice(0, 7));
   });
 
-  test("prefers the build commit and shortens it", () => {
-    expect(resolveCommit(repo, "0123456789abcdef")).toBe("0123456");
+  test("reads and shortens the commit written by the Docker build", () => {
+    const image = path.join(repo, "image");
+    mkdirSync(image);
+    writeFileSync(path.join(image, ".build-commit"), "0123456789abcdef\n");
+    expect(resolveCommit(image)).toBe("0123456");
+  });
+
+  test("returns null when the Docker build got no commit", () => {
+    const image = path.join(repo, "image-without-commit");
+    mkdirSync(image);
+    writeFileSync(path.join(image, ".build-commit"), "\n");
+    expect(resolveCommit(image)).toBeNull();
   });
 
   test("ignores a repository further up", () => {

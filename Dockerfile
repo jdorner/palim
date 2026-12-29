@@ -88,8 +88,9 @@ ENV NODE_ENV=production
 
 # Commit shown in the UI next to the version (.git is not part of the image):
 # > podman build --build-arg PALIM_COMMIT=$(git rev-parse HEAD) -t palim .
+# Written with RUN, not ENV: Podman reuses a cached ENV layer when only the argument changed.
 ARG PALIM_COMMIT=""
-ENV PALIM_COMMIT=$PALIM_COMMIT
+RUN echo "$PALIM_COMMIT" > .build-commit
 
 EXPOSE 3000
 
