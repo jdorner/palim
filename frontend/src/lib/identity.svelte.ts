@@ -9,6 +9,7 @@
  * @module
  */
 
+import type { AppVersion } from "$shared/appVersion";
 import {
   type AppAction,
   type AppSubject,
@@ -28,6 +29,8 @@ class IdentityStore {
   portalUrl = $state<string | null>(null);
   /** Whether human tasks (HITL) are enabled on the server (from `GET /api/auth/me`). */
   hitlEnabled = $state(false);
+  /** Version of the running server (from `GET /api/auth/me`), or null when unknown. */
+  version = $state<AppVersion | null>(null);
 
   /** Whether an authenticated identity is currently loaded. */
   get isAuthenticated(): boolean {
@@ -56,11 +59,13 @@ class IdentityStore {
         ability: SerializedAbility;
         portalUrl?: string | null;
         features?: { hitl?: boolean };
+        version?: AppVersion;
       };
       this.user = data.user;
       this.ability = data.ability;
       this.portalUrl = data.portalUrl ?? null;
       this.hitlEnabled = data.features?.hitl ?? false;
+      this.version = data.version ?? null;
       return true;
     } catch {
       this.clear();
@@ -85,6 +90,7 @@ class IdentityStore {
     this.ability = null;
     this.portalUrl = null;
     this.hitlEnabled = false;
+    this.version = null;
   }
 
   /**

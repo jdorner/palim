@@ -1479,6 +1479,7 @@
   },
   "userMenu": {
     "account": "Konto",
+    "copyVersion": "Version kopieren",
     "language": "Sprache",
     "logout": "Abmelden"
   },

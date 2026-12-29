@@ -1479,6 +1479,7 @@
   },
   "userMenu": {
     "account": "Account",
+    "copyVersion": "Copy version",
     "language": "Language",
     "logout": "Logout"
   },

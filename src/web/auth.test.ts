@@ -3,6 +3,7 @@ import { PASSWORD_MAX_LENGTH, PERMISSIONS, ROLE_ADMIN, ROLE_USER } from "@shared
 import { AuthService, UserStore } from "@src/auth";
 import { createTestDb, type TestDb } from "@src/auth/testDb";
 import { Elysia } from "elysia";
+import pkg from "../../package.json";
 import { ExtensionRouter } from "./extensionRouter";
 import { authRoutes } from "./routes/auth";
 import { authCheck } from "./server";
@@ -186,9 +187,14 @@ describe("web auth (authCheck + auth routes)", () => {
         }),
       );
       expect(res.status).toBe(200);
-      const body = (await res.json()) as { user: { username: string }; ability: { isAdmin: boolean } };
+      const body = (await res.json()) as {
+        user: { username: string };
+        ability: { isAdmin: boolean };
+        version: { number: string };
+      };
       expect(body.user.username).toBe("alice");
       expect(body.ability.isAdmin).toBe(false);
+      expect(body.version.number).toBe(pkg.version);
     });
 
     test("logout invalidates the token", async () => {
