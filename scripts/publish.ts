@@ -5,6 +5,7 @@
  * (e.g. the Gitea package registry).
  *
  * The image is tagged with the version from package.json plus a "latest" tag.
+ * The current commit is passed as build argument PALIM_COMMIT, so the UI can show it.
  * Configuration is read from environment variables (or a .env file, which Bun
  * loads automatically), with command-line flags taking precedence:
  *
@@ -32,6 +33,8 @@ interface PublishConfig {
   owner: string;
   image: string;
   version: string;
+  /** Commit the image is built from, or null when git cannot tell. */
+  commit: string | null;
   engine: string;
   user?: string;
   token?: string;
@@ -100,6 +103,16 @@ async function readVersion(): Promise<string> {
 }
 
 /**
+ * Reads the commit the project is on.
+ *
+ * @returns The full commit hash, or null without git or a repository
+ */
+async function readCommit(): Promise<string | null> {
+  const result = await $`git rev-parse --verify HEAD`.cwd(ROOT).nothrow().quiet();
+  return result.exitCode === 0 ? result.text().trim() : null;
+}
+
+/**
  * Builds the full publish configuration from flags, env vars, and package.json.
  *
  * @param argv - Raw argument list
@@ -129,6 +142,7 @@ async function buildConfig(argv: string[]): Promise<PublishConfig> {
     owner,
     image,
     version: await readVersion(),
+    commit: await readCommit(),
     engine,
     user,
     token,
@@ -206,6 +220,7 @@ async function main(): Promise<void> {
   print("Palim container publish");
   print(`  engine:  ${config.engine}`);
   print(`  version: ${config.version}`);
+  print(`  commit:  ${config.commit ?? "unknown"}`);
   print("  tags:");
   for (const ref of refs) print(`    - ${ref}`);
   if (config.dryRun) print("  (dry run - no commands will execute)");
@@ -215,6 +230,7 @@ async function main(): Promise<void> {
   print("Building image...");
   const buildArgs = ["build"];
   for (const ref of refs) buildArgs.push("-t", ref);
+  if (config.commit) buildArgs.push("--build-arg", `PALIM_COMMIT=${config.commit}`);
   buildArgs.push(".");
   await runEngine(config, buildArgs);
   blank();
