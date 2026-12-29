@@ -87,6 +87,8 @@ export function warningsBySlug(warnings: WorkflowWarning[]): Map<string, string[
 export interface WorkflowRunSummary {
   runId: string;
   status: string;
+  /** Number of the definition version the run executes; null for runs from before versions were stored. */
+  version?: number | null;
   startedAt: number;
   completedAt?: number;
   steps: Array<{ slug: string; status: string; jobId: string }>;
@@ -213,6 +215,7 @@ export function applyWorkflowEvent(
       const newRun: WorkflowRunSummary = {
         runId: msg.workflowRunId,
         status: "queued",
+        version: msg.version ?? null,
         startedAt: Date.now(),
         steps: msg.steps.map((s) => ({ slug: s.slug, status: "waiting", jobId: s.jobId ?? "" })),
       };

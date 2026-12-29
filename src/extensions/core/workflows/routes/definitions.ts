@@ -21,6 +21,7 @@ import {
   WorkflowGroupSchema,
 } from "../schemas";
 import { fetchTriggerRefs, triggerRefMode } from "../triggerRefs";
+import { versionNumberOfRun } from "../versionStore";
 import { missingWorkflowMessage } from "../workflowFileIndex";
 import type { WorkflowRouteDeps } from "./types";
 
@@ -162,6 +163,7 @@ export function registerDefinitionsRoutes(deps: WorkflowRouteDeps): void {
     // needed here.
     const runs = dagRunStore.getRecentByWorkflowName(name!, RECENT_RUNS_LIMIT).map((run) => ({
       runId: run.id,
+      version: versionNumberOfRun(run),
       status: run.status,
       startedAt: run.createdAt,
       completedAt: run.status === "completed" || run.status === "failed" ? run.updatedAt : undefined,

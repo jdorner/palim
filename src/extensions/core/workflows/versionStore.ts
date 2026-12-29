@@ -1,0 +1,172 @@
+/**
+ * Workflow Version Store - the definitions that runs were started with.
+ *
+ * A run is bound to one version for its whole life. Editing or deleting the
+ * workflow file changes only runs started afterwards. {@link definitionOfRun}
+ * is the only way to look up the definition of an existing run.
+ *
+ * @module
+ */
+
+import { and, eq, inArray, max, notExists, sql } from "drizzle-orm";
+import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
+import { workflowRuns } from "./runSchema";
+import type { DagWorkflowDefinition } from "./schemas";
+import { workflowVersions } from "./versionSchema";
+
+/** Module-level DB reference - set by {@link initVersionStore}. */
+let db: BunSQLiteDatabase<Record<string, unknown>>;
+
+/** How many parsed definitions are kept in memory. */
+const CACHE_LIMIT = 200;
+
+/** A version as kept in memory. */
+interface CachedVersion {
+  number: number;
+  definition: DagWorkflowDefinition;
+}
+
+/**
+ * Parsed versions by version ID. Versions never change, so an entry cannot
+ * go stale; the stable object also keeps the topology memoized per definition.
+ */
+const cache = new Map<string, CachedVersion>();
+
+/**
+ * Initializes the version store with a database instance. Called by
+ * `initDagRunStore`, because runs cannot be stored without their version.
+ *
+ * @param database - The shared Drizzle database instance
+ */
+export function initVersionStore(database: BunSQLiteDatabase<Record<string, unknown>>): void {
+  db = database;
+  cache.clear();
+}
+
+/**
+ * Hashes the parts of a definition that affect a run. Leaves out the
+ * description and the group (display only), and `draft` and `enabled`, which
+ * decide whether a workflow starts and not what a run does.
+ *
+ * @param definition - The workflow definition
+ * @returns The SHA-256 hash as hex
+ */
+export function definitionHash(definition: DagWorkflowDefinition): string {
+  const { description: _description, group: _group, draft: _draft, enabled: _enabled, ...content } = definition;
+  return new Bun.CryptoHasher("sha256").update(JSON.stringify(content)).digest("hex");
+}
+
+/**
+ * Stores a definition as a version of its workflow, unless the same version
+ * is already stored. A new version gets the workflow's next number.
+ *
+ * @param definition - The validated workflow definition
+ * @returns The version's ID and number
+ */
+export function ensureVersion(definition: DagWorkflowDefinition): { id: string; number: number } {
+  const hash = definitionHash(definition);
+  const existing = db
+    .select({ id: workflowVersions.id, number: workflowVersions.number })
+    .from(workflowVersions)
+    .where(and(eq(workflowVersions.workflowName, definition.name), eq(workflowVersions.hash, hash)))
+    .get();
+  if (existing) return existing;
+
+  // No await between reading the last number and the insert, so no other run gets the same one.
+  const last = db
+    .select({ number: max(workflowVersions.number) })
+    .from(workflowVersions)
+    .where(eq(workflowVersions.workflowName, definition.name))
+    .get();
+  const version = { id: crypto.randomUUID(), number: (last?.number ?? 0) + 1 };
+  db.insert(workflowVersions)
+    .values({
+      ...version,
+      workflowName: definition.name,
+      hash,
+      definition: JSON.stringify(definition),
+      createdAt: Date.now(),
+    })
+    .run();
+  return version;
+}
+
+/** Reads a version, from memory when it was read before. */
+function getVersion(versionId: string): CachedVersion | undefined {
+  const cached = cache.get(versionId);
+  if (cached) return cached;
+  const row = db
+    .select({ number: workflowVersions.number, definition: workflowVersions.definition })
+    .from(workflowVersions)
+    .where(eq(workflowVersions.id, versionId))
+    .get();
+  if (!row) return undefined;
+  const version = { number: row.number, definition: JSON.parse(row.definition) as DagWorkflowDefinition };
+  if (cache.size >= CACHE_LIMIT) cache.clear();
+  cache.set(versionId, version);
+  return version;
+}
+
+/**
+ * Reads the definition of a version.
+ *
+ * @param versionId - The version ID
+ * @returns The definition (shared, do not change it), or undefined when there is no such version
+ */
+export function getVersionDefinition(versionId: string): DagWorkflowDefinition | undefined {
+  return getVersion(versionId)?.definition;
+}
+
+/**
+ * Returns the number of the version a run executes.
+ *
+ * @param run - The run
+ * @returns The version number, or null for a run from before versions were stored
+ */
+export function versionNumberOfRun(run: { versionId: string | null }): number | null {
+  return run.versionId === null ? null : (getVersion(run.versionId)?.number ?? null);
+}
+
+/**
+ * Returns the definition a run executes: the version it was started with,
+ * whatever the workflow file says now.
+ *
+ * @param run - The run
+ * @param currentDefinition - Looks up a loaded workflow by name
+ * @returns The definition, or undefined when it is not available
+ */
+export function definitionOfRun(
+  run: { workflowName: string; versionId: string | null },
+  currentDefinition: (name: string) => DagWorkflowDefinition | undefined,
+): DagWorkflowDefinition | undefined {
+  if (run.versionId !== null) return getVersionDefinition(run.versionId);
+  // COMPAT(workflow-approval): runs started before versions were stored have no
+  // version ID and follow the current file, as they always did.
+  // Removable in a major release, once no such run is waiting or shown any more.
+  // See OpenTodo "COMPAT(workflow-approval)".
+  return currentDefinition(run.workflowName);
+}
+
+/**
+ * Deletes those of the given versions that no run uses any more. The newest
+ * version of a workflow always stays, so its number is never given out again.
+ *
+ * @param versionIds - The candidate version IDs
+ */
+export function deleteUnusedVersions(versionIds: string[]): void {
+  if (versionIds.length === 0) return;
+  const deleted = db
+    .delete(workflowVersions)
+    .where(
+      and(
+        inArray(workflowVersions.id, versionIds),
+        sql`${workflowVersions.number} < (SELECT max(newest.number) FROM ${workflowVersions} AS newest WHERE newest.workflow_name = ${workflowVersions}.workflow_name)`,
+        notExists(
+          db.select({ id: workflowRuns.id }).from(workflowRuns).where(eq(workflowRuns.versionId, workflowVersions.id)),
+        ),
+      ),
+    )
+    .returning({ id: workflowVersions.id })
+    .all();
+  for (const { id } of deleted) cache.delete(id);
+}

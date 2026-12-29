@@ -18,6 +18,7 @@ import { type Static, Type } from "@sinclair/typebox";
 import * as dagRunStore from "./dagRunStore";
 import { runInRunScope } from "./runLineage";
 import type { DagWorkflowDefinition } from "./schemas";
+import { definitionOfRun } from "./versionStore";
 
 /** Trigger type fired for every new task. */
 export const TASK_CREATED_TRIGGER = "human-task";
@@ -120,7 +121,11 @@ export function installHumanTaskTriggers(deps: HumanTaskTriggerDeps): () => void
 
   async function fire(type: string, task: HitlTaskRecord): Promise<void> {
     const workflow = originOf(task);
-    const trigger = workflow && deps.getWorkflowDefinition(workflow.workflowName)?.trigger.type;
+    const parent = workflow && dagRunStore.get(workflow.workflowRunId);
+    const definition = parent
+      ? definitionOfRun(parent, deps.getWorkflowDefinition)
+      : workflow && deps.getWorkflowDefinition(workflow.workflowName);
+    const trigger = definition?.trigger.type;
     if (trigger === TASK_CREATED_TRIGGER || trigger === TASK_DUE_TRIGGER) {
       log.debug(`Task ${task.id} does not fire "${type}": its workflow starts on tasks itself`);
       return;
@@ -140,7 +145,6 @@ export function installHumanTaskTriggers(deps: HumanTaskTriggerDeps): () => void
     };
     // The started runs belong to whoever the creating run belongs to.
     const start = () => triggerTypes.fire(type, payload, { initiatorUserId: task.createdBy ?? undefined });
-    const parent = workflow && dagRunStore.get(workflow.workflowRunId);
     await (parent ? runInRunScope(parent.id, parent.dispatchDepth, start) : start());
   }
 

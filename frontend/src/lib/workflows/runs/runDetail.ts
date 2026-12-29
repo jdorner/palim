@@ -27,6 +27,12 @@ export interface RunStep {
   error?: string;
 }
 
+/** Steps and edges of a workflow definition as the API sends them (slug-keyed steps, slug edges). */
+export interface RunDefinition {
+  steps: Record<string, { type?: string; [key: string]: unknown }>;
+  edges: Array<{ from: string; to: string; branch?: string }>;
+}
+
 /** Workflow run detail (`GET /ext/workflows/runs/:runId`). */
 export interface RunDetail {
   runId: string;
@@ -35,6 +41,10 @@ export interface RunDetail {
   /** Why the run failed (failed runs only). */
   failureReason?: string;
   trigger?: { type: string; ref?: string } | null;
+  /** Number of the definition version the run executes; null for runs from before versions were stored. */
+  version?: number | null;
+  /** The definition the run executes, which may differ from the workflow's current one; null when unknown. */
+  definition?: RunDefinition | null;
   steps: RunStep[];
   /** Branch choices made by control flow nodes (if/case). Keyed by CF step slug. */
   chosenBranches?: Record<string, string>;

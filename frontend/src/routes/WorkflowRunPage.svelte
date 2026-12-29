@@ -16,6 +16,7 @@ import { workflowHref } from "$lib/present/presentLinks";
 import { detailPanelMode } from "$lib/ui/detailPanelMode.svelte";
 import { formatTimestamp, isFinished, isRunCancellable, responseError, runDisplayStatus } from "$lib/utils";
 import { type EditTarget, requestEdit } from "$lib/workflows/editIntent";
+import type { RunDetail } from "$lib/workflows/runs/runDetail";
 import { buildStatusMap, type GraphStepStatus } from "$lib/workflows/runs/workflowRunStatus";
 import { type RunStep, workflowStore } from "$lib/workflows/runs/workflowRunStore.svelte";
 import { localizeStepType } from "$lib/workflows/stepTypes";
@@ -65,14 +66,14 @@ let runResults = $state<{
 } | null>(null);
 let resultsError = $state<string | null>(null);
 
-/** Full workflow definition steps (DAG nodes as an array with slug). */
+/** Steps of the definition the run executes (DAG nodes as an array with slug). */
 let definitionSteps = $state<Array<Record<string, unknown>>>([]);
 
-/** Full workflow definition edges (DAG connections). */
+/** Edges of the definition the run executes. */
 let definitionEdges = $state<Array<{ from: string; to: string; branch?: string }>>([]);
 
-/** Whether the workflow's current definition loaded, so the editor can be opened from the panel. */
-let definitionLoaded = $state(false);
+/** Step slugs of the workflow's current definition, which the editor opens; null when it is not loaded (deleted). */
+let editableSlugs = $state<string[] | null>(null);
 
 const params = $derived(route.params as { name?: string; runId?: string });
 const runId = $derived(params.runId ?? "");
@@ -245,15 +246,18 @@ async function fetchRun(silent = false) {
     if (request !== runRequest) return;
     workflowStore.track(id, detail);
 
-    // Load definition steps (best-effort; fall back to run steps if unavailable).
-    // DAG format: steps is a map keyed by slug, edges is an array.
+    // The graph shows the definition the run was started with (falls back to the run steps if unknown).
+    const executed = (detail as RunDetail).definition;
+    definitionSteps = Object.entries(executed?.steps ?? {}).map(([slug, s]) => ({ slug, ...s }));
+    definitionEdges = executed?.edges ?? [];
+
+    // The current definition only decides what can be opened in the editor.
     if (defRes.ok) {
       const def = await defRes.json();
       if (request !== runRequest) return;
-      const stepsMap = (def.steps ?? {}) as Record<string, Record<string, unknown>>;
-      definitionSteps = Object.entries(stepsMap).map(([slug, s]) => ({ slug, ...s }));
-      definitionEdges = def.edges ?? [];
-      definitionLoaded = true;
+      editableSlugs = Object.keys(def.steps ?? {});
+    } else {
+      editableSlugs = null;
     }
   } catch (err) {
     if (request === runRequest && !silent) error = err instanceof Error ? err.message : t("common.unknownError");
@@ -314,9 +318,9 @@ function editInEditor(target: EditTarget) {
   navigate("/workflows/:name", { params: { name: workflowName } });
 }
 
-/** Whether a step is in the loaded definition, so the editor can open it. */
-function isDefinedStep(slug: string): boolean {
-  return definitionSteps.some((s) => s.slug === slug);
+/** Whether a step still exists in the workflow, so the editor can open it. */
+function isEditableStep(slug: string): boolean {
+  return editableSlugs?.includes(slug) ?? false;
 }
 
 function closeSidebar() {
@@ -355,7 +359,7 @@ $effect(() => {
     stepLogs = [];
     definitionSteps = [];
     definitionEdges = [];
-    definitionLoaded = false;
+    editableSlugs = null;
     fetchRun();
   });
 });
@@ -398,6 +402,11 @@ onDestroy(() => {
         <span class="shrink-0 text-xs text-muted-foreground font-mono">
           {t("runs.runId", { id: run.runId.slice(0, 8) })}
         </span>
+        {#if run.version != null}
+          <span class="shrink-0 text-xs text-muted-foreground" title={t("runs.versionHint")}>
+            {t("runs.version", { number: run.version })}
+          </span>
+        {/if}
       </div>
       <div class="flex items-center gap-2">
         <!-- Cancel keeps the page: the run ends failed and updates live -->
@@ -486,7 +495,7 @@ onDestroy(() => {
         type="trigger"
         triggerType={run.trigger?.type}
         subtitle={run.trigger?.ref}
-        onEdit={definitionLoaded ? () => editInEditor({ kind: "trigger" }) : undefined}
+        onEdit={editableSlugs ? () => editInEditor({ kind: "trigger" }) : undefined}
         onclose={closeSidebar}
       />
       <div class="flex-1 overflow-y-auto min-h-0 p-4">
@@ -499,7 +508,7 @@ onDestroy(() => {
       <StepPanelHeader
         type={inspectedStep.type}
         subtitle={inspectedStep.slug}
-        onEdit={isDefinedStep(inspectedStep.slug)
+        onEdit={isEditableStep(inspectedStep.slug)
           ? () => editInEditor({ kind: "step", slug: inspectedStep!.slug })
           : undefined}
         onclose={closeSidebar}

@@ -14,6 +14,7 @@ import { count, desc, eq, sql } from "drizzle-orm";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
 import type { DagRunStatus, EdgeState, RunPatch, StepStatus } from "./runKernel";
 import { workflowRuns } from "./runSchema";
+import { initVersionStore } from "./versionStore";
 
 // Run status types and the active-status rule belong to the run kernel;
 // re-exported here for callers that only read runs.
@@ -51,6 +52,8 @@ export interface DagWorkflowRun {
   dispatchDepth: number;
   /** Id of the user who initiated the run (null for user-less runs). */
   createdByUserId: string | null;
+  /** The definition version the run executes (null for runs from before versions were stored). */
+  versionId: string | null;
   /** Creation timestamp (epoch ms). */
   createdAt: number;
   /** Last update timestamp (epoch ms). */
@@ -72,13 +75,14 @@ export { edgeId } from "@shared/workflowTopology";
 let db: BunSQLiteDatabase<Record<string, unknown>>;
 
 /**
- * Initializes the DAG Run Store with a database instance.
+ * Initializes the DAG Run Store, and the version store runs depend on, with a database instance.
  * Must be called before any other store function.
  *
  * @param database - The shared Drizzle database instance
  */
 export function initDagRunStore(database: BunSQLiteDatabase<Record<string, unknown>>): void {
   db = database;
+  initVersionStore(database);
 }
 
 // ---------------------------------------------------------------------------
@@ -135,6 +139,7 @@ function rowToRun(row: typeof workflowRuns.$inferSelect): DagWorkflowRun {
     failureReason: row.failureReason,
     createdByUserId: row.createdByUserId ?? null,
     dispatchDepth: row.dispatchDepth ?? 0,
+    versionId: row.versionId ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -164,9 +169,10 @@ function serializeState(run: Pick<DagWorkflowRun, "edgeStates" | "stepStatuses" 
  * @returns The created run with timestamps
  */
 export function create(
-  run: Omit<DagWorkflowRun, "createdAt" | "updatedAt" | "createdByUserId" | "dispatchDepth"> & {
+  run: Omit<DagWorkflowRun, "createdAt" | "updatedAt" | "createdByUserId" | "dispatchDepth" | "versionId"> & {
     createdByUserId?: string | null;
     dispatchDepth?: number;
+    versionId?: string | null;
   },
 ): DagWorkflowRun {
   const now = Date.now();
@@ -180,6 +186,7 @@ export function create(
     failureReason: run.failureReason,
     createdByUserId: run.createdByUserId ?? null,
     dispatchDepth,
+    versionId: run.versionId ?? null,
     createdAt: now,
     updatedAt: now,
   };
@@ -190,6 +197,7 @@ export function create(
     ...run,
     createdByUserId: run.createdByUserId ?? null,
     dispatchDepth,
+    versionId: run.versionId ?? null,
     createdAt: now,
     updatedAt: now,
   };
@@ -399,10 +407,17 @@ export function getAll(): DagWorkflowRun[] {
  * Deletes DAG workflow run records by their IDs.
  *
  * @param ids - Array of run IDs to delete
+ * @returns The definition versions the deleted runs used, each once
  */
-export function deleteByIds(ids: string[]): void {
-  if (ids.length === 0) return;
+export function deleteByIds(ids: string[]): string[] {
+  const versionIds = new Set<string>();
   for (const id of ids) {
-    db.delete(workflowRuns).where(eq(workflowRuns.id, id)).run();
+    const deleted = db
+      .delete(workflowRuns)
+      .where(eq(workflowRuns.id, id))
+      .returning({ versionId: workflowRuns.versionId })
+      .all();
+    for (const { versionId } of deleted) if (versionId) versionIds.add(versionId);
   }
+  return [...versionIds];
 }

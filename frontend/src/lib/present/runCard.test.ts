@@ -26,6 +26,7 @@ const detail = {
   workflowName: "daily",
   status: "completed",
   chosenBranches: { gate: "then" },
+  definition,
   steps: [
     { slug: "fetch", type: "agent", status: "completed", jobId: "j1", result: "rows" },
     { slug: "mail", type: "agent", status: "completed", jobId: "j2", result: { sent: true } },
@@ -33,29 +34,22 @@ const detail = {
 };
 
 describe("loadRun", () => {
-  test("loads the run with results and its workflow", async () => {
+  test("loads the run with results and the definition it executes, in one request", async () => {
     const calls: string[] = [];
-    const result = await loadRun(
-      fakeFetch(
-        { "/ext/workflows/runs/r1?include=results": json(detail), "/ext/workflows/daily": json(definition) },
-        calls,
-      ),
-      "r1",
-    );
+    const result = await loadRun(fakeFetch({ "/ext/workflows/runs/r1?include=results": json(detail) }, calls), "r1");
     expect(result.kind).toBe("ok");
     if (result.kind !== "ok") return;
     expect(result.run.results).toEqual({ fetch: "rows", mail: { sent: true } });
     expect(result.run.detail.steps[0]).not.toHaveProperty("result");
     expect(result.run.definition?.edges).toHaveLength(3);
-    expect(calls).toEqual(["/ext/workflows/runs/r1?include=results", "/ext/workflows/daily"]);
+    expect(calls).toEqual(["/ext/workflows/runs/r1?include=results"]);
   });
 
-  test("reuses a loaded definition and keeps hidden results out", async () => {
+  test("keeps hidden results out", async () => {
     const calls: string[] = [];
     const result = await loadRun(
       fakeFetch({ "/ext/workflows/runs/r1?include=results": json({ ...detail, resultsHidden: true }) }, calls),
       "r1",
-      definition,
     );
     expect(result.kind === "ok" && result.run.resultsHidden).toBe(true);
     expect(result.kind === "ok" && result.run.results).toBeNull();
@@ -68,20 +62,12 @@ describe("loadRun", () => {
     expect(await loadRun(failing, "r1")).toEqual({ kind: "error", error: "boom" });
   });
 
-  test("run cards of one workflow share its definition request", async () => {
-    const calls: string[] = [];
-    const fetcher = fakeFetch(
-      {
-        "/ext/workflows/runs/r1?include=results": json(detail),
-        "/ext/workflows/runs/r2?include=results": json({ ...detail, runId: "r2" }),
-        "/ext/workflows/daily": json(definition),
-      },
-      calls,
+  test("a run without a known definition has none", async () => {
+    const result = await loadRun(
+      fakeFetch({ "/ext/workflows/runs/r1?include=results": json({ ...detail, definition: null }) }),
+      "r1",
     );
-    const [a, b] = await Promise.all([loadRun(fetcher, "r1"), loadRun(fetcher, "r2")]);
-    expect(a.kind === "ok" && a.run.definition?.edges).toHaveLength(3);
-    expect(b.kind === "ok" && b.run.definition?.edges).toHaveLength(3);
-    expect(calls.filter((c) => c === "/ext/workflows/daily")).toHaveLength(1);
+    expect(result.kind === "ok" && result.run.definition).toBeNull();
   });
 });
 

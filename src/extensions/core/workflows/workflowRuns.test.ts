@@ -430,6 +430,63 @@ describe("cleanDecision", () => {
   });
 });
 
+describe("definition changes during a run", () => {
+  const chain: DagWorkflowDefinition = {
+    name: "chain",
+    trigger: { type: "manual" },
+    steps: { a: { type: "agent", prompt: "first" }, b: { type: "agent", prompt: "second" } },
+    edges: [{ from: "a", to: "b" }],
+  };
+
+  test("a step added or removed mid-run does not affect the run", async () => {
+    const definitions = [chain];
+    harness = createHarness(definitions);
+    const { workflowRunId } = await harness.runs.start(chain, null);
+
+    definitions[0] = {
+      ...chain,
+      steps: { a: { type: "agent", prompt: "changed" }, c: { type: "agent", prompt: "new" } },
+      edges: [{ from: "a", to: "c" }],
+    };
+    await harness.fire("completed", "a", { returnvalue: "ok" });
+    expect(harness.jobs.map((j) => j.data.stepSlug)).toEqual(["a", "b"]);
+    await harness.fire("completed", "b", { returnvalue: "ok" });
+
+    expect(dagRunStore.get(workflowRunId)?.status).toBe("completed");
+    expect(await harness.runs.describe(workflowRunId)).toMatchObject({
+      definition: { steps: chain.steps, edges: chain.edges },
+    });
+  });
+
+  test("a run ends and keeps its step types after its workflow is deleted", async () => {
+    const definitions = [chain];
+    harness = createHarness(definitions);
+    const { workflowRunId } = await harness.runs.start(chain, null);
+
+    definitions.length = 0;
+    await harness.fire("completed", "a", { returnvalue: "ok" });
+    await harness.fire("completed", "b", { returnvalue: "ok" });
+
+    const run = await harness.runs.describe(workflowRunId);
+    expect(run?.status).toBe("completed");
+    expect(run?.trigger).toEqual({ type: "manual" });
+    expect(run?.steps.map((s) => s.type)).toEqual(["agent", "agent"]);
+  });
+
+  test("a re-run uses the current definition", async () => {
+    const definitions = [chain];
+    harness = createHarness(definitions);
+    const first = await harness.runs.start(chain, null);
+    dagRunStore.updateStatus(first.workflowRunId, "completed");
+    definitions[0] = { ...chain, steps: { only: { type: "agent", prompt: "x" } }, edges: [] };
+
+    const second = await harness.runs.rerun(first.workflowRunId);
+
+    if (!second.ok) throw new Error(second.reason);
+    expect((await harness.runs.describe(second.workflowRunId))?.steps.map((s) => s.slug)).toEqual(["only"]);
+  });
+});
+
 describe("rerun", () => {
   test("starts a new run with the failed run's payload", async () => {
     harness = createHarness([fanOut]);

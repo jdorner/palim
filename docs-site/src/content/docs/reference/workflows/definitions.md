@@ -35,6 +35,14 @@ Agent steps all send their requests to the inference endpoint, which decides how
 - Reading a value in one step and writing it back in a later one is not safe in a data table either: another run can change the value in between.
 - When a step fails, the run stops its other running steps. A parallel branch may already have done something by then, such as sending a message.
 
+### Editing a workflow while it runs
+
+A run keeps the definition it was started with until it ends, even if it waits for days. Editing or deleting the workflow affects only runs started afterwards, and the run page shows the steps as they were when the run started. To apply a change to a waiting run, cancel it and run it again: a re-run uses the current definition.
+
+The run page and the workflow's run list show which **version** a run executes. Each workflow counts its versions from 1. A run gets a new version when the definition has changed since the last run; saving alone does not create one, and a changed `description` or `group` does not count. Undoing a change brings the earlier number back while that version is still stored. Versions without runs are deleted, so numbers can have gaps, but a number is never reused for a different definition.
+
+Runs started before Palim stored definitions with runs still follow the current file and show no version.
+
 ## Web UI
 
 The extension registers a **Workflows** page in the sidebar where you can view workflow definitions, trigger runs, and inspect run status with per-step execution logs. On the run page, selecting a step that ran as a job shows its **Result** and **Logs** in tabs, and selecting the trigger shows the payload the run started with. Results and payload are shown only to the user who started the run and to admins. The run page's header links to the workflow, and the pencil button in a step's or the trigger's panel opens the workflow editor with that step (or the trigger) selected, so a failed step can be fixed right away.
@@ -297,7 +305,7 @@ The status of every stored run, of all workflows, in one list (`{ runId, status 
 
 ### GET /ext/workflows/runs/:runId
 
-Get run status with per-step states. `if`/`case` steps carry an `evaluation` (expression, resolved value, branch), and a step that failed without a job (e.g. a `case` with no matching path) carries the failure reason as `error`. A failed run carries `failureReason`. A `humanTask` step carries its task as `humanTask` (in a loop, that of the latest pass) with its `status` and `history` (who viewed, answered, reassigned or cancelled it, and when; comment and form data are part of the step result only), where `answerable` is `false` when none of the assignees can answer it right now. With `?include=results`, each step that produced a result carries it as `result` and the run carries its `triggerPayload` (`null` for none), but only when the caller started the run or is an admin (results can hold resolved secrets). Everyone else gets statuses only and `resultsHidden: true`.
+Get run status with per-step states. `version` is the number of the definition version it executes (`null` for runs from before versions were stored). `definition` holds the `steps` and `edges` the run executes, as they were when it started (see [Editing a workflow while it runs](#editing-a-workflow-while-it-runs)). `if`/`case` steps carry an `evaluation` (expression, resolved value, branch), and a step that failed without a job (e.g. a `case` with no matching path) carries the failure reason as `error`. A failed run carries `failureReason`. A `humanTask` step carries its task as `humanTask` (in a loop, that of the latest pass) with its `status` and `history` (who viewed, answered, reassigned or cancelled it, and when; comment and form data are part of the step result only), where `answerable` is `false` when none of the assignees can answer it right now. With `?include=results`, each step that produced a result carries it as `result` and the run carries its `triggerPayload` (`null` for none), but only when the caller started the run or is an admin (results can hold resolved secrets). Everyone else gets statuses only and `resultsHidden: true`.
 
 ### GET /ext/workflows/runs/:runId/logs
 
@@ -313,7 +321,7 @@ Deliver a signal by its ID (`waitSignalId` of a waiting step in `GET /ext/workfl
 
 ### POST /ext/workflows/runs/:runId/rerun
 
-Start a fresh run of a finished (completed or failed) run's workflow with the same trigger payload. The original run is left untouched. Answers `202` with the new `workflowRunId`.
+Start a fresh run of a finished (completed or failed) run's workflow, in its current definition, with the same trigger payload. The original run is left untouched. Answers `202` with the new `workflowRunId`.
 
 ### POST /ext/workflows/runs/:runId/cancel
 

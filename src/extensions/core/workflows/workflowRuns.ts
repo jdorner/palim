@@ -40,6 +40,7 @@ import type { DagWorkflowDefinition } from "./schemas";
 import * as signalStore from "./signalStore";
 import * as signalTimers from "./signalTimers";
 import { buildStepJobIdMap, runJobs, stepData } from "./stepJobs";
+import { definitionOfRun, deleteUnusedVersions, versionNumberOfRun } from "./versionStore";
 import * as webhookCalls from "./webhookCalls";
 
 /** The queue operations the run lifecycle needs from the steps queue. */
@@ -76,7 +77,7 @@ export interface WorkflowRunsDeps {
   broadcast: (message: WorkflowRunsMessage) => void;
   /** Emits a domain event for other extensions (e.g. `workflow:step_failed`). */
   emitEvent: (event: DomainEvent) => void;
-  /** Looks up a loaded workflow definition by name. */
+  /** Looks up the current definition of a workflow by name. */
   getWorkflowDefinition: (name: string) => DagWorkflowDefinition | undefined;
   /** Human task service (absent when HITL is not configured). */
   hitl: HitlApi | undefined;
@@ -173,6 +174,10 @@ export interface RunDescription {
   status: dagRunStore.DagRunStatus;
   failureReason?: string;
   trigger: DagWorkflowDefinition["trigger"] | null;
+  /** Number of the definition version the run executes (null for runs from before versions were stored). */
+  version: number | null;
+  /** Steps and edges of the definition the run executes, which may differ from the current one (null when unknown). */
+  definition: Pick<DagWorkflowDefinition, "steps" | "edges"> | null;
   /** The payload the run was started with (`null` for none); only with step results. */
   triggerPayload?: unknown;
   /** Set when results were asked for but the asker may not see them. */
@@ -212,8 +217,8 @@ export interface WorkflowRuns {
    */
   start(wf: DagWorkflowDefinition, payload: unknown, initiatorUserId?: string, runId?: string): Promise<StartedRun>;
   /**
-   * Starts a fresh run of a finished (completed or failed) run's workflow
-   * with the same trigger payload. The original run stays unchanged.
+   * Starts a fresh run of a finished (completed or failed) run's workflow, in
+   * its current definition, with the same trigger payload. The original run stays unchanged.
    *
    * @param runId - The finished run
    * @param initiatorUserId - The user starting the new run
@@ -267,7 +272,7 @@ export interface WorkflowRuns {
   remove(runId: string): Promise<RemoveRunResult>;
   /**
    * Releases everything a run holds outside the queue: signal timers, open
-   * human tasks, signal records, its webhook call, its portal submission, and the run record, then announces
+   * human tasks, signal records, its webhook call, its portal submission, the run record, and definition versions no other run uses, then announces
    * `workflow_run_removed`. For runs whose jobs were already removed
    * elsewhere (the queue monitor's clean).
    *
@@ -462,7 +467,7 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
     }
     signalStore.deleteByRunIds(ids);
     webhookCalls.deleteByRunIds(ids);
-    dagRunStore.deleteByIds(ids);
+    deleteUnusedVersions(dagRunStore.deleteByIds(ids));
     portal?.forgetRuns(ids);
     for (const runId of ids) webhookCalls.wakeCallsOf(runId);
     // Workflow views (run list, counts) drop the run, which no longer exists in the store.
@@ -549,7 +554,7 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
     async describe(runId, opts = {}) {
       const run = dagRunStore.get(runId);
       if (!run) return null;
-      const wf = deps.getWorkflowDefinition(run.workflowName);
+      const wf = definitionOfRun(run, deps.getWorkflowDefinition);
       const viewer = opts.resultsFor;
       const includeResults =
         viewer !== undefined &&
@@ -608,6 +613,8 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
         status: run.status,
         ...(run.failureReason ? { failureReason: run.failureReason } : {}),
         trigger: wf?.trigger ?? null,
+        version: versionNumberOfRun(run),
+        definition: wf ? { steps: wf.steps, edges: wf.edges } : null,
         ...(includeResults ? { triggerPayload: run.triggerPayload ?? null } : {}),
         ...(viewer !== undefined && !includeResults ? { resultsHidden: true as const } : {}),
         chosenBranches,
@@ -625,7 +632,7 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
         return { slug: s.stepSlug, type: s.stepDef.type, status: s.state, logs: jobLogs.logs, count: jobLogs.count };
       };
 
-      const wf = run ? deps.getWorkflowDefinition(run.workflowName) : undefined;
+      const wf = run ? definitionOfRun(run, deps.getWorkflowDefinition) : undefined;
       const tasks = tasksOf(runId);
       const entries: Promise<RunStepLogs["steps"][number]>[] = [];
       const listed = new Set<string>();

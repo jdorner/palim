@@ -98,9 +98,15 @@ $effect(() => {
           {@render runStatus(runDisplayStatus(run.status, run.steps))}
         </div>
 
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <span>{t("runs.started", { time: formatTimestamp(run.startedAt) })}</span>
-          <span>{t("runs.completed", { time: formatTimestamp(run.completedAt, "—") })}</span>
+        <!-- Floated, so that only the first line gives up width for the version. -->
+        <div class="flow-root text-xs leading-5 text-muted-foreground">
+          {#if run.version != null}
+            <span class="float-right ml-4" title={t("runs.versionHint")}
+              >{t("runs.version", { number: run.version })}</span
+            >
+          {/if}
+          <span class="mr-4 inline-block">{t("runs.started", { time: formatTimestamp(run.startedAt) })}</span>
+          <span class="inline-block">{t("runs.completed", { time: formatTimestamp(run.completedAt, "—") })}</span>
         </div>
 
         {#if isRunCancellable(run.status) || isFinished(run.status)}
@@ -118,6 +124,7 @@ $effect(() => {
       <TableHeader>
         <TableRow>
           <TableHead class="w-md">{t("runs.colRunId")}</TableHead>
+          <TableHead class="w-1 pr-6 text-right" title={t("runs.versionHint")}>{t("runs.colVersion")}</TableHead>
           <TableHead>{t("runs.colStarted")}</TableHead>
           <TableHead>{t("jobs.colCompleted")}</TableHead>
           <TableHead class="min-w-[10em]">{t("jobs.colStatus")}</TableHead>
@@ -128,6 +135,9 @@ $effect(() => {
         {#each paginatedRuns as run (run.runId)}
           <TableRow>
             <TableCell> {@render runLink(run.runId)} </TableCell>
+            <TableCell class="w-1 pr-6 text-right text-sm text-muted-foreground tabular-nums"
+              >{run.version ?? "—"}</TableCell
+            >
             <TableCell class="text-sm text-muted-foreground">
               {formatTimestamp(run.startedAt)}
             </TableCell>
