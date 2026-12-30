@@ -55,6 +55,14 @@ export function registerMetaRoutes(deps: WorkflowRouteDeps): void {
     return Response.json(ctx.skills.names().sort());
   });
 
+  /**
+   * Returns the names of all loaded workflows, sorted. For callers that only
+   * count or suggest workflows: unlike the list, it analyzes nothing.
+   */
+  ctx.routes.register("GET", "/meta/names", async () => {
+    return Response.json([...store.keys()].sort((a, b) => a.localeCompare(b)));
+  });
+
   /** Returns the distinct `group` names of all loaded workflows, sorted (editor suggestions). */
   ctx.routes.register("GET", "/meta/groups", async () => {
     const groups = new Set<string>();

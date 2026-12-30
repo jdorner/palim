@@ -30,7 +30,6 @@ import { getPortalMessageWarnings } from "./portalMessage";
 import type { DagAggregatorStep, DagHumanTaskStep, DagWorkflowDefinition, OutputSchemaShorthand } from "./schemas";
 import { getSkillCommandWarnings, type SkillPrograms } from "./skillCommandCheck";
 import type { StartSelection } from "./startSelection";
-import type { TemplateSecretResolver } from "./template";
 import { getTriggerRefWarnings, type TriggerRefLookup } from "./triggerRefs";
 import { getWebhookResponseWarnings } from "./webhookResponse";
 import { getFormWarnings } from "./workflowForms";
@@ -414,16 +413,6 @@ export function createWorkflowAnalyzer(
   const skillPrograms = (): SkillPrograms[] =>
     ctx.skills.names().map((name) => ({ name, programNames: ctx.skills.resolve(name)?.programNames ?? [] }));
 
-  // Adapter: wrap ctx.internal.secrets into a TemplateSecretResolver for validation
-  const secretResolver: TemplateSecretResolver | undefined = ctx.internal?.secrets
-    ? {
-        async resolve(name: string, consumer: string) {
-          const value = await ctx.internal!.secrets.resolveAs(name, consumer);
-          return { value, granted: value !== null, reason: value === null ? "denied or not found" : undefined };
-        },
-      }
-    : undefined;
-
   // Adapter: wrap ctx.internal.variables into a TemplateVariableResolver for
   // load-time validation (existence checks). Undefined when the variable
   // store is not exposed, in which case var-existence checks are skipped.
@@ -448,7 +437,7 @@ export function createWorkflowAnalyzer(
     );
     const templateWarnings = await validateDagWorkflowTemplates(def, {
       workflowName: def.name,
-      secretStore: secretResolver,
+      secretStore: ctx.internal?.secrets,
       variableStore: variableResolver,
       resolveStepOutputSchema: (slug) => outputSchemas.steps[slug] ?? null,
       resolveTriggerOutputSchema: () => outputSchemas.trigger,

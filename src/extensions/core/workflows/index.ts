@@ -4,6 +4,7 @@
  * Exposes:
  * - `GET    /ext/workflows`              - list loaded workflow definitions
  * - `GET    /ext/workflows/:name`        - get a single workflow definition
+ * - `GET    /ext/workflows/meta/names`   - names of all loaded workflows (counts, suggestions)
  * - `GET    /ext/workflows/meta/groups`  - distinct workflow group names (editor suggestions)
  * - `PUT    /ext/workflows/:name`        - update an existing workflow definition and approve it
  * - `POST   /ext/workflows/:name/approve` - approve the definition in the file
@@ -73,7 +74,7 @@ import { createWorkflowRuns, type WorkflowRuns } from "./workflowRuns";
 
 const manifest = {
   name: "workflows",
-  version: "5.1.0",
+  version: "5.1.1",
   description: "DAG job pipelines defined in JSON5",
   dependencies: [],
   core: true,

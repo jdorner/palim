@@ -968,6 +968,7 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
     internal: {
       secrets: {
         resolveAs: resolveSecretAs,
+        canResolveAs: (key, consumer) => secretVault?.canResolveByKey(key, consumer) ?? false,
       },
       variables: {
         resolve: resolveVariable,

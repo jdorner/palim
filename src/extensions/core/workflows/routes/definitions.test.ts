@@ -12,6 +12,7 @@ import type { DagWorkflowDefinition } from "../schemas";
 import { createStartSelection } from "../startSelection";
 import { definitionHash, ensureVersion, listVersions } from "../versionStore";
 import { registerDefinitionsRoutes } from "./definitions";
+import { registerMetaRoutes } from "./meta";
 import type { WorkflowRouteDeps } from "./types";
 import { registerVersionsRoutes } from "./versions";
 
@@ -88,6 +89,7 @@ beforeEach(async () => {
     },
   } as unknown as WorkflowRouteDeps;
   registerDefinitionsRoutes(deps);
+  registerMetaRoutes(deps);
   registerVersionsRoutes(deps);
   const h = handlers.get("PATCH /:name/group");
   if (!h) throw new Error("group route not registered");
@@ -438,5 +440,13 @@ describe("missing workflows", () => {
       error: 'Workflow "broken" is not loaded because broken.json5 is invalid: /edges: Expected array',
       loadError,
     });
+  });
+});
+
+describe("GET /meta/names", () => {
+  test("lists the loaded workflows by name", async () => {
+    store.set("backup", { ...store.get("report")!, name: "backup" });
+    const res = await handlers.get("GET /meta/names")!({} as Context);
+    expect(await (res as Response).json()).toEqual(["backup", "report"]);
   });
 });

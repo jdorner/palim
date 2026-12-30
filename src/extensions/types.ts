@@ -1494,6 +1494,15 @@ export interface ExtensionContext {
        * @returns The decrypted value, or null if access is denied or key doesn't exist
        */
       resolveAs(key: string, consumer: string): Promise<string | null>;
+      /**
+       * Report whether {@link resolveAs} would find a secret the consumer may read,
+       * without decrypting it or writing an audit entry (used by the load-time validator).
+       *
+       * @param key - The secret key name to search for across all scopes
+       * @param consumer - The consumer identity to use for ACL checks (e.g. "workflow:my-wf")
+       * @returns True when the key exists and the consumer is allowed to read it
+       */
+      canResolveAs(key: string, consumer: string): boolean;
     };
     /** Global variable resolution for workflow templates (non-sensitive, no ACL). */
     variables: {

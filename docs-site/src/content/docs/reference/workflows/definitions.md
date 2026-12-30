@@ -267,6 +267,10 @@ The approval state and the switch of every loaded workflow, by name: `{ "<name>"
 
 Get a single workflow definition, with its resolved `outputSchemas` and `warnings`. `outputSchemas.builtin` holds the trigger's and each step's schema as their types provide it, ignoring hand-authored `outputSchema`s.
 
+### GET /ext/workflows/meta/names
+
+The names of all loaded workflows, sorted. Use it instead of `GET /ext/workflows` when you only need the names or their number: it does not analyze the definitions.
+
 ### GET /ext/workflows/meta/groups
 
 List the distinct `group` names of all loaded workflows, sorted. The editor uses them as suggestions for the group field.

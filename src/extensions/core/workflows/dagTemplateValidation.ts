@@ -30,7 +30,6 @@ import justin from "subscript/justin";
 import { definitionTopology } from "./definitionTopology";
 import type { DagIfStep, DagStepDef, DagWorkflowDefinition } from "./schemas";
 import { findHyphenatedStepRefs, quoteHyphenatedStepRefs } from "./stepRefs";
-import type { TemplateSecretResolver } from "./template";
 import { findMutatingOperator, mutatingOperatorHint, referencesForbiddenKey } from "./templateEval";
 
 /**
@@ -54,8 +53,11 @@ export interface TemplateWarning {
  * Options for template validation.
  */
 export interface TemplateValidationOptions {
-  /** Secret resolver for checking key existence. If omitted, secret checks are skipped. */
-  secretStore?: TemplateSecretResolver;
+  /**
+   * Checks whether a secret exists and the consumer may read it. It never reads
+   * the secret, so validation leaves no audit entries. If omitted, secret checks are skipped.
+   */
+  secretStore?: { canResolveAs(key: string, consumer: string): boolean };
   /** The workflow name used as consumer identity for secret resolution. */
   workflowName?: string;
   /** Variable resolver for existence checks. If omitted, variable-existence checks are skipped. */
@@ -700,18 +702,11 @@ export async function validateDagWorkflowTemplates(
 
             if (secretStore && workflowName) {
               const secretKey = parts[1];
-              const result = await secretStore.resolve(secretKey, workflowConsumer(workflowName));
-              if (!result.granted) {
+              if (!secretStore.canResolveAs(secretKey, workflowConsumer(workflowName))) {
                 warnings.push({
                   stepSlug: slug,
                   field: fieldName,
-                  message: `Secret "${secretKey}" access denied for workflow "${workflowName}": ${result.reason ?? "unknown"}`,
-                });
-              } else if (result.value === null) {
-                warnings.push({
-                  stepSlug: slug,
-                  field: fieldName,
-                  message: `Secret "${secretKey}" not found in vault`,
+                  message: `Secret "${secretKey}" access denied for workflow "${workflowName}": denied or not found`,
                 });
               }
             }

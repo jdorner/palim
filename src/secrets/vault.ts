@@ -10,7 +10,7 @@
 import { matchesPattern } from "@shared/consumers";
 import type { SecretSchemaEntry } from "@shared/extensions";
 import { appConfig } from "@src/db/schema";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, type SQL, sql } from "drizzle-orm";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
 import createLogger from "logging";
 import { SecretAuditLogger, secretAuditLog } from "./audit";
@@ -546,17 +546,7 @@ export class SecretVault {
    * @returns Resolution result with value (if granted), origin scope, and access metadata
    */
   async resolveByKey(key: string, consumer: string): Promise<SecretResolution> {
-    // Connection secrets are reachable only through their connection.
-    const rows = this.db
-      .select()
-      .from(secretsVault)
-      .where(
-        and(
-          eq(secretsVault.secretKey, key),
-          sql`${secretsVault.scope} NOT LIKE ${`${SecretVault.CONNECTION_SCOPE_PREFIX}%`}`,
-        ),
-      )
-      .all();
+    const rows = this.db.select().from(secretsVault).where(SecretVault.#reachableByKey(key)).all();
 
     // Key not found in any scope
     if (rows.length === 0) {
@@ -571,10 +561,7 @@ export class SecretVault {
 
     // Find the first row where ACL grants access
     for (const row of rows) {
-      const aclConsumers: string[] = JSON.parse(row.aclConsumers);
-      const allowed = aclConsumers.some((pattern) => matchesPattern(consumer, pattern));
-
-      if (allowed) {
+      if (SecretVault.#allows(row.aclConsumers, consumer)) {
         const value = await this.encryption.decrypt(row.iv, row.encryptedValue);
         const secretName = `${row.scope}/${key}`;
 
@@ -609,6 +596,37 @@ export class SecretVault {
       reason: "ACL denied",
     });
     return { value: null, granted: false, reason: "ACL denied" };
+  }
+
+  /**
+   * Check whether {@link resolveByKey} would find a secret the consumer may
+   * read, without decrypting it and without an audit entry: nothing is read.
+   * Used to validate workflow templates.
+   *
+   * @param key - The secret key to search for
+   * @param consumer - The consumer identity to check (e.g. "workflow:my-wf")
+   * @returns True if the key exists in a scope whose ACL allows the consumer
+   */
+  canResolveByKey(key: string, consumer: string): boolean {
+    return this.db
+      .select({ aclConsumers: secretsVault.aclConsumers })
+      .from(secretsVault)
+      .where(SecretVault.#reachableByKey(key))
+      .all()
+      .some((row) => SecretVault.#allows(row.aclConsumers, consumer));
+  }
+
+  /** The rows a cross-scope lookup of a key may see: connection secrets are reachable only through their connection. */
+  static #reachableByKey(key: string): SQL | undefined {
+    return and(
+      eq(secretsVault.secretKey, key),
+      sql`${secretsVault.scope} NOT LIKE ${`${SecretVault.CONNECTION_SCOPE_PREFIX}%`}`,
+    );
+  }
+
+  /** Whether a stored ACL (JSON array of patterns) allows a consumer. */
+  static #allows(aclConsumers: string, consumer: string): boolean {
+    return (JSON.parse(aclConsumers) as string[]).some((pattern) => matchesPattern(consumer, pattern));
   }
 
   /**

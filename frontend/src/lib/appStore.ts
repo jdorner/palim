@@ -81,7 +81,7 @@ async function fetchCount(url: string, store: Writable<number>, pick: (data: any
 export const fetchWebhookCount = () => fetchCount("/ext/webhooks", webhookCount);
 
 /** Fetches the workflow count from the API. */
-export const fetchWorkflowCount = () => fetchCount("/ext/workflows", workflowCount);
+export const fetchWorkflowCount = () => fetchCount("/ext/workflows/meta/names", workflowCount);
 
 /** Fetches the file watcher count from the API. */
 export const fetchFileWatcherCount = () => fetchCount("/ext/filewatcher", fileWatcherCount);
