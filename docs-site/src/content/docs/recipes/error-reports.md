@@ -59,8 +59,9 @@ it.
 Let a workflow fail on purpose. Ask the chat:
 
 ```
-To test it, create a workflow test-failure whose only step fails with the
-message "The export server did not answer", and run it.
+I have approved and activated it. To test it, create a workflow test-failure
+whose only step fails with the message "The export server did not answer", and
+run it.
 ```
 
 The test workflow fails at once, and a few seconds later the error workflow
@@ -76,21 +77,18 @@ When it has finished, the report is in `reports/errors/`. In our run, the agent
 read the test workflow and recognized the failure as deliberate:
 
 ```markdown
-# Job failure report: 01a27fba-…
+# Failed job 01a2c6fd-… — 2026-12-30
 
-- **Workflow:** `test-failure`, step `fail-on-purpose` (queue `workflows:steps`, source `workflows`)
-- **Error:** `The export server did not answer`
-- **Recent logs:** none available
-
-## Likely cause
-
-This was a **deliberate test failure, not a real export-server outage**.
-
-Evidence:
-- `workflows/test-failure.json5` defines a step `fail-on-purpose` of type
-  `fail` with exactly the message `The export server did not answer` — the
-  failure message is hard-coded, not produced by a real server call.
+## What failed
+- **Workflow:** `test-failure`, run `4ad20017-…`
+- **Failed step:** `fail-on-purpose` (a step of type `fail`)
+- **Reported reason:** "The export server did not answer"
 - …
+
+## Why
+The failure is **intentional, not an outage**. […] Its sole step, `fail-on-purpose`,
+is of step type `fail` with the hard-coded message `"The export server did not
+answer"`. There was no export server involved and no network error […]
 ```
 
 Afterwards, delete the `test-failure` workflow and the test report.

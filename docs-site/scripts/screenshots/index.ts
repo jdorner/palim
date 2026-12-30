@@ -63,10 +63,6 @@ try {
     quickstart: shots.some((s) => s.quickstart),
     errorReports: shots.some((s) => s.errorReports),
   });
-  // The quickstart and error report pages quote the result files: print them to copy from.
-  for (const [file, text] of Object.entries({ ...data.quickstart?.files, ...data.errorReports?.files })) {
-    console.log(`\n--- ${file}\n${text}`);
-  }
   await withCapturePage(
     {
       ...VIEWPORT,
@@ -82,6 +78,7 @@ try {
     async (page) => {
       for (const shot of shots) {
         try {
+          await shot.before?.(demo, data, (line) => console.log(line));
           await page.setHeight(shot.height ?? VIEWPORT.height);
           // The UI routes by hash: /#/workflows.
           await page.goto(`${demo.origin}/#${shot.path(data)}`, shot.waitFor);
@@ -99,6 +96,10 @@ try {
       }
     },
   );
+  // The quickstart and error report pages quote the result files: print them to copy from.
+  for (const [file, text] of Object.entries({ ...data.quickstart?.files, ...data.errorReports?.files })) {
+    console.log(`\n--- ${file}\n${text}`);
+  }
   if (values.keep) {
     console.log(`\nDemo running at ${demo.origin} (log in with this token in localStorage.auth_token):`);
     console.log(demo.token);

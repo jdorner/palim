@@ -75,13 +75,13 @@ answer it and continue.
 Open **Workflows** and select **hn-digest**. The page shows the workflow as a graph: the schedule
 trigger, followed by the steps the agent wrote.
 
-![The hn-digest workflow: a schedule trigger, two HTTP requests with a loop over the stories, and an agent step that writes the digest, with the banner Not approved and its buttons Approve and Approve and activate](../../../assets/screenshots/quickstart-workflow.png)
+![The hn-digest workflow: a schedule trigger, an agent step that summarizes the top five stories, and an agent step that saves the file, with the banner Not approved and its buttons Approve and Approve and activate](../../../assets/screenshots/quickstart-workflow.png)
 
-The shape depends on what the agent did in the chat. In this run it took the
-Hacker News API: one HTTP request fetches the IDs of the top stories, a loop
-fetches the first five stories one by one, and an agent step writes the
-summary file. Another run may write a single agent step that reads the front
-page with `web fetch` and does everything at once. Either works. Select a
+The shape depends on what the agent did in the chat. In this run one agent
+step reads the front page and summarizes the first five stories, and a second
+one saves the summary as a file. Another run may take the Hacker News API: an
+HTTP request for the IDs of the top stories, a loop that fetches them one by
+one, and an agent step that writes the file. Either works. Select a
 step to see its prompt and settings.
 
 Palim runs only workflows you have approved. Click **Approve** in the banner:
@@ -99,13 +99,13 @@ The file is in your work directory (`AGENT_WORK_DIR`, `.work/` by default) at
 `hn-digest/<today's date>.md`, for example:
 
 ```md
-# Hacker News Digest — 2026-12-15
+# Hacker News Top 5
 
-- A researcher published an iOS zero-day exploit after getting no response from Apple, igniting a debate over disclosure practices. https://github.com/lostfnm/hotd0g
-- comma.ai marks a major milestone for its open source driver-assistance platform with the release of OpenPilot 1.0. https://blog.comma.ai/openpilot1.0/
-- A new allocator called Fibmalloc claims the title of fastest general-purpose memory allocator. https://github.com/rfgplk/fibmalloc
-- A junior developer asks how to keep growing their skills instead of becoming a mere "human proxy" for AI coding agents. https://news.ycombinator.com/item?id=50906074
-- One developer found that pulling in the Anthropic and OpenAI SDKs inflated their Go binary by 75 MB, highlighting hidden dependency costs. https://jo3-l.dev/posts/chonky-sdk/
+1. **Ask HN: Is requiring Full Disk Access for a coding test normal now?** — A discussion about whether employers increasingly require candidates to grant Full Disk Access as part of coding assessments, with commenters debating privacy and hiring practices. https://news.ycombinator.com/item?id=51090202
+2. **Show HN: Websites that closed for the holidays for security reasons** — A blog post collecting websites that shut down over the holiday season, some citing security concerns, presented as a quirky catalog of self-imposed cyber-safety vacations. https://www.adriankrebs.ch/blog/holiday-shutdowns/
+3. **A 26-year-old glibc bug that gives you root without a password** — Security research describing a long-standing vulnerability in glibc that could allow local privilege escalation to root without needing a password. https://wakefield.co/research/glibc-local-privilege-escalation
+4. **A fast, formally verified, and trustworthy Wasm compiler** — An arXiv paper presenting a WebAssembly compiler that is both high-performance and formally verified, aiming to guarantee the compiled code's correctness. https://arxiv.org/abs/2612.42643
+5. **Ask HN: Best short but information dense books?** — A thread seeking recommendations for books that are brief yet packed with valuable information, spanning topics from science to computing. https://news.ycombinator.com/item?id=51109767
 ```
 
 Read the file, not only the run status. A step can complete while its result
