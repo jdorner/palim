@@ -30,7 +30,7 @@ The extension registers an **MCP Servers** page in the sidebar where you can:
 
 - Add new MCP servers (stdio, streamable HTTP, or SSE)
 - Import servers from the JSON configuration of Claude Desktop, Cursor, or VS Code. A server that cannot be reached is added too; the page reports the error, and you can sync it later
-- Enable/disable individual servers
+- Enable/disable individual servers. Disabling a server removes its skill; until you enable it again, it cannot be synced and its tools cannot be called
 - Trigger manual sync to regenerate skills
 - View connected server status and available tools
 

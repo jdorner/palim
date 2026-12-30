@@ -17,11 +17,11 @@ import { createClientManager } from "./clientManager.ts";
 import { getAllServers, serversUsingConnection } from "./config.ts";
 import { MCP_CONNECTION_TYPE, mcpConnectionType } from "./connectionType.ts";
 import { registerRoutes } from "./routes.ts";
-import { syncAllSkills } from "./skillGenerator.ts";
+import { removeOrphanSkills, syncAllSkills } from "./skillGenerator.ts";
 
 const manifest = {
   name: "mcp",
-  version: "1.6.0",
+  version: "1.6.1",
   description: "Bridges MCP servers into the skill system",
   settingsSchema: Type.Object({
     autoSync: Type.Optional(
@@ -80,6 +80,7 @@ export function createExtension(): Extension {
       // Run skill generation on boot (best-effort - don't fail the extension)
       try {
         const servers = getAllServers(db);
+        await removeOrphanSkills(ctx.paths.data, servers);
 
         if (servers.length > 0) {
           if (ctx.config.get("AUTO_SYNC", false)) {
