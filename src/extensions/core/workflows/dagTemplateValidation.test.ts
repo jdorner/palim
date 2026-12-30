@@ -1226,3 +1226,21 @@ describe("lists tested with matches or in", () => {
     expect(await fields(steps, edges)).toEqual(["gate.condition.matches"]);
   });
 });
+
+describe("secret references", () => {
+  test("asks whether the workflow may read a secret and warns when it may not", async () => {
+    const asked: string[] = [];
+    const secretStore = {
+      canResolveAs: (key: string, consumer: string) => {
+        asked.push(`${key} as ${consumer}`);
+        return key === "KNOWN";
+      },
+    };
+    const def = wf({ a: { type: "agent", prompt: "{{secret.KNOWN}} {{secret.OTHER}}" } }, []);
+    const warnings = await validateDagWorkflowTemplates(def, { secretStore, workflowName: def.name });
+    expect(asked).toEqual(["KNOWN as workflow:test-wf", "OTHER as workflow:test-wf"]);
+    expect(warnings.map((w) => w.message)).toEqual([
+      'Secret "OTHER" access denied for workflow "test-wf": denied or not found',
+    ]);
+  });
+});

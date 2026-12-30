@@ -9,9 +9,9 @@ import type { KnownConsumers } from "$shared/consumers";
 import { authFetch } from "../auth";
 
 /**
- * Reads the names of a list endpoint's entries.
+ * Reads the names a list endpoint answers with.
  *
- * @param url - The endpoint, answering an array of objects with `name`
+ * @param url - The endpoint, answering an array of names or of objects with `name`
  * @returns The names, or null when the list cannot be loaded (no permission,
  *   extension disabled, offline)
  */
@@ -22,7 +22,7 @@ async function fetchNames(url: string): Promise<string[] | null> {
     const data: unknown = await res.json();
     if (!Array.isArray(data)) return null;
     return data
-      .map((entry) => (entry as { name?: unknown } | null)?.name)
+      .map((entry) => (typeof entry === "string" ? entry : (entry as { name?: unknown } | null)?.name))
       .filter((name): name is string => typeof name === "string");
   } catch {
     return null;
@@ -37,7 +37,10 @@ async function fetchNames(url: string): Promise<string[] | null> {
  *   pattern be reported as pointing at nothing)
  */
 export async function loadKnownConsumers(): Promise<{ known: KnownConsumers; complete: boolean }> {
-  const [workflows, extensions] = await Promise.all([fetchNames("/ext/workflows"), fetchNames("/api/extensions")]);
+  const [workflows, extensions] = await Promise.all([
+    fetchNames("/ext/workflows/meta/names"),
+    fetchNames("/api/extensions"),
+  ]);
   return {
     known: { workflows: workflows ?? [], extensions: extensions ?? [] },
     complete: workflows !== null && extensions !== null,

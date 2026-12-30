@@ -226,6 +226,7 @@ describe("EncryptionService (property-based)", () => {
 import { appConfig } from "@src/db/schema";
 import { createTestDb } from "@src/test/db";
 import { and, eq } from "drizzle-orm";
+import { secretAuditLog } from "./audit";
 import { SecretVault, VAULT_CANARY_CONFIG_KEY, VaultKeyMismatchError } from "./vault";
 import { secretsVault } from "./vaultSchema";
 
@@ -358,6 +359,32 @@ describe("SecretVault.listKeys", () => {
 
     expect(vault.remove("ext-a", "A_KEY", "ext:ext-a")).toBe(true);
     expect(vault.listKeys("ext-a")).toEqual(["B_KEY"]);
+  });
+});
+
+describe("SecretVault.canResolveByKey", () => {
+  test("agrees with resolveByKey and leaves no audit entry", async () => {
+    const db = createTestDb();
+    const vault = await SecretVault.create({ database: db, masterKey: Buffer.alloc(32, 0xcd) });
+    await vault.bulkUpsert("ext-a", { SHARED: "1", PRIVATE: "2" }, ["ext:other"]);
+    await vault.bulkUpsert("ext-b", { SHARED: "3" }, ["workflow:daily-report"]);
+    await vault.bulkUpsert("connection:github", { TOKEN: "4" }, ["*"]);
+    const auditCount = () => db.select().from(secretAuditLog).all().length;
+
+    const cases: [string, string, boolean][] = [
+      ["SHARED", "workflow:daily-report", true],
+      ["SHARED", "workflow:weekly", false],
+      ["PRIVATE", "workflow:daily-report", false],
+      ["MISSING", "workflow:daily-report", false],
+      ["TOKEN", "workflow:daily-report", false],
+    ];
+    const before = auditCount();
+    for (const [key, consumer, expected] of cases) expect(vault.canResolveByKey(key, consumer)).toBe(expected);
+    expect(auditCount()).toBe(before);
+
+    for (const [key, consumer, expected] of cases) {
+      expect((await vault.resolveByKey(key, consumer)).value !== null).toBe(expected);
+    }
   });
 });
 

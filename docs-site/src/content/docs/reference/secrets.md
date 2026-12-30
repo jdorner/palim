@@ -146,7 +146,9 @@ When an extension stores a secret via `bulkUpsert()`, the pattern `ext:<scope>` 
 
 ## Audit Logging
 
-Every access attempt is recorded in the `secret_audit_log` table:
+Every access attempt is recorded in the `secret_audit_log` table. Checking a workflow definition (the workflow list, the editor) only looks up whether its secrets exist and are allowed; it reads no value and is not recorded.
+
+Each entry has these fields:
 
 | Field         | Description                                             |
 | ------------- | ------------------------------------------------------- |
