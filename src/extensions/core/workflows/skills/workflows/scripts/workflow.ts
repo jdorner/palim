@@ -2,7 +2,7 @@
  * Registers the `workflow` shell command for managing workflow JSON5 definitions.
  *
  * Subcommands: list, step-types, connections, assignees, trigger-types, read, outline, write (`--file`), set-step, remove-step,
- * add-edge, remove-edge, set-meta, add-loop, validate, delete, trigger, runs, logs, wait, cancel
+ * add-edge, remove-edge, set-meta, add-loop, validate, rename, delete, trigger, runs, logs, wait, cancel
  */
 
 import { createCommand, formatFetchError, type ParsedArgs, registerProgram, type SkillScriptContext } from "@ext/sdk";
@@ -227,6 +227,15 @@ export function buildWorkflowCommand(scriptCtx: SkillScriptContext, waitOptions:
         description: "Validate a workflow JSON5 file against the schema",
         args: [{ name: "name", description: "Workflow name to validate" }],
         handler: buildValidateHandler(scriptCtx),
+      },
+      {
+        name: "rename",
+        description: "Rename a workflow; its versions and runs move along once the user approves the new name",
+        args: [
+          { name: "name", description: "Current workflow name" },
+          { name: "new-name", description: "New workflow name" },
+        ],
+        handler: buildRenameHandler(scriptCtx),
       },
       {
         name: "delete",
@@ -1013,6 +1022,38 @@ function buildSetMetaHandler(scriptCtx: SkillScriptContext) {
       return { exitCode: 1, stdout: "", stderr: `JSON5 parse error: ${(err as Error).message}` };
     }
     return runEdit(scriptCtx, ctx, args.get("name"), (definition) => setMeta(definition, patch));
+  };
+}
+
+function buildRenameHandler(scriptCtx: SkillScriptContext) {
+  return async (ctx: CommandContext, args: ParsedArgs): Promise<ExecResult> => {
+    const { fs, cwd } = ctx;
+    const name = args.get("name");
+    const newName = args.get("new-name");
+    const loaded = await loadDefinition(ctx, name);
+    if (!loaded.ok) return { exitCode: 1, stdout: "", stderr: loaded.stderr };
+    const newPath = fs.resolvePath(getWorkflowsDir(fs, cwd), `${newName}.json5`);
+    if (await fs.exists(newPath)) {
+      return { exitCode: 1, stdout: "", stderr: `Error: Workflow "${newName}" already exists\nNothing was written.` };
+    }
+
+    const renamed = { ...withoutStartFields(loaded.parsed), name: newName };
+    const checked = await checkDefinition(scriptCtx, renamed);
+    if (!checked.ok) return { exitCode: 1, stdout: "", stderr: `${checked.stderr}\nNothing was written.` };
+
+    // Palim recognizes the rename by the content, which must stay the same here.
+    await fs.writeFile(newPath, Bun.JSON5.stringify(renamed, null, 2) ?? "");
+    await fs.rm(loaded.filePath);
+    const { warnings } = await analyze(scriptCtx, checked.definition);
+    return {
+      exitCode: 0,
+      stdout:
+        `Workflow "${name}" renamed to "${newName}". It does not run until the user approves it under the new name; ` +
+        `its versions, runs and automatic starts move along then.\n` +
+        `Not changed: secrets and connections that allow "workflow:${name}", and start-workflow steps of other workflows that start "${name}".` +
+        formatWarnings(warnings, newName),
+      stderr: "",
+    };
   };
 }
 

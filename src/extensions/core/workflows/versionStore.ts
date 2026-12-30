@@ -203,6 +203,23 @@ export function findVersion(
   return definition && { id: row.id, definition };
 }
 
+/**
+ * Tells whether a workflow has a version that does the same as a definition.
+ *
+ * @param definition - The definition, under the name of that workflow
+ * @returns True when such a version is stored
+ */
+export function hasVersionWithContent(definition: DagWorkflowDefinition): boolean {
+  const stored = db
+    .select({ id: workflowVersions.id })
+    .from(workflowVersions)
+    .where(
+      and(eq(workflowVersions.workflowName, definition.name), eq(workflowVersions.hash, definitionHash(definition))),
+    )
+    .get();
+  return stored !== undefined;
+}
+
 /** The approval data of a version. */
 export interface VersionInfo {
   number: number;
@@ -254,6 +271,50 @@ export function markVersionApproved(
     .run();
   cache.delete(version.id);
   return version;
+}
+
+/**
+ * Moves all versions and runs of a renamed workflow to its new name. The moved
+ * versions keep their numbers. Versions the new name already has, from test
+ * runs, are counted after them, or merged when they do the same. Call it in a
+ * transaction.
+ *
+ * @param from - The earlier name
+ * @param to - The new name
+ */
+export function moveHistory(from: string, to: string): void {
+  const versionsOf = (name: string) =>
+    db
+      .select()
+      .from(workflowVersions)
+      .where(eq(workflowVersions.workflowName, name))
+      .orderBy(workflowVersions.number)
+      .all();
+  const moved = versionsOf(from);
+  const own = versionsOf(to);
+  const last = moved.at(-1)?.number ?? 0;
+  // Highest first: no two versions of a name may have the same number in between.
+  for (const { id, number } of own.toReversed()) {
+    db.update(workflowVersions)
+      .set({ number: number + last })
+      .where(eq(workflowVersions.id, id))
+      .run();
+  }
+  for (const version of moved) {
+    const definition: DagWorkflowDefinition = { ...JSON.parse(version.definition), name: to };
+    const hash = definitionHash(definition);
+    const same = own.find((v) => v.hash === hash);
+    if (same) {
+      db.update(workflowRuns).set({ versionId: version.id }).where(eq(workflowRuns.versionId, same.id)).run();
+      db.delete(workflowVersions).where(eq(workflowVersions.id, same.id)).run();
+    }
+    db.update(workflowVersions)
+      .set({ workflowName: to, hash, definition: JSON.stringify(definition) })
+      .where(eq(workflowVersions.id, version.id))
+      .run();
+  }
+  db.update(workflowRuns).set({ workflowName: to }).where(eq(workflowRuns.workflowName, from)).run();
+  cache.clear();
 }
 
 /** Condition for versions no run uses. */

@@ -246,6 +246,11 @@ async function fetchRun(silent = false) {
     if (!runRes.ok) throw new Error(`HTTP ${runRes.status}`);
     const detail = await runRes.json();
     if (request !== runRequest) return;
+    // The workflow was renamed: links from before carry its earlier name.
+    if (detail.workflowName !== name) {
+      navigate("/workflows/:name/runs/:runId", { params: { name: detail.workflowName, runId: id }, replace: true });
+      return;
+    }
     workflowStore.track(id, detail);
 
     // The graph shows the definition the run was started with (falls back to the run steps if unknown).

@@ -64,6 +64,7 @@ import { createWebhookResponseHandler, createWebhookWorkflows, WEBHOOK_RESPONSE_
 import { createWorkflowAnalyzer } from "./workflowAnalysis";
 import { watchWorkflowDir } from "./workflowDirWatcher";
 import { createWorkflowFileIndex, type WorkflowFileIndex } from "./workflowFileIndex";
+import { createRenameTracker, type RenameTracker } from "./workflowRenames";
 import { createWorkflowRuns, type WorkflowRuns } from "./workflowRuns";
 
 // ---------------------------------------------------------------------------
@@ -72,7 +73,7 @@ import { createWorkflowRuns, type WorkflowRuns } from "./workflowRuns";
 
 const manifest = {
   name: "workflows",
-  version: "5.0.0",
+  version: "5.1.0",
   description: "DAG job pipelines defined in JSON5",
   dependencies: [],
   core: true,
@@ -99,6 +100,8 @@ export function createExtension(): Extension {
   let logger: Logger;
   /** Tracks which file defines which workflow, for single-file reloads (created with the logger). */
   let fileIndex: WorkflowFileIndex;
+  /** Recognizes renamed workflows (created with the logger). */
+  let renames: RenameTracker;
 
   /** The definitions in the workflow files, approved or not, keyed by name. */
   const store = new Map<string, DagWorkflowDefinition>();
@@ -136,6 +139,7 @@ export function createExtension(): Extension {
         })
       : null;
     fileIndex.applyFile(filename, definition, error);
+    renames.filesChanged();
   }
 
   /** Scans the workflows directory and replaces the store and the load errors with the result. */
@@ -148,6 +152,7 @@ export function createExtension(): Extension {
   /** Reloads all workflow files from disk, replacing the store. */
   async function reloadAll() {
     await scanAll();
+    renames.filesChanged();
     logger.info(`Reloaded ${store.size} workflow definition(s)`);
   }
 
@@ -156,7 +161,8 @@ export function createExtension(): Extension {
 
     async initialize(ctx: ExtensionContext) {
       logger = ctx.log;
-      fileIndex = createWorkflowFileIndex(store, logger);
+      fileIndex = createWorkflowFileIndex(store, logger, (previous, name) => renames.fileRenamed(previous, name));
+      renames = createRenameTracker(store, (name) => fileIndex.loadErrorFor(name) !== undefined, logger);
       setDefaultTimeZone(WORKFLOW_TIMEZONE || null);
 
       // Initialize data stores with the shared database instance
@@ -172,6 +178,7 @@ export function createExtension(): Extension {
       logger.info(`Loaded ${store.size} workflow definition(s)`);
       const adopted = adoptExistingWorkflows(store.values());
       if (adopted) logger.info(`Took over ${adopted} existing workflow(s) as approved`);
+      renames.filesChanged();
       const selection = createStartSelection(store, (name) => fileIndex.loadErrorFor(name));
 
       // The steps queue is handed only to the run lifecycle, which owns its jobs.

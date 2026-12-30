@@ -25,7 +25,7 @@ describe("normalizeWorkflow", () => {
 describe("applyWorkflowEvent", () => {
   const base = (): WorkflowDetail => ({
     name: "w",
-    approval: { state: "approved", hash: "h1", version: 1, approvedAt: 1 },
+    approval: { state: "approved", hash: "h1", version: 1, approvedAt: 1, renamedFrom: null },
     autoStart: true,
     trigger: { type: "manual" },
     steps: [],

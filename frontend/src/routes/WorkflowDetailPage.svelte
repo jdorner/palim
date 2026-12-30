@@ -1350,7 +1350,9 @@ onDestroy(() => {
     title={pending ? t("workflows.approveChangeAndRunTitle") : t("workflows.approveAndRunTitle")}
     description={pending
       ? t("workflows.approveChangeAndRunMessage", { number: workflow.approval.version ?? "" })
-      : t("workflows.approveAndRunMessage")}
+      : workflow.approval.renamedFrom?.autoStart
+        ? t("workflows.approveAndRunRenamedMessage")
+        : t("workflows.approveAndRunMessage")}
     confirmLabel={t("workflows.approveAndRun")}
     confirmVariant="default"
     onConfirm={confirmApproveAndRun}

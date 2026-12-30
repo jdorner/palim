@@ -22,6 +22,8 @@ interface Props {
   description?: string;
   /** The older side; `null` shows everything as new. */
   from: VersionRef | null;
+  /** Workflow of the older side, when it was renamed since. */
+  fromName?: string;
   /** The newer side. */
   to: VersionRef;
   /** Loads again when it changes, e.g. the hash of the file. */
@@ -31,7 +33,7 @@ interface Props {
   footer?: Snippet<[fileHash: string | null]>;
 }
 
-let { name, title, description, from, to, revision = "", onClose, footer: actions }: Props = $props();
+let { name, title, description, from, fromName = name, to, revision = "", onClose, footer: actions }: Props = $props();
 
 let changes = $state.raw<WorkflowChange[] | null>(null);
 let fileHash = $state<string | null>(null);
@@ -43,7 +45,7 @@ $effect(() => {
   changes = null;
   fileHash = null;
   error = null;
-  Promise.all([from === null ? null : fetchVersion(authFetch, name, from), fetchVersion(authFetch, name, to)])
+  Promise.all([from === null ? null : fetchVersion(authFetch, fromName, from), fetchVersion(authFetch, name, to)])
     .then(([before, after]) => {
       if (outdated) return;
       changes = diffWorkflows(before?.definition ?? {}, after.definition);

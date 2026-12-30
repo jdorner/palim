@@ -365,15 +365,24 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
   /** All step jobs of a run, in any state. The only place that scans the queue for a run. */
   const jobsOf = async (runId: string) => runJobs(await stepsQueue.getAllJobs(), runId);
 
-  /** Runs and step jobs of a workflow. Jobs whose run record is gone count as its runs, too. */
+  /**
+   * Runs and step jobs of a workflow. Jobs whose run record is gone count as
+   * its runs, too. The run record decides otherwise: after a rename, older
+   * jobs still carry the earlier name.
+   */
   async function runsOf(workflowName: string) {
     // The queue first: no await between reading the runs and what the caller does with them.
-    const jobs = (await stepsQueue.getAllJobs()).map(stepData).filter((d) => d.workflowName === workflowName);
+    const allJobs = (await stepsQueue.getAllJobs()).map(stepData);
     const statuses = dagRunStore.getStatuses(workflowName);
+    const known = new Set(statuses.map((run) => run.id));
+    const jobs = allJobs.filter(
+      (d) =>
+        known.has(d.workflowRunId) || (d.workflowName === workflowName && dagRunStore.get(d.workflowRunId) === null),
+    );
     const live =
       statuses.some((run) => dagRunStore.isActiveRunStatus(run.status)) ||
       jobs.some((d) => LIVE_JOB_STATES.has(d.state));
-    return { jobs, runIds: new Set([...statuses.map((run) => run.id), ...jobs.map((d) => d.workflowRunId)]), live };
+    return { jobs, runIds: new Set([...known, ...jobs.map((d) => d.workflowRunId)]), live };
   }
 
   /** Removes finished step jobs from the queue. */

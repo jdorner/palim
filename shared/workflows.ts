@@ -509,6 +509,11 @@ export interface WorkflowApproval {
   version: number | null;
   /** When it was approved (epoch ms), or null. */
   approvedAt: number | null;
+  /**
+   * Set while a renamed workflow waits for its approval (`state` is `none`): its earlier name, the version approved
+   * under it, and whether its automatic starts were on. Approving takes over its versions, runs and that switch.
+   */
+  renamedFrom: { name: string; version: number | null; autoStart: boolean } | null;
 }
 
 /** A stored version of a workflow, as its history lists it. */

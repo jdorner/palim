@@ -35,7 +35,12 @@ beforeEach(() => {
 
 describe("approveDefinition", () => {
   test("a workflow nobody decided about has no approval and does not start on its own", () => {
-    expect(getBinding("report")).toEqual({ workflowName: "report", approvedVersionId: null, autoStart: false });
+    expect(getBinding("report")).toEqual({
+      workflowName: "report",
+      approvedVersionId: null,
+      autoStart: false,
+      renamedFrom: null,
+    });
     expect(isAutoStartable(getBinding("report"))).toBe(false);
     expect(describeApproval(workflow())).toMatchObject({ state: "none", version: null });
   });
@@ -67,7 +72,12 @@ describe("approveDefinition", () => {
 test("a workflow created again after a deletion inherits nothing", () => {
   approveDefinition(workflow(), { userId: "u1", origin: "file", autoStart: true });
   forgetWorkflow("report");
-  expect(getBinding("report")).toEqual({ workflowName: "report", approvedVersionId: null, autoStart: false });
+  expect(getBinding("report")).toEqual({
+    workflowName: "report",
+    approvedVersionId: null,
+    autoStart: false,
+    renamedFrom: null,
+  });
   expect(describeApproval(workflow()).state).toBe("none");
   expect(listVersions("report")).toEqual([]);
 });
