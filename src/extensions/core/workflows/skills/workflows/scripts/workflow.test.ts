@@ -1496,6 +1496,26 @@ describe("workflow command", () => {
   // delete
   // ---------------------------------------------------------------------------
 
+  describe("rename", () => {
+    test("moves the file and changes only the name", async () => {
+      const ctx = await makeCtxWithFiles({ "deploy-app.json5": VALID_WORKFLOW });
+      const result = await command(["rename", "deploy-app", "ship-app"], ctx);
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toContain('renamed to "ship-app"');
+      expect(await ctx.fs.exists(ctx.fs.resolvePath(WORKFLOWS_DIR, "deploy-app.json5"))).toBe(false);
+      const written = Bun.JSON5.parse(await ctx.fs.readFile(ctx.fs.resolvePath(WORKFLOWS_DIR, "ship-app.json5")));
+      expect(written).toEqual({ ...(Bun.JSON5.parse(VALID_WORKFLOW) as object), name: "ship-app" });
+    });
+
+    test("does not overwrite another workflow", async () => {
+      const ctx = await makeCtxWithFiles({ "deploy-app.json5": VALID_WORKFLOW, "two-step.json5": TWO_STEP_WORKFLOW });
+      const result = await command(["rename", "deploy-app", "two-step"], ctx);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("already exists");
+      expect(await ctx.fs.exists(ctx.fs.resolvePath(WORKFLOWS_DIR, "deploy-app.json5"))).toBe(true);
+    });
+  });
+
   describe("delete", () => {
     test("deletes an existing workflow", async () => {
       const ctx = await makeCtxWithFiles({ "deploy-app.json5": VALID_WORKFLOW });

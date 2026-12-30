@@ -59,9 +59,15 @@ export function registerVersionsRoutes(deps: WorkflowRouteDeps): void {
     const newest = newestVersionNumbers();
     const runCounts = dagRunStore.countByWorkflowAndStatus();
     const approved = new Map(listBindings().map((b) => [b.workflowName, b.approvedVersionId]));
+    // A renamed workflow shows its earlier name itself, on its page.
+    const renamed = new Set(
+      listBindings()
+        .filter((b) => store.has(b.workflowName) || loadErrors.loadErrorFor(b.workflowName))
+        .map((b) => b.renamedFrom),
+    );
     const names = new Set([...newest.keys(), ...runCounts.keys(), ...approved.keys()]);
     const list = [...names].flatMap((name): WorkflowWithoutFile[] => {
-      if (store.has(name)) return [];
+      if (store.has(name) || renamed.has(name)) return [];
       const approvedId = approved.get(name) ?? null;
       const approvedNumber = approvedId === null ? undefined : getVersionInfo(approvedId)?.number;
       const invalidFile = loadErrors.loadErrorFor(name)?.file ?? null;

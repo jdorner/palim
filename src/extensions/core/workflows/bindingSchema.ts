@@ -9,7 +9,7 @@
 
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-/** One row per workflow somebody approved or switched on (see `approvalStore.ts`). */
+/** One row per workflow somebody approved or switched on, or that was renamed (see `approvalStore.ts`). */
 export const workflowBindings = sqliteTable("workflow_bindings", {
   /** Workflow definition name. */
   workflowName: text("workflow_name").primaryKey(),
@@ -17,4 +17,6 @@ export const workflowBindings = sqliteTable("workflow_bindings", {
   approvedVersionId: text("approved_version_id"),
   /** Whether triggers, other workflows, and the portal may start the workflow. */
   autoStart: integer("auto_start", { mode: "boolean" }).notNull().default(false),
+  /** The workflow's name before it was renamed, until somebody approves it under the new one (see `workflowRenames.ts`). */
+  renamedFrom: text("renamed_from"),
 });

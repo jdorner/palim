@@ -20,6 +20,7 @@ import {
   deleteVersionsOf,
   getVersionInfo,
   markVersionApproved,
+  moveHistory,
   type VersionOrigin,
 } from "./versionStore";
 
@@ -36,6 +37,8 @@ export interface WorkflowBinding {
   approvedVersionId: string | null;
   /** Whether automatic starts are switched on. */
   autoStart: boolean;
+  /** Its name before it was renamed, while nobody has approved it under the new one. */
+  renamedFrom: string | null;
 }
 
 /**
@@ -52,11 +55,11 @@ export function initApprovalStore(database: BunSQLiteDatabase<Record<string, unk
  * Reads what was decided about a workflow.
  *
  * @param workflowName - The workflow name
- * @returns The binding; without an approved version and switched off when nothing was decided
+ * @returns The binding; without an approved version, switched off, and not renamed when nothing is stored
  */
 export function getBinding(workflowName: string): WorkflowBinding {
   const row = db.select().from(workflowBindings).where(eq(workflowBindings.workflowName, workflowName)).get();
-  return row ?? { workflowName, approvedVersionId: null, autoStart: false };
+  return row ?? { workflowName, approvedVersionId: null, autoStart: false, renamedFrom: null };
 }
 
 /**
@@ -90,8 +93,22 @@ function writeBinding(workflowName: string, values: Partial<Omit<WorkflowBinding
 }
 
 /**
+ * Records under which name a workflow was known before, or that it was not renamed after all.
+ *
+ * @param workflowName - The workflow name
+ * @param renamedFrom - The earlier name, or null
+ */
+export function setRenamedFrom(workflowName: string, renamedFrom: string | null): void {
+  writeBinding(workflowName, { renamedFrom });
+}
+
+/**
  * Approves a definition: from now on automatic and manual starts use it. The
  * switch for automatic starts stays as it is unless `autoStart` is given.
+ *
+ * A renamed workflow takes over the versions, the runs and the switch of its
+ * earlier name with it. This is the only place that does, because the approval
+ * is what allows the content to use the grants of the new name.
  *
  * @param definition - The validated definition a person approved
  * @param approval - Who approved it, where, and optionally the new state of the switch
@@ -101,6 +118,16 @@ export function approveDefinition(
   definition: DagWorkflowDefinition,
   approval: { userId: string | null; origin: VersionOrigin; autoStart?: boolean },
 ): number {
+  const { renamedFrom } = getBinding(definition.name);
+  if (renamedFrom !== null) {
+    return db.transaction(() => {
+      const { autoStart } = getBinding(renamedFrom);
+      moveHistory(renamedFrom, definition.name);
+      db.delete(workflowBindings).where(eq(workflowBindings.workflowName, renamedFrom)).run();
+      writeBinding(definition.name, { renamedFrom: null, autoStart });
+      return approveDefinition(definition, approval);
+    });
+  }
   const version = markVersionApproved(definition, approval.userId, approval.origin);
   writeBinding(definition.name, {
     approvedVersionId: version.id,
@@ -144,13 +171,22 @@ export function describeApproval(
 ): WorkflowApproval {
   const hash = definitionHash(definition);
   const version = binding.approvedVersionId === null ? undefined : getVersionInfo(binding.approvedVersionId);
-  if (!version) return { state: "none", hash, version: null, approvedAt: null };
+  if (!version) return { state: "none", hash, version: null, approvedAt: null, renamedFrom: describeRename(binding) };
   return {
     state: version.hash === hash ? "approved" : "pending",
     hash,
     version: version.number,
     approvedAt: version.approvedAt,
+    renamedFrom: null,
   };
+}
+
+/** What a renamed workflow takes over once it is approved. */
+function describeRename({ renamedFrom }: WorkflowBinding): WorkflowApproval["renamedFrom"] {
+  if (renamedFrom === null) return null;
+  const { approvedVersionId, autoStart } = getBinding(renamedFrom);
+  const version = approvedVersionId === null ? undefined : getVersionInfo(approvedVersionId);
+  return { name: renamedFrom, version: version?.number ?? null, autoStart: version !== undefined && autoStart };
 }
 
 /**

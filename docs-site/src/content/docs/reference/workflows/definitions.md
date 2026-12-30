@@ -39,7 +39,7 @@ Agent steps all send their requests to the inference endpoint, which decides how
 
 A run keeps the definition it was started with until it ends, even if it waits for days. Editing the workflow, or deleting its file, affects only runs started afterwards, and the run page shows the steps as they were when the run started. To apply a change to a waiting run, cancel it and run it again: a re-run uses the current definition.
 
-The run page and the workflow's run list show which **version** a run executes. Each workflow counts its versions from 1. A run gets a new version when the definition has changed since the last run; saving alone does not create one, and a changed `description` or `group` does not count. Undoing a change brings the earlier number back while that version is still stored. Versions without runs are deleted, so numbers can have gaps, but a number is never reused for a different definition.
+The run page and the workflow's run list show which **version** a run executes. Each workflow counts its versions from 1. A run gets a new version when the definition has changed since the last run; saving alone does not create one, and a changed `description` or `group` does not count. Undoing a change brings the earlier number back while that version is still stored. Versions without runs are deleted, so numbers can have gaps, but a number is never reused for a different definition while the workflow exists.
 
 Runs started before Palim stored definitions with runs still follow the current file and show no version.
 
@@ -343,7 +343,7 @@ Workflows without a usable file that still have versions or runs: `{ name, versi
 
 ### POST /ext/workflows/:name/approve
 
-[Approve](#approval) the definition in the file. Body: `{ "hash": "<approval.hash>", "autoStart": true }`. `hash` names the definition you saw; if the file differs by now, the answer is `409`. `autoStart` is optional and sets the switch for automatic starts; without it, the switch stays as it is. Returns `{ ok, version, autoStart }`.
+[Approve](#approval) the definition in the file. Body: `{ "hash": "<approval.hash>", "autoStart": true }`. `hash` names the definition you saw; if the file differs by now, the answer is `409`. `autoStart` is optional and sets the switch for automatic starts; without it, the switch stays as it is. Approving a [renamed](/guide/workflow-editor/#rename-a-workflow) workflow (`approval.renamedFrom` is set) takes over the versions, runs and switch of its earlier name. Returns `{ ok, version, autoStart }`.
 
 This route, the next three, `PUT`, and `DELETE` need `workflows:manage` **and a signed-in user**: the tokens Palim hands to agents and workflow steps are refused, so the agent cannot approve its own changes.
 
@@ -420,6 +420,7 @@ Definition management (operates on `.json5` files in the workflows directory):
 - `workflow write "<name>" "<content>"` - Create or overwrite a workflow JSON5 file. Validates schema, DAG structure, and templates before writing; a parse, schema, or DAG error aborts the write. What it writes runs only once a user [approves](#approval) it. `--file "<path>"` reads the content from a file in the work directory instead of the argument.
 - `workflow outline "<name>"` - Show the steps in execution order, where each leads (per branch for `if` and `case`), human task details, and the warnings, without changing anything
 - `workflow validate "<name>"` - Validate an existing workflow file against the schema, DAG rules, and template expressions without changing it
+- `workflow rename "<name>" "<new-name>"` - Rename a workflow; its versions and runs move along once the new name is [approved](/guide/workflow-editor/#rename-a-workflow)
 - `workflow delete "<name>"` - Delete a workflow JSON5 file
 
 Incremental edits (one change per command; everything else is kept):

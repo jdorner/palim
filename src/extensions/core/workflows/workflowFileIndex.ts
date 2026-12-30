@@ -95,9 +95,14 @@ export interface WorkflowFileIndex {
  *
  * @param store - Workflow definitions by name
  * @param log - Logger for the reload messages
+ * @param onRenamed - Called when a file defines a workflow with another name than before
  * @returns The index
  */
-export function createWorkflowFileIndex(store: Map<string, DagWorkflowDefinition>, log: Logger): WorkflowFileIndex {
+export function createWorkflowFileIndex(
+  store: Map<string, DagWorkflowDefinition>,
+  log: Logger,
+  onRenamed?: (previous: string, name: string) => void,
+): WorkflowFileIndex {
   /** Workflow name defined by each loaded file. */
   const nameByFile = new Map<string, string>();
   /** Why each skipped file is not loaded. */
@@ -211,6 +216,7 @@ export function createWorkflowFileIndex(store: Map<string, DagWorkflowDefinition
         store.delete(previous);
         log.info(`Workflow "${previous}" was renamed to "${definition.name}" (${file})`);
         releaseName(previous);
+        onRenamed?.(previous, definition.name);
       }
       log.info(
         `Reloaded workflow "${definition.name}" (${Object.keys(definition.steps).length} steps, ${definition.edges.length} edges) from ${file}`,

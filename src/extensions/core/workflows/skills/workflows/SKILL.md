@@ -81,6 +81,7 @@ workflow remove-edge "<name>" "<from>" "<to>" [--branch "<key>"]  # remove an ed
 workflow set-meta "<name>" "<json5>"   # set description, group, trigger (null removes description or group)
 workflow add-loop "<name>" "<slug>" --over "<list>" [--as "<alias>"] --from "<first>" --to "<last>"  # wrap steps in a per-item loop
 workflow validate "<name>"             # validate against schema
+workflow rename "<name>" "<new-name>"  # rename; versions and runs move along once the user approves the new name
 workflow delete "<name>"               # delete a workflow file (its versions and runs stay until the user deletes them in the workflow list)
 workflow trigger "<name>" "<payload>"  # run the file (payload optional, use "" if empty)
 workflow runs "<name>"                 # list recent runs with status
@@ -131,6 +132,7 @@ workflow set-step "my-pipeline" "step-three" '{ "type": "agent", "prompt": "Coun
 - Each command validates first and writes nothing when the result would be invalid; the error says what to change first. On success it prints the outline and the warnings.
 - Every field the command does not address is kept. The approved version keeps running until the user approves your change.
 - For a change to the whole file, use `workflow read` and `workflow write` as before.
+- **To rename a workflow, always use `workflow rename`.** Never write it under a new name and delete the old one. Until the user approves the new name, nothing starts it, so run `present workflow "<new-name>"` afterwards. Then change the `start-workflow` steps in other workflows that start the old name, and tell the user that secrets and connections that allow `workflow:<old-name>` must allow the new name.
 
 ## What runs: your file or the approved version
 

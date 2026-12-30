@@ -36,7 +36,7 @@ export interface ErrorReportData {
  */
 export const ERROR_REPORT_MESSAGES = [
   "Create a workflow with the trigger Job failed: for every failed job or workflow step, an agent finds out why and writes a short report to reports/errors/, one Markdown file per failure. The agent must only read, never change anything.",
-  'To test it, create a workflow test-failure whose only step fails with the message "The export server did not answer", and run it.',
+  'I have approved and activated it. To test it, create a workflow test-failure whose only step fails with the message "The export server did not answer", and run it.',
 ] as const;
 
 /** The answer when the chat asks back before writing the error workflow (the recipe mentions it). */
@@ -48,9 +48,9 @@ export interface QuickstartData {
   chatId: string;
   /** Name of the workflow the chat wrote. */
   workflow: string;
-  /** Manual run of that workflow. */
+  /** Manual run of that workflow; empty until {@link runQuickstart}. */
   runId: string;
-  /** Files the run wrote, relative to the work directory, with their content. */
+  /** Files that run wrote, relative to the work directory, with their content. */
   files: Record<string, string>;
 }
 
@@ -567,8 +567,9 @@ function workFiles(workDir: string): Set<string> {
 }
 
 /**
- * Plays the quickstart tutorial: enables Web Fetch, sends its chat messages,
- * approves the workflow the chat wrote, and runs it once by hand.
+ * Plays the chat part of the quickstart tutorial: enables Web Fetch and sends
+ * its chat messages. The workflow the chat wrote stays unapproved, because the
+ * tutorial shows it that way; {@link runQuickstart} approves and runs it.
  *
  * The model writes the workflow, so its name and steps can differ between
  * runs; the tutorial text describes the flow, not one exact result.
@@ -576,7 +577,7 @@ function workFiles(workDir: string): Set<string> {
  * @param demo - The running demo instance
  * @param log - Progress output
  * @returns What the flow created
- * @throws When the chat wrote no workflow or its run fails
+ * @throws When the chat wrote no workflow
  */
 async function seedQuickstart(demo: DemoInstance, log: (line: string) => void): Promise<QuickstartData> {
   log("Quickstart: enabling Web Fetch …");
@@ -594,16 +595,28 @@ async function seedQuickstart(demo: DemoInstance, log: (line: string) => void): 
   const file = created.find((f) => f.endsWith(".json5"));
   if (!file) throw new Error("The quickstart chat wrote no workflow; read the chat in the demo (--keep) to see why");
   const workflow = path.basename(file, ".json5");
+  return { chatId, workflow, runId: "", files: {} };
+}
 
-  log(`Quickstart: approving and running ${workflow} …`);
-  await approve(demo, workflow, false);
+/**
+ * Approves the quickstart workflow and runs it once by hand, as the tutorial
+ * does after showing the workflow page. Fills in `runId` and `files`.
+ *
+ * @param demo - The running demo instance
+ * @param data - What {@link seed} created; its quickstart part is updated
+ * @param log - Progress output
+ * @throws When the quickstart was not seeded or the run fails
+ */
+export async function runQuickstart(demo: DemoInstance, data: SeededData, log: (line: string) => void): Promise<void> {
+  const quickstart = data.quickstart;
+  if (!quickstart) throw new Error("The quickstart was not seeded");
+  log(`Quickstart: approving and running ${quickstart.workflow} …`);
+  await approve(demo, quickstart.workflow, false);
   const filesBefore = workFiles(demo.workDir);
-  const runId = await runWorkflow(demo, workflow, null);
-  const files: Record<string, string> = {};
+  quickstart.runId = await runWorkflow(demo, quickstart.workflow, null);
   for (const f of workFiles(demo.workDir)) {
-    if (!filesBefore.has(f)) files[f] = await Bun.file(path.join(demo.workDir, f)).text();
+    if (!filesBefore.has(f)) quickstart.files[f] = await Bun.file(path.join(demo.workDir, f)).text();
   }
-  return { chatId, workflow, runId, files };
 }
 
 /**

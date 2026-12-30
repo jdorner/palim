@@ -221,8 +221,27 @@ workflow list then names the workflow above the table:
 The list also names an approved workflow whose file is invalid. The approved
 version keeps running, and restoring it overwrites the file.
 
-A workflow whose `name` was changed in the file counts as a new one: the old name
-appears here, and the new one needs an approval.
+## Rename a workflow
+
+The editor can't change the name of a workflow. Ask the agent in the chat to
+rename it, or change `name` in the workflow file.
+
+Palim recognizes the renamed workflow, but nothing starts it until someone
+approves the new name: secrets and connections are granted by name, so a new name
+can mean other access. The workflow's page says **Renamed from** and compares it
+with the approved version. When you approve it, its versions and runs move to the
+new name, and its automatic starts are on again if they were on before.
+
+Change yourself what still uses the old name:
+
+- secrets and connections that allow only `workflow:<old name>`
+- workflows that start it with a `start-workflow` step
+- the workflows the [MCP server](/extensions/mcp-server/) offers, if you listed them by name
+
+Palim recognizes a rename when the name changes within the same file, or when a
+new file has the same content as one that is gone. Otherwise the old name appears
+under [missing files](#when-the-file-is-missing), and the new one starts without a
+history.
 
 ## Delete a workflow
 

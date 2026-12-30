@@ -9,7 +9,8 @@
  */
 
 import type { CapturePage } from "./browser";
-import type { ErrorReportData, QuickstartData, SeededData } from "./seed";
+import type { DemoInstance } from "./demoInstance";
+import { type ErrorReportData, type QuickstartData, runQuickstart, type SeededData } from "./seed";
 
 /** One screenshot. */
 export interface Shot {
@@ -19,6 +20,8 @@ export interface Shot {
   path: (data: SeededData) => string;
   /** CSS selector that is present once the page shows what the shot is about. */
   waitFor: string;
+  /** Optional steps before opening the page; may add to the seeded data that `path` uses. */
+  before?: (demo: DemoInstance, data: SeededData, log: (line: string) => void) => Promise<void>;
   /** Optional steps after loading, e.g. opening a panel. */
   prepare?: (page: CapturePage) => Promise<void>;
   /**
@@ -366,6 +369,7 @@ export const SHOTS: Shot[] = [
   },
   {
     name: "quickstart-run",
+    before: runQuickstart,
     path: (d) => `/workflows/${qs(d).workflow}/runs/${qs(d).runId}`,
     waitFor: ".svelte-flow__node",
     quickstart: true,
