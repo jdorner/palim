@@ -24,11 +24,13 @@ interface Props {
   workflowName: string;
   /** Runs, newest first. */
   runs: WorkflowRunSummary[];
+  /** Whether runs can be started again; not without the workflow. */
+  canRerun?: boolean;
   /** Called after a run was cancelled or deleted, so the parent can refresh. */
   onRunChanged: () => void | Promise<void>;
 }
 
-let { workflowName, runs, onRunChanged }: Props = $props();
+let { workflowName, runs, canRerun = true, onRunChanged }: Props = $props();
 
 const RUNS_PAGE_SIZE = 10;
 
@@ -68,7 +70,7 @@ $effect(() => {
   {#if isRunCancellable(status)}
     <CancelButton url="/ext/workflows/runs/{runId}/cancel" {size} onCancelled={onRunChanged} />
   {/if}
-  {#if isFinished(status)}
+  {#if canRerun && isFinished(status)}
     <RerunButton
       {runId}
       {size}

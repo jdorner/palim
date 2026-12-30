@@ -5,7 +5,9 @@ import IconAction from "$lib/components/IconAction.svelte";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Button } from "$lib/components/ui/button";
 import { t } from "$lib/i18n.svelte";
+import { toast } from "$lib/toast.svelte";
 import { responseError } from "$lib/utils";
+import type { DeletionQuestion } from "$lib/workflows/workflowDeletion";
 
 /**
  * Delete action for a list row (job, run, workflow, schedule, ...): asks for
@@ -17,8 +19,11 @@ interface Props {
   url: string;
   /** Confirmation dialog title. */
   confirmTitle: string;
-  /** Confirmation dialog text. */
-  confirmMessage: string;
+  /**
+   * Confirmation dialog text. A function is asked on every click; when it says
+   * that the deletion is not possible, a toast shows its text and no dialog opens.
+   */
+  confirmMessage: string | (() => Promise<DeletionQuestion>);
   /** Button size. */
   size?: "xs" | "sm";
   /**
@@ -33,8 +38,20 @@ interface Props {
 let { url, confirmTitle, confirmMessage, size = "sm", iconOnly = false, onDeleted }: Props = $props();
 
 let confirming = $state(false);
+let message = $state("");
 let deleting = $state(false);
 let failure = $state<string | null>(null);
+
+async function ask() {
+  const question =
+    typeof confirmMessage === "string" ? { text: confirmMessage, possible: true } : await confirmMessage();
+  if (!question.possible) {
+    toast.error(question.text);
+    return;
+  }
+  message = question.text;
+  confirming = true;
+}
 
 async function remove() {
   confirming = false;
@@ -62,9 +79,7 @@ async function remove() {
     tone="destructive"
     {size}
     disabled={deleting}
-    onclick={() => {
-      confirming = true;
-    }}
+    onclick={ask}
   />
 {:else}
   <Button
@@ -73,7 +88,7 @@ async function remove() {
     disabled={deleting}
     onclick={(e: Event) => {
       e.stopPropagation();
-      confirming = true;
+      void ask();
     }}
   >
     <TrashIcon size={14} class="mr-1.5" aria-hidden="true" />
@@ -84,7 +99,7 @@ async function remove() {
 <AlertDialog
   open={confirming}
   title={confirmTitle}
-  description={confirmMessage}
+  description={message}
   confirmLabel={t("common.delete")}
   cancelLabel={t("common.cancel")}
   confirmVariant="destructive"

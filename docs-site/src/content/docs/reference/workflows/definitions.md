@@ -37,7 +37,7 @@ Agent steps all send their requests to the inference endpoint, which decides how
 
 ### Editing a workflow while it runs
 
-A run keeps the definition it was started with until it ends, even if it waits for days. Editing or deleting the workflow affects only runs started afterwards, and the run page shows the steps as they were when the run started. To apply a change to a waiting run, cancel it and run it again: a re-run uses the current definition.
+A run keeps the definition it was started with until it ends, even if it waits for days. Editing the workflow, or deleting its file, affects only runs started afterwards, and the run page shows the steps as they were when the run started. To apply a change to a waiting run, cancel it and run it again: a re-run uses the current definition.
 
 The run page and the workflow's run list show which **version** a run executes. Each workflow counts its versions from 1. A run gets a new version when the definition has changed since the last run; saving alone does not create one, and a changed `description` or `group` does not count. Undoing a change brings the earlier number back while that version is still stored. Versions without runs are deleted, so numbers can have gaps, but a number is never reused for a different definition.
 
@@ -70,7 +70,7 @@ The workflow file is a **working copy**: the agent, an editor, or a script can c
 
 An approved workflow may do what its steps say, no matter who or what starts it: its steps act as the built-in `system:workflows` account, not as the person who started the run. The starter is recorded only so that they can see the results. See [Who may do what with workflows](/guide/users-and-roles/#who-may-do-what-with-workflows).
 
-Changes to comments, formatting, `description`, and `group` need no approval. While the file is invalid, the approved version keeps running. When the file is deleted, nothing starts any more.
+Changes to comments, formatting, `description`, and `group` need no approval. While the file is invalid, the approved version keeps running. When the file is deleted, nothing starts any more; the workflow list then offers to [restore](/guide/workflow-editor/#when-the-file-is-missing) the approved version.
 
 Approval covers the workflow definition only. If a step runs a script from the work directory or tells an agent to read a file there, a change to that script or file takes effect without an approval.
 
@@ -321,15 +321,39 @@ Update an existing workflow definition; an unknown name answers `404`. There is 
 
 Move a workflow to another group. Body: `{ "group": "<name>" }`, or `{ "group": null }` to remove it from its group. Only the `group` member of the JSON5 file changes; comments and formatting are kept. The definition is not re-validated, so a workflow with errors can still be moved, and a portal workflow's run-as binding stays as it is. The workflow list uses this for drag and drop.
 
+### GET /ext/workflows/:name/versions
+
+The stored versions, newest first: `{ number, createdAt, approvedAt, approvedBy, origin, current }`. `approvedAt` and `origin` are `null` for a version nobody approved (test runs). `origin` is `editor`, `file`, `restore`, or `migration` (taken over on update). `approvedBy` is a username, and `null` for callers without `workflows:manage`. `current` marks the approved version. Unapproved versions no run uses are deleted when a newer version is stored.
+
+### GET /ext/workflows/:name/versions/:ref
+
+The definition of one version: `{ hash, definition }`. `:ref` is a version number, or `file` for the definition in the file.
+
+### GET /ext/workflows/:name/runs
+
+The 20 newest runs of a workflow, newest first, also when its file is gone.
+
+### GET /ext/workflows/:name/stored
+
+What deleting the workflow would delete besides its file: `{ runs, activeRuns, versions }`. While `activeRuns` is above zero, deleting is refused.
+
+### GET /ext/workflows/meta/without-file
+
+Workflows without a usable file that still have versions or runs: `{ name, version, approved, invalidFile, runs }`. `version` is the version to restore: the approved one, else the newest, or `null` when none is stored. `invalidFile` is the invalid file, or `null` when the file is gone. A workflow with an invalid file is listed only when it has an approved version. `DELETE /ext/workflows/:name` deletes what is left of one whose file is gone.
+
 ### POST /ext/workflows/:name/approve
 
 [Approve](#approval) the definition in the file. Body: `{ "hash": "<approval.hash>", "autoStart": true }`. `hash` names the definition you saw; if the file differs by now, the answer is `409`. `autoStart` is optional and sets the switch for automatic starts; without it, the switch stays as it is. Returns `{ ok, version, autoStart }`.
 
-This route, the next two, `PUT`, and `DELETE` need `workflows:manage` **and a signed-in user**: the tokens Palim hands to agents and workflow steps are refused, so the agent cannot approve its own changes.
+This route, the next three, `PUT`, and `DELETE` need `workflows:manage` **and a signed-in user**: the tokens Palim hands to agents and workflow steps are refused, so the agent cannot approve its own changes.
 
 ### POST /ext/workflows/:name/discard
 
 Write the approved version back to the file. Body: `{ "hash": "<approval.hash>" }`, as for approving. Answers `409` when nothing is approved.
+
+### POST /ext/workflows/:name/restore
+
+Go back to a version: writes it to the file and approves it. Body: `{ "version": 3, "hash": "<approval.hash>" }`. `hash` names the file you saw, and is `null` when there is no usable file. Answers `409` when the file differs by now or the version is no longer valid, and `404` for an unknown version. The group and the automatic starts stay as they are.
 
 ### PATCH /ext/workflows/:name/auto-start
 
@@ -337,7 +361,7 @@ Turn the [automatic starts](#automatic-starts) on or off. Body: `{ "autoStart": 
 
 ### DELETE /ext/workflows/:name
 
-Delete a workflow definition (removes the JSON5 file) and its approval. Needs a signed-in user, like approving.
+Delete a workflow: the JSON5 file, its approval, all versions, and all runs with their jobs and logs. Answers `409` while a run is active or one of its jobs is still queued or running. Needs a signed-in user, like approving.
 
 ### POST /ext/workflows/run/:name
 

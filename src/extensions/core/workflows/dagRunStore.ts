@@ -390,12 +390,14 @@ export function countByWorkflowAndStatus(): Map<string, Partial<Record<DagRunSta
 /**
  * Lists the id and status of every run, without reading the run blobs.
  *
+ * @param workflowName - Only the runs of this workflow
  * @returns One entry per run
  */
-export function getStatuses(): { id: string; status: DagRunStatus }[] {
+export function getStatuses(workflowName?: string): { id: string; status: DagRunStatus }[] {
   return db
     .select({ id: workflowRuns.id, status: workflowRuns.status })
     .from(workflowRuns)
+    .where(workflowName === undefined ? undefined : eq(workflowRuns.workflowName, workflowName))
     .all()
     .map((row) => ({ id: row.id, status: row.status as DagRunStatus }));
 }

@@ -1,6 +1,6 @@
 /**
  * The user's decisions about a workflow: approving the definition in its file,
- * discarding a change, and switching automatic starts. Shared by the workflow
+ * discarding a change, going back to a version, and switching automatic starts. Shared by the workflow
  * list, the detail page and the chat's workflow card.
  *
  * @module
@@ -16,7 +16,7 @@ async function decide(
   fetcher: typeof fetch,
   name: string,
   method: "POST" | "PATCH",
-  action: "approve" | "discard" | "auto-start",
+  action: "approve" | "discard" | "restore" | "auto-start",
   body: Record<string, unknown>,
 ): Promise<DecisionResult> {
   try {
@@ -60,6 +60,24 @@ export function approveWorkflow(
  */
 export function discardWorkflowChange(fetcher: typeof fetch, name: string, hash: string): Promise<DecisionResult> {
   return decide(fetcher, name, "POST", "discard", { hash });
+}
+
+/**
+ * Goes back to a version: the file becomes that version, which is approved.
+ *
+ * @param fetcher - Fetch function; callers pass `authFetch`
+ * @param name - Workflow name
+ * @param version - Number of the version
+ * @param hash - Hash of the file the user sees, or `null` when there is no usable file
+ * @returns `ok`, or why it was refused
+ */
+export function restoreWorkflowVersion(
+  fetcher: typeof fetch,
+  name: string,
+  version: number,
+  hash: string | null,
+): Promise<DecisionResult> {
+  return decide(fetcher, name, "POST", "restore", { version, hash });
 }
 
 /**

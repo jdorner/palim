@@ -29,8 +29,8 @@ export const workflowVersions = sqliteTable(
     approvedBy: text("approved_by"),
     /** When the version was approved last (epoch ms); null when it never was. */
     approvedAt: integer("approved_at"),
-    /** How it was approved: saved in the editor, approved from the file, or taken over on update. */
-    origin: text("origin", { enum: ["editor", "file", "migration"] }),
+    /** How it was approved: saved in the editor, approved from the file, taken over on update, or restored from the history. */
+    origin: text("origin", { enum: ["editor", "file", "migration", "restore"] }),
   },
   (table) => [
     uniqueIndex("idx_workflow_versions_name_hash").on(table.workflowName, table.hash),

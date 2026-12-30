@@ -285,6 +285,22 @@ export interface WorkflowRuns {
    */
   remove(runId: string): Promise<RemoveRunResult>;
   /**
+   * Whether a workflow has a run that {@link remove} would refuse: an active
+   * one, or one with a job that is still queued or running.
+   *
+   * @param workflowName - The workflow
+   * @returns True when its runs cannot all be deleted now
+   */
+  hasLiveRuns(workflowName: string): Promise<boolean>;
+  /**
+   * Deletes all runs of a workflow, like {@link remove} does for one. Deletes
+   * nothing while one of them is live (see {@link hasLiveRuns}).
+   *
+   * @param workflowName - The workflow
+   * @returns Whether the runs were deleted, and how many
+   */
+  removeAllOf(workflowName: string): Promise<{ ok: true; removed: number } | { ok: false }>;
+  /**
    * Releases everything a run holds outside the queue: signal timers, open
    * human tasks, signal records, its webhook call, its portal submission, the run record, and definition versions no other run uses, then announces
    * `workflow_run_removed`. For runs whose jobs were already removed
@@ -348,6 +364,28 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
 
   /** All step jobs of a run, in any state. The only place that scans the queue for a run. */
   const jobsOf = async (runId: string) => runJobs(await stepsQueue.getAllJobs(), runId);
+
+  /** Runs and step jobs of a workflow. Jobs whose run record is gone count as its runs, too. */
+  async function runsOf(workflowName: string) {
+    // The queue first: no await between reading the runs and what the caller does with them.
+    const jobs = (await stepsQueue.getAllJobs()).map(stepData).filter((d) => d.workflowName === workflowName);
+    const statuses = dagRunStore.getStatuses(workflowName);
+    const live =
+      statuses.some((run) => dagRunStore.isActiveRunStatus(run.status)) ||
+      jobs.some((d) => LIVE_JOB_STATES.has(d.state));
+    return { jobs, runIds: new Set([...statuses.map((run) => run.id), ...jobs.map((d) => d.workflowRunId)]), live };
+  }
+
+  /** Removes finished step jobs from the queue. */
+  async function removeStepJobs(jobIds: string[]): Promise<string[]> {
+    // removeJobs handles DLQ and completed jobs in one batch (completed ones
+    // are requeued and removed under one queue pause so the worker cannot
+    // re-run them), and drops their logs.
+    const removed = await stepsQueue.removeJobs(jobIds);
+    // Clients drop the whole job group, whatever each job's prior state.
+    for (const jobId of jobIds) deps.broadcast({ type: "job_removed", jobId });
+    return removed;
+  }
 
   /** A run's jobs that will still be processed, in any {@link LIVE_JOB_STATES} (cancelled when the run fails). */
   const inFlightJobIds = async (runId: string): Promise<string[]> =>
@@ -696,16 +734,24 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
       // deleted run, or keep running): it has to end first.
       if (jobs.some((d) => LIVE_JOB_STATES.has(d.state))) return { ok: false, reason: "jobs_live" };
 
-      // removeJobs handles DLQ and completed jobs in one batch (completed ones
-      // are requeued and removed under one queue pause so the worker cannot
-      // re-run them), and drops their logs.
-      const removed = await stepsQueue.removeJobs(jobs.map((d) => d.id));
-      // Clients drop the whole job group, whatever each job's prior state.
-      for (const d of jobs) deps.broadcast({ type: "job_removed", jobId: d.id });
+      const removed = await removeStepJobs(jobs.map((d) => d.id));
       forget(new Map([[runId, run?.workflowName]]));
 
       log.info(`Deleted workflow run ${runId} (${removed.length}/${jobs.length} jobs removed)`);
       return { ok: true, removed, total: jobs.length };
+    },
+
+    async hasLiveRuns(workflowName) {
+      return (await runsOf(workflowName)).live;
+    },
+
+    async removeAllOf(workflowName) {
+      const { jobs, runIds, live } = await runsOf(workflowName);
+      if (live) return { ok: false };
+      if (jobs.length > 0) await removeStepJobs(jobs.map((d) => d.id));
+      forget(new Map([...runIds].map((runId) => [runId, workflowName])));
+      if (runIds.size > 0) log.info(`Deleted all ${runIds.size} run(s) of workflow "${workflowName}"`);
+      return { ok: true, removed: runIds.size };
     },
 
     cleanDecision(runId, cleanType) {

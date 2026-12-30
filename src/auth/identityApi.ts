@@ -67,6 +67,7 @@ export function createIdentityApi(users: IdentityUserLookup, options: IdentityAp
     !users.getUserRoleNames(user.id).some((role) => role === ROLE_ADMIN || isReservedRole(role));
 
   return {
+    usernameOf: (userId) => users.getUserById(userId)?.username,
     listOperatorUsernames() {
       return users
         .listUsers()

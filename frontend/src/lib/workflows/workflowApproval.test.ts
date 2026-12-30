@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { approveWorkflow, discardWorkflowChange, setWorkflowAutoStart } from "./workflowApproval";
+import {
+  approveWorkflow,
+  discardWorkflowChange,
+  restoreWorkflowVersion,
+  setWorkflowAutoStart,
+} from "./workflowApproval";
 
 /** A fetch that records its calls as `METHOD url body` and answers with `response`. */
 function fakeFetch(response: Response | Error, calls: string[] = []): typeof fetch {
@@ -17,11 +22,13 @@ describe("workflow decisions", () => {
     await approveWorkflow(ok, "report", "h1");
     await approveWorkflow(ok, "report", "h1", true);
     await discardWorkflowChange(ok, "report", "h1");
+    await restoreWorkflowVersion(ok, "report", 3, null);
     expect(await setWorkflowAutoStart(ok, "report", false)).toEqual({ ok: true });
     expect(calls).toEqual([
       'POST /ext/workflows/report/approve {"hash":"h1"}',
       'POST /ext/workflows/report/approve {"hash":"h1","autoStart":true}',
       'POST /ext/workflows/report/discard {"hash":"h1"}',
+      'POST /ext/workflows/report/restore {"version":3,"hash":null}',
       'PATCH /ext/workflows/report/auto-start {"autoStart":false}',
     ]);
   });

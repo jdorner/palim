@@ -1,4 +1,5 @@
 <script lang="ts">
+import GitDiffIcon from "phosphor-svelte/lib/GitDiffIcon";
 import SealQuestionIcon from "phosphor-svelte/lib/SealQuestionIcon";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Button } from "$lib/components/ui/button";
@@ -10,8 +11,11 @@ import { Button } from "$lib/components/ui/button";
 import { t } from "$lib/i18n.svelte";
 import { formatTimestamp } from "$lib/utils";
 import type { WorkflowApproval } from "$shared/workflows";
+import WorkflowChangesDialog from "./WorkflowChangesDialog.svelte";
 
 interface Props {
+  /** Workflow name. */
+  name: string;
   approval: WorkflowApproval;
   /** Whether automatic starts are on, so approving a change puts it live. */
   autoStart: boolean;
@@ -27,9 +31,10 @@ interface Props {
   onDiscard: () => void;
 }
 
-let { approval, autoStart, editing = false, canDecide, busy, onApprove, onDiscard }: Props = $props();
+let { name, approval, autoStart, editing = false, canDecide, busy, onApprove, onDiscard }: Props = $props();
 
 let confirming = $state<"activate" | "discard" | null>(null);
+let showingChanges = $state(false);
 const showActions = $derived(canDecide && !editing);
 
 const message = $derived.by(() => {
@@ -57,8 +62,14 @@ const message = $derived.by(() => {
       >
       {message}
     </p>
-    {#if showActions}
-      <div class="flex flex-wrap items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
+      {#if approval.state === "pending"}
+        <Button size="sm" variant="outline" onclick={() => (showingChanges = true)}>
+          <GitDiffIcon size={14} class="mr-1.5" aria-hidden="true" />
+          {t("workflows.showChanges")}
+        </Button>
+      {/if}
+      {#if showActions}
         {#if approval.state === "none"}
           <Button size="sm" variant="outline" disabled={busy} onclick={() => onApprove()}>
             {t("workflows.approve")}
@@ -72,9 +83,51 @@ const message = $derived.by(() => {
           </Button>
           <Button size="sm" disabled={busy} onclick={() => onApprove()}>{t("workflows.approveChange")}</Button>
         {/if}
-      </div>
-    {/if}
+      {/if}
+    </div>
   </div>
+{/if}
+
+{#if showingChanges && approval.state === "pending" && approval.version !== null}
+  <WorkflowChangesDialog
+    {name}
+    title={t("workflows.changesTitle")}
+    description={t("workflows.changesSince", { number: approval.version })}
+    from={approval.version}
+    to="file"
+    revision={approval.hash}
+    onClose={() => (showingChanges = false)}
+  >
+    {#snippet footer(fileHash)}
+      {#if showActions}
+        <!-- Only what is shown can be decided: the file may have changed since the page loaded it. -->
+        {const blocked = $derived(busy || fileHash !== approval.hash)}
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={blocked}
+          onclick={() => {
+            showingChanges = false;
+            confirming = "discard";
+          }}
+        >
+          {t("workflows.discardChange")}
+        </Button>
+        <Button
+          size="sm"
+          disabled={blocked}
+          onclick={() => {
+            showingChanges = false;
+            onApprove();
+          }}
+        >
+          {t("workflows.approveChange")}
+        </Button>
+      {:else}
+        <Button size="sm" variant="outline" onclick={() => (showingChanges = false)}>{t("common.close")}</Button>
+      {/if}
+    {/snippet}
+  </WorkflowChangesDialog>
 {/if}
 
 <AlertDialog

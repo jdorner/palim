@@ -8,6 +8,8 @@
  * - `PUT    /ext/workflows/:name`        - update an existing workflow definition and approve it
  * - `POST   /ext/workflows/:name/approve` - approve the definition in the file
  * - `POST   /ext/workflows/:name/discard` - write the approved version back to the file
+ * - `GET    /ext/workflows/:name/versions` - stored versions; `/:ref` for one definition
+ * - `POST   /ext/workflows/:name/restore` - go back to a version
  * - `PATCH  /ext/workflows/:name/auto-start` - switch automatic starts on or off
  * - `PATCH  /ext/workflows/:name/group`  - move a workflow to another group (or ungroup it)
  * - `POST   /ext/workflows/run/:name`    - run the approved version (`?workingCopy=true`: the file)
@@ -18,7 +20,7 @@
  * - `POST   /ext/workflows/signals/:signalId` - deliver a signal by signal ID
  * - `POST   /ext/workflows/runs/:runId/cancel` - cancel an active run (it ends failed and stays listed)
  * - `DELETE /ext/workflows/runs/:runId`  - delete a finished run with its jobs and logs
- * - `DELETE /ext/workflows/:name`        - delete a workflow definition (removes JSON5 file)
+ * - `DELETE /ext/workflows/:name`        - delete a workflow: its file, approval, versions, and runs
  *
  * Workflow definitions are loaded from `WORK_DIR/workflows/*.json5` at startup.
  * Steps execute as a DAG: fan-out (parallel) and join (convergence) are supported.

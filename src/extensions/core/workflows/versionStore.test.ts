@@ -12,6 +12,8 @@ import {
   deleteUnusedVersions,
   ensureVersion,
   getVersionDefinition,
+  listVersions,
+  markVersionApproved,
   versionNumberOfRun,
 } from "./versionStore";
 
@@ -56,7 +58,7 @@ describe("ensureVersion", () => {
   });
 
   test("a changed step or another workflow name is another version", () => {
-    const { id } = ensureVersion(base);
+    const { id } = markVersionApproved(base, "u1", "file");
     expect(ensureVersion({ ...base, steps: { a: { type: "agent", prompt: "two" } } }).id).not.toBe(id);
     expect(ensureVersion({ ...base, name: "weekly" }).id).not.toBe(id);
     expect(getVersionDefinition(id)).toEqual(base);
@@ -67,7 +69,7 @@ describe("version numbers", () => {
   const changed = (prompt: string) => ({ ...base, steps: { a: { type: "agent" as const, prompt } } });
 
   test("count per workflow, and an earlier definition gets its number back", () => {
-    expect(ensureVersion(base).number).toBe(1);
+    expect(markVersionApproved(base, "u1", "file").number).toBe(1);
     expect(ensureVersion(changed("two")).number).toBe(2);
     expect(ensureVersion(base).number).toBe(1);
     expect(ensureVersion({ ...base, name: "weekly" }).number).toBe(1);
@@ -102,6 +104,16 @@ describe("definitionOfRun", () => {
   test("a missing version is not replaced by the current definition", () => {
     expect(definitionOfRun({ workflowName: "daily", versionId: "gone" }, current)).toBeUndefined();
   });
+});
+
+test("a new version clears away older ones that nobody approved and no run uses", () => {
+  const prompt = (text: string) => ({ ...base, edges: [], steps: { b: { type: "agent" as const, prompt: text } } });
+  const approved = markVersionApproved(prompt("approved"), "u1", "file");
+  const used = ensureVersion(prompt("used"));
+  createRun(used.id);
+  ensureVersion(prompt("unused"));
+  const newest = ensureVersion(prompt("newest"));
+  expect(listVersions(base.name).map((v) => v.id)).toEqual([newest.id, used.id, approved.id]);
 });
 
 describe("deleteUnusedVersions", () => {

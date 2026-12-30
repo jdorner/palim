@@ -11,6 +11,14 @@
 /** The identity operations available to extensions via `ctx.internal.identity`. */
 export interface IdentityApi {
   /**
+   * Looks up the username of any account, to name who did something recorded
+   * by user id.
+   *
+   * @param userId - The user id
+   * @returns The username, or undefined when the account is gone
+   */
+  usernameOf(userId: string): string | undefined;
+  /**
    * Lists the usernames of the accounts an extension may act as, sorted:
    * enabled operator accounts without the `admin` or `system` role. Portal
    * accounts, disabled users, and the `system` account are left out.

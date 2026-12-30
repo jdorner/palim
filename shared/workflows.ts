@@ -511,6 +511,51 @@ export interface WorkflowApproval {
   approvedAt: number | null;
 }
 
+/** A stored version of a workflow, as its history lists it. */
+export interface WorkflowVersionSummary {
+  number: number;
+  /** When it was stored (epoch ms). */
+  createdAt: number;
+  /** When it was approved last (epoch ms), or null when nobody did (test runs). */
+  approvedAt: number | null;
+  /** Username of who approved it; null when unknown, or the caller may not approve. */
+  approvedBy: string | null;
+  /**
+   * How it was approved last: saved in the editor, approved from the file,
+   * taken over on update (`migration`), or restored from the history.
+   */
+  origin: "editor" | "file" | "migration" | "restore" | null;
+  /** Whether it is the approved version, which runs use. */
+  current: boolean;
+}
+
+/** The definition of one version, or of the workflow file. */
+export interface WorkflowVersionDetail {
+  hash: string;
+  definition: object;
+}
+
+/** A workflow whose file is gone or invalid, but of which Palim still has versions or runs. */
+export interface WorkflowWithoutFile {
+  name: string;
+  /** Number of the version that can be restored: the approved one, else the newest; null when none is stored. */
+  version: number | null;
+  /** Whether that version is approved. */
+  approved: boolean;
+  /** The invalid file that restoring overwrites, or null when the file is gone. */
+  invalidFile: string | null;
+  /** Number of its runs. */
+  runs: number;
+}
+
+/** What is stored for a workflow besides its file, and is deleted with it. */
+export interface StoredWorkflowData {
+  runs: number;
+  /** Those of the runs that are not finished; a workflow with any cannot be deleted. */
+  activeRuns: number;
+  versions: number;
+}
+
 /** WebSocket messages for workflow pipeline lifecycle events. */
 export type WorkflowWebSocketEvent =
   | { type: "workflow_reload" }

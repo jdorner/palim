@@ -16,6 +16,9 @@ import type { WorkflowRuns } from "../workflowRuns";
 export const NOT_APPROVED_ERROR =
   "This workflow has no approved version. Someone with the permission workflows:manage has to approve it first.";
 
+/** Why a workflow is not deleted while it has runs that still do something. */
+export const ACTIVE_RUNS_ERROR = "This workflow still has active runs. Cancel them first, then delete the workflow.";
+
 /** Permission to approve workflows, and so to run what nobody approved (test runs). */
 export const TEST_RUN_PERMISSION = "workflows:manage";
 
