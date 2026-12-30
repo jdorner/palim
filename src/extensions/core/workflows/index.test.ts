@@ -5,8 +5,9 @@
 import { describe, expect, test } from "bun:test";
 import type { ExtensionContext, StepTypeHandler, TriggerTypeDefinition } from "@ext/types";
 import { Type } from "@sinclair/typebox";
-import { getDraftTargetWarnings, resolveDispatchTarget, workflowsForTrigger } from "./autoStart";
+import { getStartTargetWarnings, workflowsForTrigger } from "./autoStart";
 import type { DagWorkflowDefinition } from "./schemas";
+import type { StartBlocker } from "./startSelection";
 import { buildStepJobIdMap } from "./stepJobs";
 import { fetchExtensionTriggerRefs, getTriggerRefWarnings, type TriggerRefLookup, triggerRefMode } from "./triggerRefs";
 import { getDependencyWarnings } from "./workflowAnalysis";
@@ -415,86 +416,46 @@ describe("getDependencyWarnings (humanTask)", () => {
 // Automatic starts: event triggers and dispatch from other workflows
 // ---------------------------------------------------------------------------
 
-describe("automatic starts skip drafts and disabled workflows", () => {
-  /** Builds a webhook-triggered workflow with the given flags. */
-  function hooked(name: string, extra: Partial<DagWorkflowDefinition> = {}): DagWorkflowDefinition {
-    return {
-      name,
-      trigger: { type: "webhook", ref: "hook" },
-      steps: { a: { type: "agent", prompt: "Go" } },
-      edges: [],
-      ...extra,
-    };
-  }
+describe("workflows an event starts", () => {
+  const triggered = (name: string, type: string, ref?: string): DagWorkflowDefinition => ({
+    name,
+    trigger: { type, ...(ref ? { ref } : {}) },
+    steps: { a: { type: "agent", prompt: "x" } },
+    edges: [],
+  });
+  const hooked = triggered("live", "webhook", "hook");
 
-  const live = hooked("live");
-  const explicitlyLive = hooked("explicit", { enabled: true, draft: false });
-  const draft = hooked("draft", { draft: true });
-  const disabled = hooked("off", { enabled: false });
-  const other = { ...hooked("other"), trigger: { type: "webhook" as const, ref: "elsewhere" } };
-
-  test("an event trigger starts only the live workflows with a matching ref", () => {
-    const started = workflowsForTrigger([live, explicitlyLive, draft, disabled, other], "webhook", "hook");
-    expect(started.map((w) => w.name)).toEqual(["live", "explicit"]);
+  test("match the trigger type and the ref", () => {
+    const other = triggered("other", "webhook", "another");
+    expect(workflowsForTrigger([hooked, other], "webhook", "hook")).toEqual([hooked]);
+    expect(workflowsForTrigger([hooked], "schedule", "hook")).toEqual([]);
   });
 
-  test("an event of another trigger type starts nothing", () => {
-    expect(workflowsForTrigger([live], "schedule", "hook")).toEqual([]);
+  test("a trigger type without refs starts every workflow of the type", () => {
+    const all = [triggered("a", "extension-update"), triggered("b", "extension-update"), hooked];
+    expect(workflowsForTrigger(all, "extension-update", undefined).map((w) => w.name)).toEqual(["a", "b"]);
   });
 
-  test("a trigger type without refs starts every live workflow of the type", () => {
-    const ext = (name: string, extra: Partial<DagWorkflowDefinition> = {}) => ({
-      ...hooked(name, extra),
-      trigger: { type: "extension-update" },
-    });
-    const started = workflowsForTrigger(
-      [ext("a"), ext("b"), ext("c", { draft: true }), live],
-      "extension-update",
-      undefined,
-    );
-    expect(started.map((w) => w.name)).toEqual(["a", "b"]);
-  });
-
-  test("dispatch from another workflow returns a live workflow", () => {
-    expect(resolveDispatchTarget(live, "live")).toBe(live);
-  });
-
-  test("dispatch refuses a draft", () => {
-    expect(() => resolveDispatchTarget(draft, "draft")).toThrow("Workflow is a draft: draft");
-  });
-
-  test("a start-workflow step that targets a draft is warned about", () => {
-    const caller: DagWorkflowDefinition = {
+  test("a start-workflow step whose target may not start on its own is warned about", () => {
+    const caller = {
       name: "caller",
       trigger: { type: "manual" },
       steps: {
-        "to-draft": { type: "start-workflow", workflowName: "draft" },
+        "to-new": { type: "start-workflow", workflowName: "new" },
+        "to-off": { type: "start-workflow", workflowName: "off" },
         "to-live": { type: "start-workflow", workflowName: "live" },
-        "to-missing": { type: "start-workflow", workflowName: "nope" },
         templated: { type: "start-workflow", workflowName: "{{trigger.payload.name}}" },
-        other: { type: "agent", prompt: "draft" },
+        other: { type: "agent", prompt: "new" },
       },
       edges: [],
-    };
-    const loaded = new Map([live, draft].map((w) => [w.name, w]));
-    expect(getDraftTargetWarnings(caller, (n) => loaded.get(n))).toEqual([
-      {
-        stepSlug: "to-draft",
-        field: "workflowName",
-        message: 'Workflow "draft" is a draft: this step fails until it is activated',
-      },
+    } as DagWorkflowDefinition;
+    const blockers: Record<string, StartBlocker> = { new: "not_approved", off: "auto_start_off" };
+    const warnings = getStartTargetWarnings(caller, (name) => blockers[name]);
+    expect(warnings.map((w) => [w.stepSlug, w.field])).toEqual([
+      ["to-new", "workflowName"],
+      ["to-off", "workflowName"],
     ]);
-  });
-
-  test("dispatch refuses a disabled workflow and a missing one", () => {
-    expect(() => resolveDispatchTarget(disabled, "off")).toThrow("Workflow is disabled: off");
-    expect(() => resolveDispatchTarget(undefined, "nope")).toThrow("Workflow not found: nope");
-    expect(() =>
-      resolveDispatchTarget(undefined, "broken", {
-        file: "broken.json5",
-        name: "broken",
-        error: "/edges: Expected array",
-      }),
-    ).toThrow('Workflow "broken" is not loaded because broken.json5 is invalid: /edges: Expected array');
+    expect(warnings[0]?.message).toContain('Workflow "new" is not approved');
+    expect(warnings[1]?.message).toContain('Workflow "off" has its automatic starts turned off');
   });
 });

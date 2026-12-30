@@ -6,10 +6,14 @@
 
 import type { ExtensionContext, Logger } from "@ext/types";
 import type { DagWorkflowDefinition } from "../schemas";
+import type { StartSelection } from "../startSelection";
 import type { TriggerRefLookup } from "../triggerRefs";
 import type { WorkflowAnalysis } from "../workflowAnalysis";
 import type { WorkflowFileIndex } from "../workflowFileIndex";
 import type { WorkflowRuns } from "../workflowRuns";
+
+/** Why a workflow without an approved version is not started. */
+export const NOT_APPROVED_ERROR = "This workflow has no approved version. Approve it first.";
 
 /** State and services of a workflows extension instance that its routes use. */
 export interface WorkflowRouteDeps {
@@ -17,6 +21,8 @@ export interface WorkflowRouteDeps {
   logger: Logger;
   /** Loaded workflow definitions, keyed by name. */
   store: Map<string, DagWorkflowDefinition>;
+  /** Picks the definition a start by hand executes. */
+  selection: Pick<StartSelection, "forManualStart">;
   /** Why workflow files are not loaded, to explain a missing workflow. */
   loadErrors: Pick<WorkflowFileIndex, "loadErrors" | "loadErrorFor">;
   /** Directory holding the workflow JSON5 files. */

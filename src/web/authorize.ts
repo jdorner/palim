@@ -45,6 +45,11 @@ interface AuthorizationRule {
   subject: AppSubject;
   /** Another ability that is enough as well. */
   or?: { action: AppAction; subject: AppSubject };
+  /**
+   * Whether a person has to be signed in: tokens Palim mints for its own work
+   * (agent jobs, workflow steps) are refused, whatever their user may do.
+   */
+  login?: true;
 }
 
 /** Mutating HTTP methods. */
@@ -164,6 +169,22 @@ const RULES: readonly AuthorizationRule[] = [
   { methods: ["POST"], pattern: /^\/ext\/workflows\/signals\/[^/]+$/, action: "update", subject: "WorkflowRun" },
   { methods: ["DELETE"], pattern: /^\/ext\/workflows\/runs\/[^/]+$/, action: "delete", subject: "WorkflowRun" },
   { methods: ["POST"], pattern: /^\/ext\/workflows\/meta\/validate$/, action: "read", subject: "Workflow" },
+  // What a workflow may do on its own is a person's decision, never the agent's:
+  // saving (which approves), approving, discarding, automatic starts, deleting.
+  {
+    methods: ["PUT", "DELETE"],
+    pattern: /^\/ext\/workflows\/[^/]+$/,
+    action: "manage",
+    subject: "Workflow",
+    login: true,
+  },
+  {
+    methods: ["POST", "PATCH"],
+    pattern: /^\/ext\/workflows\/[^/]+\/(approve|discard|auto-start)$/,
+    action: "manage",
+    subject: "Workflow",
+    login: true,
+  },
   { methods: WRITE_METHODS, pattern: /^\/ext\/workflows(\/|$)/, action: "manage", subject: "Workflow" },
   // The one read that is not open: it names users and roles, for whoever writes workflows.
   { methods: ["GET"], pattern: /^\/ext\/workflows\/meta\/assignees$/, action: "manage", subject: "Workflow" },
@@ -250,6 +271,8 @@ export interface AuthorizationDecision {
   requiredAction?: AppAction;
   /** The matched rule's required subject, when a rule matched (for diagnostics). */
   requiredSubject?: AppSubject;
+  /** Whether the request also needs a person's login, not an internal token (the caller checks the session). */
+  requiresLogin?: true;
   /**
    * What decided the request: a table rule, a read without a rule, a
    * self-service write, or a fallback rule for an unclassified write.
@@ -290,7 +313,13 @@ export function authorizeRequest(method: string, rawPathname: string, ability: A
     if (!rule.pattern.test(pathname)) continue;
     const allowed =
       ability.can(rule.action, rule.subject) || (rule.or !== undefined && ability.can(rule.or.action, rule.or.subject));
-    return { allowed, requiredAction: rule.action, requiredSubject: rule.subject, source: "rule" };
+    return {
+      allowed,
+      requiredAction: rule.action,
+      requiredSubject: rule.subject,
+      ...(rule.login ? { requiresLogin: true as const } : {}),
+      source: "rule",
+    };
   }
   // Only the mutating methods fail closed; GET (and OPTIONS) matching no rule is a read.
   if (!WRITE_METHODS.includes(upper)) return { allowed: true, source: "read" };

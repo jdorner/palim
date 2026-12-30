@@ -16,7 +16,7 @@ import { resolveHandlerOutputSchema } from "@src/extensions/engine/stepTypeSeria
 import { SANDBOX_TOOL_NAMES } from "@src/tools/file";
 import type { TemplateVariableResolver } from "@src/variables";
 import { getAssigneeWarnings } from "./assigneeCheck";
-import { getDraftTargetWarnings } from "./autoStart";
+import { getStartTargetWarnings } from "./autoStart";
 import { getUndeclaredConfigKeyWarnings } from "./configKeys";
 import { getConnectionWarnings } from "./connectionReferenceCheck";
 import { type TemplateWarning, validateDagWorkflowTemplates } from "./dagTemplateValidation";
@@ -30,6 +30,7 @@ import { getPortalMessageWarnings } from "./portalMessage";
 import { getPortalRunAs } from "./portalRunAs";
 import type { DagAggregatorStep, DagHumanTaskStep, DagWorkflowDefinition, OutputSchemaShorthand } from "./schemas";
 import { getSkillCommandWarnings, type SkillPrograms } from "./skillCommandCheck";
+import type { StartSelection } from "./startSelection";
 import type { TemplateSecretResolver } from "./template";
 import { getTriggerRefWarnings, type TriggerRefLookup } from "./triggerRefs";
 import { getWebhookResponseWarnings } from "./webhookResponse";
@@ -403,12 +404,12 @@ export interface WorkflowAnalysis {
  * webhook responses, design, schema compiler).
  *
  * @param ctx - Extension context (step types, secrets, variables)
- * @param loaded - The loaded workflows by name; enables the warnings that depend on other workflows
+ * @param selection - Which other workflows may start; enables the warnings that depend on them
  * @returns The analyze function
  */
 export function createWorkflowAnalyzer(
   ctx: ExtensionContext,
-  loaded?: ReadonlyMap<string, DagWorkflowDefinition>,
+  selection?: Pick<StartSelection, "autoStartable" | "blockerOf">,
 ): (def: DagWorkflowDefinition, triggerRefs: TriggerRefLookup) => Promise<WorkflowAnalysis> {
   // Read per analysis: skills come and go with their extensions.
   const skillPrograms = (): SkillPrograms[] =>
@@ -486,8 +487,8 @@ export function createWorkflowAnalyzer(
         ),
         ...(hitl ? getAssigneeWarnings(def, () => hitl.listPeople()) : []),
         ...getUndeclaredConfigKeyWarnings(def, (type) => ctx.stepTypes.get(type)?.schema),
-        ...(loaded ? getDraftTargetWarnings(def, (name) => loaded.get(name)) : []),
-        ...getWebhookResponseWarnings(def, loaded?.values() ?? []),
+        ...(selection ? getStartTargetWarnings(def, selection.blockerOf) : []),
+        ...getWebhookResponseWarnings(def, selection?.autoStartable() ?? []),
         ...getPortalMessageWarnings(def),
         ...pairingWarnings,
         ...getOutcomeCoverageWarnings(def),

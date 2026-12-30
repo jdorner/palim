@@ -118,11 +118,8 @@ export function renderOutline(definition: DagWorkflowDefinition, warnings: reado
   const trigger = definition.trigger as Record<string, unknown>;
   const schema = trigger.outputSchema;
   const inputs = schema && typeof schema === "object" && !Array.isArray(schema) ? Object.keys(schema) : [];
-  const flags = [definition.draft === true ? "draft" : "", definition.enabled === false ? "disabled" : ""].filter(
-    Boolean,
-  );
   const header = [
-    `${definition.name}${flags.length > 0 ? ` (${flags.join(", ")})` : ""}`,
+    definition.name,
     `trigger: ${describeTrigger(trigger)}`,
     `inputs: ${inputs.length > 0 ? inputs.join(", ") : "none"}`,
   ].join(" · ");

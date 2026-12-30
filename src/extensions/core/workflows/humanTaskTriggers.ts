@@ -108,7 +108,7 @@ export function installHumanTaskTriggers(deps: HumanTaskTriggerDeps): () => void
       "Fires for every new human task, e.g. to post it to a team channel. The assignees are notified without it.",
     icon: "UserCheckIcon",
     outputSchema: HumanTaskPayloadSchema,
-    docs: `Fires once for every human task a workflow creates in the portal. Every enabled workflow with this trigger starts, so one workflow covers the tasks of all others. The people a task is assigned to are notified without this trigger (\`notify\` of the \`humanTask\` step); use it to tell someone else, e.g. a team channel or another system. Reassigning a task does not fire it again. ${SHARED_DOCS}`,
+    docs: `Fires once for every human task a workflow creates in the portal. Every approved workflow with this trigger and automatic starts on is started, so one workflow covers the tasks of all others. The people a task is assigned to are notified without this trigger (\`notify\` of the \`humanTask\` step); use it to tell someone else, e.g. a team channel or another system. Reassigning a task does not fire it again. ${SHARED_DOCS}`,
   });
   triggerTypes.register(TASK_DUE_TRIGGER, {
     label: "Task due",

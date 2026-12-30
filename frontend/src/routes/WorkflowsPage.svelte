@@ -16,12 +16,14 @@ import { authFetch } from "$lib/auth";
 import IconAction from "$lib/components/IconAction.svelte";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import StatusDot from "$lib/components/StatusDot.svelte";
+import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
 import { Input } from "$lib/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { extensions } from "$lib/extensions/extensionStore";
 import { t } from "$lib/i18n.svelte";
+import { identity } from "$lib/identity.svelte";
 import { toast } from "$lib/toast.svelte";
 import { type AutomationStyle, triggerStyle } from "$lib/utils";
 import { startWorkflowRun } from "$lib/workflows/runs/workflowRunStart";
@@ -33,6 +35,7 @@ import {
   extensionTriggerType,
   triggerTypeLabel,
 } from "$lib/workflows/triggerTypes";
+import { setWorkflowAutoStart } from "$lib/workflows/workflowApproval";
 import { warningLocation } from "$lib/workflows/workflowDetail";
 import {
   containerGroup,
@@ -51,7 +54,7 @@ import {
 } from "$lib/workflows/workflowGroups";
 import { listNeedsRefetch } from "$lib/workflows/workflowList";
 import type { ExtensionInfo } from "$shared/extensions";
-import type { OutputSchema, WorkflowLoadError } from "$shared/workflows";
+import type { OutputSchema, WorkflowApproval, WorkflowLoadError } from "$shared/workflows";
 import DeleteButton from "../components/common/DeleteButton.svelte";
 import PlayWithPayloadIcon from "../components/workflows/runs/PlayWithPayloadIcon.svelte";
 import RunWithPayloadDialog from "../components/workflows/runs/RunWithPayloadDialog.svelte";
@@ -63,9 +66,10 @@ interface WorkflowSummary {
   group?: string;
   trigger: { type: string; ref?: string };
   stepCount: number;
-  enabled: boolean;
-  /** A draft runs only by hand until it is activated. */
-  draft?: boolean;
+  /** How the workflow's file compares with the version the user approved. */
+  approval: WorkflowApproval;
+  /** Whether its trigger, other workflows and the portal may start it. */
+  autoStart: boolean;
   steps: Array<{ slug: string; type: string }>;
   activeRuns: number;
   /** Runs paused on a signal, human task or wait step. */
@@ -280,6 +284,29 @@ async function fetchWorkflows(showLoading = true) {
 /** Workflow whose run start is in flight; its Run action is disabled meanwhile. */
 let startingRun = $state<string | null>(null);
 
+const canManage = $derived(identity.can("manage", "Workflow"));
+
+/** Workflow whose automatic starts are being switched; its switch is disabled meanwhile. */
+let switchingAutoStart = $state<string | null>(null);
+
+/**
+ * Switches the automatic starts of a workflow; a refusal shows the reason in a toast.
+ *
+ * @param name - Workflow name
+ * @param autoStart - The new state
+ */
+async function switchAutoStart(name: string, autoStart: boolean) {
+  if (switchingAutoStart) return;
+  switchingAutoStart = name;
+  try {
+    const result = await setWorkflowAutoStart(authFetch, name, autoStart);
+    if (result.ok) workflows = workflows.map((wf) => (wf.name === name ? { ...wf, autoStart } : wf));
+    else toast.error(t("workflows.autoStartFailed", { name, error: result.error }));
+  } finally {
+    switchingAutoStart = null;
+  }
+}
+
 /** Workflow whose "Run with payload" dialog is open (see `asksForPayload`). */
 let payloadDialogFor = $state<WorkflowSummary | null>(null);
 
@@ -403,11 +430,13 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
   <IconAction
     label={startingRun === wf.name
       ? t("workflows.runStarting")
-      : wf.asksForPayload
-        ? t("workflows.runWithPayload")
-        : t("workflows.run")}
+      : wf.approval.state === "none"
+        ? t("workflows.runNeedsApproval")
+        : wf.asksForPayload
+          ? t("workflows.runWithPayload")
+          : t("workflows.run")}
     icon={wf.asksForPayload ? PlayWithPayloadIcon : PlayIcon}
-    disabled={startingRun !== null}
+    disabled={startingRun !== null || wf.approval.state === "none"}
     onclick={() => runFromList(wf)}
   />
   <DeleteButton
@@ -506,8 +535,26 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
   </span>
 {/snippet}
 
-{#snippet draftBadge()}
-  <Badge variant="warning-outline" class="shrink-0" title={t("workflows.draftHint")}>{t("workflows.draft")}</Badge>
+{#snippet approvalBadge(wf: WorkflowSummary)}
+  {const pending = $derived(wf.approval.state === "pending")}
+  <Badge
+    variant="warning-outline"
+    class="shrink-0"
+    title={pending ? t("workflows.changePendingHint") : t("workflows.notApprovedHint")}
+    >{pending ? t("workflows.changePending") : t("workflows.notApproved")}</Badge
+  >
+{/snippet}
+
+{#snippet autoStartSwitch(wf: WorkflowSummary)}
+  {const approved = $derived(wf.approval.state !== "none")}
+  <span class="inline-flex" title={approved ? t("workflows.autoStartHint") : t("workflows.autoStartNeedsApproval")}>
+    <ToggleSwitch
+      checked={wf.autoStart && approved}
+      disabled={!approved || !canManage || switchingAutoStart !== null}
+      aria-label={t("workflows.autoStartFor", { name: wf.name })}
+      onChange={(checked) => switchAutoStart(wf.name, checked)}
+    />
+  </span>
 {/snippet}
 
 {#snippet cardSubtotals(totals: WorkflowRunCounts)}
@@ -601,10 +648,10 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
                   {@render grip(wf)}
                   <div class="min-w-0 flex-1">
                     <!-- The badge sits beside the link, not in it, so it takes no link underline. -->
-                    <div class="flex items-center gap-2">
-                      <a href="#/workflows/{wf.name}" class="min-w-0 font-medium truncate">{wf.name}</a>
-                      {#if wf.draft}
-                        {@render draftBadge()}
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <a href="#/workflows/{wf.name}" class="min-w-0 max-w-full font-medium truncate">{wf.name}</a>
+                      {#if wf.approval.state !== "approved"}
+                        {@render approvalBadge(wf)}
                       {/if}
                     </div>
                     {#if wf.description}
@@ -664,6 +711,10 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
                 <!-- Actions -->
                 <div class="flex flex-wrap items-center gap-2">
                   {@render actions(wf)}
+                  <span class="ml-auto inline-flex items-center gap-2 text-xs text-muted-foreground">
+                    <span aria-hidden="true">{t("workflows.autoStart")}</span>
+                    {@render autoStartSwitch(wf)}
+                  </span>
                 </div>
               </div>
             {/each}
@@ -681,6 +732,9 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
           <TableRow>
             <TableHead>{t("common.name")}</TableHead>
             <TableHead class="w-44">{t("workflows.colTrigger")}</TableHead>
+            <TableHead class="w-28 text-center" title={t("workflows.autoStartHint")}
+              >{t("workflows.colAutoStart")}</TableHead
+            >
             <TableHead class="w-44">
               <span class="sr-only">{t("workflows.colRuns")}</span>
               {@render runLegend()}
@@ -696,7 +750,7 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
             {#if showGroupHeaders}
               {const totals = $derived(sumRunCounts(section.items))}
               <TableRow class="bg-muted/20 hover:bg-muted/30">
-                <TableCell colspan={2}
+                <TableCell colspan={3}
                   >{@render groupHeader(
                     section.group,
                     section.items.length,
@@ -717,8 +771,8 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
                       <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-2">
                           <a href="#/workflows/{wf.name}" class="font-medium text-left">{wf.name}</a>
-                          {#if wf.draft}
-                            {@render draftBadge()}
+                          {#if wf.approval.state !== "approved"}
+                            {@render approvalBadge(wf)}
                           {/if}
                         </div>
                         {#if wf.description}
@@ -778,6 +832,7 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
                       >
                     {/if}
                   </TableCell>
+                  <TableCell class="text-center">{@render autoStartSwitch(wf)}</TableCell>
                   <TableCell>{@render runCounts(wf)}</TableCell>
                   <TableCell class="text-center">
                     <div class="inline-flex items-center justify-center gap-1 flex-nowrap">

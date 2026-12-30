@@ -39,6 +39,7 @@ import {
 } from "@src/db/schema";
 import { fileWatchers as extFilewatcherWatchers } from "@src/extensions/core/filewatcher/schema";
 import { webhooks as extWebhooksRegistrations } from "@src/extensions/core/webhooks/schema";
+import { workflowBindings as extWorkflowBindings } from "@src/extensions/core/workflows/bindingSchema";
 import { initDagRunStore } from "@src/extensions/core/workflows/dagRunStore";
 import { workflowRuns as extWorkflowRuns } from "@src/extensions/core/workflows/runSchema";
 import { initSignalStore } from "@src/extensions/core/workflows/signalStore";
@@ -77,6 +78,7 @@ const schema = {
   extFilewatcherWatchers,
   extWebhooksRegistrations,
   extWorkflowRuns,
+  extWorkflowBindings,
   extWorkflowVersions,
   extWorkflowWebhookCalls,
   extMcpServers,

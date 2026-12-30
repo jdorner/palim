@@ -449,6 +449,28 @@ async function json<T>(res: Response, what: string): Promise<T> {
 }
 
 /**
+ * Approves the definition in a workflow's file, as the button on the workflow page does.
+ *
+ * @param demo - The demo instance
+ * @param name - Workflow name
+ * @param autoStart - Whether it may start on its own
+ * @throws When the API rejects the approval
+ */
+async function approve(demo: DemoInstance, name: string, autoStart: boolean): Promise<void> {
+  const { approval } = await json<{ approval: { hash: string } }>(
+    await demo.api(`/ext/workflows/${name}`),
+    `Read ${name}`,
+  );
+  await json(
+    await demo.api(`/ext/workflows/${name}/approve`, {
+      method: "POST",
+      body: JSON.stringify({ hash: approval.hash, autoStart }),
+    }),
+    `Approve ${name}`,
+  );
+}
+
+/**
  * Starts a workflow run and waits until it has finished.
  *
  * @param demo - The demo instance
@@ -546,7 +568,7 @@ function workFiles(workDir: string): Set<string> {
 
 /**
  * Plays the quickstart tutorial: enables Web Fetch, sends its chat messages,
- * and runs the workflow the chat wrote once by hand.
+ * approves the workflow the chat wrote, and runs it once by hand.
  *
  * The model writes the workflow, so its name and steps can differ between
  * runs; the tutorial text describes the flow, not one exact result.
@@ -573,7 +595,8 @@ async function seedQuickstart(demo: DemoInstance, log: (line: string) => void): 
   if (!file) throw new Error("The quickstart chat wrote no workflow; read the chat in the demo (--keep) to see why");
   const workflow = path.basename(file, ".json5");
 
-  log(`Quickstart: running ${workflow} …`);
+  log(`Quickstart: approving and running ${workflow} …`);
+  await approve(demo, workflow, false);
   const filesBefore = workFiles(demo.workDir);
   const runId = await runWorkflow(demo, workflow, null);
   const files: Record<string, string> = {};
@@ -585,7 +608,7 @@ async function seedQuickstart(demo: DemoInstance, log: (line: string) => void): 
 
 /**
  * Plays the error report recipe: enables error-workflow, lets the chat write
- * the error workflow, activates it, lets the chat write and run a workflow that
+ * the error workflow, approves it, lets the chat write and run a workflow that
  * fails on purpose, and waits for the run the failure starts.
  *
  * @param demo - The running demo instance
@@ -624,13 +647,10 @@ async function seedErrorReports(demo: DemoInstance, log: (line: string) => void)
   if (!/type:\s*["']job-failed["']/.test(definition)) {
     throw new Error(`The error report chat wrote ${workflow} without the trigger Job failed:\n${definition}`);
   }
-  // The chat writes new workflows as drafts, which no trigger starts: the
-  // recipe has the reader click "Activate" on the chat's workflow card.
-  log(`Error reports: activating ${workflow} …`);
-  await json(
-    await demo.api(`/ext/workflows/${workflow}/draft`, { method: "PATCH", body: JSON.stringify({ draft: false }) }),
-    `Activate ${workflow}`,
-  );
+  // No trigger starts a workflow nobody approved: the recipe has the reader
+  // click "Approve and activate" on the chat's workflow card.
+  log(`Error reports: approving ${workflow} …`);
+  await approve(demo, workflow, true);
 
   const runsBefore = new Set(
     (await json<{ runId: string }[]>(await demo.api("/ext/workflows/runs"), "List runs")).map((r) => r.runId),
@@ -675,6 +695,12 @@ export async function seed(
   log: (line: string) => void,
   options: { quickstart?: boolean; errorReports?: boolean } = {},
 ): Promise<SeededData> {
+  // The files were there at the first start, so Palim took them over without a review.
+  log("Approving the demo workflows …");
+  for (const { name } of await json<{ name: string }[]>(await demo.api("/ext/workflows"), "List workflows")) {
+    await approve(demo, name, true);
+  }
+
   log("Running ticket-triage and feedback-digest …");
   const [triageRunId] = await Promise.all([
     runWorkflow(demo, "ticket-triage", {

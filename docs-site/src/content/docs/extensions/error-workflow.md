@@ -3,7 +3,7 @@ title: Error Workflow
 description: Starts your workflows with the trigger Job failed for every failed job or workflow step.
 ---
 
-The Error Workflow extension watches failed jobs and workflow steps and adds the trigger **Job failed**. Every enabled workflow with this trigger starts for each failure, so your workflows decide what happens: an agent that looks for the cause and writes a report, a push notification, a ticket. It replaces the [Error Analyzer](/extensions/error-analyzer/), which always ran the same analysis agent.
+The Error Workflow extension watches failed jobs and workflow steps and adds the trigger **Job failed**. Every approved workflow with this trigger and **Automatic starts** on starts for each failure, so your workflows decide what happens: an agent that looks for the cause and writes a report, a push notification, a ticket. It replaces the [Error Analyzer](/extensions/error-analyzer/), which always ran the same analysis agent.
 
 For a complete example, see the recipe [Reporting Failures](/recipes/error-reports/).
 
@@ -13,7 +13,7 @@ Enable the extension in the web UI under **Settings > Extensions** by toggling t
 
 ## The trigger Job failed
 
-Pick **Job failed** as the trigger of a workflow in the editor, or ask for it in the chat ("when a job fails, …"). Several workflows can use it, for example one that writes a report and one that sends a push notification. Drafts and disabled workflows don't start.
+Pick **Job failed** as the trigger of a workflow in the editor, or ask for it in the chat ("when a job fails, …"). Several workflows can use it, for example one that writes a report and one that sends a push notification. Workflows that are [not approved](/reference/workflows/definitions/#approval) or have automatic starts off don't start.
 
 The workflow receives the failure as `{{trigger.payload}}`: the source and
 queue, the error message, the job's last log lines, and for a workflow step the

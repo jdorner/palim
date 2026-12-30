@@ -26,7 +26,7 @@ export interface PortalLauncherDef {
 
 /** Supplies launchers and starts them. Registered via `ctx.internal.portal`. */
 export interface PortalLauncherProvider {
-  /** Lists the currently available launchers (enabled workflows with a `portal` trigger). */
+  /** Lists the currently available launchers (approved workflows with a `portal` trigger and automatic starts on). */
   list(): PortalLauncherDef[];
   /**
    * Starts a launcher.

@@ -122,6 +122,47 @@ describe("createDagStepProcessor - custom step template handling", () => {
     expect(resolvedInsideHandler).toBe(`printf '%s' ${probeJson}`);
   });
 
+  test("a test run asks for secrets as `workflow-test:<name>`, a normal run as `workflow:<name>`", async () => {
+    const consumers: string[] = [];
+    const ctx = {
+      ...fakeCtx(),
+      internal: {
+        secrets: {
+          resolveAs: async (_key: string, consumer: string) => {
+            consumers.push(consumer);
+            return null;
+          },
+        },
+      },
+    } as unknown as DagStepWorkerDeps["ctx"];
+    const handler: StepTypeHandler = {
+      schema: Type.Object({}),
+      label: "Fake",
+      async execute(_stepDef, stepCtx: StepExecutionContext) {
+        await stepCtx.resolveTemplate("{{secret.API_KEY}}");
+        return null;
+      },
+    };
+    const processor = createDagStepProcessor({ ctx, emitEvent: () => {}, log: fakeLog, getStepHandler: () => handler });
+    for (const testRun of [true, false]) {
+      const id = `run-${testRun}`;
+      dagRunStore.create({
+        id,
+        workflowName: "test-wf",
+        status: "running",
+        edgeStates: {},
+        stepStatuses: {},
+        stepResults: {},
+        triggerPayload: null,
+        failureReason: null,
+        testRun,
+      });
+      await processor(fakeJob({ slug: "probe-consumer", type: "fake" }, id));
+    }
+    expect(new Set(consumers.slice(0, consumers.length / 2))).toEqual(new Set(["workflow-test:test-wf"]));
+    expect(new Set(consumers.slice(consumers.length / 2))).toEqual(new Set(["workflow:test-wf"]));
+  });
+
   test("does not mutate non-templated fields", async () => {
     const runId = "run-plain";
     seedRunWithProbeResult(runId, "irrelevant");

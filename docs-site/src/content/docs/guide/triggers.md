@@ -23,10 +23,10 @@ creates the trigger and connects the workflow to it (see
 [Building Workflows in the Chat](/guide/workflows-in-chat/#triggers-and-inputs)).
 The pages described here show what exists and let you change it.
 
-:::note[Drafts do not start]
-A trigger starts only active workflows. A [draft](/guide/workflow-editor/#drafts)
-runs only when you start it by hand, so a new workflow stays quiet until you
-activate it.
+:::note[Only approved workflows start]
+A trigger starts a workflow only when you have
+[approved](/guide/workflow-editor/#approval) it and its switch **Automatic
+starts** is on, so a new workflow stays quiet until you say so.
 :::
 
 ## Connect a workflow to a trigger

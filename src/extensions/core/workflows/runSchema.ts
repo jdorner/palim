@@ -35,6 +35,8 @@ export const workflowRuns = sqliteTable(
     dispatchDepth: integer("dispatch_depth").notNull().default(0),
     /** The `workflow_versions` row the run executes; null for runs from before versions were stored. */
     versionId: text("version_id"),
+    /** Whether the run executes a definition nobody approved, so it gets no secrets or connections of the workflow. */
+    testRun: integer("test_run", { mode: "boolean" }).notNull().default(false),
     /** Creation timestamp (epoch ms). */
     createdAt: integer("created_at").notNull(),
     /** Last update timestamp (epoch ms). */

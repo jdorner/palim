@@ -66,8 +66,8 @@ export interface TemplateContext {
   stepResults: Record<string, unknown>;
   /** Step definitions (configs) from the workflow, keyed by slug. Available for cross-step config references. */
   stepConfigs?: Record<string, unknown>;
-  /** The workflow name (used as consumer identity for secret resolution). */
-  workflowName?: string;
+  /** The consumer identity secrets are resolved as (see `runConsumer.ts`). */
+  secretConsumer?: string;
   /** The current run, exposed as `{{run.id}}`, `{{run.workflow}}`, `{{run.createdBy}}`, `{{run.baseUrl}}`, `{{run.url}}`. */
   run?: RunTemplateInfo;
   /** The secret resolver instance (optional - secret templates ignored if not provided). */
@@ -277,12 +277,14 @@ function resolveEnv(varName: string): ExpressionOutcome {
   return { ok: true, value, ...(value === undefined ? { warning: `Env var "${varName}" is not set` } : {}) };
 }
 
-/** Resolves `{{secret.<KEY>}}` through the secret store with the workflow's identity. */
+/** Resolves `{{secret.<KEY>}}` through the secret store with the run's identity. */
 async function resolveSecret(expr: string, name: string, ctx: TemplateContext): Promise<ExpressionOutcome> {
   if (!ctx.secretStore) return unresolved(`Secret store not available for template: ${expr}`);
-  if (!ctx.workflowName) return unresolved(`Workflow name not set for secret resolution: ${expr}`);
-  const { granted, value, reason } = await ctx.secretStore.resolve(name, `workflow:${ctx.workflowName}`);
-  if (!granted) return unresolved(`Access denied for secret "${name}": ${reason ?? "no reason"}`);
+  if (!ctx.secretConsumer) return unresolved(`No identity set for secret resolution: ${expr}`);
+  const { granted, value, reason } = await ctx.secretStore.resolve(name, ctx.secretConsumer);
+  if (!granted) {
+    return unresolved(`Access denied for secret "${name}" as "${ctx.secretConsumer}": ${reason ?? "no reason"}`);
+  }
   return value === null ? unresolved(`Secret "${name}" not found`) : { ok: true, value };
 }
 

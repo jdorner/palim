@@ -21,9 +21,9 @@ Follow these steps in order when you create or change a workflow.
 5. **Structured hand-offs.** Every `agent` step whose result another step uses gets an `outputSchema`. The engine tells the agent the answer shape from it, so the prompt states only the task (what to decide or extract). Never ask for JSON, list the result keys, or show an example answer in the prompt: a second description can contradict the schema. A field that may be empty (no category, no invoice number) gets the hint `"any"`, and the prompt does not say how to write "empty".
 6. **Trigger ref first.** A `webhook`, `schedule` or `filewatcher` trigger needs its webhook, schedule or watcher to exist before the workflow: `webhook create ...`, `schedule create "<id>" "<name>" -p "0 9 * * *" --tz "Europe/Berlin"`, or the `filewatcher` skill. For an event an extension reports (a new extension version, ...), check `workflow trigger-types` for a matching trigger type before building a schedule that polls for it. In a chat, a webhook that needs a secret is set up with a card (`present webhook`, see "Chat cards" in the `workflows` skill), so the user enters the secret there.
 7. **Approval.** Ask for permission before you change the system. Show the plan first.
-8. **Write as a draft.** A new workflow is always written with `--draft`: `workflow write --draft "<name>" '<json5>'`. If the JSON5 contains a single quote, write it from a file instead (see "Quotes in the shell"). If validation fails, fix the reported problem and write again.
+8. **Write it.** `workflow write "<name>" '<json5>'`. If the JSON5 contains a single quote, write it from a file instead (see "Quotes in the shell"). If validation fails, fix the reported problem and write again.
 9. **Validate.** Run `workflow validate "<name>"` and resolve every warning. A warning about a missing connection, secret, variable, schedule or webhook is resolved by the user: in a chat, show a setup card for it (`workflows` skill, "Chat cards").
-10. **Do not trigger a run without explicit user approval.**
+10. **Do not trigger a run without explicit user approval.** Then the user approves the workflow in its card or in the editor; until then nothing starts it automatically.
 
 ## Design principle: prefer determinism
 
@@ -47,8 +47,6 @@ Counting and adding up are not open-ended work either. A report like "3 invoices
     "type": "manual", // "manual", "webhook", "schedule", "filewatcher", "portal", or a type from `workflow trigger-types`
     "ref": "my-webhook-slug", // required for webhook/schedule/filewatcher and extension types marked [needs ref]
   },
-  // optional, defaults to true
-  "enabled": true,
   // required: a MAP keyed by slug (at least one step). The slug is the key,
   // it does NOT appear as a field inside the step object.
   "steps": {
@@ -134,7 +132,7 @@ In `workflow write "<name>" '<json5>'` the shell ends the argument at the next s
 If the JSON5 contains any single quote, write it to a file with `write_file` and pass the file:
 
 ```sh
-workflow write --draft "<name>" --file "<path>"
+workflow write "<name>" --file "<path>"
 workflow set-step "<name>" "<slug>" --file "<path>" --after "<previous-slug>"
 ```
 
@@ -302,7 +300,7 @@ Create the ref first: the workflow does not start while `trigger.ref` matches no
 webhook create "deploy-trigger" "Deploy Trigger" "none" ""
 
 # Step 2: Create the workflow with matching trigger.ref
-workflow write --draft "deploy-pipeline" '{
+workflow write "deploy-pipeline" '{
   "name": "deploy-pipeline",
   "description": "Process deployment notifications",
   "trigger": { "type": "webhook", "ref": "deploy-trigger" },
@@ -347,7 +345,7 @@ Create the ref first: the workflow does not start while `trigger.ref` matches no
 schedule create "daily-motd-schedule" "Daily MOTD" -d "Generate and send a daily MOTD" -p "0 9 * * *" --tz "Europe/Berlin"
 
 # Step 2: Create the workflow with matching trigger.ref
-workflow write --draft "daily-motd" '{
+workflow write "daily-motd" '{
   "name": "daily-motd",
   "description": "Generate and send a daily MOTD",
   "trigger": { "type": "schedule", "ref": "daily-motd-schedule" },
@@ -641,7 +639,7 @@ Steps of parallel branches and of different runs execute at the same time. Palim
 ## Notes
 
 - Step slugs (the `steps` map keys) must match `^[a-z][a-z0-9-]*$` and are at most 64 characters long; workflow names must be unique.
-- Drafts (`draft: true`) run only by hand until the user activates them in the workflow card or the editor. Disabled workflows (`enabled: false`) are not loaded.
+- Whether a workflow starts on its own is decided by the user, not in the file: they approve it and switch its automatic starts on. See "What runs" in the `workflows` skill.
 - With no `tools` and no `skills`, the agent runs LLM-only.
 - JSON5 allows comments and trailing commas.
 - If an `if`/`case` branch has no matching edge, that branch is simply skipped (dead); use a `fail` step to abort with a meaningful error instead.

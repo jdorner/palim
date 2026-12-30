@@ -186,10 +186,18 @@ describe("AuthService", () => {
     });
   });
 
+  test("a token remembers whether a person signed in or Palim minted it", async () => {
+    const userId = await seedUser(auth, store, "olga", "pw", [{ name: ROLE_USER }]);
+    const signedIn = await auth.login("olga", "pw");
+    const minted = auth.mintInternalToken(userId);
+    expect(auth.resolveToken(signedIn?.token ?? "")?.sessionOrigin).toBe("login");
+    expect(auth.resolveToken(minted?.token ?? "")?.sessionOrigin).toBe("internal");
+  });
+
   describe("purgeExpiredSessions", () => {
     test("removes expired tokens and keeps valid ones", async () => {
       const userId = await seedUser(auth, store, "ken", "pw", [{ name: ROLE_USER }]);
-      store.insertSession({ userId, tokenHash: hashToken("old"), expiresAt: Date.now() - 1 });
+      store.insertSession({ userId, tokenHash: hashToken("old"), expiresAt: Date.now() - 1, origin: "login" });
       const live = auth.mintInternalToken(userId);
       expect(auth.purgeExpiredSessions()).toBe(1);
       expect(auth.resolveToken(live?.token ?? "")).not.toBeNull();

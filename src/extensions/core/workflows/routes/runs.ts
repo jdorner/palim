@@ -8,13 +8,14 @@
  */
 
 import type { CancelRunResult, RemoveRunResult, RerunResult } from "../workflowRuns";
-import type { WorkflowRouteDeps } from "./types";
+import { NOT_APPROVED_ERROR, type WorkflowRouteDeps } from "./types";
 
 /** HTTP answers for rerun refusals. */
 const RERUN_REFUSALS: Record<Extract<RerunResult, { ok: false }>["reason"], { error: string; status: number }> = {
   run_not_found: { error: "Run not found", status: 404 },
   not_finished: { error: "Only finished runs can be re-run", status: 409 },
   workflow_not_found: { error: "Workflow not found", status: 404 },
+  not_approved: { error: NOT_APPROVED_ERROR, status: 409 },
 };
 
 /** HTTP answers for cancel refusals. */

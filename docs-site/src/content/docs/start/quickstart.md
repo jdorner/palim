@@ -75,7 +75,7 @@ answer it and continue.
 Open **Workflows** and select **hn-digest**. The page shows the workflow as a graph: the schedule
 trigger, followed by the steps the agent wrote.
 
-![The hn-digest workflow: a schedule trigger, two HTTP requests with a loop over the stories, and an agent step that writes the digest, with the Draft banner and its Activate button](../../../assets/screenshots/quickstart-workflow.png)
+![The hn-digest workflow: a schedule trigger, two HTTP requests with a loop over the stories, and an agent step that writes the digest, with the banner Not approved and its buttons Approve and Approve and activate](../../../assets/screenshots/quickstart-workflow.png)
 
 The shape depends on what the agent did in the chat. In this run it took the
 Hacker News API: one HTTP request fetches the IDs of the top stories, a loop
@@ -84,8 +84,9 @@ summary file. Another run may write a single agent step that reads the front
 page with `web fetch` and does everything at once. Either works. Select a
 step to see its prompt and settings.
 
-A new workflow is a **draft**: it runs only when you start it by hand, not from
-its schedule. That gives you a chance to test it first.
+Palim runs only workflows you have approved. Click **Approve** in the banner:
+now you can run the workflow by hand, but its schedule does not start it yet.
+That gives you a chance to test it first.
 
 ## 5. Run it by hand
 
@@ -112,8 +113,7 @@ is an error message, for example when the agent could not reach a page.
 
 ## 6. Activate it
 
-Back on the workflow page, choose **Activate** in the Draft banner. From now
-on the workflow runs every morning at 7:00 UTC, as long as Palim is running.
+Back on the workflow page, turn on **Automatic starts**. From now on the workflow runs every morning at 7:00 UTC, as long as Palim is running.
 Its schedule is listed under **Schedules**; every run appears in the
 workflow's **Runs** tab.
 
@@ -122,7 +122,7 @@ workflow's **Runs** tab.
 - Get the digest on your phone: enable the [ntfy](/extensions/ntfy/) extension
   and ask the chat to add a notification step that sends the summary.
 - Read [Building Workflows in the Chat](/guide/workflows-in-chat/) for the
-  other ways to make a workflow with the agent, and for drafts and triggers.
+  other ways to make a workflow with the agent, and for approvals and triggers.
 - See the [Workflows reference](/reference/workflows/definitions/) for the
   full definition format.
 
@@ -150,5 +150,5 @@ which returns readable text cut to size, or to handle one story per loop pass.
 
 ### The workflow does not run at 7:00
 
-Check that it is no longer a draft (step 6), that Palim was running at
+Check that **Automatic starts** is on (step 6), that Palim was running at
 7:00 UTC, and that the schedule is listed under **Schedules**.

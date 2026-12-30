@@ -1,6 +1,7 @@
 /**
- * Portal launcher provider: offers the auto-startable (enabled, non-draft)
- * workflows with a `portal` trigger to the portal and starts them as their bound run-as account.
+ * Portal launcher provider: offers the workflows with a `portal` trigger that
+ * may start on their own, in their approved version, and starts them as their
+ * bound run-as account.
  *
  * @module
  */
@@ -9,18 +10,18 @@ import type { PortalLauncherDef, PortalLauncherProvider } from "@ext/types";
 import { FORM_VERSION, normalizeForm } from "@shared/forms";
 import * as dagRunStore from "./dagRunStore";
 import { getPortalRunAs } from "./portalRunAs";
-import { type DagWorkflowDefinition, isAutoStartable } from "./schemas";
+import type { DagWorkflowDefinition } from "./schemas";
+import type { StartSelection } from "./startSelection";
 
 /**
- * Builds the launcher for a workflow, or null when it is not a usable
- * portal workflow (other trigger type, disabled, or a draft).
+ * Builds the launcher for a workflow, or null when it has another trigger type.
  *
  * @param wf - The workflow definition
  * @param runAsUserId - The bound run-as user id (null when unbound)
  * @returns The launcher, or null
  */
 export function toPortalLauncher(wf: DagWorkflowDefinition, runAsUserId: string | null): PortalLauncherDef | null {
-  if (wf.trigger.type !== "portal" || !isAutoStartable(wf)) return null;
+  if (wf.trigger.type !== "portal") return null;
   const config = wf.trigger.portal ?? {};
   return {
     name: wf.name,
@@ -33,29 +34,29 @@ export function toPortalLauncher(wf: DagWorkflowDefinition, runAsUserId: string 
 }
 
 /**
- * Creates the launcher provider over the live workflow store.
+ * Creates the launcher provider.
  *
- * @param store - Loaded workflow definitions, keyed by name
+ * @param selection - Picks the workflows that may start on their own
  * @param dispatch - Starts a workflow run as the given initiator
  * @param runAsOf - Looks up a workflow's run-as binding (defaults to the `app_config` store)
  * @returns The provider
  */
 export function createPortalLauncherProvider(
-  store: ReadonlyMap<string, DagWorkflowDefinition>,
+  selection: Pick<StartSelection, "autoStartable" | "forAutoStart">,
   dispatch: (wf: DagWorkflowDefinition, payload: unknown, initiatorUserId: string, runId: string) => Promise<unknown>,
   runAsOf: (workflowName: string) => string | null = getPortalRunAs,
 ): PortalLauncherProvider {
   return {
     list() {
       const launchers: PortalLauncherDef[] = [];
-      for (const wf of store.values()) {
+      for (const wf of selection.autoStartable()) {
         const launcher = toPortalLauncher(wf, runAsOf(wf.name));
         if (launcher) launchers.push(launcher);
       }
       return launchers;
     },
     async start(name, payload, initiatorUserId, runId) {
-      const wf = store.get(name);
+      const wf = selection.forAutoStart(name);
       if (!wf || !toPortalLauncher(wf, null)) throw new Error(`Workflow "${name}" is not available in the portal`);
       await dispatch(wf, payload, initiatorUserId, runId);
     },

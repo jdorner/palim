@@ -48,11 +48,11 @@ workflow's name and its exact prompt depend on the model:
 
 ![The error workflow in the editor: the trigger Job failed, followed by an agent step that investigates and writes the report](../../../assets/screenshots/error-reports-workflow.png)
 
-### 3. Activate it
+### 3. Approve and activate it
 
-The chat writes every new workflow as a **draft**: you can run it by hand, but
-no trigger starts it. Click **Activate** on the workflow card in the chat and
-confirm. From now on every failure starts it.
+No trigger starts a workflow you have not approved. Click **Approve and
+activate** on the workflow card in the chat. From now on every failure starts
+it.
 
 ### 4. Try it
 

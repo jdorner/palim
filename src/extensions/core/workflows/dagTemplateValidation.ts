@@ -14,6 +14,7 @@
  * @module
  */
 
+import { workflowConsumer } from "@shared/consumers";
 import { bitwiseOperatorHint, findBitwiseOperator, isPlainPath, maskStringLiterals } from "@shared/templateExpression";
 import { TEMPLATE_FUNCTION_NAMES } from "@shared/templateFunctions";
 import {
@@ -699,7 +700,7 @@ export async function validateDagWorkflowTemplates(
 
             if (secretStore && workflowName) {
               const secretKey = parts[1];
-              const result = await secretStore.resolve(secretKey, `workflow:${workflowName}`);
+              const result = await secretStore.resolve(secretKey, workflowConsumer(workflowName));
               if (!result.granted) {
                 warnings.push({
                   stepSlug: slug,

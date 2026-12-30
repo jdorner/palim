@@ -23,7 +23,6 @@ import type { PortalExpectations, ScenarioExpectations, TaskRoute } from "./scen
 export const CHECKS = [
   { id: "file", label: "file", description: "a workflow file was written and parses" },
   { id: "valid", label: "valid", description: "the definition has no validation errors" },
-  { id: "draft", label: "draft", description: "the workflow is a draft, as every prompt asks" },
   { id: "loop", label: "loop", description: "loop as expected (iterator with an agent step inside, or no iterator)" },
   { id: "steps", label: "steps", description: "every step type the scenario asks for is used" },
   {
@@ -617,7 +616,6 @@ export function evaluateChecks(facts: RunFacts, expected: ScenarioExpectations):
     return {
       file: false,
       valid: false,
-      draft: false,
       loop: false,
       steps: applies(wantsSteps, false),
       schema: applies(expected.structuredHandoff, false),
@@ -646,8 +644,6 @@ export function evaluateChecks(facts: RunFacts, expected: ScenarioExpectations):
   return {
     file: true,
     valid,
-    // An existing workflow keeps its state: only new ones are asked for as a draft.
-    draft: applies(facts.existing === undefined, (facts.definition as { draft?: unknown }).draft === true),
     loop: expected.loop === "required" ? hasAgentInLoop(facts.definition) : !usedTypes.has("iterator"),
     steps: applies(
       wantsSteps,

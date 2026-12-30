@@ -185,6 +185,14 @@ async function run() {
           {/if}
         </div>
       {/if}
+      {#if workflow.approval.state !== "approved"}
+        <p class="text-xs warning-text">
+          {workflow.approval.state === "none"
+            ? t("chat.present.runForm.notApproved")
+            : t("chat.present.runForm.pending", { number: workflow.approval.version ?? "" })}
+          <a class="underline" href={workflowHref(workflow.name)}>{t("chat.present.runForm.openWorkflow")}</a>
+        </p>
+      {/if}
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           {#if startedRunIds.length > 0}
@@ -195,7 +203,7 @@ async function run() {
           {/if}
         </div>
         {#if canRun}
-          <Button size="sm" disabled={starting} onclick={run}>
+          <Button size="sm" disabled={starting || workflow.approval.state === "none"} onclick={run}>
             <PlayIcon size={14} class="mr-1" aria-hidden="true" />
             {starting ? t("workflows.runStarting") : t("workflows.run")}
           </Button>

@@ -16,7 +16,7 @@ import {
   connectionFieldOf,
   missingCapabilities,
 } from "@shared/connections";
-import { matchesPattern } from "@shared/consumers";
+import { matchesPattern, workflowConsumer } from "@shared/consumers";
 import type { TSchema } from "@sinclair/typebox";
 import type { TemplateWarning } from "./dagTemplateValidation";
 import type { DagWorkflowDefinition } from "./schemas";
@@ -124,7 +124,7 @@ export function getConnectionWarnings(
   stepSchema: StepSchemaLookup,
   getConnection: (name: string) => ConnectionInfo | null,
 ): TemplateWarning[] {
-  const consumer = `workflow:${definition.name}`;
+  const consumer = workflowConsumer(definition.name);
   const warnings: TemplateWarning[] = [];
   for (const [slug, step] of Object.entries(definition.steps)) {
     for (const ref of connectionRefsOf(step as unknown as Record<string, unknown>, stepSchema)) {

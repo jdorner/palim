@@ -66,6 +66,7 @@ function buildAdminApp() {
         isAdmin: true,
         permissions: [],
         ability: buildAbility({ userId: adminId, isAdmin: true, permissions: [] }),
+        sessionOrigin: "login",
       }),
     )
     .use(sessionRoutes(guard, (id, reason, origin) => notified.push([id, reason, origin])));

@@ -66,7 +66,7 @@ describe("UserStore", () => {
       const user = store.createUser({ username: "u", passwordHash: "h" });
       const role = store.createRole("r");
       store.setUserRoles(user.id, [role.id]);
-      store.insertSession({ userId: user.id, tokenHash: "th", expiresAt: Date.now() + 60_000 });
+      store.insertSession({ userId: user.id, tokenHash: "th", expiresAt: Date.now() + 60_000, origin: "login" });
 
       store.deleteUser(user.id);
 
@@ -178,7 +178,7 @@ describe("UserStore", () => {
     test("insert, find, touch, and delete a session", () => {
       const user = store.createUser({ username: "j", passwordHash: "h" });
       const expiresAt = Date.now() + 60_000;
-      const session = store.insertSession({ userId: user.id, tokenHash: "th-1", expiresAt });
+      const session = store.insertSession({ userId: user.id, tokenHash: "th-1", expiresAt, origin: "login" });
 
       const found = store.findSessionByTokenHash("th-1");
       expect(found?.userId).toBe(user.id);
@@ -195,8 +195,8 @@ describe("UserStore", () => {
     test("deleteSessionsForUser removes all of a user's tokens", () => {
       const user = store.createUser({ username: "k", passwordHash: "h" });
       const exp = Date.now() + 60_000;
-      store.insertSession({ userId: user.id, tokenHash: "t1", expiresAt: exp });
-      store.insertSession({ userId: user.id, tokenHash: "t2", expiresAt: exp });
+      store.insertSession({ userId: user.id, tokenHash: "t1", expiresAt: exp, origin: "login" });
+      store.insertSession({ userId: user.id, tokenHash: "t2", expiresAt: exp, origin: "login" });
       store.deleteSessionsForUser(user.id);
       expect(store.findSessionByTokenHash("t1")).toBeUndefined();
       expect(store.findSessionByTokenHash("t2")).toBeUndefined();
@@ -205,8 +205,8 @@ describe("UserStore", () => {
     test("deleteExpiredSessions removes only expired rows", () => {
       const user = store.createUser({ username: "l", passwordHash: "h" });
       const now = Date.now();
-      store.insertSession({ userId: user.id, tokenHash: "fresh", expiresAt: now + 60_000 });
-      store.insertSession({ userId: user.id, tokenHash: "stale", expiresAt: now - 1 });
+      store.insertSession({ userId: user.id, tokenHash: "fresh", expiresAt: now + 60_000, origin: "login" });
+      store.insertSession({ userId: user.id, tokenHash: "stale", expiresAt: now - 1, origin: "login" });
 
       const deleted = store.deleteExpiredSessions(now);
       expect(deleted).toBe(1);
@@ -217,8 +217,10 @@ describe("UserStore", () => {
     test("rejects duplicate token hashes", () => {
       const user = store.createUser({ username: "m", passwordHash: "h" });
       const exp = Date.now() + 60_000;
-      store.insertSession({ userId: user.id, tokenHash: "dup", expiresAt: exp });
-      expect(() => store.insertSession({ userId: user.id, tokenHash: "dup", expiresAt: exp })).toThrow();
+      store.insertSession({ userId: user.id, tokenHash: "dup", expiresAt: exp, origin: "login" });
+      expect(() =>
+        store.insertSession({ userId: user.id, tokenHash: "dup", expiresAt: exp, origin: "login" }),
+      ).toThrow();
     });
   });
 });

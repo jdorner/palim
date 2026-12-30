@@ -41,12 +41,26 @@ export function missingWorkflowMessage(name: string, loadError: WorkflowLoadErro
   return `Workflow "${name}" is not loaded because ${loadError.file} is invalid: ${loadError.error}`;
 }
 
+/**
+ * Whether a file gives way to any other file with the same workflow name.
+ *
+ * @param definition - The file's definition
+ * @returns True for a file that was switched off with `enabled: false`
+ */
+function yieldsName(definition: DagWorkflowDefinition): boolean {
+  // COMPAT(workflow-approval): files with `enabled: false` were not loaded at all, so one could sit
+  // next to the active file with the same name, e.g. as a backup. It must not take its place now.
+  // Removable in a major release together with the `enabled` field.
+  // See OpenTodo "COMPAT(workflow-approval)".
+  return definition.enabled === false;
+}
+
 /** Per-file updates of a workflow store. */
 export interface WorkflowFileIndex {
   /**
    * Replaces the whole store with a full directory scan.
    *
-   * @param loaded - The valid workflows found, in scan order (first file wins a duplicate name)
+   * @param loaded - The valid workflows found, in scan order (first file wins a duplicate name, see {@link yieldsName})
    * @param errors - Why the other files of the scan were skipped as invalid
    */
   replaceAll(loaded: LoadedWorkflowFile[], errors?: WorkflowLoadError[]): void;
@@ -54,7 +68,7 @@ export interface WorkflowFileIndex {
    * Applies the current state of one file.
    *
    * @param file - File name relative to the workflows directory
-   * @param definition - The file's valid, enabled definition, or `null` when it is gone, invalid, or disabled
+   * @param definition - The file's valid definition, or `null` when it is gone or invalid
    * @param error - Why the file is invalid, when `definition` is `null` for that reason
    */
   applyFile(file: string, definition: DagWorkflowDefinition | null, error?: WorkflowLoadError): void;
@@ -113,7 +127,9 @@ export function createWorkflowFileIndex(store: Map<string, DagWorkflowDefinition
    */
   function releaseName(name: string): void {
     if (store.has(name)) return;
-    const waiting = [...duplicateByFile].filter(([, d]) => d.name === name).sort(([a], [b]) => a.localeCompare(b));
+    const waiting = [...duplicateByFile]
+      .filter(([, d]) => d.name === name)
+      .sort(([a, da], [b, db]) => Number(yieldsName(da)) - Number(yieldsName(db)) || a.localeCompare(b));
     const next = waiting.shift();
     if (!next) return;
     const [file, definition] = next;
@@ -126,6 +142,14 @@ export function createWorkflowFileIndex(store: Map<string, DagWorkflowDefinition
       const error = errorByFile.get(other);
       if (error) errorByFile.set(other, { ...error, ...duplicateError(other, name, file) });
     }
+  }
+
+  /** Takes a workflow name away from the file that has it, which waits as a duplicate from then on. */
+  function displaceOwner(owner: string, name: string, file: string): void {
+    const definition = store.get(name)!;
+    nameByFile.delete(owner);
+    store.delete(name);
+    skipDuplicate(owner, definition, file);
   }
 
   function removeFile(file: string): void {
@@ -143,7 +167,10 @@ export function createWorkflowFileIndex(store: Map<string, DagWorkflowDefinition
       errorByFile.clear();
       duplicateByFile.clear();
       for (const error of errors) errorByFile.set(error.file, error);
-      for (const { file, definition } of loaded) {
+      const byPrecedence = loaded.toSorted(
+        (a, b) => Number(yieldsName(a.definition)) - Number(yieldsName(b.definition)),
+      );
+      for (const { file, definition } of byPrecedence) {
         if (store.has(definition.name)) {
           log.warn(`Duplicate workflow name "${definition.name}" from ${file}, skipping`);
           skipDuplicate(file, definition, fileDefining(definition.name)!);
@@ -163,7 +190,11 @@ export function createWorkflowFileIndex(store: Map<string, DagWorkflowDefinition
         if (error) errorByFile.set(file, previous === undefined ? error : { ...error, unloaded: previous });
         return;
       }
-      const owner = fileDefining(definition.name);
+      let owner = fileDefining(definition.name);
+      if (owner !== undefined && owner !== file && !yieldsName(definition) && yieldsName(store.get(definition.name)!)) {
+        displaceOwner(owner, definition.name, file);
+        owner = undefined;
+      }
       if (owner !== undefined && owner !== file) {
         // Same rule as a full scan: the file that has the name keeps it.
         log.warn(`Duplicate workflow name "${definition.name}" from ${file} (already defined in ${owner}), skipping`);

@@ -34,6 +34,28 @@ export function matchesPattern(consumer: string, pattern: string): boolean {
   return false;
 }
 
+/**
+ * The consumer identity of a workflow: what its runs may use is granted to it.
+ *
+ * @param name - The workflow name
+ * @returns `workflow:<name>`
+ */
+export function workflowConsumer(name: string): string {
+  return `workflow:${name}`;
+}
+
+/**
+ * The consumer identity of a workflow's test runs, which execute a definition
+ * nobody approved. Its own prefix keeps `workflow:<name>` and `workflow:*`
+ * from covering it; access for test runs has to be granted explicitly.
+ *
+ * @param name - The workflow name
+ * @returns `workflow-test:<name>`
+ */
+export function workflowTestConsumer(name: string): string {
+  return `workflow-test:${name}`;
+}
+
 /** Valid consumer pattern: exact identity, wildcard suffix, or global wildcard. */
 const CONSUMER_PATTERN_RE = /^(\*|[a-z][a-z0-9-]*:[a-z0-9_-]+|[a-z][a-z0-9-]*:\*)$/;
 
@@ -165,6 +187,7 @@ export function unmatchedConsumerPatterns(
 ): string[] {
   const existing = new Set([
     ...identities("workflow", known.workflows),
+    ...identities("workflow-test", known.workflows),
     ...STATIC_PATTERNS[target].agent,
     ...identities("ext", known.extensions),
   ]);

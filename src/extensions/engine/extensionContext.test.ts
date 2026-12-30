@@ -252,6 +252,7 @@ describe("ctx.auth", () => {
       isAdmin: false,
       permissions: [],
       ability: buildAbility({ userId: "u1", isAdmin: false, permissions: [] }),
+      sessionOrigin: "login",
     });
 
     expect(context.auth.requestUserId(request)).toBe("u1");
@@ -265,6 +266,7 @@ describe("ctx.auth", () => {
       isAdmin: false,
       permissions: [],
       ability: buildAbility({ userId: "u1", isAdmin: false, permissions: [] }),
+      sessionOrigin: "login",
     });
 
     expect(context.auth.requestUsername(request)).toBe("alice");

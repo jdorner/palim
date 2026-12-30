@@ -62,7 +62,7 @@ A step names a connection in a **connection field**: a config field whose schema
 - **Editor:** a connection field is a dropdown of the connections that have every capability the field needs. When there is none, it links to the Connections page. Creating, changing, or deleting a connection refreshes open editors.
 - **Agent:** `workflow step-types <type>` lists the fitting connections under each connection field, and `workflow connections [--capability <c>]` lists all connections (name, type, capabilities, status, base URL, consumers; never secrets).
 - **Validation:** the workflow gets a warning on the step's field when the connection does not exist, its type is not available, it lacks a capability the field needs, or its consumers do not allow the workflow (`workflow:<name>`). For that last case the warnings banner of the workflow editor offers **Allow access**: after a confirmation it adds `workflow:<name>` to the connection's consumers and leaves its other settings alone. It needs `secrets:write`, like any change to a connection.
-- **Run time:** the engine resolves the connection as consumer `workflow:<name>`, so the same checks apply; a refused connection fails the step. Every secret read is audited.
+- **Run time:** the engine resolves the connection as consumer `workflow:<name>`, so the same checks apply; a refused connection fails the step. A [test run](/reference/workflows/definitions/#test-runs) of a version nobody approved resolves it as `workflow-test:<name>`, which grants for the workflow do not cover. Every secret read is audited.
 
 ## Using Connections from the Agent
 

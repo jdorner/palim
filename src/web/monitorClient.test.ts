@@ -24,6 +24,7 @@ function principal(userId: string, isAdmin = false, kind: "operator" | "portal" 
     isAdmin,
     permissions: [],
     ability: buildAbility({ userId, isAdmin, permissions: [] }),
+    sessionOrigin: "login",
   };
 }
 

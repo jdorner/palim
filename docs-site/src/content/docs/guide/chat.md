@@ -73,7 +73,7 @@ there:
 
 | Card          | Shows                                         | You can                                   |
 | ------------- | --------------------------------------------- | ----------------------------------------- |
-| Workflow      | its graph, warnings and last run              | run it, activate a draft, open it         |
+| Workflow      | its graph, warnings and last run              | approve it or a change, run it, open it   |
 | Run           | a run's status and step results, live         | answer a waiting step, cancel, run again  |
 | Run form      | the inputs a workflow needs, filled in        | check the values and start the run        |
 | Schedule      | when it runs next                             | create a suggested one, run it now        |

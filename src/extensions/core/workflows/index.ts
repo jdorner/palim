@@ -5,9 +5,12 @@
  * - `GET    /ext/workflows`              - list loaded workflow definitions
  * - `GET    /ext/workflows/:name`        - get a single workflow definition
  * - `GET    /ext/workflows/meta/groups`  - distinct workflow group names (editor suggestions)
- * - `PUT    /ext/workflows/:name`        - update an existing workflow definition
+ * - `PUT    /ext/workflows/:name`        - update an existing workflow definition and approve it
+ * - `POST   /ext/workflows/:name/approve` - approve the definition in the file
+ * - `POST   /ext/workflows/:name/discard` - write the approved version back to the file
+ * - `PATCH  /ext/workflows/:name/auto-start` - switch automatic starts on or off
  * - `PATCH  /ext/workflows/:name/group`  - move a workflow to another group (or ungroup it)
- * - `POST   /ext/workflows/run/:name`    - trigger a workflow run
+ * - `POST   /ext/workflows/run/:name`    - run the approved version (`?workingCopy=true`: the file)
  * - `GET    /ext/workflows/runs/:runId`  - get run status with per-step states
  * - `GET    /ext/workflows/runs/:runId/logs` - get per-step execution logs
  * - `POST   /ext/workflows/runs/:runId/rerun` - start a new run of a finished run with its trigger payload
@@ -37,7 +40,8 @@ import { registerTriggerOwnerCounter } from "@src/web/triggerOwnership";
 import { registerWebhookWorkflows } from "@src/web/webhookWorkflows";
 import { registerWorkflowRunHooks } from "@src/web/workflowRunHooks";
 import type { FSWatcher } from "chokidar";
-import { resolveDispatchTarget, workflowsForTrigger } from "./autoStart";
+import { adoptExistingWorkflows, describeApproval, getBinding } from "./approvalStore";
+import { workflowsForTrigger } from "./autoStart";
 import { createDagEmitHandler } from "./dagEmitHandler";
 import type { DagStepJobData } from "./dagEngine";
 import { loadDagWorkflowFiles, loadSingleWorkflow } from "./dagLoader";
@@ -52,6 +56,7 @@ import { createReloadScheduler, type ReloadScheduler } from "./reloadScheduler";
 import { registerWorkflowRoutes } from "./routes";
 import type { DagWorkflowDefinition } from "./schemas";
 import { initSignalStore } from "./signalStore";
+import { createStartSelection } from "./startSelection";
 import { STEPS_QUEUE_OPTIONS } from "./stepJobs";
 import { initWebhookCallStore } from "./webhookCalls";
 import { createWebhookResponseHandler, createWebhookWorkflows, WEBHOOK_RESPONSE_STEP } from "./webhookResponse";
@@ -66,7 +71,7 @@ import { createWorkflowRuns, type WorkflowRuns } from "./workflowRuns";
 
 const manifest = {
   name: "workflows",
-  version: "4.19.0",
+  version: "5.0.0",
   description: "DAG job pipelines defined in JSON5",
   dependencies: [],
   core: true,
@@ -94,7 +99,7 @@ export function createExtension(): Extension {
   /** Tracks which file defines which workflow, for single-file reloads (created with the logger). */
   let fileIndex: WorkflowFileIndex;
 
-  /** Loaded DAG workflow definitions, keyed by name. */
+  /** The definitions in the workflow files, approved or not, keyed by name. */
   const store = new Map<string, DagWorkflowDefinition>();
 
   /** Mutable extension state. */
@@ -120,7 +125,7 @@ export function createExtension(): Extension {
     uninstallPresentTypes: null,
   };
 
-  /** Reloads one workflow file into the store, or removes its workflow when the file is gone, invalid, or disabled. */
+  /** Reloads one workflow file into the store, or removes its workflow when the file is gone or invalid. */
   async function reloadFile(filename: string) {
     const filePath = path.join(state.workflowsDir, filename);
     let error: WorkflowLoadError | undefined;
@@ -164,6 +169,9 @@ export function createExtension(): Extension {
 
       await scanAll();
       logger.info(`Loaded ${store.size} workflow definition(s)`);
+      const adopted = adoptExistingWorkflows(store.values());
+      if (adopted) logger.info(`Took over ${adopted} existing workflow(s) as approved`);
+      const selection = createStartSelection(store, (name) => fileIndex.loadErrorFor(name));
 
       // The steps queue is handed only to the run lifecycle, which owns its jobs.
       const stepsQueue = ctx.queues.create<DagStepJobData>(
@@ -198,6 +206,7 @@ export function createExtension(): Extension {
         broadcast: (message) => ctx.messaging.broadcast(message),
         emitEvent: (event) => ctx.events.emit(event),
         getWorkflowDefinition: (name) => store.get(name),
+        selectManualStart: selection.forManualStart,
         hitl,
         variables: ctx.internal?.variables,
         portal,
@@ -225,7 +234,7 @@ export function createExtension(): Extension {
 
       // Register the dispatch function so all extension contexts can use ctx.workflows.dispatch()
       setWorkflowDispatchFn(async (name, payload) => {
-        const wf = resolveDispatchTarget(store.get(name), name, fileIndex.loadErrorFor(name));
+        const wf = selection.forDispatch(name);
         // Runs started from within a user's job (e.g. a `start-workflow` step or
         // an agent tool) inherit that user as initiator, so they stay scoped to
         // them instead of becoming unowned runs visible to everyone.
@@ -239,7 +248,11 @@ export function createExtension(): Extension {
           ...createPortalMessageHandler(portal),
           docs: await readStepDocs(PORTAL_MESSAGE_STEP),
         });
-        const unregisterProvider = portal.registerLauncherProvider(createPortalLauncherProvider(store, runs.start));
+        const unregisterProvider = portal.registerLauncherProvider(
+          createPortalLauncherProvider(selection, (wf, payload, initiatorUserId, runId) =>
+            runs.start(wf, payload, initiatorUserId, { runId }),
+          ),
+        );
         const unregisterCounter = registerTriggerOwnerCounter("portal workflow", (userId) =>
           countPortalWorkflowsRunAs(store, userId),
         );
@@ -253,6 +266,10 @@ export function createExtension(): Extension {
       state.uninstallPresentTypes = registerWorkflowPresentTypes({
         getWorkflow: (name) => store.get(name),
         loadErrorFor: (name) => fileIndex.loadErrorFor(name),
+        stateOf: (wf) => {
+          const binding = getBinding(wf.name);
+          return { approval: describeApproval(wf, binding).state, autoStart: binding.autoStart };
+        },
         getRun: getDagRun,
         reloadWorkflow: (name) => reloadFile(`${name}.json5`),
       });
@@ -287,15 +304,15 @@ export function createExtension(): Extension {
       // --- Shared trigger handlers ---
 
       /**
-       * Matches a trigger event against loaded workflow definitions and dispatches
-       * any matching workflows.
+       * Matches a trigger event against the workflows that may start on their own
+       * and starts the approved version of the matching ones.
        *
        * @param triggerType - The workflow trigger type to match
        * @param slug - The event slug to match against workflow `trigger.ref` (undefined: every workflow of the type)
        * @param payload - The trigger payload
        * @param sourceLabel - Human-readable label for log messages
        * @param initiatorUserId - User the runs are attributed to
-       * @param runIds - IDs for the runs of some of the workflows, when they must be known in advance
+       * @param runIds - IDs for the runs of some of the workflows, by workflow name, when they must be known in advance
        * @returns The started runs
        */
       async function matchAndDispatch(
@@ -304,13 +321,13 @@ export function createExtension(): Extension {
         payload: unknown,
         sourceLabel: string,
         initiatorUserId?: string,
-        runIds?: ReadonlyMap<DagWorkflowDefinition, string>,
+        runIds?: ReadonlyMap<string, string>,
       ): Promise<WorkflowDispatchResult[]> {
         const source = slug === undefined ? sourceLabel : `${sourceLabel} "${slug}"`;
         const started: WorkflowDispatchResult[] = [];
-        for (const wf of workflowsForTrigger(store.values(), triggerType, slug)) {
+        for (const wf of workflowsForTrigger(selection.autoStartable(), triggerType, slug)) {
           try {
-            const result = await runs.start(wf, payload, initiatorUserId, runIds?.get(wf));
+            const result = await runs.start(wf, payload, initiatorUserId, { runId: runIds?.get(wf.name) });
             started.push(result);
             logger.info(`${source} triggered workflow "${wf.name}" -> run ${result.workflowRunId}`);
           } catch (err) {
@@ -347,7 +364,7 @@ export function createExtension(): Extension {
       // Webhook calls come in directly, not as an event: a workflow may answer them.
       state.uninstallWebhooks = registerWebhookWorkflows(
         createWebhookWorkflows({
-          workflowsFor: (slug) => workflowsForTrigger(store.values(), "webhook", slug),
+          workflowsFor: (slug) => workflowsForTrigger(selection.autoStartable(), "webhook", slug),
           dispatch: ({ slug, payload, initiatorUserId }, runIds) =>
             matchAndDispatch("webhook", slug, payload, "Webhook", initiatorUserId, runIds),
         }),
@@ -373,12 +390,13 @@ export function createExtension(): Extension {
         ctx,
         logger,
         store,
+        selection,
         loadErrors: fileIndex,
         workflowsDir: state.workflowsDir,
         runs,
         hitlEnabled: hitl !== undefined,
         scheduleReload: (filename) => state.reloads?.schedule(filename),
-        analyzeWorkflow: createWorkflowAnalyzer(ctx, store),
+        analyzeWorkflow: createWorkflowAnalyzer(ctx, selection),
       });
     },
 

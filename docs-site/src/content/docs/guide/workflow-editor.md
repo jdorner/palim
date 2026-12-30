@@ -18,10 +18,12 @@ that already exist.
 
 Each row shows:
 
-- **Name and description.** A **Draft** badge marks a workflow that runs only
-  by hand until you activate it (see [Drafts](#drafts)).
+- **Name and description.** The badge **Not approved** or **Change
+  pending** marks a workflow that waits for your [approval](#approval).
 - **Trigger:** what starts the workflow, for example `manual`, `schedule` or
   `webhook`.
+- **Automatic:** whether the workflow may start on its own. See
+  [Approval](#approval).
 - **Runs** by status: running (blue), waiting for a signal or a person
   (yellow), failed (red) and completed (green).
 - **Actions:** start a run, or delete the workflow.
@@ -53,8 +55,9 @@ A warning sign next to a group heading means at least one of its workflows
 has [warnings](#warnings).
 
 If a workflow file cannot be loaded, a box above the list names it and the
-error. Such a workflow cannot be started, and its trigger does not fire,
-until the file is fixed. Ask the agent in the chat to fix it.
+error. A version you approved earlier keeps running; a workflow without one
+cannot be started until the file is fixed. Ask the agent in the chat to fix
+it.
 
 ## Read a workflow
 
@@ -162,13 +165,29 @@ mode:
 
 On a Mac, use Cmd instead of Ctrl.
 
-## Drafts
+## Approval
 
-A workflow the agent writes starts as a draft. A banner on its page says so:
-a draft runs only when you start it by hand. Its trigger does not start it,
-and neither do other workflows or the portal. Test it with **Run Workflow**,
-and when the result is right, click **Activate** in the banner. Saving a
-draft in the editor keeps it a draft.
+Palim runs only what you have approved. A workflow the agent writes, and every
+change it makes to one, waits for you. A banner on the workflow's page says so
+and shows the choices:
+
+- **A new workflow:** **Approve** lets you run it by hand. **Approve and
+  activate** also lets it start on its own. To test it first, approve it, click
+  **Run Workflow**, and turn on **Automatic starts** when the result is right.
+- **A changed workflow:** the version you approved before keeps running.
+  **Approve change** replaces it with the one shown, **Discard change** puts
+  the approved version back.
+
+What you save in the editor is approved at once, together with any pending
+change you see there.
+
+The switch **Automatic starts**, on the workflow's page and in the list,
+pauses a workflow: while it is off, neither its trigger nor other workflows
+nor the portal start it. You can still run it by hand.
+
+Approving needs the permission `workflows:manage`. The
+[reference](/reference/workflows/definitions/#approval) has the details, also
+on workflows from before approvals existed.
 
 ## Delete a workflow
 

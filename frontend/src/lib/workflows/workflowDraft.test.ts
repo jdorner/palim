@@ -133,7 +133,6 @@ describe("reconcileConnectivityErrors", () => {
     description: "",
     group: "",
     trigger: { type: "manual", ref: "" },
-    enabled: true,
     steps: [
       { id: "a", slug: "a", type: "agent" },
       { id: "b", slug: "b", type: "agent" },
@@ -225,7 +224,6 @@ describe("outputSchema round-trip", () => {
       description: "",
       group: "",
       trigger: { type: "webhook", ref: "hook", outputSchema: { task: { id: "string" } } },
-      enabled: true,
       steps: [],
       edges: [],
     });
@@ -248,13 +246,10 @@ describe("draft flag round-trip", () => {
     runs: [],
   };
 
-  test("a draft stays a draft through load, edit draft, and save", () => {
-    expect(roundTrip({ ...definition, draft: true }).draft).toBe(true);
-  });
-
-  test("a workflow that is not a draft gets no draft field", () => {
-    expect(roundTrip(definition)).not.toHaveProperty("draft");
-    expect(roundTrip({ ...definition, draft: false })).not.toHaveProperty("draft");
+  test("the former start fields do not survive a save", () => {
+    const saved = roundTrip({ ...definition, draft: true, enabled: false });
+    expect(saved).not.toHaveProperty("draft");
+    expect(saved).not.toHaveProperty("enabled");
   });
 });
 
@@ -334,7 +329,6 @@ describe("draftNodeErrors", () => {
     description: "",
     group: "",
     trigger: { type: "manual", ref: "" },
-    enabled: true,
     steps: [
       { id: "n1", slug: "a", type: "agent" },
       { id: "n2", slug: "b", type: "agent" },

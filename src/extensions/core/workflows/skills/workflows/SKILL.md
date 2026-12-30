@@ -22,8 +22,8 @@ A workflow is a set of named `steps` plus an `edges` array that wires them toget
 This skill covers the concept and the CLI. For the details, read the companion skills:
 
 - **Authoring a definition** (schema, edges, prompts, per-step tools/skills, template variables, secrets, triggers, worked examples, execution model): run `skill read workflow-writing`
-- **Turning a task solved in this chat into a workflow** (keep the calls that worked, parameterize inputs, test before going live): run `skill read workflow-crystallize`
-- **Designing a new process with the user** (interview, write a draft early, grow it one confirmed change at a time, human tasks and their branches): run `skill read workflow-design`
+- **Turning a task solved in this chat into a workflow** (keep the calls that worked, parameterize inputs, test before the user approves it): run `skill read workflow-crystallize`
+- **Designing a new process with the user** (interview, write early, grow it one confirmed change at a time, human tasks and their branches): run `skill read workflow-design`
 - **Step type reference** (every step type's fields, examples, and behavior, including types added by extensions): run `workflow step-types`, then `workflow step-types <type>`
 
 ## When to use
@@ -71,8 +71,7 @@ Use `workflow step-types` to discover which step types are available in this dep
 ```sh
 workflow read "<name>"                 # display full JSON5 content
 workflow outline "<name>"              # steps in order, where each leads, and the warnings
-workflow write --draft "<name>" "<json5>"  # create as a draft (always for a new workflow): runnable by hand, its trigger does not start it
-workflow write "<name>" "<json5>"      # overwrite (validates first)
+workflow write "<name>" "<json5>"      # create or overwrite (validates first)
 workflow write "<name>" --file "<path>"    # same, JSON5 read from a file in the work directory
 workflow set-step "<name>" "<slug>" "<json5>" [--after "<slug>"] [--branch "<key>"]  # create or replace one step
 workflow set-step "<name>" "<slug>" --file "<path>" [--after ...]  # same, step JSON5 read from a file
@@ -83,7 +82,7 @@ workflow set-meta "<name>" "<json5>"   # set description, group, trigger (null r
 workflow add-loop "<name>" "<slug>" --over "<list>" [--as "<alias>"] --from "<first>" --to "<last>"  # wrap steps in a per-item loop
 workflow validate "<name>"             # validate against schema
 workflow delete "<name>"               # delete a workflow file
-workflow trigger "<name>" "<payload>"  # trigger a run (payload optional, use "" if empty)
+workflow trigger "<name>" "<payload>"  # run the file (payload optional, use "" if empty)
 workflow runs "<name>"                 # list recent runs with status
 workflow logs "<run-id>"               # show per-step execution logs
 workflow wait "<run-id>" [--timeout "<seconds>"]  # wait until the run ends or waits for input, then show its logs
@@ -95,7 +94,7 @@ workflow cancel "<run-id>"             # cancel a running or waiting run (it end
 For the full schema, edges, prompts, template variables, and triggers, run `skill read workflow-writing`. A minimal two-step pipeline:
 
 ```sh
-workflow write --draft "my-pipeline" '{
+workflow write "my-pipeline" '{
   "name": "my-pipeline",
   "description": "A simple two-step pipeline",
   "trigger": { "type": "manual" },
@@ -130,8 +129,19 @@ workflow set-step "my-pipeline" "step-three" '{ "type": "agent", "prompt": "Coun
 - `set-step` replaces the whole step. A new step needs `--after`; after an `if`, `case`, or `iterator`, add `--branch`. For a long prompt, pass the step JSON5 in a file with `--file "<path>"`.
 - For a per-item loop, write the steps for one item, then run `workflow add-loop` (`workflow-writing`, "Loops").
 - Each command validates first and writes nothing when the result would be invalid; the error says what to change first. On success it prints the outline and the warnings.
-- `draft` and every field the command does not address are kept. On an active workflow the change is live at once, so ask first.
+- Every field the command does not address is kept. The approved version keeps running until the user approves your change.
 - For a change to the whole file, use `workflow read` and `workflow write` as before.
+
+## What runs: your file or the approved version
+
+You write the workflow file. What starts on its own is the version the user approved, so nothing you write goes live by itself.
+
+- **New workflow:** nothing starts it automatically. The user clicks **Approve** (runs only by hand) or **Approve and activate** (also starts automatically) in its workflow card or in the workflow editor.
+- **Changed workflow:** triggers, other workflows, the portal, and the user's own runs keep using the approved version until the user approves the change. They can also discard it; then the file is the approved version again. Tell the user that the change waits for them.
+- **`workflow trigger` runs your file.** While it is not approved, that is a test run: secrets and connections granted to the workflow are refused, and steps that need them fail. Everything else is real: messages are sent, files are written, and human tasks go to the people they are assigned to.
+- **A workflow with secrets or connections** can only be tested completely after an approval. Ask the user to click **Approve** (not "Approve and activate"), then run `workflow trigger`. After each further change, ask again.
+- You cannot approve, activate, or discard, and you must not try to. Only the user can, signed in.
+- `workflow list` shows `not approved`, `change not approved`, and `automatic starts off`.
 
 ## Chat cards
 
@@ -153,10 +163,9 @@ In a chat, show Palim objects as cards with the program `present` (`present --he
   One card per missing object. The user creates it in the card; nothing exists before they do. Never put a secret value, token or password into `--data`, and never ask for one in the chat: the user types it into the card.
 - **Starting a run with values:** instead of asking for the payload in the chat, show `present run-form "<name>" --data '{"<field>":"<proposed value>"}'` (fields from the trigger's `outputSchema`). The user checks the values and starts the run in the card.
 - **Results in files:** show a file the run or you wrote (a report, a CSV, an image) with `present file "<path>"` instead of pasting its content into your answer.
-- The user may act in a card (activate the draft, start a run, create a connection). Do not assume they did: check (`workflow outline`, `workflow runs`, `workflow connections`) or ask before you rely on it.
+- The user may act in a card (approve the workflow, start a run, create a connection). Do not assume they did: check (`workflow outline`, `workflow runs`, `workflow connections`) or ask before you rely on it.
 
 ## Notes
 
-- Drafts (`draft: true`, set by `workflow write --draft`) are loaded and can be run with `workflow trigger`, but their trigger, other workflows, and the portal do not start them. Rewriting a draft with `workflow write` keeps it a draft, with or without `--draft`. The user activates a draft in its workflow card or in the workflow editor; never remove `draft` yourself.
 - Always ask for approval before triggering a workflow run! In a chat, a run form (`present run-form`) lets the user start it themselves.
 - After `workflow trigger`, run `workflow wait "<run-id>"` once instead of calling `workflow runs` or `workflow logs` repeatedly. It returns when the run completes or fails (with the logs), or when it waits for a signal or a human task (with what it waits for). After the timeout (default 300 seconds) it prints the step statuses; run it again to keep waiting.

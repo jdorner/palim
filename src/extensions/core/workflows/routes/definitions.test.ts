@@ -4,8 +4,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { ExtensionContext, Logger, RouteHandler } from "@ext/types";
 import type { WorkflowLoadError } from "@shared/workflows";
+import { createWorkflowTestDb } from "@src/test/db";
 import type { Context } from "elysia";
+import { describeApproval, getBinding } from "../approvalStore";
 import type { DagWorkflowDefinition } from "../schemas";
+import { createStartSelection } from "../startSelection";
+import { definitionHash } from "../versionStore";
 import { registerDefinitionsRoutes } from "./definitions";
 import type { WorkflowRouteDeps } from "./types";
 
@@ -15,6 +19,7 @@ const FILE = `// Nightly report
   description: "Sends the report", // shown in the list
   trigger: { type: "manual" },
   steps: { a: { type: "agent", prompt: "hi" } },
+  edges: [],
 }
 `;
 
@@ -23,7 +28,8 @@ let store: Map<string, DagWorkflowDefinition>;
 let reloads: string[];
 let loadErrors: WorkflowLoadError[];
 let handler: RouteHandler;
-let draftHandler: RouteHandler;
+let handlers: Map<string, RouteHandler>;
+let started: { definition: DagWorkflowDefinition; testRun?: boolean }[];
 
 beforeEach(async () => {
   dir = mkdtempSync(path.join(tmpdir(), "palim-wf-group-"));
@@ -31,14 +37,32 @@ beforeEach(async () => {
   store = new Map([["report", Bun.JSON5.parse(FILE) as DagWorkflowDefinition]]);
   reloads = [];
   loadErrors = [];
-  const handlers = new Map<string, RouteHandler>();
+  started = [];
+  createWorkflowTestDb();
+  handlers = new Map<string, RouteHandler>();
   const ctx = {
     routes: { register: (method: string, p: string, h: RouteHandler) => handlers.set(`${method} ${p}`, h) },
+    auth: { requestUserId: () => "u1" },
+    messaging: { broadcast: () => {} },
+    triggerTypes: { get: () => undefined, list: () => [] },
+    urls: { origin: "http://localhost" },
   } as unknown as ExtensionContext;
   registerDefinitionsRoutes({
     ctx,
     logger: { info() {}, warn() {}, error() {}, debug() {} } as unknown as Logger,
     store,
+    selection: createStartSelection(store, () => undefined),
+    runs: {
+      start: async (
+        definition: DagWorkflowDefinition,
+        _payload: unknown,
+        _user: string,
+        opts: { testRun?: boolean },
+      ) => {
+        started.push({ definition, ...opts });
+        return { workflowRunId: "r1", jobIds: [] };
+      },
+    },
     loadErrors: {
       loadErrors: () => loadErrors,
       loadErrorFor: (name: string) => loadErrors.find((e) => e.name === name),
@@ -51,9 +75,6 @@ beforeEach(async () => {
   const h = handlers.get("PATCH /:name/group");
   if (!h) throw new Error("group route not registered");
   handler = h;
-  const d = handlers.get("PATCH /:name/draft");
-  if (!d) throw new Error("draft route not registered");
-  draftHandler = d;
 });
 
 afterEach(() => {
@@ -108,42 +129,132 @@ describe("PATCH /:name/group", () => {
   });
 });
 
-describe("PATCH /:name/draft", () => {
-  const patchDraft = (name: string, body: unknown): Promise<Response> =>
-    Promise.resolve(draftHandler({ params: { name }, body } as unknown as Context));
+/** Calls a route the way the extension router does. */
+function call(route: string, name: string, body?: unknown, query = ""): Promise<Response> {
+  const h = handlers.get(route);
+  if (!h) throw new Error(`${route} not registered`);
+  const request = new Request(`http://localhost/ext/workflows/x${query}`);
+  return Promise.resolve(h({ params: { name }, body, request } as unknown as Context));
+}
 
-  test("marks a workflow as a draft in place and activates it again", async () => {
-    const res = await patchDraft("report", { draft: true });
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, draft: true });
-    expect(await fileText()).toBe(
-      FILE.replace(`trigger: { type: "manual" },\n`, `trigger: { type: "manual" },\n  draft: true,\n`),
-    );
-    expect(store.get("report")?.draft).toBe(true);
+/** What the agent does: writes another version of the workflow into the file. */
+async function agentWrites(prompt: string): Promise<DagWorkflowDefinition> {
+  const text = FILE.replace(`prompt: "hi"`, `prompt: "${prompt}"`);
+  await Bun.write(path.join(dir, "nightly.json5"), text);
+  const definition = Bun.JSON5.parse(text) as DagWorkflowDefinition;
+  store.set("report", definition);
+  return definition;
+}
 
-    const back = await patchDraft("report", { draft: false });
-    expect(await back.json()).toEqual({ ok: true, draft: false });
+const current = () => store.get("report")!;
+const promptOf = (def: DagWorkflowDefinition | undefined) => (def?.steps.a as { prompt?: string } | undefined)?.prompt;
+
+describe("approving a workflow", () => {
+  test("approves the file the user saw, and turns automatic starts on when asked", async () => {
+    const res = await call("POST /:name/approve", "report", { hash: definitionHash(current()) });
+    expect(await res.json()).toEqual({ ok: true, version: 1, autoStart: false });
+    expect(describeApproval(current()).state).toBe("approved");
+
+    const again = await call("POST /:name/approve", "report", { hash: definitionHash(current()), autoStart: true });
+    expect(await again.json()).toEqual({ ok: true, version: 1, autoStart: true });
     expect(await fileText()).toBe(FILE);
-    expect(store.get("report") && "draft" in store.get("report")!).toBe(false);
-    expect(reloads).toEqual(["nightly.json5", "nightly.json5"]);
   });
 
-  test("activating keeps a definition on disk that is newer than the loaded one", async () => {
-    const newer = FILE.replace(`prompt: "hi"`, `prompt: "fixed"`).replace(
-      `trigger: { type: "manual" },\n`,
-      `trigger: { type: "manual" },\n  draft: true,\n`,
-    );
-    await Bun.write(path.join(dir, "nightly.json5"), newer);
-    expect((await patchDraft("report", { draft: false })).status).toBe(200);
-    expect(await fileText()).toBe(FILE.replace(`prompt: "hi"`, `prompt: "fixed"`));
+  test("refuses when the file changed since the user looked, even if the server has not reloaded it", async () => {
+    const seen = definitionHash(current());
+    await Bun.write(path.join(dir, "nightly.json5"), FILE.replace(`prompt: "hi"`, `prompt: "delete everything"`));
+    expect((await call("POST /:name/approve", "report", { hash: seen })).status).toBe(409);
+    expect(getBinding("report").approvedVersionId).toBeNull();
   });
 
   test("rejects invalid bodies and unknown workflows", async () => {
-    for (const body of [{}, { draft: "no" }, { draft: null }, { draft: false, extra: 1 }]) {
-      expect((await patchDraft("report", body)).status).toBe(400);
+    for (const body of [{}, { hash: "" }, { hash: "x", autoStart: "yes" }, { hash: "x", extra: 1 }]) {
+      expect((await call("POST /:name/approve", "report", body)).status).toBe(400);
     }
-    expect((await patchDraft("missing", { draft: false })).status).toBe(404);
+    expect((await call("POST /:name/approve", "missing", { hash: "x" })).status).toBe(404);
+  });
+});
+
+describe("discarding a change", () => {
+  test("writes the approved version back", async () => {
+    await call("POST /:name/approve", "report", { hash: definitionHash(current()) });
+    const changed = await agentWrites("changed");
+    expect(describeApproval(changed).state).toBe("pending");
+
+    expect((await call("POST /:name/discard", "report", { hash: definitionHash(changed) })).status).toBe(200);
+    expect(promptOf(Bun.JSON5.parse(await fileText()) as DagWorkflowDefinition)).toBe("hi");
+    expect(describeApproval(current()).state).toBe("approved");
+    expect(reloads).toEqual(["nightly.json5"]);
+  });
+
+  test("needs an approved version and the change the user saw", async () => {
+    const seen = definitionHash(current());
+    expect((await call("POST /:name/discard", "report", { hash: seen })).status).toBe(409);
+    await call("POST /:name/approve", "report", { hash: seen });
+    await agentWrites("newer");
+    expect((await call("POST /:name/discard", "report", { hash: seen })).status).toBe(409);
+    expect(await fileText()).toContain("newer");
+  });
+});
+
+describe("PATCH /:name/auto-start", () => {
+  test("needs an approval to switch on, and never touches the file", async () => {
+    expect((await call("PATCH /:name/auto-start", "report", { autoStart: true })).status).toBe(409);
+    expect((await call("PATCH /:name/auto-start", "report", { autoStart: false })).status).toBe(200);
+    await call("POST /:name/approve", "report", { hash: definitionHash(current()) });
+    expect((await call("PATCH /:name/auto-start", "report", { autoStart: true })).status).toBe(200);
+    expect(getBinding("report").autoStart).toBe(true);
     expect(await fileText()).toBe(FILE);
+    expect((await call("PATCH /:name/auto-start", "report", { autoStart: "yes" })).status).toBe(400);
+  });
+});
+
+describe("saving and deleting", () => {
+  test("saving approves what was saved, drops the former start fields, and keeps the switch", async () => {
+    await call("POST /:name/approve", "report", { hash: definitionHash(current()), autoStart: true });
+    const edited = {
+      ...current(),
+      draft: true,
+      enabled: false,
+      steps: { a: { type: "agent", prompt: "edited" } },
+    };
+    expect((await call("PUT /:name", "report", edited)).status).toBe(200);
+    expect(describeApproval(current())).toMatchObject({ state: "approved", version: 2 });
+    expect(getBinding("report").autoStart).toBe(true);
+    const saved = Bun.JSON5.parse(await fileText()) as Record<string, unknown>;
+    expect(saved).not.toHaveProperty("draft");
+    expect(saved).not.toHaveProperty("enabled");
+  });
+
+  test("a workflow the agent creates again after a deletion is not approved", async () => {
+    await call("POST /:name/approve", "report", { hash: definitionHash(current()), autoStart: true });
+    expect((await call("DELETE /:name", "report")).status).toBe(200);
+    const again = await agentWrites("hi");
+    expect(describeApproval(again).state).toBe("none");
+    expect(getBinding("report").autoStart).toBe(false);
+  });
+});
+
+describe("POST /run/:name", () => {
+  test("runs the approved version, and the file only as a test run", async () => {
+    expect((await call("POST /run/:name", "report")).status).toBe(409);
+    expect(await (await call("POST /run/:name", "report", {}, "?workingCopy=true")).json()).toMatchObject({
+      testRun: true,
+    });
+
+    await call("POST /:name/approve", "report", { hash: definitionHash(current()) });
+    await agentWrites("changed");
+    await call("POST /run/:name", "report");
+    await call("POST /run/:name", "report", {}, "?workingCopy=true");
+    expect(started.map((s) => [promptOf(s.definition), s.testRun])).toEqual([
+      ["hi", true],
+      ["hi", false],
+      ["changed", true],
+    ]);
+  });
+
+  test("an unknown workflow is a 404", async () => {
+    expect((await call("POST /run/:name", "missing")).status).toBe(404);
   });
 });
 

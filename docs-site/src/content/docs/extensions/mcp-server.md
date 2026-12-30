@@ -93,7 +93,7 @@ Do not commit a file that contains the token itself.
 | `signal_run`     | `runId`, `step`, `payload?` | Resumes a step that waits for a signal                                                                    |
 
 - **Runs take time.** `start_workflow` returns at once; the client follows the run with `get_run`. With `waitSeconds` (at most 30), `get_run` waits while the run is still `running`.
-- **Payload.** The `payload` of `start_workflow` is available in the workflow as `{{trigger.payload}}`. Any workflow can be started, whatever its trigger, also a [draft](/guide/workflow-editor/#drafts).
+- **Payload.** The `payload` of `start_workflow` is available in the workflow as `{{trigger.payload}}`. Any workflow with an [approved](/reference/workflows/definitions/#approval) version can be started, whatever its trigger, also when its automatic starts are off. A pending change is not used.
 - **Results.** `get_run` includes step results only for runs the run-as user started, so in general those started over MCP. Other runs show statuses and errors. Results above the **Result size limit** are cut to a preview.
 - **Waiting steps.** A `waitFor` step appears as `waiting-signal`, with the event it waits for and the schema of the expected payload (`waitInputSchema`). `signal_run` resumes it. See [Signals](/reference/workflows/definitions/#signals).
 - **Errors**, such as an unknown workflow or a payload that does not match, are returned as tool errors, so the client's model can react to them.

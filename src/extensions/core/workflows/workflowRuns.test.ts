@@ -108,6 +108,10 @@ function createHarness(definitions: DagWorkflowDefinition[], withHitl = true) {
     broadcast: (m) => broadcasts.push(m),
     emitEvent: (e) => events.push(e),
     getWorkflowDefinition: (name) => definitions.find((d) => d.name === name),
+    selectManualStart: (name, workingCopy) => {
+      const definition = definitions.find((d) => d.name === name);
+      return definition ? { ok: true, definition, testRun: workingCopy } : { ok: false, reason: "not_found" };
+    },
     hitl: withHitl ? hitl : undefined,
     portal: {
       runChanged: (runId) => portalCalls.push(`changed ${runId}`),
@@ -512,6 +516,21 @@ describe("rerun", () => {
     if (!result.ok) throw new Error(result.reason);
     expect(dagRunStore.get(result.workflowRunId)?.triggerPayload).toEqual({ x: 2 });
     expect(dagRunStore.get(first.workflowRunId)?.status).toBe("completed");
+  });
+
+  test("repeats a test run as a test run, and a normal run as a normal one", async () => {
+    harness = createHarness([fanOut]);
+    const testRun = await harness.runs.start(fanOut, null, "u1", { testRun: true });
+    const normal = await harness.runs.start(fanOut, null, "u1");
+    for (const [first, expected] of [
+      [testRun, true],
+      [normal, false],
+    ] as const) {
+      dagRunStore.updateStatus(first.workflowRunId, "completed");
+      const again = await harness.runs.rerun(first.workflowRunId, "u1");
+      if (!again.ok) throw new Error(again.reason);
+      expect(dagRunStore.get(again.workflowRunId)?.testRun).toBe(expected);
+    }
   });
 
   test("refuses unknown runs", async () => {

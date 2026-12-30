@@ -10,6 +10,7 @@ import type { AssignablesResponse } from "@shared/portal";
 import type { OutputSchemas } from "@shared/workflows";
 import { Value } from "@sinclair/typebox/value";
 import { resolveHandlerOutputSchema } from "@src/extensions/engine/stepTypeSerialization";
+import { describeApproval, getBinding } from "../approvalStore";
 import { listAssignable } from "../assigneeCheck";
 import * as dagRunStore from "../dagRunStore";
 import { validateCfEdges, validateDag } from "../dagValidation";
@@ -33,6 +34,18 @@ export function registerMetaRoutes(deps: WorkflowRouteDeps): void {
 
   /** Workflow files that are not loaded, with the reason (see `WorkflowLoadError`). */
   ctx.routes.register("GET", "/meta/load-errors", async () => Response.json(loadErrors.loadErrors()));
+
+  /**
+   * Whether each workflow is approved and starts on its own, by name. Backs
+   * `workflow list`, which reads everything else from the files.
+   */
+  ctx.routes.register("GET", "/meta/approvals", async () => {
+    const approvals = [...store.values()].map((wf) => {
+      const binding = getBinding(wf.name);
+      return [wf.name, { state: describeApproval(wf, binding).state, autoStart: binding.autoStart }] as const;
+    });
+    return Response.json(Object.fromEntries(approvals));
+  });
 
   ctx.routes.register("GET", "/meta/tools", async () => {
     return Response.json(ctx.tools.names().sort());
@@ -109,7 +122,8 @@ export function registerMetaRoutes(deps: WorkflowRouteDeps): void {
    * schemas (for template autocomplete) and collects the same advisory
    * warnings the detail route reports for a saved workflow.
    *
-   * Returns `{ valid, outputSchemas, warnings, errors }`. A draft that is not
+   * Returns `{ valid, outputSchemas, warnings, errors }`, and for a valid
+   * definition its `approval`. A draft that is not
    * yet a valid definition (e.g. a half-filled step) still gets best-effort
    * output schemas so autocomplete keeps working; its schema errors go to
    * `errors` (the editor validates those fields itself) and `warnings` is
@@ -141,6 +155,7 @@ export function registerMetaRoutes(deps: WorkflowRouteDeps): void {
     return Response.json({
       valid: true,
       ...(await analyzeWorkflow(body as DagWorkflowDefinition, triggerRefs)),
+      approval: describeApproval(body as DagWorkflowDefinition),
       errors: [],
     });
   });

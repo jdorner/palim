@@ -499,6 +499,18 @@ export interface WorkflowStepSummary {
   jobId?: string;
 }
 
+/** How a workflow's file relates to the version people approved. */
+export interface WorkflowApproval {
+  /** `approved`: the file is the approved version; `pending`: it was changed since; `none`: nothing is approved. */
+  state: "approved" | "pending" | "none";
+  /** Hash of the definition in the file; an approval names it, so nobody approves something they did not see. */
+  hash: string;
+  /** Number of the approved version, or null. */
+  version: number | null;
+  /** When it was approved (epoch ms), or null. */
+  approvedAt: number | null;
+}
+
 /** WebSocket messages for workflow pipeline lifecycle events. */
 export type WorkflowWebSocketEvent =
   | { type: "workflow_reload" }
@@ -508,6 +520,8 @@ export type WorkflowWebSocketEvent =
       workflowName: string;
       /** Number of the definition version the run executes. */
       version?: number;
+      /** Whether the run executes a definition nobody approved. */
+      testRun?: boolean;
       steps: WorkflowStepSummary[];
     }
   | { type: "workflow_step_started"; workflowRunId: string; stepSlug: string; jobId: string }

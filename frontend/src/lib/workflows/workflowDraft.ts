@@ -414,8 +414,6 @@ export function draftFromWorkflow(workflow: WorkflowDetail): WorkflowDraft {
         ? { outputSchema: JSON.parse(JSON.stringify(workflow.trigger.outputSchema)) }
         : {}),
     },
-    enabled: workflow.enabled ?? true,
-    ...(workflow.draft === true ? { draft: true } : {}),
     steps: workflow.steps.map((s) => toStepDraft({ ...s })),
     edges: (workflow.edges ?? []).map((e) => ({ ...e })),
   };

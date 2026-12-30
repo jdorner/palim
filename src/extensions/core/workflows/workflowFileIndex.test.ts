@@ -148,6 +148,23 @@ describe("load errors", () => {
     error: "/edges: Expected array",
   });
 
+  test("a file with the former `enabled: false` gives way to any other file with its name", () => {
+    const off = { ...def("report", "old"), enabled: false } as DagWorkflowDefinition;
+    index.replaceAll([
+      { file: "a-old.json5", definition: off },
+      { file: "b-new.json5", definition: def("report", "new") },
+    ]);
+    expect(promptOf("report")).toBe("new");
+
+    // The same when only one of the files is reloaded.
+    index.replaceAll([{ file: "a-old.json5", definition: off }]);
+    expect(promptOf("report")).toBe("old");
+    index.applyFile("b-new.json5", def("report", "new"));
+    expect(promptOf("report")).toBe("new");
+    index.applyFile("a-old.json5", off);
+    expect(promptOf("report")).toBe("new");
+  });
+
   test("replaceAll keeps the errors of the scan and reports duplicate names", () => {
     index.replaceAll(
       [
