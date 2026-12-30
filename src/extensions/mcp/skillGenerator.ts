@@ -10,7 +10,7 @@ import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { ExtensionContext } from "@ext/types";
 import type { McpClientManager } from "./clientManager";
-import { updateServer } from "./config";
+import { getServer, updateServer } from "./config";
 import type { McpServerDefinition, McpToolDefinition } from "./types";
 
 /** Base directory name for generated MCP skills within DATA_DIR/extensions/. */
@@ -388,7 +388,11 @@ export async function syncServer(
     const tools = await clientManager.listTools(server);
     const hash = computeToolsHash(tools);
 
-    if (hash === server.toolsHash) {
+    // Disabled or deleted while its tools were read: its skill must stay gone
+    if (!getServer(db, server.name)?.enabled) return { changed: false, error: null };
+
+    const skillFile = Bun.file(join(getServerSkillDir(ctx.paths.data, server.name), "SKILL.md"));
+    if (hash === server.toolsHash && (await skillFile.exists())) {
       // No change - update last_error to null in case it was set from a previous failure
       updateServer(db, server.name, { lastError: null });
       return { changed: false, error: null };
@@ -414,7 +418,7 @@ export async function syncServer(
 }
 
 /**
- * Syncs all provided servers and cleans up orphan skill directories.
+ * Syncs all provided servers that are enabled.
  *
  * @param ctx - Extension context
  * @param clientManager - The MCP client manager
@@ -433,25 +437,20 @@ export async function syncAllSkills(
   // Ensure the generated extension has a valid index.ts manifest
   await ensureExtensionManifest(ctx.paths.data);
 
-  // Sync enabled servers
-  const enabledServers = servers.filter((s) => s.enabled);
-  for (const server of enabledServers) {
+  for (const server of servers.filter((s) => s.enabled)) {
     await syncServer(ctx, clientManager, server);
   }
-
-  // Clean up orphan directories
-  const validSkillNames = new Set(enabledServers.map((s) => `mcp-${s.name}`));
-  await cleanOrphanSkills(ctx.paths.data, validSkillNames);
 }
 
 /**
  * Removes skill directories that don't correspond to any enabled server.
  *
  * @param dataDir - The data directory (DATA_DIR)
- * @param validSkillNames - Set of valid skill directory names (e.g., "mcp-filesystem")
+ * @param servers - All configured servers
  */
-async function cleanOrphanSkills(dataDir: string, validSkillNames: Set<string>): Promise<void> {
+export async function removeOrphanSkills(dataDir: string, servers: McpServerDefinition[]): Promise<void> {
   const skillsDir = getSkillsDir(dataDir);
+  const validSkillNames = new Set(servers.filter((s) => s.enabled).map((s) => `mcp-${s.name}`));
 
   try {
     const entries = await readdir(skillsDir, { withFileTypes: true });

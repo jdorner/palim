@@ -327,7 +327,7 @@ $effect(() => {
     label={t("mcp.sync")}
     icon={ArrowsClockwiseIcon}
     iconClass={syncing === server.name ? "animate-spin" : ""}
-    disabled={syncing === server.name}
+    disabled={syncing === server.name || !server.enabled}
     onclick={() => syncServer(server.name)}
   />
   <IconAction label={t("common.edit")} icon={PencilSimpleIcon} onclick={() => openEditForm(server)} />

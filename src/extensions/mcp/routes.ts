@@ -54,6 +54,11 @@ function serverNotFound(): Response {
   return errorResponse(404, "Server not found");
 }
 
+/** The 409 response for a server that is switched off: it is never connected to. */
+function serverDisabled(name: string): Response {
+  return errorResponse(409, `MCP server "${name}" is disabled`);
+}
+
 /** The message of a thrown value. */
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -230,6 +235,7 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
     if (!server) {
       return serverNotFound();
     }
+    if (!server.enabled) return serverDisabled(name);
 
     try {
       const tools = await clientManager.listTools(server);
@@ -252,6 +258,7 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
     if (!server) {
       return serverNotFound();
     }
+    if (!server.enabled) return serverDisabled(name);
 
     try {
       const result = await clientManager.callTool(server, body.toolName, body.arguments as Record<string, unknown>);
@@ -369,6 +376,8 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
     if (!server) {
       return serverNotFound();
     }
+    // A sync would bring back the skill that disabling removed
+    if (!server.enabled) return serverDisabled(name);
 
     const { changed } = await syncServer(ctx, clientManager, server);
 

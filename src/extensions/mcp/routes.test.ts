@@ -14,8 +14,9 @@ import type { ExtensionContext } from "@ext/types";
 import { createTestDb, type TestDb } from "@src/auth/testDb";
 import { parseSkillMd } from "@src/skills/frontmatter";
 import type { McpClientManager } from "./clientManager";
-import { getServer, restoreRedacted } from "./config";
+import { deleteServer, getAllServers, getServer, restoreRedacted, updateServer } from "./config";
 import { registerRoutes } from "./routes";
+import { removeOrphanSkills } from "./skillGenerator";
 import type { McpServerDefinition, McpToolDefinition } from "./types";
 
 type Handler = (reqCtx: unknown) => Promise<Response>;
@@ -381,6 +382,59 @@ describe("server routes", () => {
     await put({ enabled: true });
     expect([synced.length, rescans()]).toEqual([3, 4]);
     expect(await skillOf("one")).not.toBeNull();
+  });
+
+  test("a disabled server is not synced or called, and its skill stays gone", async () => {
+    const synced: string[] = [];
+    const { call } = loadRoutes((server) => {
+      synced.push(server.name);
+      return SAMPLE_TOOLS;
+    });
+    const params = { name: "off" };
+    await call("POST", "servers", { name: "off", type: "stdio", config: { command: "a" } });
+    await call("PUT", "servers/:name", { enabled: false }, params);
+
+    for (const [method, path, body] of [
+      ["POST", "servers/:name/sync"],
+      ["GET", "servers/:name/tools"],
+      ["POST", "servers/:name/call", { toolName: "t", arguments: {} }],
+    ] as const) {
+      expect(await call(method, path, body, params)).toEqual({
+        status: 409,
+        body: { error: 'MCP server "off" is disabled' },
+      });
+    }
+    expect(synced).toEqual(["off"]);
+    expect(await skillOf("off")).toBeNull();
+  });
+
+  test("a server disabled while its tools are read gets no skill", async () => {
+    const { call } = loadRoutes((server) => {
+      updateServer(testDb.db as never, server.name, { enabled: false });
+      return SAMPLE_TOOLS;
+    });
+    await call("POST", "servers", { name: "late", type: "stdio", config: { command: "a" } });
+    expect(await skillOf("late")).toBeNull();
+  });
+
+  test("removeOrphanSkills drops skills of disabled and deleted servers, and enabling brings one back", async () => {
+    const { call } = loadRoutes();
+    for (const name of ["on", "off", "gone"]) {
+      await call("POST", "servers", { name, type: "stdio", config: { command: "a" } });
+    }
+    const db = testDb.db as never;
+    // Left behind: switched off or deleted without the route that removes the skill.
+    updateServer(db, "off", { enabled: false });
+    deleteServer(db, "gone");
+
+    await removeOrphanSkills(dataDir, getAllServers(db));
+    expect(await skillOf("on")).not.toBeNull();
+    expect(await skillOf("off")).toBeNull();
+    expect(await skillOf("gone")).toBeNull();
+
+    // The tools did not change since the last sync; the missing file counts.
+    await call("PUT", "servers/:name", { enabled: true }, { name: "off" });
+    expect(await skillOf("off")).not.toBeNull();
   });
 
   test("a failed sync does not fail POST and POST sync, which report it", async () => {
