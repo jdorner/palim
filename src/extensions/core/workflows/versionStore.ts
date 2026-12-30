@@ -9,7 +9,8 @@
  * @module
  */
 
-import { and, eq, inArray, isNull, max, notExists, sql } from "drizzle-orm";
+import type { WorkflowVersionSummary } from "@shared/workflows";
+import { and, desc, eq, inArray, isNull, max, notExists, sql } from "drizzle-orm";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
 import { workflowRuns } from "./runSchema";
 import type { DagWorkflowDefinition } from "./schemas";
@@ -21,8 +22,8 @@ let db: BunSQLiteDatabase<Record<string, unknown>>;
 /** How many parsed definitions are kept in memory. */
 const CACHE_LIMIT = 200;
 
-/** How a version was approved: saved in the editor, approved from the file, or taken over on update. */
-export type VersionOrigin = "editor" | "file" | "migration";
+/** How a version was approved, see {@link WorkflowVersionSummary}. */
+export type VersionOrigin = NonNullable<WorkflowVersionSummary["origin"]>;
 
 /** A version as kept in memory. */
 interface CachedVersion {
@@ -63,7 +64,8 @@ export function definitionHash(definition: DagWorkflowDefinition): string {
 
 /**
  * Stores a definition as a version of its workflow, unless the same version
- * is already stored. A new version gets the workflow's next number.
+ * is already stored. A new version gets the workflow's next number, and older
+ * versions nobody approved and no run uses are deleted.
  *
  * @param definition - The validated workflow definition
  * @returns The version's ID and number
@@ -93,6 +95,12 @@ export function ensureVersion(definition: DagWorkflowDefinition): { id: string; 
       createdAt: Date.now(),
     })
     .run();
+  const versions = db
+    .select({ id: workflowVersions.id })
+    .from(workflowVersions)
+    .where(eq(workflowVersions.workflowName, definition.name))
+    .all();
+  deleteUnusedVersions(versions.map(({ id }) => id));
   return version;
 }
 
@@ -152,6 +160,49 @@ export function definitionOfRun(
   return currentDefinition(run.workflowName);
 }
 
+/**
+ * Lists the stored versions of a workflow.
+ *
+ * @param workflowName - The workflow name
+ * @returns The versions without their definitions, newest first
+ */
+export function listVersions(workflowName: string) {
+  return db
+    .select({
+      id: workflowVersions.id,
+      number: workflowVersions.number,
+      createdAt: workflowVersions.createdAt,
+      approvedAt: workflowVersions.approvedAt,
+      approvedBy: workflowVersions.approvedBy,
+      origin: workflowVersions.origin,
+    })
+    .from(workflowVersions)
+    .where(eq(workflowVersions.workflowName, workflowName))
+    .orderBy(desc(workflowVersions.number))
+    .all();
+}
+
+/**
+ * Finds a version of a workflow by its number.
+ *
+ * @param workflowName - The workflow name
+ * @param number - The version number
+ * @returns The version's ID and definition (shared, do not change it), or undefined
+ */
+export function findVersion(
+  workflowName: string,
+  number: number,
+): { id: string; definition: DagWorkflowDefinition } | undefined {
+  if (!Number.isInteger(number)) return undefined;
+  const row = db
+    .select({ id: workflowVersions.id })
+    .from(workflowVersions)
+    .where(and(eq(workflowVersions.workflowName, workflowName), eq(workflowVersions.number, number)))
+    .get();
+  const definition = row && getVersionDefinition(row.id);
+  return definition && { id: row.id, definition };
+}
+
 /** The approval data of a version. */
 export interface VersionInfo {
   number: number;
@@ -205,20 +256,41 @@ export function markVersionApproved(
   return version;
 }
 
+/** Condition for versions no run uses. */
+const unusedByRuns = () =>
+  notExists(
+    db.select({ id: workflowRuns.id }).from(workflowRuns).where(eq(workflowRuns.versionId, workflowVersions.id)),
+  );
+
 /**
- * Withdraws the approvals of a deleted workflow's versions and deletes those
- * no run uses.
+ * Deletes all versions of a deleted workflow, the newest included. A version
+ * that a run still uses stays without its approval.
  *
  * @param workflowName - The workflow name
  */
-export function releaseApprovedVersions(workflowName: string): void {
-  const released = db
-    .update(workflowVersions)
-    .set({ approvedBy: null, approvedAt: null, origin: null })
-    .where(eq(workflowVersions.workflowName, workflowName))
+export function deleteVersionsOf(workflowName: string): void {
+  const ofWorkflow = eq(workflowVersions.workflowName, workflowName);
+  db.update(workflowVersions).set({ approvedBy: null, approvedAt: null, origin: null }).where(ofWorkflow).run();
+  const deleted = db
+    .delete(workflowVersions)
+    .where(and(ofWorkflow, unusedByRuns()))
     .returning({ id: workflowVersions.id })
     .all();
-  deleteUnusedVersions(released.map((version) => version.id));
+  for (const { id } of deleted) cache.delete(id);
+}
+
+/**
+ * Finds the newest version of every workflow that has any.
+ *
+ * @returns Version numbers by workflow name
+ */
+export function newestVersionNumbers(): Map<string, number> {
+  const rows = db
+    .select({ name: workflowVersions.workflowName, number: max(workflowVersions.number) })
+    .from(workflowVersions)
+    .groupBy(workflowVersions.workflowName)
+    .all();
+  return new Map(rows.flatMap(({ name, number }) => (number === null ? [] : [[name, number] as const])));
 }
 
 /**
@@ -237,9 +309,7 @@ export function deleteUnusedVersions(versionIds: string[]): void {
         inArray(workflowVersions.id, versionIds),
         isNull(workflowVersions.approvedAt),
         sql`${workflowVersions.number} < (SELECT max(newest.number) FROM ${workflowVersions} AS newest WHERE newest.workflow_name = ${workflowVersions}.workflow_name)`,
-        notExists(
-          db.select({ id: workflowRuns.id }).from(workflowRuns).where(eq(workflowRuns.versionId, workflowVersions.id)),
-        ),
+        unusedByRuns(),
       ),
     )
     .returning({ id: workflowVersions.id })

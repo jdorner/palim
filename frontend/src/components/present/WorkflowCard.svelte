@@ -191,6 +191,7 @@ async function run(payload?: unknown) {
       {/if}
       {#if workflow.approval.state !== "approved"}
         <WorkflowApprovalBanner
+          name={workflow.name}
           approval={workflow.approval}
           autoStart={workflow.autoStart}
           canDecide={identity.can("manage", "Workflow")}

@@ -17,9 +17,9 @@ import { workflowBindings } from "./bindingSchema";
 import type { DagWorkflowDefinition } from "./schemas";
 import {
   definitionHash,
+  deleteVersionsOf,
   getVersionInfo,
   markVersionApproved,
-  releaseApprovedVersions,
   type VersionOrigin,
 } from "./versionStore";
 
@@ -120,14 +120,15 @@ export function setAutoStart(workflowName: string, autoStart: boolean): void {
 }
 
 /**
- * Forgets everything decided about a deleted workflow, so a new one with the
- * same name starts without an approval. Runs keep the version they execute.
+ * Forgets a deleted workflow's approval and versions, so a new one with the
+ * same name starts from scratch. Its runs are deleted first (`removeAllOf` in
+ * `workflowRuns.ts`): a run that is left keeps the version it executes.
  *
  * @param workflowName - The workflow name
  */
-export function forgetApproval(workflowName: string): void {
+export function forgetWorkflow(workflowName: string): void {
   db.delete(workflowBindings).where(eq(workflowBindings.workflowName, workflowName)).run();
-  releaseApprovedVersions(workflowName);
+  deleteVersionsOf(workflowName);
 }
 
 /**

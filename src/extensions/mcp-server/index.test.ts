@@ -10,6 +10,7 @@ async function setup() {
   let handler: ((ctx: { request: Request }) => Promise<Response>) | undefined;
 
   const identity: IdentityApi = {
+    usernameOf: () => undefined,
     listOperatorUsernames: () => (state.usable ? ["mcp"] : []),
     mintToken: (name) => {
       if (!state.usable || name !== "mcp") return null;

@@ -170,7 +170,7 @@ const RULES: readonly AuthorizationRule[] = [
   { methods: ["DELETE"], pattern: /^\/ext\/workflows\/runs\/[^/]+$/, action: "delete", subject: "WorkflowRun" },
   { methods: ["POST"], pattern: /^\/ext\/workflows\/meta\/(validate|analyze)$/, action: "read", subject: "Workflow" },
   // What a workflow may do on its own is a person's decision, never the agent's:
-  // saving (which approves), approving, discarding, automatic starts, deleting.
+  // saving (which approves), approving, discarding, restoring, automatic starts, deleting.
   {
     methods: ["PUT", "DELETE"],
     pattern: /^\/ext\/workflows\/[^/]+$/,
@@ -180,7 +180,7 @@ const RULES: readonly AuthorizationRule[] = [
   },
   {
     methods: ["POST", "PATCH"],
-    pattern: /^\/ext\/workflows\/[^/]+\/(approve|discard|auto-start)$/,
+    pattern: /^\/ext\/workflows\/[^/]+\/(approve|discard|restore|auto-start)$/,
     action: "manage",
     subject: "Workflow",
     login: true,

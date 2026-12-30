@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tab
 import { extensions } from "$lib/extensions/extensionStore";
 import { t } from "$lib/i18n.svelte";
 import { statusLabel } from "$lib/i18nCore";
+import { identity } from "$lib/identity.svelte";
 import { workflowHref } from "$lib/present/presentLinks";
 import { detailPanelMode } from "$lib/ui/detailPanelMode.svelte";
 import { formatTimestamp, isFinished, isRunCancellable, responseError, runDisplayStatus } from "$lib/utils";
@@ -319,9 +320,12 @@ function editInEditor(target: EditTarget) {
   navigate("/workflows/:name", { params: { name: workflowName } });
 }
 
-/** Whether a step still exists in the workflow, so the editor can open it. */
+/** Whether the user may change the workflow. */
+const canEdit = $derived(identity.can("manage", "Workflow"));
+
+/** Whether a step still exists in the workflow and the user may change it, so the editor can open it. */
 function isEditableStep(slug: string): boolean {
-  return editableSlugs?.includes(slug) ?? false;
+  return canEdit && (editableSlugs?.includes(slug) ?? false);
 }
 
 function closeSidebar() {
@@ -499,7 +503,7 @@ onDestroy(() => {
         type="trigger"
         triggerType={run.trigger?.type}
         subtitle={run.trigger?.ref}
-        onEdit={editableSlugs ? () => editInEditor({ kind: "trigger" }) : undefined}
+        onEdit={canEdit && editableSlugs ? () => editInEditor({ kind: "trigger" }) : undefined}
         onclose={closeSidebar}
       />
       <div class="flex-1 overflow-y-auto min-h-0 p-4">

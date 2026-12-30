@@ -9,14 +9,14 @@ import {
   adoptExistingWorkflows,
   approveDefinition,
   describeApproval,
-  forgetApproval,
+  forgetWorkflow,
   getBinding,
   isAutoStartable,
   listBindings,
   setAutoStart,
 } from "./approvalStore";
 import type { DagWorkflowDefinition } from "./schemas";
-import { getVersionInfo } from "./versionStore";
+import { getVersionInfo, listVersions } from "./versionStore";
 
 /** A workflow whose only step runs `command`. */
 function workflow(command = "one", extra: Partial<DagWorkflowDefinition> = {}): DagWorkflowDefinition {
@@ -66,9 +66,10 @@ describe("approveDefinition", () => {
 
 test("a workflow created again after a deletion inherits nothing", () => {
   approveDefinition(workflow(), { userId: "u1", origin: "file", autoStart: true });
-  forgetApproval("report");
+  forgetWorkflow("report");
   expect(getBinding("report")).toEqual({ workflowName: "report", approvedVersionId: null, autoStart: false });
   expect(describeApproval(workflow()).state).toBe("none");
+  expect(listVersions("report")).toEqual([]);
 });
 
 describe("adoptExistingWorkflows", () => {

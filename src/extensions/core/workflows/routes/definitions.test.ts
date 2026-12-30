@@ -7,11 +7,13 @@ import type { WorkflowLoadError } from "@shared/workflows";
 import { createWorkflowTestDb } from "@src/test/db";
 import type { Context } from "elysia";
 import { describeApproval, getBinding } from "../approvalStore";
+import * as dagRunStore from "../dagRunStore";
 import type { DagWorkflowDefinition } from "../schemas";
 import { createStartSelection } from "../startSelection";
-import { definitionHash } from "../versionStore";
+import { definitionHash, ensureVersion, listVersions } from "../versionStore";
 import { registerDefinitionsRoutes } from "./definitions";
 import type { WorkflowRouteDeps } from "./types";
+import { registerVersionsRoutes } from "./versions";
 
 const FILE = `// Nightly report
 {
@@ -31,6 +33,8 @@ let handler: RouteHandler;
 let handlers: Map<string, RouteHandler>;
 /** Whether the caller holds `workflows:manage`. */
 let mayTest: boolean;
+/** Whether the workflow has runs that cannot be deleted. */
+let liveRuns: boolean;
 let started: { definition: DagWorkflowDefinition; testRun?: boolean }[];
 
 beforeEach(async () => {
@@ -40,17 +44,19 @@ beforeEach(async () => {
   reloads = [];
   loadErrors = [];
   started = [];
+  liveRuns = false;
   mayTest = true;
   createWorkflowTestDb();
   handlers = new Map<string, RouteHandler>();
   const ctx = {
     routes: { register: (method: string, p: string, h: RouteHandler) => handlers.set(`${method} ${p}`, h) },
     auth: { requestUserId: () => "u1", requestHasPermission: () => mayTest },
+    internal: { identity: { usernameOf: (id: string) => (id === "u1" ? "alice" : undefined) } },
     messaging: { broadcast: () => {} },
     triggerTypes: { get: () => undefined, list: () => [] },
     urls: { origin: "http://localhost" },
   } as unknown as ExtensionContext;
-  registerDefinitionsRoutes({
+  const deps = {
     ctx,
     logger: { info() {}, warn() {}, error() {}, debug() {} } as unknown as Logger,
     store,
@@ -65,6 +71,12 @@ beforeEach(async () => {
         started.push({ definition, ...opts });
         return { workflowRunId: "r1", jobIds: [] };
       },
+      hasLiveRuns: async () => liveRuns,
+      removeAllOf: async (name: string) => {
+        const ids = dagRunStore.getStatuses(name).map((run) => run.id);
+        dagRunStore.deleteByIds(ids);
+        return { ok: true, removed: ids.length };
+      },
     },
     loadErrors: {
       loadErrors: () => loadErrors,
@@ -74,7 +86,9 @@ beforeEach(async () => {
     scheduleReload: (filename: string) => {
       reloads.push(filename);
     },
-  } as unknown as WorkflowRouteDeps);
+  } as unknown as WorkflowRouteDeps;
+  registerDefinitionsRoutes(deps);
+  registerVersionsRoutes(deps);
   const h = handlers.get("PATCH /:name/group");
   if (!h) throw new Error("group route not registered");
   handler = h;
@@ -138,6 +152,24 @@ function call(route: string, name: string, body?: unknown, query = ""): Promise<
   if (!h) throw new Error(`${route} not registered`);
   const request = new Request(`http://localhost/ext/workflows/x${query}`);
   return Promise.resolve(h({ params: { name }, body, request } as unknown as Context));
+}
+
+/** The workflows whose file is gone or invalid. */
+const withoutFile = async () => (await call("GET /meta/without-file", "")).json();
+
+/** Stores a finished run of the workflow. */
+function createRun(versionId: string | null) {
+  dagRunStore.create({
+    id: "run-1",
+    workflowName: "report",
+    status: "completed",
+    edgeStates: {},
+    stepStatuses: {},
+    stepResults: {},
+    triggerPayload: null,
+    failureReason: null,
+    versionId,
+  });
 }
 
 /** What the agent does: writes another version of the workflow into the file. */
@@ -269,6 +301,124 @@ describe("POST /run/:name", () => {
 
   test("an unknown workflow is a 404", async () => {
     expect((await call("POST /run/:name", "missing")).status).toBe(404);
+  });
+});
+
+/** Approves "hi" as version 1 and "changed" as version 2. */
+async function approveTwo(): Promise<void> {
+  await call("POST /:name/approve", "report", { hash: definitionHash(current()), autoStart: true });
+  await agentWrites("changed");
+  await call("POST /:name/approve", "report", { hash: definitionHash(current()) });
+}
+
+describe("version history", () => {
+  const restore = (version: number, hash: string | null) => call("POST /:name/restore", "report", { version, hash });
+  const fileDefinition = async () => Bun.JSON5.parse(await fileText()) as DagWorkflowDefinition;
+
+  test("lists the versions newest first and names approvers only to who may approve", async () => {
+    await approveTwo();
+    const list = async () => (await call("GET /:name/versions", "report")).json();
+    expect(await list()).toMatchObject([
+      { number: 2, approvedBy: "alice", origin: "file", current: true },
+      { number: 1, approvedBy: "alice", origin: "file", current: false },
+    ]);
+    mayTest = false;
+    expect(await list()).toMatchObject([{ approvedBy: null }, { approvedBy: null }]);
+    expect((await call("GET /:name/versions", "missing")).status).toBe(404);
+  });
+
+  test("returns the definition of a version and of the file", async () => {
+    await approveTwo();
+    const read = async (ref: string) => {
+      const h = handlers.get("GET /:name/versions/:ref")!;
+      return h({ params: { name: "report", ref } } as unknown as Context) as Promise<Response>;
+    };
+    expect(await (await read("1")).json()).toMatchObject({ definition: { steps: { a: { prompt: "hi" } } } });
+    expect(await (await read("file")).json()).toMatchObject({ hash: definitionHash(current()) });
+    for (const ref of ["3", "x", "1.5"]) expect((await read(ref)).status).toBe(404);
+  });
+
+  test("restores an older version, keeping its number, the switch and the current group", async () => {
+    await approveTwo();
+    await patch("report", { group: "Reports" });
+    expect((await restore(1, definitionHash(current()))).status).toBe(200);
+    expect(await fileDefinition()).toMatchObject({ group: "Reports", steps: { a: { prompt: "hi" } } });
+    expect(describeApproval(current())).toMatchObject({ state: "approved", version: 1 });
+    expect(getBinding("report").autoStart).toBe(true);
+  });
+
+  test("refuses when the file changed since the user looked, or the version does not exist", async () => {
+    await approveTwo();
+    const seen = definitionHash(current());
+    expect((await restore(9, seen)).status).toBe(404);
+    await agentWrites("newer");
+    expect((await restore(1, seen)).status).toBe(409);
+    expect((await restore(1, null)).status).toBe(409);
+    expect((await fileDefinition()).steps.a).toMatchObject({ prompt: "newer" });
+  });
+
+  test("restores a workflow whose file is gone, without overwriting another workflow's file", async () => {
+    await approveTwo();
+    rmSync(path.join(dir, "nightly.json5"));
+    store.delete("report");
+    await Bun.write(path.join(dir, "report.json5"), FILE.replace('"report"', '"other"'));
+    expect(await withoutFile()).toEqual([{ name: "report", version: 2, approved: true, invalidFile: null, runs: 0 }]);
+    expect((await restore(2, null)).status).toBe(200);
+    expect(reloads.at(-1)).toBe("report-2.json5");
+    expect(await Bun.file(path.join(dir, "report.json5")).text()).toContain('"other"');
+    expect(await withoutFile()).toEqual([]);
+  });
+
+  test("restores over an invalid file", async () => {
+    await approveTwo();
+    await Bun.write(path.join(dir, "nightly.json5"), "{ name: ");
+    store.delete("report");
+    loadErrors = [{ file: "nightly.json5", name: "report", error: "bad" }];
+    expect(await withoutFile()).toMatchObject([{ invalidFile: "nightly.json5" }]);
+    expect((await restore(2, null)).status).toBe(200);
+    expect(promptOf(await fileDefinition())).toBe("changed");
+  });
+
+  test("a workflow whose file is gone can be deleted for good", async () => {
+    await approveTwo();
+    rmSync(path.join(dir, "nightly.json5"));
+    store.delete("report");
+    expect((await call("DELETE /:name", "report")).status).toBe(200);
+    expect(await withoutFile()).toEqual([]);
+    expect((await call("DELETE /:name", "report")).status).toBe(404);
+  });
+
+  test("a workflow nobody approved stays listed with its runs when its file is gone", async () => {
+    createRun(ensureVersion(current()).id);
+    rmSync(path.join(dir, "nightly.json5"));
+    store.delete("report");
+    expect(await withoutFile()).toEqual([{ name: "report", version: 1, approved: false, invalidFile: null, runs: 1 }]);
+    expect(await (await call("GET /:name/runs", "report")).json()).toMatchObject([{ runId: "run-1", version: 1 }]);
+    expect((await restore(1, null)).status).toBe(200);
+    expect(describeApproval(current()).state).toBe("approved");
+    expect(getBinding("report").autoStart).toBe(false);
+  });
+});
+
+describe("DELETE /:name", () => {
+  test("takes the approval, the versions and the runs along", async () => {
+    await approveTwo();
+    createRun(null);
+    expect(await (await call("GET /:name/stored", "report")).json()).toEqual({ runs: 1, activeRuns: 0, versions: 2 });
+    expect((await call("DELETE /:name", "report")).status).toBe(200);
+    expect(listVersions("report")).toEqual([]);
+    expect(await (await call("GET /:name/stored", "report")).json()).toEqual({ runs: 0, activeRuns: 0, versions: 0 });
+    expect(await Bun.file(path.join(dir, "nightly.json5")).exists()).toBe(false);
+    expect(await withoutFile()).toEqual([]);
+  });
+
+  test("is refused while a run is active, and changes nothing", async () => {
+    await approveTwo();
+    liveRuns = true;
+    expect((await call("DELETE /:name", "report")).status).toBe(409);
+    expect(store.has("report")).toBe(true);
+    expect(await Bun.file(path.join(dir, "nightly.json5")).exists()).toBe(true);
+    expect(listVersions("report")).toHaveLength(2);
   });
 });
 

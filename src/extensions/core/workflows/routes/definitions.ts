@@ -7,11 +7,11 @@
 
 import { unlink } from "node:fs/promises";
 import path from "node:path";
-import { type TSchema, Type } from "@sinclair/typebox";
+import type { StoredWorkflowData } from "@shared/workflows";
+import { Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import { setTopLevelJson5Property } from "@src/utils/json5Edit";
-import { approveDefinition, describeApproval, forgetApproval, getBinding, setAutoStart } from "../approvalStore";
-import { loadSingleWorkflow } from "../dagLoader";
+import { approveDefinition, describeApproval, forgetWorkflow, getBinding, setAutoStart } from "../approvalStore";
 import * as dagRunStore from "../dagRunStore";
 import { validateCfEdges, validateDag } from "../dagValidation";
 import { asksForRunPayload } from "../runPayloadInput";
@@ -22,12 +22,33 @@ import {
   WorkflowGroupSchema,
 } from "../schemas";
 import { fetchTriggerRefs, triggerRefMode } from "../triggerRefs";
-import { definitionHash, getVersionDefinition, versionNumberOfRun } from "../versionStore";
+import { getVersionDefinition, listVersions, versionNumberOfRun } from "../versionStore";
 import { missingWorkflowMessage } from "../workflowFileIndex";
-import { NOT_APPROVED_ERROR, TEST_RUN_PERMISSION, type WorkflowRouteDeps } from "./types";
+import { ACTIVE_RUNS_ERROR, NOT_APPROVED_ERROR, TEST_RUN_PERMISSION, type WorkflowRouteDeps } from "./types";
+import { fileChanged, findWorkflowFile, invalidBody, readSeenFile } from "./workflowFile";
 
 /** How many of a workflow's newest runs the detail route lists. */
 const RECENT_RUNS_LIMIT = 20;
+
+/** Summaries of a workflow's newest runs, as its page lists them. */
+function recentRuns(name: string) {
+  // The DAG run store is authoritative. Run and step statuses are persisted
+  // directly, including "waiting-signal" for a run or step paused on a waitFor
+  // node, so no display derivation is needed here.
+  return dagRunStore.getRecentByWorkflowName(name, RECENT_RUNS_LIMIT).map((run) => ({
+    runId: run.id,
+    version: versionNumberOfRun(run),
+    testRun: run.testRun,
+    status: run.status,
+    startedAt: run.createdAt,
+    completedAt: run.status === "completed" || run.status === "failed" ? run.updatedAt : undefined,
+    steps: Object.entries(run.stepStatuses).map(([slug, status]) => ({
+      slug,
+      status,
+      jobId: run.id,
+    })),
+  }));
+}
 
 /** Body of `PATCH /:name/group`: the new group, or `null` to ungroup. */
 const GroupPatchSchema = Type.Object(
@@ -49,18 +70,6 @@ const ApproveSchema = Type.Object(
 
 /** Body of `POST /:name/discard`: the hash of the definition the user saw. */
 const DiscardSchema = Type.Object({ hash: Type.String({ minLength: 1 }) }, { additionalProperties: false });
-
-/**
- * The 400 for a request body that does not match its schema.
- *
- * @param schema - The expected shape
- * @param body - The request body
- * @returns The response, naming what is wrong
- */
-function invalidBody(schema: TSchema, body: unknown): Response {
-  const details = [...Value.Errors(schema, body)].map((e) => `${e.path}: ${e.message}`).join(", ");
-  return Response.json({ error: "Validation failed", details }, { status: 400 });
-}
 
 /**
  * Sets or removes one top-level member of a workflow file, keeping its
@@ -91,27 +100,6 @@ async function writeTopLevelMember(
     next = JSON.stringify(parsed, null, 2);
   }
   if (next !== text) await Bun.write(targetFile, next);
-}
-
-/**
- * Finds the JSON5 file in the workflows directory that defines a workflow.
- *
- * @param workflowsDir - Directory holding the workflow JSON5 files
- * @param name - Workflow name (the file's `name` field, not its file name)
- * @returns Absolute path of the file, or `null` if none defines the workflow
- */
-async function findWorkflowFile(workflowsDir: string, name: string): Promise<string | null> {
-  const glob = new Bun.Glob("*.json5");
-  for (const entry of glob.scanSync({ cwd: workflowsDir, absolute: false })) {
-    try {
-      const content = await Bun.file(path.join(workflowsDir, entry)).text();
-      const parsed = Bun.JSON5.parse(content) as Record<string, unknown>;
-      if (parsed?.name === name) return path.join(workflowsDir, entry);
-    } catch {
-      // skip unreadable files
-    }
-  }
-  return null;
 }
 
 /**
@@ -177,24 +165,6 @@ export function registerDefinitionsRoutes(deps: WorkflowRouteDeps): void {
     const wf = store.get(name ?? "");
     if (!wf) return notFound(name);
 
-    // Build run summaries from the DAG Run Store (authoritative for DAG runs).
-    // Run and step statuses are persisted directly, including "waiting-signal"
-    // for a run/step paused on a waitFor node, so no display derivation is
-    // needed here.
-    const runs = dagRunStore.getRecentByWorkflowName(name!, RECENT_RUNS_LIMIT).map((run) => ({
-      runId: run.id,
-      version: versionNumberOfRun(run),
-      testRun: run.testRun,
-      status: run.status,
-      startedAt: run.createdAt,
-      completedAt: run.status === "completed" || run.status === "failed" ? run.updatedAt : undefined,
-      steps: Object.entries(run.stepStatuses).map(([slug, status]) => ({
-        slug,
-        status,
-        jobId: run.id,
-      })),
-    }));
-
     const triggerRefs = await fetchTriggerRefs(reqCtx.request, ctx.urls.origin, ctx.triggerTypes);
     const { outputSchemas, warnings } = await analyzeWorkflow(wf, triggerRefs);
 
@@ -203,11 +173,28 @@ export function registerDefinitionsRoutes(deps: WorkflowRouteDeps): void {
       ...wf,
       approval: describeApproval(wf, binding),
       autoStart: binding.autoStart,
-      runs,
+      runs: recentRuns(wf.name),
       warnings,
       outputSchemas,
       asksForPayload: asksForRunPayload(wf),
     });
+  });
+
+  /** The newest runs of a workflow, also when its file is gone. */
+  ctx.routes.register("GET", "/:name/runs", async (reqCtx) =>
+    Response.json(recentRuns((reqCtx.params as Record<string, string>).name ?? "")),
+  );
+
+  /** How many runs and versions deleting a workflow would delete, and how many runs are in its way. */
+  ctx.routes.register("GET", "/:name/stored", async (reqCtx) => {
+    const name = (reqCtx.params as Record<string, string>).name ?? "";
+    const statuses = dagRunStore.getStatuses(name);
+    const counts: StoredWorkflowData = {
+      runs: statuses.length,
+      activeRuns: statuses.filter((run) => dagRunStore.isActiveRunStatus(run.status)).length,
+      versions: listVersions(name).length,
+    };
+    return Response.json(counts);
   });
 
   /**
@@ -356,27 +343,6 @@ export function registerDefinitionsRoutes(deps: WorkflowRouteDeps): void {
   });
 
   /**
-   * Reads the file a decision is about, straight from disk, so the decision
-   * never rests on a copy the file watcher has not updated yet.
-   *
-   * @param name - The workflow name
-   * @param hash - The hash of the definition the user saw
-   * @returns The file and its definition, or null when the file holds another one by now
-   */
-  async function readSeenFile(
-    name: string,
-    hash: string,
-  ): Promise<{ file: string; definition: DagWorkflowDefinition } | null> {
-    const file = await findWorkflowFile(workflowsDir, name);
-    const definition = file ? await loadSingleWorkflow(file, logger) : null;
-    return file && definition && definitionHash(definition) === hash ? { file, definition } : null;
-  }
-
-  /** The 409 for a decision on a definition that is no longer the one in the file. */
-  const fileChanged = () =>
-    Response.json({ error: "The workflow file has changed in the meantime. Check it again." }, { status: 409 });
-
-  /**
    * Approves the definition in the file: automatic and manual starts use it
    * from now on. Body: `hash`, the hash of the definition the user saw, and
    * optionally `autoStart` to set the switch as well.
@@ -387,7 +353,7 @@ export function registerDefinitionsRoutes(deps: WorkflowRouteDeps): void {
     if (!Value.Check(ApproveSchema, body)) return invalidBody(ApproveSchema, body);
 
     if (!store.has(name)) return notFound(name);
-    const seen = await readSeenFile(name, body.hash);
+    const seen = await readSeenFile(workflowsDir, name, body.hash, logger);
     if (!seen) return fileChanged();
 
     const userId = ctx.auth.requestUserId(reqCtx.request) ?? null;
@@ -411,7 +377,7 @@ export function registerDefinitionsRoutes(deps: WorkflowRouteDeps): void {
     const { approvedVersionId } = getBinding(name);
     const approved = approvedVersionId === null ? undefined : getVersionDefinition(approvedVersionId);
     if (!approved) return Response.json({ error: NOT_APPROVED_ERROR }, { status: 409 });
-    const seen = await readSeenFile(name, body.hash);
+    const seen = await readSeenFile(workflowsDir, name, body.hash, logger);
     if (!seen) return fileChanged();
 
     try {
@@ -445,20 +411,36 @@ export function registerDefinitionsRoutes(deps: WorkflowRouteDeps): void {
     return Response.json({ ok: true, autoStart: body.autoStart });
   });
 
+  /**
+   * Deletes a workflow with its file, approval, versions, and runs. Also cleans
+   * up after a workflow whose file is already gone. Refused while a run is active.
+   */
   ctx.routes.register("DELETE", "/:name", async (reqCtx) => {
-    const name = (reqCtx.params as Record<string, string>).name;
-    const wf = store.get(name ?? "");
-    if (!wf) return notFound(name);
+    const name = (reqCtx.params as Record<string, string>).name ?? "";
+    const loaded = store.has(name);
+    if (!loaded) {
+      const leftovers =
+        dagRunStore.getStatuses(name).length > 0 ||
+        listVersions(name).length > 0 ||
+        getBinding(name).approvedVersionId !== null;
+      if (!leftovers || loadErrors.loadErrorFor(name)) return notFound(name);
+    }
+    if (await runs.hasLiveRuns(name)) return Response.json({ error: ACTIVE_RUNS_ERROR }, { status: 409 });
 
-    const targetFile = await findWorkflowFile(workflowsDir, name!);
+    if (loaded) {
+      const targetFile = await findWorkflowFile(workflowsDir, name);
+      if (!targetFile) return Response.json({ error: "Workflow file not found on disk" }, { status: 404 });
+      await unlink(targetFile);
+      store.delete(name);
+    }
 
-    if (!targetFile) return Response.json({ error: "Workflow file not found on disk" }, { status: 404 });
-
-    await unlink(targetFile);
-    store.delete(name!);
-    forgetApproval(name!);
-    ctx.messaging.broadcast({ type: "workflow_deleted", workflowName: name! });
-    logger.info(`Deleted workflow "${name}" (${targetFile})`);
+    // Nothing starts a workflow that is not loaded, so only a run started
+    // since the check above can still be in the way.
+    const removal = await runs.removeAllOf(name);
+    forgetWorkflow(name);
+    ctx.messaging.broadcast({ type: "workflow_deleted", workflowName: name });
+    if (!removal.ok) return Response.json({ error: ACTIVE_RUNS_ERROR }, { status: 409 });
+    logger.info(`Deleted workflow "${name}" with ${removal.removed} run(s)`);
     return Response.json({ ok: true });
   });
 }

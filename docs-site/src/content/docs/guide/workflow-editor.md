@@ -176,7 +176,8 @@ and shows the choices:
   **Run Workflow**, and turn on **Automatic starts** when the result is right.
 - **A changed workflow:** the version you approved before keeps running.
   **Approve change** replaces it with the one shown, **Discard change** puts
-  the approved version back.
+  the approved version back. **Show changes** lists what differs from the
+  approved version, step by step, with the old and the new text.
 
 What you save in the editor is approved at once, together with any pending
 change you see there.
@@ -192,8 +193,42 @@ approved, a workflow does what its steps say, whoever starts it; see
 The [reference](/reference/workflows/definitions/#approval) has the details, also
 on workflows from before approvals existed.
 
+## Versions
+
+The **Versions** tab of a workflow's page lists the versions Palim has stored,
+newest first, with who approved them and when. **In use** marks the version runs
+use. Versions that nobody approved are listed too, as long as a test run used
+them.
+
+- **Show changes** compares a version with the one before it.
+- **Restore** goes back to a version. A dialog first shows what changes compared
+  with the current file. Restoring approves the version, so runs use it at once.
+  Automatic starts stay as they are, and the version keeps its number.
+
+Restoring needs the permission `workflows:manage`.
+
+### When the file is missing
+
+If the file of a workflow disappears without you deleting the workflow, for
+example because the agent deleted it, Palim keeps the versions and the runs. The
+workflow list then names the workflow above the table:
+
+- Its **name** opens a page with the runs that are left.
+- **Restore version** writes the approved version to a new file. If none was
+  approved, it takes the newest version, and restoring approves it.
+- The **trash icon** deletes the workflow for good.
+
+The list also names an approved workflow whose file is invalid. The approved
+version keeps running, and restoring it overwrites the file.
+
+A workflow whose `name` was changed in the file counts as a new one: the old name
+appears here, and the new one needs an approval.
+
 ## Delete a workflow
 
 **Delete** on the workflow's page, or the trash icon in the list, deletes the
-workflow file. Its past runs stay on the **Job Queues** page until you delete
-them there.
+workflow for good: its file, its approval, all versions, and all runs with their
+logs. The dialog says how many runs and versions that are. To keep the runs, turn
+off the **automatic starts** instead.
+
+A workflow with active or waiting runs cannot be deleted. Cancel them first.

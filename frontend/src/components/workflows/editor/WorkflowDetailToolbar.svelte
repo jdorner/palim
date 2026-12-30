@@ -9,6 +9,7 @@ import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 import PlayIcon from "phosphor-svelte/lib/PlayIcon";
 import SealCheckIcon from "phosphor-svelte/lib/SealCheckIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
+import { authFetch } from "$lib/auth";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
@@ -21,6 +22,8 @@ import { buttonVariants } from "$lib/components/ui/button/button.svelte";
  * dialog and shows a failed deletion next to the actions.
  */
 import { t } from "$lib/i18n.svelte";
+import { toast } from "$lib/toast.svelte";
+import { describeWorkflowDeletion } from "$lib/workflows/workflowDeletion";
 import { navigate } from "../../../router";
 
 interface Props {
@@ -50,8 +53,8 @@ interface Props {
   onSave: () => void;
   /** Leave edit mode, discarding changes. */
   onCancelEdit: () => void;
-  /** Enter edit mode. */
-  onEdit: () => void;
+  /** Enter edit mode; omit it to hide the Edit action from users who may not save. */
+  onEdit?: () => void;
   /**
    * Whether a run asks for a payload first: Run then opens the payload dialog,
    * and the menu offers a run without payload instead of one with.
@@ -99,12 +102,19 @@ let {
 const menuItemClass =
   "flex items-center gap-2 px-2 py-1.5 text-sm rounded-sm cursor-pointer outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-50 data-disabled:cursor-default";
 
-let confirmingDelete = $state(false);
+/** Text of the open delete dialog, or null while it is closed. */
+let deleteMessage = $state<string | null>(null);
 let deleting = $state(false);
 let deleteFailure = $state<string | null>(null);
 
+async function askDelete() {
+  const question = await describeWorkflowDeletion(authFetch, name);
+  if (question.possible) deleteMessage = question.text;
+  else toast.error(question.text);
+}
+
 async function confirmDelete() {
-  confirmingDelete = false;
+  deleteMessage = null;
   deleting = true;
   deleteFailure = null;
   try {
@@ -219,10 +229,12 @@ function keepDialogFocus(e: Event) {
       {/if}
       <!-- Wide: full inline buttons -->
       <div class="hidden xl:flex items-center gap-2">
-        <Button size="sm" variant="outline" onclick={onEdit}>
-          <PencilSimpleIcon size={14} class="mr-1.5" aria-hidden="true" />
-          {t("common.edit")}
-        </Button>
+        {#if onEdit}
+          <Button size="sm" variant="outline" onclick={onEdit}>
+            <PencilSimpleIcon size={14} class="mr-1.5" aria-hidden="true" />
+            {t("common.edit")}
+          </Button>
+        {/if}
         <div class="flex items-center">
           <Button
             size="sm"
@@ -265,14 +277,7 @@ function keepDialogFocus(e: Event) {
           </DropdownMenu.Root>
         </div>
         {#if onDelete}
-          <Button
-            size="sm"
-            variant="destructive-outline"
-            disabled={deleting}
-            onclick={() => {
-              confirmingDelete = true;
-            }}
-          >
+          <Button size="sm" variant="destructive-outline" disabled={deleting} onclick={askDelete}>
             <TrashIcon size={14} class="mr-1.5" aria-hidden="true" />
             {deleting ? t("common.deleting") : t("common.delete")}
           </Button>
@@ -320,18 +325,18 @@ function keepDialogFocus(e: Event) {
                 {/if}
               </DropdownMenu.Item>
               {@render approveAndRunItem()}
-              <DropdownMenu.Item class={menuItemClass} onSelect={onEdit}>
-                <PencilSimpleIcon size={14} aria-hidden="true" />
-                {t("common.edit")}
-              </DropdownMenu.Item>
+              {#if onEdit}
+                <DropdownMenu.Item class={menuItemClass} onSelect={onEdit}>
+                  <PencilSimpleIcon size={14} aria-hidden="true" />
+                  {t("common.edit")}
+                </DropdownMenu.Item>
+              {/if}
               {#if onDelete}
                 <DropdownMenu.Separator class="my-1 h-px bg-border" />
                 <DropdownMenu.Item
                   class="flex items-center gap-2 px-2 py-1.5 text-sm rounded-sm cursor-pointer outline-none text-destructive data-highlighted:bg-destructive/10 data-disabled:opacity-50 data-disabled:cursor-default"
                   disabled={deleting}
-                  onSelect={() => {
-                    confirmingDelete = true;
-                  }}
+                  onSelect={askDelete}
                 >
                   <TrashIcon size={14} aria-hidden="true" />
                   {t("common.delete")}
@@ -346,14 +351,14 @@ function keepDialogFocus(e: Event) {
 </div>
 
 <AlertDialog
-  open={confirmingDelete}
+  open={deleteMessage !== null}
   title={t("workflows.deleteTitle")}
-  description={t("workflows.deleteConfirm", { name })}
+  description={deleteMessage ?? ""}
   confirmLabel={t("common.delete")}
   cancelLabel={t("common.cancel")}
   confirmVariant="destructive"
   onConfirm={confirmDelete}
   onCancel={() => {
-    confirmingDelete = false;
+    deleteMessage = null;
   }}
 />

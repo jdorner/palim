@@ -36,6 +36,7 @@ import {
   triggerTypeLabel,
 } from "$lib/workflows/triggerTypes";
 import { setWorkflowAutoStart } from "$lib/workflows/workflowApproval";
+import { describeWorkflowDeletion } from "$lib/workflows/workflowDeletion";
 import { warningLocation } from "$lib/workflows/workflowDetail";
 import {
   containerGroup,
@@ -53,11 +54,13 @@ import {
   writeCollapsedGroups,
 } from "$lib/workflows/workflowGroups";
 import { listNeedsRefetch } from "$lib/workflows/workflowList";
+import { fetchWithoutFile } from "$lib/workflows/workflowVersions";
 import type { ExtensionInfo } from "$shared/extensions";
-import type { OutputSchema, WorkflowApproval, WorkflowLoadError } from "$shared/workflows";
+import type { OutputSchema, WorkflowApproval, WorkflowLoadError, WorkflowWithoutFile } from "$shared/workflows";
 import DeleteButton from "../components/common/DeleteButton.svelte";
 import PlayWithPayloadIcon from "../components/workflows/runs/PlayWithPayloadIcon.svelte";
 import RunWithPayloadDialog from "../components/workflows/runs/RunWithPayloadDialog.svelte";
+import WorkflowRestoreNotice from "../components/workflows/WorkflowRestoreNotice.svelte";
 import { navigate } from "../router";
 
 interface WorkflowSummary {
@@ -86,6 +89,8 @@ interface WorkflowSummary {
 let workflows = $state<WorkflowSummary[]>([]);
 /** Workflow files the server skipped as invalid, so they are not in `workflows`. */
 let loadErrors = $state<WorkflowLoadError[]>([]);
+/** Workflows without a usable file, of which versions or runs are left. */
+let withoutFile = $state<WorkflowWithoutFile[]>([]);
 let loading = $state(true);
 let error = $state<string | null>(null);
 let errorDetail = $state<string | null>(null);
@@ -256,9 +261,11 @@ async function fetchWorkflows(showLoading = true) {
   error = null;
   errorDetail = null;
   try {
-    const [res, errorsRes] = await Promise.all([
+    const [res, errorsRes, freshWithoutFile] = await Promise.all([
       authFetch("/ext/workflows"),
       authFetch("/ext/workflows/meta/load-errors"),
+      // Optional, like the load errors.
+      fetchWithoutFile(authFetch).catch(() => []),
     ]);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const fresh = (await res.json()).sort((a: WorkflowSummary, b: WorkflowSummary) => a.name.localeCompare(b.name));
@@ -267,6 +274,7 @@ async function fetchWorkflows(showLoading = true) {
     if (seq !== fetchSeq) return;
     workflows = fresh;
     loadErrors = freshErrors;
+    withoutFile = freshWithoutFile;
   } catch (err) {
     if (seq !== fetchSeq) return;
     const msg = err instanceof Error ? err.message : "";
@@ -363,9 +371,15 @@ function handleWorkflowEvent(msg: WorkflowEvent) {
   if (msg.type === "workflow_started") {
     workflows = workflows.map((wf) => (wf.name === msg.workflowName ? { ...wf, activeRuns: wf.activeRuns + 1 } : wf));
   }
-  if (listNeedsRefetch(msg.type)) {
-    fetchWorkflows(false);
-  }
+  if (listNeedsRefetch(msg.type)) scheduleRefetch();
+}
+
+let refetchTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Refetches once for a burst of events: deleting a workflow sends one per run. */
+function scheduleRefetch() {
+  clearTimeout(refetchTimer);
+  refetchTimer = setTimeout(() => fetchWorkflows(false), 150);
 }
 
 const unsubWorkflow = workflowStore.subscribe(handleWorkflowEvent);
@@ -373,6 +387,7 @@ const unsubWorkflow = workflowStore.subscribe(handleWorkflowEvent);
 const unsubReconnect = onReconnect(() => fetchWorkflows(false));
 
 onDestroy(() => {
+  clearTimeout(refetchTimer);
   unsubWorkflow();
   unsubReconnect();
 });
@@ -439,13 +454,15 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
     disabled={startingRun !== null || wf.approval.state === "none"}
     onclick={() => runFromList(wf)}
   />
-  <DeleteButton
-    url="/ext/workflows/{wf.name}"
-    confirmTitle={t("workflows.deleteTitle")}
-    confirmMessage={t("workflows.deleteConfirm", { name: wf.name })}
-    iconOnly
-    onDeleted={() => fetchWorkflows(false)}
-  />
+  {#if canManage}
+    <DeleteButton
+      url="/ext/workflows/{wf.name}"
+      confirmTitle={t("workflows.deleteTitle")}
+      confirmMessage={() => describeWorkflowDeletion(authFetch, wf.name)}
+      iconOnly
+      onDeleted={() => fetchWorkflows(false)}
+    />
+  {/if}
 {/snippet}
 
 {#snippet groupHeader(group: string | null, count: number, hasWarnings: boolean)}
@@ -577,6 +594,9 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
       </ul>
       <p class="error-card-message mt-2 text-xs">{t("workflows.loadErrorsHint")}</p>
     </div>
+  {/if}
+  {#if !loading && !error}
+    <WorkflowRestoreNotice workflows={withoutFile} {canManage} onChanged={() => fetchWorkflows(false)} />
   {/if}
   {#if loading}
     <LoadingIndicator />

@@ -315,6 +315,41 @@ describe("cancel", () => {
   });
 });
 
+describe("removeAllOf", () => {
+  test("deletes every run of the workflow and nothing of another one", async () => {
+    harness = createHarness([waiting, fanOut]);
+    const kept = await harness.runs.start(waiting, null);
+    for (let i = 0; i < 2; i++) {
+      const { workflowRunId } = await harness.runs.start(fanOut, null);
+      await harness.runs.cancel(workflowRunId);
+    }
+
+    expect(await harness.runs.hasLiveRuns("fan-out")).toBe(false);
+    expect(await harness.runs.removeAllOf("fan-out")).toEqual({ ok: true, removed: 2 });
+
+    expect(dagRunStore.getStatuses("fan-out")).toEqual([]);
+    expect(harness.jobs.filter((j) => j.data.workflowName === "fan-out")).toEqual([]);
+    expect(dagRunStore.get(kept.workflowRunId)?.status).toBe("waiting-signal");
+  });
+
+  test("deletes nothing while one run is active or still stopping", async () => {
+    harness = createHarness([fanOut]);
+    const done = await harness.runs.start(fanOut, null);
+    await harness.runs.cancel(done.workflowRunId);
+    const active = await harness.runs.start(fanOut, null);
+
+    expect(await harness.runs.hasLiveRuns("fan-out")).toBe(true);
+    expect(await harness.runs.removeAllOf("fan-out")).toEqual({ ok: false });
+    expect(dagRunStore.getStatuses("fan-out")).toHaveLength(2);
+
+    // Cancelled, but its job has not stopped yet.
+    const job = harness.jobs.find((j) => j.data.workflowRunId === active.workflowRunId);
+    if (job) job.state = "active";
+    await harness.runs.cancel(active.workflowRunId);
+    expect(await harness.runs.hasLiveRuns("fan-out")).toBe(true);
+  });
+});
+
 describe("remove", () => {
   test("refuses an active run and leaves it untouched", async () => {
     harness = createHarness([waiting]);

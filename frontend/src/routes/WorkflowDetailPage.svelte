@@ -68,6 +68,7 @@ import {
   validateWorkflowDraft,
   type WorkflowDraft,
 } from "$lib/workflows/workflowValidation";
+import { fetchWithoutFile } from "$lib/workflows/workflowVersions";
 import type { Assignables } from "$shared/portal";
 import { BUILTIN_STEP_DESCRIPTORS, type StepTypeDescriptor, WorkflowBuilder } from "$shared/workflowBuilder";
 import DetailPanelModeToggle from "../components/common/DetailPanelModeToggle.svelte";
@@ -78,10 +79,12 @@ import WorkflowMetaFields from "../components/workflows/editor/WorkflowMetaField
 import WorkflowSaveError from "../components/workflows/editor/WorkflowSaveError.svelte";
 import WorkflowStepSidebar from "../components/workflows/editor/WorkflowStepSidebar.svelte";
 import WorkflowTriggerPanel from "../components/workflows/editor/WorkflowTriggerPanel.svelte";
+import WorkflowVersionsTab from "../components/workflows/editor/WorkflowVersionsTab.svelte";
 import WorkflowWarningsBanner from "../components/workflows/editor/WorkflowWarningsBanner.svelte";
 import WorkflowGraph from "../components/workflows/graph/WorkflowGraph.svelte";
 import RunWithPayloadDialog from "../components/workflows/runs/RunWithPayloadDialog.svelte";
 import WorkflowRunsTab from "../components/workflows/runs/WorkflowRunsTab.svelte";
+import WorkflowWithoutFileView from "../components/workflows/WorkflowWithoutFileView.svelte";
 import { navigate, route } from "../router";
 
 let workflow = $state<WorkflowDetail | null>(null);
@@ -783,10 +786,11 @@ let triggerErrors = $derived.by(() => {
 
 const name = $derived((route.params as { name?: string }).name ?? "");
 /** Selected tab per workflow, so returning from a run (Back or browser back) reopens "Runs". */
-const activeTab = new PersistedTab<"definition" | "runs">(() => `workflow-detail-tab:${name}`, "definition", [
+const activeTab = new PersistedTab<"definition" | "runs" | "versions">(
+  () => `workflow-detail-tab:${name}`,
   "definition",
-  "runs",
-]);
+  ["definition", "runs", "versions"],
+);
 
 async function fetchWorkflow() {
   if (!name) return;
@@ -800,6 +804,14 @@ async function fetchWorkflow() {
     error = err instanceof Error ? err.message : t("common.unknownError");
   } finally {
     loading = false;
+  }
+}
+
+/** After a workflow without a file was restored or deleted: shows it, or goes back to the list. */
+async function reloadOrLeave() {
+  await fetchWorkflow();
+  if (error && (await fetchWithoutFile(authFetch).catch(() => null))?.every((wf) => wf.name !== name)) {
+    navigate("/workflows");
   }
 }
 
@@ -1010,7 +1022,7 @@ function revealInPanel(slug: string): boolean {
  */
 async function openRequestedEdit() {
   const target = takeEditRequest(name);
-  if (!target || !workflow || editMode) return;
+  if (!target || !workflow || editMode || !canManage) return;
   enterEditMode();
   // Let the graph mount before the panel opens and the graph pans to the node.
   await tick();
@@ -1128,10 +1140,16 @@ onDestroy(() => {
 {#if loading}
   <LoadingIndicator />
 {:else if error}
-  <div class="error-card">
-    <p class="error-card-message">{t("workflows.loadWorkflowFailed")}</p>
-    <p class="error-card-detail">{error}</p>
-  </div>
+  {#key name}
+    <WorkflowWithoutFileView {name} {canManage} onChanged={reloadOrLeave}>
+      {#snippet failure()}
+        <div class="error-card">
+          <p class="error-card-message">{t("workflows.loadWorkflowFailed")}</p>
+          <p class="error-card-detail">{error}</p>
+        </div>
+      {/snippet}
+    </WorkflowWithoutFileView>
+  {/key}
 {:else if workflow}
   <div class="flex flex-col h-[calc(100vh-8rem)] overflow-hidden">
     <WorkflowDetailToolbar
@@ -1148,7 +1166,7 @@ onDestroy(() => {
       onRedo={redo}
       onSave={saveWorkflow}
       onCancelEdit={requestCancelEdit}
-      onEdit={enterEditMode}
+      onEdit={canManage ? enterEditMode : undefined}
       asksForPayload={workflow.asksForPayload === true}
       runBlocked={workflow.approval.state === "none" && !canManage ? t("workflows.runNeedsApproval") : undefined}
       onApproveAndRun={workflow.approval.state === "pending" && canManage
@@ -1158,10 +1176,11 @@ onDestroy(() => {
         : undefined}
       onRun={() => requestRun(false)}
       onRunWithPayload={() => requestRun(true)}
-      onDelete={activeTab.value === "definition" ? deleteWorkflow : undefined}
+      onDelete={canManage && activeTab.value === "definition" ? deleteWorkflow : undefined}
     />
 
     <WorkflowApprovalBanner
+      name={workflow.name}
       approval={workflow.approval}
       autoStart={workflow.autoStart}
       editing={editMode}
@@ -1191,7 +1210,7 @@ onDestroy(() => {
 
     <Tabs
       value={activeTab.value}
-      onValueChange={(tab) => activeTab.set(tab as "definition" | "runs")}
+      onValueChange={(tab) => activeTab.set(tab as "definition" | "runs" | "versions")}
       class="flex flex-col flex-1 min-h-0"
     >
       <!-- The panel-mode toggle sits beside the tab row, not inside the tablist -->
@@ -1200,6 +1219,7 @@ onDestroy(() => {
           <TabsTrigger value="definition">
             {t("workflows.tabDefinition")}
           </TabsTrigger>
+          <TabsTrigger value="versions">{t("workflows.tabVersions")}</TabsTrigger>
           <TabsTrigger value="runs">
             {t("workflows.tabRuns", { count: workflow.runs.length })}
           </TabsTrigger>
@@ -1271,6 +1291,21 @@ onDestroy(() => {
             </div>
           {/if}
         </div>
+      </TabsContent>
+
+      <TabsContent value="versions" class="flex-1 min-h-0 overflow-y-auto">
+        <WorkflowVersionsTab
+          workflowName={workflow.name}
+          approval={workflow.approval}
+          revision={[
+            workflow.approval.hash,
+            workflow.approval.version,
+            workflow.approval.approvedAt,
+            workflow.runs[0]?.runId,
+          ].join()}
+          canRestore={canManage && !editMode}
+          onRestored={refreshDefinition}
+        />
       </TabsContent>
 
       <TabsContent value="runs" class="flex-1 min-h-0 overflow-y-auto">

@@ -176,6 +176,7 @@ describe("authorizeRequest", () => {
         ["DELETE", "wf"],
         ["POST", "wf/approve"],
         ["POST", "wf/discard"],
+        ["POST", "wf/restore"],
         ["PATCH", "wf/auto-start"],
       ] as const) {
         expect([method, path, needsLogin(method, path)]).toEqual([method, path, true]);

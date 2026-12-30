@@ -81,7 +81,7 @@ workflow remove-edge "<name>" "<from>" "<to>" [--branch "<key>"]  # remove an ed
 workflow set-meta "<name>" "<json5>"   # set description, group, trigger (null removes description or group)
 workflow add-loop "<name>" "<slug>" --over "<list>" [--as "<alias>"] --from "<first>" --to "<last>"  # wrap steps in a per-item loop
 workflow validate "<name>"             # validate against schema
-workflow delete "<name>"               # delete a workflow file
+workflow delete "<name>"               # delete a workflow file (its versions and runs stay until the user deletes them in the workflow list)
 workflow trigger "<name>" "<payload>"  # run the file (payload optional, use "" if empty)
 workflow runs "<name>"                 # list recent runs with status
 workflow logs "<run-id>"               # show per-step execution logs
@@ -142,7 +142,8 @@ You write the workflow file. What starts on its own is the version the user appr
 - **A workflow with secrets or connections** can only be tested completely after an approval. Ask the user to click **Approve** (not "Approve and activate"), then run `workflow trigger`. After each further change, ask again.
 - **Who may approve and test:** only users with the permission `workflows:manage`. For everyone else, and inside a workflow step, `workflow trigger` runs the approved version (it says so) and fails when there is none. Then ask the user to have someone with that permission approve it.
 - **What a run may do** depends only on the approved workflow: the tools and skills of its steps. The permissions of whoever starts it play no role.
-- You cannot approve, activate, or discard, and you must not try to. Only the user can, signed in.
+- **Broken by a change:** the user can compare and restore every earlier version on the **Versions** tab of the workflow's page. Point them there instead of rebuilding an old version from memory.
+- You cannot approve, activate, discard, or restore, and you must not try to. Only the user can, signed in.
 - `workflow list` shows `not approved`, `change not approved`, and `automatic starts off`.
 
 ## Chat cards
