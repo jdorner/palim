@@ -1090,6 +1090,7 @@
   "runs": {
     "colRunId": "Ausführungs-ID",
     "colStarted": "Gestartet",
+    "colVersion": "Version",
     "completed": "Abgeschlossen: {time}",
     "deleteConfirm": "Die Ausführung {id} wird inklusive ihrer Step-Logs endgültig gelöscht.",
     "deleteTitle": "Ausführung löschen?",
@@ -1115,6 +1116,8 @@
       "pending": "Das Ergebnis erscheint, sobald der Schritt fertig ist."
     },
     "runId": "Ausführung: {id}",
+    "version": "Version {number}",
+    "versionHint": "Die Version des Workflows, mit der diese Ausführung gestartet wurde",
     "started": "Gestartet: {time}",
     "stepError": "Fehler",
     "tabs": {

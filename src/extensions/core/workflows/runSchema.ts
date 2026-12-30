@@ -33,6 +33,8 @@ export const workflowRuns = sqliteTable(
     createdByUserId: text("created_by_user_id"),
     /** How many runs deep this run was started from another run (0 = not started from a run). */
     dispatchDepth: integer("dispatch_depth").notNull().default(0),
+    /** The `workflow_versions` row the run executes; null for runs from before versions were stored. */
+    versionId: text("version_id"),
     /** Creation timestamp (epoch ms). */
     createdAt: integer("created_at").notNull(),
     /** Last update timestamp (epoch ms). */
@@ -42,5 +44,7 @@ export const workflowRuns = sqliteTable(
     // Also serves lookups by name alone; ordered by creation for the newest-runs page.
     index("idx_workflow_runs_name_created").on(table.workflowName, table.createdAt),
     index("idx_workflow_runs_status").on(table.status),
+    // Finds the versions no run uses any more.
+    index("idx_workflow_runs_version").on(table.versionId),
   ],
 );

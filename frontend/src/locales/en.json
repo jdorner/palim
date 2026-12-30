@@ -1090,6 +1090,7 @@
   "runs": {
     "colRunId": "Run ID",
     "colStarted": "Started",
+    "colVersion": "Version",
     "completed": "Completed: {time}",
     "deleteConfirm": "Run {id} will be deleted permanently, including its step logs.",
     "deleteTitle": "Delete run?",
@@ -1115,6 +1116,8 @@
       "pending": "The result appears once the step has finished."
     },
     "runId": "Run: {id}",
+    "version": "Version {number}",
+    "versionHint": "The version of the workflow this run was started with",
     "started": "Started: {time}",
     "stepError": "Error",
     "tabs": {

@@ -114,7 +114,7 @@ async function load(silent = false) {
   if (!silent) loading = true;
   pending = [];
   inFlight = true;
-  const result = await loadRun(authFetch, runId, loaded?.definition);
+  const result = await loadRun(authFetch, runId);
   if (destroyed || id !== request) return;
   inFlight = false;
   loading = false;

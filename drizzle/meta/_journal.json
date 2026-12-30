@@ -232,6 +232,20 @@
       "when": 1797100000000,
       "tag": "0033_add-task-notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1797200000000,
+      "tag": "0034_add-workflow-versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1797300000000,
+      "tag": "0035_add-workflow-version-number",
+      "breakpoints": true
     }
   ]
 }

@@ -22,6 +22,7 @@ import type { DagHumanTaskStep } from "./schemas";
 import { deliverSignal } from "./signalDelivery";
 import * as signalStore from "./signalStore";
 import * as signalTimers from "./signalTimers";
+import { definitionOfRun } from "./versionStore";
 
 /** The workflow reference stored on a task's source. */
 interface WorkflowTaskRef {
@@ -107,7 +108,7 @@ export function installHumanTaskSource(deps: HumanTaskSourceDeps): () => void {
 
     const run = dagRunStore.get(signal.runId);
     const stepDef = run
-      ? (coordinatorDeps.getWorkflowDefinition(run.workflowName)?.steps[signal.stepSlug] as
+      ? (definitionOfRun(run, coordinatorDeps.getWorkflowDefinition)?.steps[signal.stepSlug] as
           | DagHumanTaskStep
           | undefined)
       : undefined;

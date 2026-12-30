@@ -56,6 +56,7 @@ portal/src/           # End-user portal (separate package; `$lib` = frontend/src
 
 - Graph rules (dominators, iterator bodies, dead branches, roots/terminals) live only in `shared/workflowTopology.ts`. Backend and frontend both call `analyzeWorkflowGraph`; never re-derive them locally.
 - Run transition rules (join barrier, dead branches, iterator cycling, fail-fast, completion) live only in `advance()` in `runKernel.ts`, which is pure. The coordinator applies its patch and runs its effects; it never decides graph state itself. Every run-state write (start, waits, timeouts) goes through a kernel event and `applyPatch`.
+- A run executes the definition version it was started with. Code that handles an existing run gets its definition only through `definitionOfRun` (`versionStore.ts`), never by looking up the workflow name.
 - Every signal delivery goes through `deliverSignal` (`signalDelivery.ts`). Never resume a waiting step another way.
 - The run lifecycle lives only in `workflowRuns.ts`: starting, describing, and tearing down runs, scanning the steps queue for a run's jobs, and the steps-queue event handlers. A new per-run resource is released in `forget()`, which both run deletion and the queue monitor's clean use. Code outside the extension (`boot.ts`) reaches it only through `src/web/workflowRunHooks.ts`, never by importing the run or signal stores.
 - Whether a trigger type takes a `ref` is decided only by `triggerRefMode` in `shared/workflows.ts`. Extensions add trigger types through `ctx.triggerTypes`; never add one to a hardcoded list.

@@ -46,6 +46,7 @@ import type {
 import * as signalStore from "./signalStore";
 import * as signalTimers from "./signalTimers";
 import { resolveTemplates, type TemplateContext } from "./template";
+import { definitionOfRun, ensureVersion } from "./versionStore";
 
 export type { IterationState } from "./runKernel";
 
@@ -64,7 +65,7 @@ export interface DagCoordinatorDeps {
   log: Logger;
   /** Broadcasts a WebSocket event to connected clients. */
   broadcast: (event: WorkflowWebSocketEvent) => void;
-  /** Retrieves a DAG workflow definition by name. */
+  /** Retrieves the current definition of a workflow by name; for that of a run use `definitionOfRun`. */
   getWorkflowDefinition: (name: string) => DagWorkflowDefinition | undefined;
   /** Cancels a running job by ID (best-effort); `reason` overrides the default fail-fast reason. */
   cancelJob?: (jobId: string, reason?: string) => Promise<void>;
@@ -106,8 +107,8 @@ export async function handleDagStepCompletion(
 }
 
 /**
- * Starts a run of a workflow: creates its run record (every step and edge
- * pending), announces it, and lets the kernel activate every root step. Job
+ * Starts a run of a workflow: stores the definition as the version the run
+ * keeps to its end, creates its run record (every step and edge pending), announces it, and lets the kernel activate every root step. Job
  * roots are enqueued; inline roots (control flow, waits) are evaluated or
  * registered right away.
  *
@@ -129,7 +130,10 @@ export async function startRun(
   workflowRunId: string = crypto.randomUUID(),
 ): Promise<WorkflowDispatchResult> {
   const slugs = Object.keys(definition.steps);
+  let version: number;
   try {
+    const stored = ensureVersion(definition);
+    version = stored.number;
     dagRunStore.create({
       id: workflowRunId,
       workflowName: definition.name,
@@ -141,6 +145,7 @@ export async function startRun(
       failureReason: null,
       createdByUserId: initiatorUserId ?? null,
       dispatchDepth,
+      versionId: stored.id,
     });
   } catch (err) {
     deps.log.error(`Failed to create DAG Run Store record for workflow "${definition.name}":`, err);
@@ -151,10 +156,11 @@ export async function startRun(
     type: "workflow_started",
     workflowRunId,
     workflowName: definition.name,
+    version,
     steps: Object.entries(definition.steps).map(([slug, s]) => ({ slug, type: s.type })),
   });
 
-  const { dispatched } = await processEvent(workflowRunId, { type: "runStarted" }, deps, definition);
+  const { dispatched } = await processEvent(workflowRunId, { type: "runStarted" }, deps);
   const failedRoot = dispatched.find((d) => "error" in d);
   if (failedRoot && "error" in failedRoot) throw failedRoot.error;
 
@@ -258,12 +264,7 @@ async function cancelJobs(jobIds: readonly string[], deps: DagCoordinatorDeps, r
  * @param event - The event
  * @param deps - Injected dependencies
  */
-async function processEvent(
-  runId: string,
-  event: RunEvent,
-  deps: DagCoordinatorDeps,
-  definitionOverride?: DagWorkflowDefinition,
-): Promise<ProcessedEvent> {
+async function processEvent(runId: string, event: RunEvent, deps: DagCoordinatorDeps): Promise<ProcessedEvent> {
   const outcome: ProcessedEvent = {
     patch: { stepStatuses: {}, edgeStates: {}, stepResults: {} },
     dispatched: [],
@@ -274,7 +275,7 @@ async function processEvent(
     deps.log.error(`DAG coordinator: run ${runId} not found (${event.type})`);
     return outcome;
   }
-  const definition = definitionOverride ?? deps.getWorkflowDefinition(run.workflowName);
+  const definition = definitionOfRun(run, deps.getWorkflowDefinition);
   const { patch, effects } = advance(run, definition, event);
   dagRunStore.applyPatch(runId, patch);
   outcome.patch = patch;
