@@ -26,7 +26,6 @@ import { Value } from "@sinclair/typebox/value";
 import { IS_DEV, MAX_REQUEST_BODY_BYTES } from "@src/config";
 import { clientAddress } from "@src/web/auth";
 import { FailureLimiter } from "@src/web/failureLimiter";
-import { registerTriggerOwnerCounter } from "@src/web/triggerOwnership";
 import { webhookWorkflows } from "@src/web/webhookWorkflows";
 import type { Context } from "elysia";
 import { verifyAuth } from "./auth";
@@ -90,7 +89,6 @@ const manifest = {
  */
 export function createExtension(): Extension {
   let logger: Logger;
-  let unregisterOwnerCounter: (() => void) | undefined;
   let unregisterPresentType: (() => void) | undefined;
   let maxPayloadSize = 1024 * 1024; // 1 MB default
   let responseTimeoutMs = DEFAULT_RESPONSE_TIMEOUT_S * 1000;
@@ -160,12 +158,6 @@ export function createExtension(): Extension {
       const all = loadAll();
       logger.info(`Loaded ${all.length} webhook registration(s)`);
 
-      // Lets user deletion refuse while the user still owns webhooks.
-      unregisterOwnerCounter = registerTriggerOwnerCounter(
-        "webhook",
-        (userId) => loadAll().filter((w) => w.createdByUserId === userId).length,
-      );
-
       // The chat card `webhook` (sandbox program `present`). Senders reach the
       // public URL, not the internal origin.
       unregisterPresentType = registerWebhookPresentType({ findWebhook, origin: () => ctx.urls.public });
@@ -203,7 +195,6 @@ export function createExtension(): Extension {
               id: slug,
               slug,
               payload,
-              ...(registration.createdByUserId ? { initiatorUserId: registration.createdByUserId } : {}),
             },
           });
 
@@ -213,11 +204,9 @@ export function createExtension(): Extension {
           // The server closes a connection without traffic after 30 seconds;
           // this one is answered at the latest when the response timeout ends.
           if (workflows?.answers(slug)) reqCtx.server?.timeout(reqCtx.request, 0);
-          // Carry the creator's id so a triggered run acts with their authority.
           const outcome = await workflows?.receive({
             slug,
             payload,
-            initiatorUserId: registration.createdByUserId ?? undefined,
             timeoutMs: responseTimeoutMs,
             signal: reqCtx.request.signal,
           });
@@ -413,8 +402,7 @@ export function createExtension(): Extension {
         if (updates.secret !== undefined && effectiveAuthType !== "none") mergeUpdates.secret = updates.secret;
         if (updates.headerName !== undefined) mergeUpdates.headerName = updates.headerName;
         if (updates.enabled !== undefined) mergeUpdates.enabled = updates.enabled;
-        // The editor becomes the owner, so the webhook never runs edited config
-        // with the previous owner's authority.
+        // Records who is responsible for the current configuration.
         mergeUpdates.createdByUserId = ctx.auth.requestUserId(reqCtx.request) ?? null;
 
         const updated = updateWebhookRecord(slug, mergeUpdates);
@@ -428,7 +416,6 @@ export function createExtension(): Extension {
     },
 
     async shutdown() {
-      unregisterOwnerCounter?.();
       unregisterPresentType?.();
     },
   };

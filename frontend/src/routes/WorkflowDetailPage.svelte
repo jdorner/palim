@@ -1388,7 +1388,6 @@ onDestroy(() => {
           workflowName={workflow.name}
           draftTrigger={editMode && editDraft ? editDraft.trigger : null}
           {validationErrors}
-          portalRunAs={workflow.portalRunAs ?? null}
           {availableTriggerRefs}
           {assignables}
           {metaLoading}

@@ -59,7 +59,7 @@ The workflow file is a **working copy**: the agent, an editor, or a script can c
 
 | State | Badge in the list | What runs |
 | ----- | ----------------- | --------- |
-| Not approved | **Not approved** | Nothing, except a test run by the agent |
+| Not approved | **Not approved** | Nothing, except a [test run](#test-runs) |
 | Approved | none | The approved version, which equals the file |
 | Change pending | **Change pending** | The version approved before, until the change is approved |
 
@@ -67,6 +67,8 @@ The workflow file is a **working copy**: the agent, an editor, or a script can c
 - **Approve and activate**, offered for the first approval, also turns on the automatic starts. A later approval leaves that switch as it is.
 - **Discard change** writes the approved version back to the file.
 - **Saving in the editor** approves what you save.
+
+An approved workflow may do what its steps say, no matter who or what starts it: its steps act as the built-in `system:workflows` account, not as the person who started the run. The starter is recorded only so that they can see the results. See [Who may do what with workflows](/guide/users-and-roles/#who-may-do-what-with-workflows).
 
 Changes to comments, formatting, `description`, and `group` need no approval. While the file is invalid, the approved version keeps running. When the file is deleted, nothing starts any more.
 
@@ -80,10 +82,12 @@ A `start-workflow` step whose target is not approved or has its automatic starts
 
 ### Test runs
 
-Starting a workflow by hand in the UI, over the API, or over MCP runs the approved version. The agent's `workflow trigger` runs the file instead. While the file is not approved, that is a **test run**, marked with a **Test run** badge:
+Starting a workflow by hand in the UI, over the API, or over MCP runs the approved version. The agent's `workflow trigger` in the chat runs the file instead. While the file is not approved, that is a **test run**, marked with a **Test run** badge. Only a user with `workflows:manage`, or the agent chatting with one, may start it. For everyone else, and for agents in workflow steps, `workflow trigger` runs the approved version and says so, or fails when there is none.
 
-- Secrets and connections granted to the workflow are refused, and steps that need them fail. The run uses the consumer `workflow-test:<name>`, which `workflow:<name>` and `workflow:*` do not match. To test a workflow that needs them, approve it without activating it.
-- Everything else is real: files are written, messages are sent, and human tasks go to the people they are assigned to.
+A test run behaves like a real run, with one difference:
+
+- **No secrets or connections.** Those granted to the workflow are refused, and steps that need them fail. The run uses the consumer `workflow-test:<name>`, which `workflow:<name>` and `workflow:*` do not match. To test a workflow that needs them, approve it without activating it.
+- **Everything else is real:** files are written, messages are sent, and human tasks go to the people they are assigned to.
 
 ### Workflows from before approvals
 
@@ -337,7 +341,7 @@ Delete a workflow definition (removes the JSON5 file) and its approval. Needs a 
 
 ### POST /ext/workflows/run/:name
 
-Trigger a manual workflow run. An optional JSON body becomes the trigger payload. Runs the approved version and answers `409` when there is none. With `?workingCopy=true` it runs the file instead, as a [test run](#test-runs) unless the file is approved. Returns the run ID and per-step job IDs.
+Trigger a manual workflow run. An optional JSON body becomes the trigger payload. Runs the approved version and answers `409` when there is none. With `?workingCopy=true` it runs the file instead, as a [test run](#test-runs) unless the file is approved. That needs `workflows:manage`; without it, the approved version runs and the answer carries `insteadOfFile: true`, or `409` when there is none. Returns the run ID and per-step job IDs.
 
 ### GET /ext/workflows/runs
 
@@ -361,7 +365,7 @@ Deliver a signal by its ID (`waitSignalId` of a waiting step in `GET /ext/workfl
 
 ### POST /ext/workflows/runs/:runId/rerun
 
-Start a fresh run of a finished (completed or failed) run's workflow, in its approved version (a [test run](#test-runs) runs the file again), with the same trigger payload. The original run is left untouched. Answers `202` with the new `workflowRunId`.
+Start a fresh run of a finished (completed or failed) run's workflow, in its approved version (a [test run](#test-runs) runs the file again, which needs `workflows:manage`), with the same trigger payload. The original run is left untouched. Answers `202` with the new `workflowRunId`.
 
 ### POST /ext/workflows/runs/:runId/cancel
 
@@ -568,9 +572,8 @@ The run gets:
 
 For example, an iterator over `{{trigger.payload.data.receipts}}` can convert each photo with an agent step (converter skill).
 
-A portal run executes as the operator who last saved the workflow in the editor,
-not as the portal user. That run-as binding is stored outside the file-backed
-definition; an unbound or unusable binding prevents launch. A `humanTask` step
+A portal run acts like every other run: its steps do what the approved workflow
+says, not what the portal user may do. A `humanTask` step
 creates a portal task and resumes with the answer, or follows its configured
 timeout behavior. See [Portal](/guide/portal/) for accounts and the portal itself, and
 [Portal API](/reference/api-security-model/#portal-api) for its routes.

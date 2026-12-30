@@ -94,19 +94,22 @@ Nothing the agent writes goes live by itself. A workflow it creates or changes
 waits for you to approve it, on the workflow card in the chat or on the
 workflow's page:
 
-- **Approve** lets you run it by hand.
+- **Approve** lets it be run by hand.
 - **Approve and activate** also lets its schedule, webhook, or file watcher,
   other workflows, and the portal start it.
 - **Approve change** and **Discard change** appear when the agent changed a
   workflow you had approved.
 
-The agent can test its file before you approve it. In such a **test run** the
+The agent can test its file before you approve it, if you have the permission
+`workflows:manage`. In such a **test run** the
 workflow gets no secrets or connections granted to it, so steps that need them
 fail. Everything else is real: messages are sent, and tasks go to the people
 they are assigned to. To test a workflow with secrets, click **Approve** first
 and activate it later with the switch **Automatic starts**.
 
-The agent never approves or activates a workflow itself.
+The agent never approves or activates a workflow itself. Approving needs
+`workflows:manage`; without it the card shows no buttons, and someone who has
+the permission must approve.
 
 ## Triggers and inputs
 

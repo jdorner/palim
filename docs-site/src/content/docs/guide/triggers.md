@@ -139,11 +139,13 @@ In the chat, the agent can propose a webhook as a card. You enter the secret in
 the card yourself or click **Generate**, so the secret never goes through the
 chat.
 
-## Whose rights a run has
+## What an automatic run may do
 
-A run started by a trigger acts as the user who created the trigger, or who
-last edited it. For a schedule that is the user who created it. Keep that in
-mind when a workflow uses connections or secrets that only some users may use.
+A run started by a trigger does what the approved workflow says. It makes no
+difference who created the trigger, and the trigger keeps working when that
+person's account is disabled or deleted. Only admins see the results of such a
+run, because no person started it. See
+[Who may do what with workflows](/guide/users-and-roles/#who-may-do-what-with-workflows).
 
 ## Reference
 

@@ -58,10 +58,7 @@ export type { OutputSchemaShorthand, OutputSchemaShorthandValue } from "@shared/
 
 /**
  * Configuration of a `portal` trigger: how the workflow is offered in the
- * portal (title, form) and who may start it. The
- * account the run executes as is deliberately NOT part of the definition (a
- * file anyone with work-dir access can write): it is bound to the operator who
- * last saved the workflow in the editor (`portalRunAs.ts`).
+ * portal (title, form) and who may start it.
  */
 const PortalTriggerConfigSchema = Type.Object(
   {

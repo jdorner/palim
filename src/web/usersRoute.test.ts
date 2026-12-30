@@ -423,14 +423,25 @@ describe("admin user/role management API", () => {
       expect(res.status).toBe(409);
     });
 
-    test("a user who still owns triggers cannot be deleted (409), sessions untouched", async () => {
+    test("the workflows account cannot be deleted or changed, nor its role assigned (409)", async () => {
+      const account = store.createUser({ username: "system:workflows", passwordHash: "", provider: "system" });
+      const role = store.createRole("system:workflows", undefined, true);
+      const token = await login("root");
+      expect((await app.handle(req("DELETE", `/api/users/${account.id}`, token))).status).toBe(409);
+      expect((await app.handle(req("PATCH", `/api/users/${account.id}`, token, { disabled: true }))).status).toBe(409);
       const alice = store.getUserByUsername("alice");
-      const unregister = registerTriggerOwnerCounter("webhook", (id) => (id === alice?.id ? 2 : 0));
+      const patch = await app.handle(req("PATCH", `/api/users/${alice?.id}`, token, { roleIds: [role.id] }));
+      expect(patch.status).toBe(409);
+    });
+
+    test("a user something still acts as cannot be deleted (409), sessions untouched", async () => {
+      const alice = store.getUserByUsername("alice");
+      const unregister = registerTriggerOwnerCounter("MCP server", (id) => (id === alice?.id ? 2 : 0));
       try {
         const token = await login("root");
         const res = await app.handle(req("DELETE", `/api/users/${alice?.id}`, token));
         expect(res.status).toBe(409);
-        expect(((await res.json()) as { error: string }).error).toContain("2 webhooks");
+        expect(((await res.json()) as { error: string }).error).toContain("2 MCP servers");
         expect(store.getUserById(alice?.id ?? "")).toBeDefined();
         expect(deletedSessionsFor).toEqual([]);
       } finally {

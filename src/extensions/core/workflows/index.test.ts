@@ -267,20 +267,8 @@ describe("getTriggerRefWarnings", () => {
     expect(getTriggerRefWarnings(wf({ type: "filewatcher", ref: "anything" }), refs)).toEqual([]);
   });
 
-  test("checks a portal trigger's run-as binding instead of a ref", () => {
-    const portal = wf({ type: "portal", portal: { title: "Receipts" } });
-    expect(getTriggerRefWarnings(portal, refs)).toEqual([]);
-    expect(getTriggerRefWarnings(portal, refs, () => ({ username: "joe", usable: true }))).toEqual([]);
-    expect(getTriggerRefWarnings(portal, refs, () => null)).toEqual([
-      {
-        stepSlug: "__trigger__",
-        field: "runAs",
-        message: "Portal trigger has no run-as account: save the workflow in the editor to bind it",
-      },
-    ]);
-    expect(getTriggerRefWarnings(portal, refs, () => ({ username: "joe", usable: false }))[0]?.message).toBe(
-      'Run-as account "joe" is disabled or not an operator account',
-    );
+  test("a portal trigger needs no ref", () => {
+    expect(getTriggerRefWarnings(wf({ type: "portal", portal: { title: "Receipts" } }), refs)).toEqual([]);
   });
 
   describe("extension trigger types", () => {
@@ -290,7 +278,7 @@ describe("getTriggerRefWarnings", () => {
     const extRefs: TriggerRefLookup = { ...refs, "feed-item": ["news"] };
 
     test("warns when no active extension registers the type", () => {
-      expect(getTriggerRefWarnings(wf({ type: "gone-away" }), extRefs, undefined, lookup)).toEqual([
+      expect(getTriggerRefWarnings(wf({ type: "gone-away" }), extRefs, lookup)).toEqual([
         {
           stepSlug: "__trigger__",
           field: "type",
@@ -305,36 +293,36 @@ describe("getTriggerRefWarnings", () => {
 
     test("warns while the extension reports the type as paused", () => {
       const paused: TriggerTypeDefinition = { label: "Extension update", pausedReason: () => "Switched off" };
-      expect(getTriggerRefWarnings(wf({ type: "extension-update" }), extRefs, undefined, () => paused)).toEqual([
+      expect(getTriggerRefWarnings(wf({ type: "extension-update" }), extRefs, () => paused)).toEqual([
         { stepSlug: "__trigger__", field: "type", message: "Switched off" },
       ]);
       const active: TriggerTypeDefinition = { label: "Extension update", pausedReason: () => null };
-      expect(getTriggerRefWarnings(wf({ type: "extension-update" }), extRefs, undefined, () => active)).toEqual([]);
+      expect(getTriggerRefWarnings(wf({ type: "extension-update" }), extRefs, () => active)).toEqual([]);
       const broken: TriggerTypeDefinition = {
         label: "Extension update",
         pausedReason: () => {
           throw new Error("boom");
         },
       };
-      expect(getTriggerRefWarnings(wf({ type: "extension-update" }), extRefs, undefined, () => broken)).toEqual([]);
+      expect(getTriggerRefWarnings(wf({ type: "extension-update" }), extRefs, () => broken)).toEqual([]);
     });
 
     test("a type without refs needs no ref", () => {
-      expect(getTriggerRefWarnings(wf({ type: "extension-update" }), extRefs, undefined, lookup)).toEqual([]);
+      expect(getTriggerRefWarnings(wf({ type: "extension-update" }), extRefs, lookup)).toEqual([]);
     });
 
     test("a type with refs checks the ref against its list", () => {
-      expect(getTriggerRefWarnings(wf({ type: "feed-item", ref: "news" }), extRefs, undefined, lookup)).toEqual([]);
-      expect(getTriggerRefWarnings(wf({ type: "feed-item", ref: "old" }), extRefs, undefined, lookup)).toEqual([
+      expect(getTriggerRefWarnings(wf({ type: "feed-item", ref: "news" }), extRefs, lookup)).toEqual([]);
+      expect(getTriggerRefWarnings(wf({ type: "feed-item", ref: "old" }), extRefs, lookup)).toEqual([
         { stepSlug: "__trigger__", field: "ref", message: 'Feed item "old" does not exist' },
       ]);
-      expect(getTriggerRefWarnings(wf({ type: "feed-item" }), extRefs, undefined, lookup)).toEqual([
+      expect(getTriggerRefWarnings(wf({ type: "feed-item" }), extRefs, lookup)).toEqual([
         { stepSlug: "__trigger__", field: "ref", message: "Feed item trigger has no ref" },
       ]);
     });
 
     test("does not check a ref whose list is unknown", () => {
-      expect(getTriggerRefWarnings(wf({ type: "feed-item", ref: "old" }), refs, undefined, lookup)).toEqual([]);
+      expect(getTriggerRefWarnings(wf({ type: "feed-item", ref: "old" }), refs, lookup)).toEqual([]);
     });
   });
 });

@@ -3,7 +3,7 @@ import type { Permission } from "@shared/auth";
 import type { ResolvedPrincipal } from "@src/auth";
 import { buildAbility } from "@src/auth";
 import { setPrincipal } from "./auth";
-import { requestIsAdmin, requestUserId, requestUsername } from "./triggerOwnership";
+import { requestHasPermission, requestIsAdmin, requestUserId, requestUsername } from "./triggerOwnership";
 
 describe("triggerOwnership", () => {
   /** Builds a request with a principal (built from the given identity) attached. */
@@ -41,6 +41,13 @@ describe("triggerOwnership", () => {
   test("requestIsAdmin reflects the principal's admin role", () => {
     expect(requestIsAdmin(reqWith("u1", true, []))).toBe(true);
     expect(requestIsAdmin(reqWith("u2", false, ["triggers:write"]))).toBe(false);
+  });
+
+  test("requestHasPermission checks the permission, and admins hold all", () => {
+    expect(requestHasPermission(reqWith("u1", true, []), "workflows:manage")).toBe(true);
+    expect(requestHasPermission(reqWith("u2", false, ["workflows:manage"]), "workflows:manage")).toBe(true);
+    expect(requestHasPermission(reqWith("u3", false, ["workflows:write"]), "workflows:manage")).toBe(false);
+    expect(requestHasPermission(new Request("http://localhost/x"), "workflows:manage")).toBe(false);
   });
 
   test("requestIsAdmin is false for an unauthenticated request", () => {

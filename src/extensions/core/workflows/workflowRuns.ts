@@ -216,7 +216,7 @@ export interface WorkflowRuns {
    *
    * @param wf - The workflow definition
    * @param payload - The trigger payload (`undefined` is stored as `null`)
-   * @param initiatorUserId - The user the run acts for, if any
+   * @param initiatorUserId - The person who starts the run, if any (they may see its results)
    * @param opts - `runId`: the new run's ID, when the caller needs to know it before the run starts;
    *   `testRun`: the definition is not approved, so the run gets no secrets or connections of the workflow
    * @returns The run ID and the IDs of the enqueued root jobs
@@ -235,9 +235,10 @@ export interface WorkflowRuns {
    *
    * @param runId - The finished run
    * @param initiatorUserId - The user starting the new run
+   * @param mayTest - Whether the user may start test runs
    * @returns The new run, or why it could not be started
    */
-  rerun(runId: string, initiatorUserId?: string): Promise<RerunResult>;
+  rerun(runId: string, initiatorUserId: string | undefined, mayTest: boolean): Promise<RerunResult>;
   /**
    * Describes a run with per-step status, job IDs, waits, and control-flow decisions.
    *
@@ -553,11 +554,11 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
     start,
     forget,
 
-    async rerun(runId, initiatorUserId) {
+    async rerun(runId, initiatorUserId, mayTest) {
       const run = dagRunStore.get(runId);
       if (!run) return { ok: false, reason: "run_not_found" };
       if (run.status !== "completed" && run.status !== "failed") return { ok: false, reason: "not_finished" };
-      const selected = deps.selectManualStart(run.workflowName, run.testRun);
+      const selected = deps.selectManualStart(run.workflowName, run.testRun, mayTest);
       if (!selected.ok) {
         return { ok: false, reason: selected.reason === "not_found" ? "workflow_not_found" : "not_approved" };
       }

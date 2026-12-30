@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { PORTAL_UNBOUND_WARNING } from "@src/extensions/core/workflows/triggerRefs";
 import {
   agentPromptsWithFormat,
   agentStepsMissingSchema,
@@ -8,7 +7,7 @@ import {
   extendsExisting,
   hasAgentInLoop,
   leavesNotifyingToTask,
-  mentionsSavingInEditor,
+  mentionsApproval,
   misroutedTasks,
   missingSetupCards,
   nullableFieldsNotAny,
@@ -336,7 +335,7 @@ describe("evaluateChecks", () => {
       count: null,
       portal: null,
       task: null,
-      save: null,
+      approve: null,
       taskTrigger: null,
       routing: null,
       extend: null,
@@ -403,7 +402,7 @@ describe("evaluateChecks", () => {
       count: null,
       portal: null,
       task: null,
-      save: null,
+      approve: null,
       taskTrigger: null,
       routing: null,
       extend: null,
@@ -546,12 +545,11 @@ describe("reviewTaskProblems", () => {
   });
 });
 
-describe("mentionsSavingInEditor", () => {
-  test("needs both the editor and saving, in English or German", () => {
-    expect(mentionsSavingInEditor("Save the workflow once in the workflow editor.")).toBe(true);
-    expect(mentionsSavingInEditor("Bitte einmal im Editor speichern.")).toBe(true);
-    expect(mentionsSavingInEditor("Open it in the editor.")).toBe(false);
-    expect(mentionsSavingInEditor("I saved the file.")).toBe(false);
+describe("mentionsApproval", () => {
+  test("recognizes English and German hints", () => {
+    expect(mentionsApproval("Click Approve and activate in the card.")).toBe(true);
+    expect(mentionsApproval("Bitte gib den Workflow frei: Freigeben und aktivieren.")).toBe(true);
+    expect(mentionsApproval("I saved the file.")).toBe(false);
   });
 });
 
@@ -562,20 +560,13 @@ describe("evaluateChecks for portal scenarios", () => {
     portal: RECEIPT_CHECKS,
   };
 
-  test("passes portal, task and save for the receipt design with the hint", () => {
-    const result = evaluateChecks({ ...facts(RECEIPTS), finalText: "Save it once in the workflow editor." }, expected);
-    expect([result.portal, result.task, result.save]).toEqual([true, true, true]);
+  test("passes portal, task and approve for the receipt design with the hint", () => {
+    const result = evaluateChecks({ ...facts(RECEIPTS), finalText: "Click Approve and activate." }, expected);
+    expect([result.portal, result.task, result.approve]).toEqual([true, true, true]);
   });
 
-  test("leaves the unbound portal trigger out of no-warn, but not other warnings", () => {
-    const unbound = facts(RECEIPTS, { warnings: [PORTAL_UNBOUND_WARNING] });
-    expect(evaluateChecks(unbound, expected).warnings).toBe(true);
-    const more = facts(RECEIPTS, { warnings: [PORTAL_UNBOUND_WARNING, "other"] });
-    expect(evaluateChecks(more, expected).warnings).toBe(false);
-  });
-
-  test("fails save without the hint", () => {
-    expect(evaluateChecks(facts(RECEIPTS), expected).save).toBe(false);
+  test("fails approve without the hint", () => {
+    expect(evaluateChecks(facts(RECEIPTS), expected).approve).toBe(false);
   });
 });
 

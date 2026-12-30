@@ -65,7 +65,7 @@ Follow these steps in order.
    - Add the path `expired` only together with `"onTimeout": "expire"` and a `timeout`.
    - Outcome ids, `case` paths, and edge `branch` values are the same strings. Copy them, do not retype them.
    - Read the result only through the fields listed by `workflow step-types humanTask` (`outcome`, `data`, `comment`, `respondedBy`). Do not invent others.
-   - A workflow with a `portal` trigger must be saved once in the workflow editor by the user before the portal can start it. Tell the user.
+   - The portal offers a workflow only after someone clicked **Approve and activate**. Tell the user.
 
 7. **Test each branch.** One run covers one branch.
    - Propose `workflow trigger "<name>" '<json>'` and run it only after the user agrees, or show `present run-form "<name>" --data '<json>'` so the user starts it. Warn about side effects (messages sent, files written, tasks for real people).

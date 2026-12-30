@@ -58,7 +58,9 @@ The pencil in the step's panel opens the editor with this step selected, so
 you can fix a failed step right away.
 
 Only the user who started a run and admins see its results and input. Others
-see that a step finished, but not what it returned.
+see that a step finished, but not what it returned. Runs started by a trigger or
+from the portal were started by nobody in particular, so only admins see their
+results.
 
 ### Several runs at once
 

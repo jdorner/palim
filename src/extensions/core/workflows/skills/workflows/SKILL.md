@@ -140,6 +140,8 @@ You write the workflow file. What starts on its own is the version the user appr
 - **Changed workflow:** triggers, other workflows, the portal, and the user's own runs keep using the approved version until the user approves the change. They can also discard it; then the file is the approved version again. Tell the user that the change waits for them.
 - **`workflow trigger` runs your file.** While it is not approved, that is a test run: secrets and connections granted to the workflow are refused, and steps that need them fail. Everything else is real: messages are sent, files are written, and human tasks go to the people they are assigned to.
 - **A workflow with secrets or connections** can only be tested completely after an approval. Ask the user to click **Approve** (not "Approve and activate"), then run `workflow trigger`. After each further change, ask again.
+- **Who may approve and test:** only users with the permission `workflows:manage`. For everyone else, and inside a workflow step, `workflow trigger` runs the approved version (it says so) and fails when there is none. Then ask the user to have someone with that permission approve it.
+- **What a run may do** depends only on the approved workflow: the tools and skills of its steps. The permissions of whoever starts it play no role.
 - You cannot approve, activate, or discard, and you must not try to. Only the user can, signed in.
 - `workflow list` shows `not approved`, `change not approved`, and `automatic starts off`.
 

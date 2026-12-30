@@ -27,7 +27,6 @@ import { humanTaskOutputSchema } from "./humanTask";
 import { getOutcomeCoverageWarnings } from "./outcomeCoverage";
 import { compileOutputSchema, resolveTriggerOutputSchemaJson } from "./outputSchemaCompiler";
 import { getPortalMessageWarnings } from "./portalMessage";
-import { getPortalRunAs } from "./portalRunAs";
 import type { DagAggregatorStep, DagHumanTaskStep, DagWorkflowDefinition, OutputSchemaShorthand } from "./schemas";
 import { getSkillCommandWarnings, type SkillPrograms } from "./skillCommandCheck";
 import type { StartSelection } from "./startSelection";
@@ -437,15 +436,6 @@ export function createWorkflowAnalyzer(
 
   const hitl = ctx.internal?.hitl;
 
-  // Run-as accounts of portal triggers are only checkable while the portal exists.
-  const portal = ctx.internal?.portal;
-  const describeRunAs = portal
-    ? (workflowName: string) => {
-        const userId = getPortalRunAs(workflowName);
-        return userId ? portal.describeRunAs(userId) : null;
-      }
-    : undefined;
-
   return async function analyzeWorkflow(def, triggerRefs) {
     // Schemas are resolved BEFORE template validation so the validator and
     // the editor share one resolution.
@@ -476,7 +466,7 @@ export function createWorkflowAnalyzer(
     return {
       outputSchemas,
       warnings: [
-        ...getTriggerRefWarnings(def, triggerRefs, describeRunAs, getTriggerType),
+        ...getTriggerRefWarnings(def, triggerRefs, getTriggerType),
         ...templateWarnings,
         ...getDependencyWarnings(def, ctx),
         ...getSkillCommandWarnings(def, skillPrograms()),

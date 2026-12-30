@@ -7,6 +7,7 @@
 
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { RouteRegistry } from "@ext/types";
+import type { Permission } from "@shared/auth";
 import type { StepTypeInfo, TriggerTypeInfo } from "@shared/extensions";
 import type { ModelIntent } from "@shared/models";
 import { PRESENT_TYPE_PATTERN } from "@shared/present";
@@ -36,7 +37,7 @@ import {
   registerDynamicDefaultProvider as registerDefaultProviderFn,
   registerDynamicItemProvider as registerProviderFn,
 } from "@src/web/dynamicProviders";
-import { requestIsAdmin, requestUserId, requestUsername } from "@src/web/triggerOwnership";
+import { requestHasPermission, requestIsAdmin, requestUserId, requestUsername } from "@src/web/triggerOwnership";
 import type { FlowProducer } from "bunqueue/client";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
 import createLogger from "logging";
@@ -863,6 +864,7 @@ export function createExtensionContext(deps: ExtensionContextDeps): {
       requestUserId,
       requestUsername,
       requestIsAdmin,
+      requestHasPermission: (request, permission) => requestHasPermission(request, permission as Permission),
     },
     queues: {
       create: createQueue,

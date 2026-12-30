@@ -29,7 +29,7 @@ export const workflowRuns = sqliteTable(
     triggerPayload: text("trigger_payload"),
     /** Failure reason (null unless status is failed). */
     failureReason: text("failure_reason"),
-    /** Id of the user who initiated the run (trigger creator or starter); null for user-less runs. */
+    /** Id of the person who started the run; null when a trigger or the portal did. */
     createdByUserId: text("created_by_user_id"),
     /** How many runs deep this run was started from another run (0 = not started from a run). */
     dispatchDepth: integer("dispatch_depth").notNull().default(0),

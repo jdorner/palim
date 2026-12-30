@@ -4,7 +4,7 @@ import type { ResolvedPrincipal } from "@src/auth";
 import { buildAbility } from "@src/auth";
 import { createWorkflowTestDb } from "@src/test/db";
 import { setPrincipal } from "@src/web/auth";
-import { requestIsAdmin, requestUserId, requestUsername } from "@src/web/triggerOwnership";
+import { requestHasPermission, requestIsAdmin, requestUserId, requestUsername } from "@src/web/triggerOwnership";
 import type { Context } from "elysia";
 import * as dagRunStore from "../dagRunStore";
 import { createWorkflowRuns, type StepsQueue } from "../workflowRuns";
@@ -16,7 +16,7 @@ function routeHandler(route: string): RouteHandler {
   const handlers = new Map<string, RouteHandler>();
   const ctx = {
     routes: { register: (method: string, path: string, h: RouteHandler) => handlers.set(`${method} ${path}`, h) },
-    auth: { requestUserId, requestUsername, requestIsAdmin },
+    auth: { requestUserId, requestUsername, requestIsAdmin, requestHasPermission },
   } as unknown as ExtensionContext;
   const log = { info() {}, warn() {}, error() {}, debug() {} } as unknown as Logger;
   const runs = createWorkflowRuns({

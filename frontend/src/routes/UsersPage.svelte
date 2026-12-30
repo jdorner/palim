@@ -28,7 +28,7 @@ import {
   type RoleRow,
   type UserRow,
 } from "$lib/users/userAdmin";
-import { ROLE_ADMIN, ROLE_SYSTEM } from "$shared/auth";
+import { isReservedRole, ROLE_ADMIN, ROLE_WORKFLOWS } from "$shared/auth";
 import { isLocale, LOCALE_NAMES } from "$shared/i18n";
 import PasswordDialog from "../components/users/PasswordDialog.svelte";
 import RoleDialog from "../components/users/RoleDialog.svelte";
@@ -59,7 +59,7 @@ let busyUserId = $state<string | null>(null);
 let search = $state("");
 
 const currentUserId = $derived(identity.user?.id);
-const assignableRoles = $derived(roles.filter((r) => r.name !== ROLE_SYSTEM));
+const assignableRoles = $derived(roles.filter((r) => !isReservedRole(r.name)));
 const visibleUsers = $derived.by(() => {
   const q = search.trim().toLowerCase();
   if (!q) return users;
@@ -244,7 +244,11 @@ function permissionSummary(role: RoleRow): { resource: string; actions: string }
                   {#if user.displayName}
                     <span class="text-xs text-muted-foreground">{user.displayName}</span>
                   {:else if system}
-                    <span class="text-xs text-muted-foreground">{t("users.systemAccount")}</span>
+                    <span class="text-xs text-muted-foreground"
+                      >{user.roles.includes(ROLE_WORKFLOWS)
+                        ? t("users.workflowsAccount")
+                        : t("users.systemAccount")}</span
+                    >
                   {/if}
                 </TableCell>
                 <TableCell class={user.disabled ? "opacity-60" : ""}>

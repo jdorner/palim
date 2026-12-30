@@ -59,7 +59,12 @@ On first boot, while the users table is empty, Palim seeds an **admin account** 
 
 These only apply to seeding. Once any user exists, changing them has no effect. Manage further accounts on the **Users** page (see [Users and Roles](/guide/users-and-roles/)) or via the [administration API](#user-and-role-administration).
 
-Palim also keeps a built-in `system` account. It has no usable password, so nobody can log in as it. It exists only so background work with no originating user has a narrow identity to run as. See [Internal calls](#internal-calls).
+Palim also keeps two built-in accounts. They have no usable password, so nobody can log in as them:
+
+- `system` is the identity of background work that no user started.
+- `system:workflows` is the identity of all workflow steps.
+
+See [Internal calls](#internal-calls).
 
 ## Authentication
 
@@ -172,7 +177,7 @@ Writes need a permission. Permissions are `<domain>:<action>` strings. A role is
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `chat:write`       | Create chat sessions and send messages in, clear or delete your own sessions                                                                                                     |
 | `workflows:write`  | Start workflow runs and cancel, signal or delete any run                                                                                                                         |
-| `workflows:manage` | Create, edit, approve and delete workflow definitions, and switch their automatic starts. Definitions are shared, and runs started by other users' triggers execute them with those users' authority, so this is admin-level |
+| `workflows:manage` | Create, edit, approve, test and delete workflow definitions, and switch their automatic starts. An approved workflow does what its steps say for everyone who starts it, so this is admin-level |
 | `jobs:write`       | Cancel, retry, delete and clean jobs                                                                                                                                             |
 | `triggers:write`   | Create, edit and delete any schedule, file watcher or webhook                                                                                                                    |
 | `secrets:write`    | Manage secrets                                                                                                                                                                   |
@@ -185,7 +190,7 @@ Writes need a permission. Permissions are `<domain>:<action>` strings. A role is
 | `hitl:manage`      | See and answer all human tasks, cancel and reassign them                                                                                                                         |
 | `portal:start`     | Start the workflows offered to you in the portal (workflows with a `portal` trigger, optionally limited to roles)                                                                |
 
-Four roles are built in:
+Five roles are built in:
 
 | Role          | Permissions                                                                                                                                                                                           |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -193,6 +198,7 @@ Four roles are built in:
 | `user`        | `chat:write`, `workflows:write`, `jobs:write`, `triggers:write`, `datatables:write`, `hitl:respond`. No workflow definition edits, secrets, variables, models, extension settings or user management. |
 | `portal-user` | `hitl:respond` only. Meant for portal accounts.                                                                                                                                                       |
 | `system`      | Reserved for the built-in `system` account: `chat:write` only. Never `users:manage` or `secrets:write`.                                                                                               |
+| `system:workflows` | Reserved for the built-in `system:workflows` account: `chat:write`, `workflows:write`, `triggers:write`, `extensions:write`, `datatables:write`. Never `workflows:manage`, `users:manage` or `secrets:write`. |
 
 Built-in role permissions are defined in code and re-applied on every boot, so they can't be edited. Create custom roles for other combinations.
 
@@ -237,7 +243,7 @@ An upload belongs to the account, the workflow or task, and the form field it wa
 | `GET`, `PUT` | `/api/portal/notifications` | How you are notified about tasks: your `channel` (`null` for automatic, `off` for none), your e-mail address, and the channels that are set up. `PUT` takes `{ "channel": ... }` |
 | `POST`  | `/api/portal/notifications/test` | Send yourself a test (`409` no channel reaches you, `429` within 30 seconds of the last one, `502` it could not be sent) |
 | `GET`   | `/api/portal/workflows`             | Workflows you may start (`portal:start`)                                                                                                                |
-| `POST`  | `/api/portal/workflows/:name/start` | Start one: JSON with `data`, `formHash` (from the list), and `clientKey` (your own key for this submission, 8 to 64 characters; repeating it returns the submission already made). Answers `{ runId, submissionId }`. `422` invalid data, `409` with `code: "formChanged"` when the form changed, `409` without a usable run-as account |
+| `POST`  | `/api/portal/workflows/:name/start` | Start one: JSON with `data`, `formHash` (from the list), and `clientKey` (your own key for this submission, 8 to 64 characters; repeating it returns the submission already made). Answers `{ runId, submissionId }`. `422` invalid data, `409` with `code: "formChanged"` when the form changed |
 | `GET`   | `/api/portal/submissions`           | What you started, newest first, with its status (`limit`, `cursor`; `portal:start`) |
 | `GET`   | `/api/portal/submissions/:id`       | One of them with its messages and the tasks waiting for you |
 | `GET`   | `/api/portal/submissions/:id/files/:fileId` | A file of a message (`download=1` for an attachment); `404` when it is gone, `409` when its content changed since the message was sent |
@@ -246,9 +252,16 @@ An upload belongs to the account, the workflow or task, and the form field it wa
 
 All routes need a bearer token from `POST /api/auth/login`. The event stream also takes it in the `Authorization` header, so read it with a streaming `fetch` rather than `EventSource`.
 
-### Trigger ownership
+### Who a workflow run acts as
 
-Schedules, file watchers and webhooks record an owner, and the runs they start act with the owner's authority. Anyone with `triggers:write` may change any trigger, so **editing a trigger makes the editor its new owner**. A user can't make an admin's trigger run modified configuration with admin rights. Firing a schedule manually runs it unchanged, as its owner.
+Every workflow step acts as the built-in `system:workflows` account, whoever or whatever started the run. What a run may do is therefore decided by the approved definition, not by the permissions of the person, schedule, webhook, file watcher or portal user that starts it:
+
+- **Approving** needs `workflows:manage` and a signed-in user. Agents and workflow steps cannot approve.
+- **Starting** needs `workflows:write` and always runs the approved version. Only callers with `workflows:manage` may start a [test run](/reference/workflows/definitions/#test-runs) of a version nobody approved. Workflow steps don't have that permission.
+- **Secrets and connections** are granted to the workflow by its name, not to a user.
+- **Results** are visible to the user who started the run and to admins. Runs started by a trigger or from the portal have no such user, so only admins see their results.
+
+Triggers record who created or last edited them. That is information only; it gives a run no permissions.
 
 ## User and role administration
 
@@ -273,9 +286,9 @@ Unknown permission strings are rejected with `400`. Role names are fixed once cr
 - **Role changes** apply to the user's next request. Open WebSocket connections are revalidated when a user's roles or status, or a role's permissions, change.
 - **Password change** (`PATCH` with `password`) sets a new hash and signs the user out everywhere. An admin changing their own password stays signed in in the current session.
 - **Disabling** revokes all of the user's tokens immediately. Their data stays in place.
-- **Deleting** removes the account and all chat sessions it owns. It is refused (`409`) while the user still owns schedules, file watchers or webhooks, because those run with their owner's authority and would stop working. Delete the triggers, or have someone else edit them to take over ownership, first. Workflow runs and job history are kept.
+- **Deleting** removes the account and all chat sessions it owns. It is refused (`409`) while an extension acts as the user, such as the MCP server's **Run as user**. Schedules, file watchers, webhooks, workflow runs and job history are kept and go on working.
 
-Work started on behalf of a user who is later disabled or deleted doesn't fall back to another identity. Queued jobs and the remaining steps of their workflow runs are refused, because no token can be minted for them. See [Internal calls](#internal-calls).
+Queued chat and agent jobs of a user who is later disabled or deleted don't fall back to another identity. They are refused, because no token can be minted for the user. Workflow runs the user started continue, because their steps don't act as the user. See [Internal calls](#internal-calls).
 
 ### Admin safety rules
 
@@ -300,15 +313,15 @@ It re-enables the account (creating it if missing), makes it an operator account
 
 Extensions (`ctx.fetch`) and skill scripts (`SkillScriptContext.fetch`) get a fetch wrapper instead of a token. For each request, the wrapper does the following:
 
-- **Local server URLs** get an `Authorization` header with the **identity of the current job**. That is the user who started the chat, agent job or workflow run. Workflow steps get a short-lived token minted for the run's creator.
+- **Local server URLs** get an `Authorization` header with the **identity of the current job**. That is the user who started the chat or agent job. Workflow steps get a short-lived token of the built-in `system:workflows` account.
 - **Confinement**: local requests are limited to the extension's own routes (`/ext/<name>/*`). Anything else returns a `403` without reaching the network, so an extension can't call admin or secret endpoints on the user's behalf.
 - **External URLs** pass through unchanged and never carry a token.
 
-A job that records an initiating user always runs as that user. If no token can be minted for them because the account has been disabled or deleted, the job (or workflow step) is refused rather than running as `system`. Workflows started from another workflow inherit the original initiator.
+A chat or agent job that records an initiating user always runs as that user. If no token can be minted for them because the account has been disabled or deleted, the job is refused rather than running as `system`. A workflow started from another workflow records the same starter, who then sees the results of both.
 
 When no user is involved (boot-time or other genuinely background work), calls run as the `system` account. Its tokens are short-lived and renewed automatically.
 
-In short, extension and skill code never sees a raw token, can't widen its reach beyond its own routes, and can't do more than the user who triggered it.
+In short, extension and skill code never sees a raw token, can't widen its reach beyond its own routes, and can't do more than the user of the chat or agent job, or in a workflow step, than the `system:workflows` account.
 
 ## Outbound requests to agent-chosen targets
 
@@ -355,8 +368,8 @@ Extension and workflow secrets are stored in the SecretVault (SQLite, AES-256-GC
 | Stolen database                                      | Only token hashes and argon2id password hashes are stored                                                                             |
 | A user exceeding their role                          | Central route rule table for all writes                                                                                               |
 | Seeing other users' conversations                    | Ownership checks on chat sessions and chat jobs; WebSocket chat-stream and chat-job events delivered only to the owner                |
-| Borrowing another user's authority through a trigger | Editing a trigger re-binds it to the editor                                                                                           |
-| Extension or skill acting as a "confused deputy"     | Internal fetch runs as the initiating user and is confined to the extension's own routes                                              |
+| Changing what an approved workflow does              | Runs use the approved version; approving needs `workflows:manage` and a signed-in user, never an agent                                 |
+| Extension or skill acting as a "confused deputy"     | Internal fetch runs as the initiating user (workflow steps: `system:workflows`) and is confined to the extension's own routes |
 | Token leakage to external services                   | Token injected only for local-origin URLs                                                                                             |
 | Agent reaching internal services (SSRF)              | `web`, `curl` and `http-request` refuse private addresses on every redirect hop, pinned to the checked IP; admin-managed allowlist    |
 | Script injected into the UI (XSS)                    | Content Security Policy without inline or foreign scripts; no framing by other sites                                                  |

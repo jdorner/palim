@@ -36,7 +36,6 @@ import type { WorkflowLoadError } from "@shared/workflows";
 import { PORTAL_PUBLIC_URL, WORKFLOW_TIMEZONE } from "@src/config";
 import { setTriggerFireFn, setWorkflowDispatchFn, setWorkflowNamesFn } from "@src/extensions/engine/extensionContext";
 import { resolveAmbientUserId } from "@src/utils/fetch";
-import { registerTriggerOwnerCounter } from "@src/web/triggerOwnership";
 import { registerWebhookWorkflows } from "@src/web/webhookWorkflows";
 import { registerWorkflowRunHooks } from "@src/web/workflowRunHooks";
 import type { FSWatcher } from "chokidar";
@@ -49,7 +48,7 @@ import { get as getDagRun, initDagRunStore } from "./dagRunStore";
 import { createDagStepProcessor } from "./dagWorker";
 import { readStepDocs } from "./engineStepTypes";
 import { installHumanTaskTriggers } from "./humanTaskTriggers";
-import { countPortalWorkflowsRunAs, createPortalLauncherProvider } from "./portalLaunchers";
+import { createPortalLauncherProvider } from "./portalLaunchers";
 import { createPortalMessageHandler, PORTAL_MESSAGE_STEP } from "./portalMessage";
 import { registerWorkflowPresentTypes } from "./presentTypes";
 import { createReloadScheduler, type ReloadScheduler } from "./reloadScheduler";
@@ -235,31 +234,23 @@ export function createExtension(): Extension {
       // Register the dispatch function so all extension contexts can use ctx.workflows.dispatch()
       setWorkflowDispatchFn(async (name, payload) => {
         const wf = selection.forDispatch(name);
-        // Runs started from within a user's job (e.g. a `start-workflow` step or
-        // an agent tool) inherit that user as initiator, so they stay scoped to
-        // them instead of becoming unowned runs visible to everyone.
+        // Runs started from within a user's job (an agent tool, or a
+        // `start-workflow` step of a run they started) belong to that user too,
+        // so they see the results.
         return runs.start(wf, payload, resolveAmbientUserId());
       });
 
-      // Workflows with a `portal` trigger are offered in the portal and run as
-      // the operator bound to them on save.
+      // Workflows with a `portal` trigger are offered in the portal.
       if (portal) {
         ctx.stepTypes.register(PORTAL_MESSAGE_STEP, {
           ...createPortalMessageHandler(portal),
           docs: await readStepDocs(PORTAL_MESSAGE_STEP),
         });
-        const unregisterProvider = portal.registerLauncherProvider(
-          createPortalLauncherProvider(selection, (wf, payload, initiatorUserId, runId) =>
-            runs.start(wf, payload, initiatorUserId, { runId }),
+        state.uninstallPortal = portal.registerLauncherProvider(
+          createPortalLauncherProvider(selection, (wf, payload, runId) =>
+            runs.start(wf, payload, undefined, { runId }),
           ),
         );
-        const unregisterCounter = registerTriggerOwnerCounter("portal workflow", (userId) =>
-          countPortalWorkflowsRunAs(store, userId),
-        );
-        state.uninstallPortal = () => {
-          unregisterProvider();
-          unregisterCounter();
-        };
       }
 
       // Chat cards for workflows and runs (the sandbox program `present`).
@@ -311,7 +302,7 @@ export function createExtension(): Extension {
        * @param slug - The event slug to match against workflow `trigger.ref` (undefined: every workflow of the type)
        * @param payload - The trigger payload
        * @param sourceLabel - Human-readable label for log messages
-       * @param initiatorUserId - User the runs are attributed to
+       * @param initiatorUserId - Person the runs belong to, when one is behind the event
        * @param runIds - IDs for the runs of some of the workflows, by workflow name, when they must be known in advance
        * @returns The started runs
        */
@@ -365,23 +356,21 @@ export function createExtension(): Extension {
       state.uninstallWebhooks = registerWebhookWorkflows(
         createWebhookWorkflows({
           workflowsFor: (slug) => workflowsForTrigger(selection.autoStartable(), "webhook", slug),
-          dispatch: ({ slug, payload, initiatorUserId }, runIds) =>
-            matchAndDispatch("webhook", slug, payload, "Webhook", initiatorUserId, runIds),
+          dispatch: ({ slug, payload }, runIds) =>
+            matchAndDispatch("webhook", slug, payload, "Webhook", undefined, runIds),
         }),
       );
 
       ctx.events.on("filewatcher:detected", async (event) => {
         const slug = event.context?.slug as string | undefined;
         if (!slug) return;
-        const initiatorUserId = event.context?.initiatorUserId as string | undefined;
-        await matchAndDispatch("filewatcher", slug, event.context, "File watcher", initiatorUserId);
+        await matchAndDispatch("filewatcher", slug, event.context, "File watcher");
       });
 
       ctx.events.on("scheduler:fired", async (event) => {
         const slug = event.context?.slug as string | undefined;
         if (!slug) return;
-        const initiatorUserId = event.context?.initiatorUserId as string | undefined;
-        await matchAndDispatch("schedule", slug, event.context, "Schedule", initiatorUserId);
+        await matchAndDispatch("schedule", slug, event.context, "Schedule");
       });
 
       // --- Routes ---

@@ -101,7 +101,7 @@ describe("portal submission API", () => {
     });
     submissions = new PortalSubmissions(ctx.db as never);
     runs = new Map();
-    const launchers = createPortalLauncherRegistry({ describeRunAs: () => null });
+    const launchers = createPortalLauncherRegistry();
     portal = createPortalApi({ launchers, submissions, files });
     portal.registerLauncherProvider({
       list: () => [],

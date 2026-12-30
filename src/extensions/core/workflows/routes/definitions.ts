@@ -14,7 +14,6 @@ import { approveDefinition, describeApproval, forgetApproval, getBinding, setAut
 import { loadSingleWorkflow } from "../dagLoader";
 import * as dagRunStore from "../dagRunStore";
 import { validateCfEdges, validateDag } from "../dagValidation";
-import { clearPortalRunAs, getPortalRunAs, setPortalRunAs } from "../portalRunAs";
 import { asksForRunPayload } from "../runPayloadInput";
 import {
   type DagWorkflowDefinition,
@@ -25,7 +24,7 @@ import {
 import { fetchTriggerRefs, triggerRefMode } from "../triggerRefs";
 import { definitionHash, getVersionDefinition, versionNumberOfRun } from "../versionStore";
 import { missingWorkflowMessage } from "../workflowFileIndex";
-import { NOT_APPROVED_ERROR, type WorkflowRouteDeps } from "./types";
+import { NOT_APPROVED_ERROR, TEST_RUN_PERMISSION, type WorkflowRouteDeps } from "./types";
 
 /** How many of a workflow's newest runs the detail route lists. */
 const RECENT_RUNS_LIMIT = 20;
@@ -199,10 +198,6 @@ export function registerDefinitionsRoutes(deps: WorkflowRouteDeps): void {
     const triggerRefs = await fetchTriggerRefs(reqCtx.request, ctx.urls.origin, ctx.triggerTypes);
     const { outputSchemas, warnings } = await analyzeWorkflow(wf, triggerRefs);
 
-    // The account portal-started runs execute as (shown read-only in the editor).
-    const runAsUserId = wf.trigger.type === "portal" ? getPortalRunAs(wf.name) : null;
-    const portalRunAs = runAsUserId ? (ctx.internal?.portal?.describeRunAs(runAsUserId) ?? null) : null;
-
     const binding = getBinding(wf.name);
     return Response.json({
       ...wf,
@@ -211,7 +206,6 @@ export function registerDefinitionsRoutes(deps: WorkflowRouteDeps): void {
       runs,
       warnings,
       outputSchemas,
-      portalRunAs,
       asksForPayload: asksForRunPayload(wf),
     });
   });
@@ -220,23 +214,27 @@ export function registerDefinitionsRoutes(deps: WorkflowRouteDeps): void {
    * Starts a run of the approved version. With `?workingCopy=true` it runs the
    * file instead (the chat agent trying its change): a test run without the
    * workflow's secrets and connections, unless the file is the approved version.
+   * Callers without `workflows:manage` get the approved version (`insteadOfFile`).
    */
   ctx.routes.register("POST", "/run/:name", async (reqCtx) => {
     const name = (reqCtx.params as Record<string, string>).name ?? "";
     const workingCopy = new URL(reqCtx.request.url).searchParams.get("workingCopy") === "true";
-    const selected = selection.forManualStart(name, workingCopy);
+    const selected = selection.forManualStart(
+      name,
+      workingCopy,
+      ctx.auth.requestHasPermission(reqCtx.request, TEST_RUN_PERMISSION),
+    );
     if (!selected.ok) {
       if (selected.reason === "not_found") return notFound(name);
       return Response.json({ error: NOT_APPROVED_ERROR }, { status: 409 });
     }
-    const { definition, testRun } = selected;
+    const { definition, testRun, insteadOfFile } = selected;
 
     const payload = reqCtx.body ?? null;
-    // Record the requester as the run's initiator so the run is owned by
-    // (and its steps authorize as) them rather than being ownerless.
+    // The requester is recorded as the starter, so they see the run's results.
     const result = await runs.start(definition, payload, ctx.auth.requestUserId(reqCtx.request), { testRun });
     return Response.json(
-      { ok: true, workflowRunId: result.workflowRunId, jobIds: result.jobIds, testRun },
+      { ok: true, workflowRunId: result.workflowRunId, jobIds: result.jobIds, testRun, insteadOfFile },
       { status: 202 },
     );
   });
@@ -315,11 +313,6 @@ export function registerDefinitionsRoutes(deps: WorkflowRouteDeps): void {
 
     try {
       await Bun.write(targetFile, JSON.stringify(def, null, 2));
-      // Saving binds a portal workflow to the editor, like editing a webhook or
-      // schedule makes the editor its owner: portal runs execute as them.
-      const editorId = ctx.auth.requestUserId(reqCtx.request);
-      if (triggerType === "portal" && editorId) setPortalRunAs(name!, editorId);
-      else if (triggerType !== "portal") clearPortalRunAs(name!);
     } catch (err) {
       logger.error(`Failed to write workflow file "${targetFile}":`, err);
       return Response.json({ error: "Failed to write workflow file" }, { status: 500 });
@@ -335,9 +328,8 @@ export function registerDefinitionsRoutes(deps: WorkflowRouteDeps): void {
    * Moves a workflow to another group, or out of all groups with `null`.
    *
    * Changes only the `group` member of the JSON5 file and keeps its comments
-   * and formatting. Unlike `PUT /:name` it neither re-validates the whole
-   * definition (so broken workflows can be regrouped) nor re-binds a portal
-   * workflow's run-as account to the caller.
+   * and formatting. Unlike `PUT /:name` it does not re-validate the whole
+   * definition, so broken workflows can be regrouped.
    */
   ctx.routes.register("PATCH", "/:name/group", async (reqCtx) => {
     const name = (reqCtx.params as Record<string, string>).name ?? "";
@@ -464,7 +456,6 @@ export function registerDefinitionsRoutes(deps: WorkflowRouteDeps): void {
 
     await unlink(targetFile);
     store.delete(name!);
-    clearPortalRunAs(name!);
     forgetApproval(name!);
     ctx.messaging.broadcast({ type: "workflow_deleted", workflowName: name! });
     logger.info(`Deleted workflow "${name}" (${targetFile})`);

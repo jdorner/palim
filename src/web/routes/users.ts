@@ -234,8 +234,8 @@ export function userRoutes(
         const violation = checkUserDelete(store, getPrincipal(request)?.user.id, user);
         if (violation) return status(409, { error: violation });
 
-        // Triggers fire with their creator's authority; deleting the creator would make
-        // them fail silently, so require them to be removed or reassigned first.
+        // Extensions may act as a user (e.g. the MCP server); deleting the account would
+        // make them fail, so require another one to be chosen first.
         const owned = await countTriggersOwnedBy(user.id);
         if (owned.length > 0) {
           const list = owned.map(({ kind, count }) => `${count} ${kind}${count === 1 ? "" : "s"}`).join(", ");

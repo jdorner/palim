@@ -5,6 +5,7 @@ import { fileWatchers } from "@src/extensions/core/filewatcher/schema";
 import { webhooks } from "@src/extensions/core/webhooks/schema";
 import { eq } from "drizzle-orm";
 import { AuthService } from "./authService";
+import { WORKFLOWS_USERNAME } from "./constants";
 import { seedAuth } from "./seed";
 import { createTestDb, type TestDb } from "./testDb";
 import { UserStore } from "./userStore";
@@ -191,6 +192,24 @@ describe("seedAuth", () => {
     const minted = auth.mintInternalToken(result.systemUserId);
     expect(minted).not.toBeNull();
     expect(auth.resolveToken(minted?.token ?? "")?.user.id).toBe(result.systemUserId);
+  });
+
+  test("ensures the non-login workflows account, which may not approve workflows or manage users and secrets", async () => {
+    const { workflowsUserId } = await seedAuth({
+      userStore: store,
+      authService: auth,
+      db: ctx.db,
+      adminUsername: "admin",
+      adminPassword: "pw",
+    });
+    const account = store.getUserById(workflowsUserId);
+    expect(account).toMatchObject({ username: WORKFLOWS_USERNAME, provider: "system" });
+    expect(await auth.login(WORKFLOWS_USERNAME, "")).toBeNull();
+    const permissions = store.getEffectivePermissions(workflowsUserId);
+    expect(permissions).toContain(PERMISSIONS.DATATABLES_WRITE);
+    for (const denied of [PERMISSIONS.WORKFLOWS_MANAGE, PERMISSIONS.USERS_MANAGE, PERMISSIONS.SECRETS_WRITE]) {
+      expect(permissions).not.toContain(denied);
+    }
   });
 
   test("system user is not created twice across runs", async () => {

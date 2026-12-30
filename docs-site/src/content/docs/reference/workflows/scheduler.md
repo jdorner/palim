@@ -85,7 +85,7 @@ per-subcommand details.
 - `schedule delete "<id>"` - Delete a schedule
 - `schedule trigger "<id>"` - Fire a schedule now (does not count toward its execution limit)
 
-The schedule id is what a workflow references as its `trigger.ref`. A fired schedule supplies `source`, `id`, `slug`, `description`, and `label` in the workflow trigger payload. The schedule owner is the initiator of runs; manual triggering emits the event directly and does not increment the execution count.
+The schedule id is what a workflow references as its `trigger.ref`. A fired schedule supplies `source`, `id`, `slug`, `description`, and `label` in the workflow trigger payload. Fired runs have no starting user, so only admins see their results. Manual triggering emits the event directly and does not increment the execution count.
 
 ## Cron Syntax
 

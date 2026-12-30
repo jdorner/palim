@@ -7,18 +7,15 @@
  * @module
  */
 
-import { ROLE_ADMIN, ROLE_SYSTEM } from "@shared/auth";
+import { isReservedRole, ROLE_ADMIN } from "@shared/auth";
 import { registerTriggerOwnerCounter } from "@src/web/triggerOwnership";
-import { SYSTEM_USERNAME } from "./constants";
+import { isBuiltInAccount } from "./constants";
 import { mintIdentityToken } from "./identityMinter";
 import type { IdentityApi } from "./identityTypes";
 import type { UserRecord } from "./userStore";
 
 /** Default lifetime of a token minted through {@link IdentityApi.mintToken} (1 hour). */
 const DEFAULT_TTL_MS = 60 * 60 * 1000;
-
-/** Roles an extension may never act as. */
-const PRIVILEGED_ROLES: readonly string[] = [ROLE_ADMIN, ROLE_SYSTEM];
 
 /** The user lookups the identity API needs (structurally satisfied by `UserStore`). */
 export interface IdentityUserLookup {
@@ -46,8 +43,8 @@ export interface IdentityApiOptions {
  * Creates the identity API handed to one extension.
  *
  * Only enabled, non-privileged operator accounts are usable: portal accounts,
- * the `system` account, and accounts holding the `admin` or `system` role are
- * neither listed nor minted for.
+ * the built-in accounts, and accounts holding the `admin` role are neither
+ * listed nor minted for.
  *
  * @param users - User lookups (the core `UserStore`)
  * @param options - Extension name, audit log sink, and minter
@@ -66,8 +63,8 @@ export function createIdentityApi(users: IdentityUserLookup, options: IdentityAp
     user !== undefined &&
     !user.disabled &&
     user.kind === "operator" &&
-    user.username !== SYSTEM_USERNAME &&
-    !users.getUserRoleNames(user.id).some((role) => PRIVILEGED_ROLES.includes(role));
+    !isBuiltInAccount(user.username) &&
+    !users.getUserRoleNames(user.id).some((role) => role === ROLE_ADMIN || isReservedRole(role));
 
   return {
     listOperatorUsernames() {

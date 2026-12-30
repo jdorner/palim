@@ -14,14 +14,14 @@
  */
 
 import { randomBytes } from "node:crypto";
-import { BUILT_IN_ROLES, ROLE_ADMIN, ROLE_SYSTEM } from "@shared/auth";
+import { BUILT_IN_ROLES, ROLE_ADMIN, ROLE_SYSTEM, ROLE_WORKFLOWS } from "@shared/auth";
 import { sessions } from "@src/db/schema";
 import { fileWatchers } from "@src/extensions/core/filewatcher/schema";
 import { webhooks } from "@src/extensions/core/webhooks/schema";
 import { isNull } from "drizzle-orm";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
 import type { AuthService } from "./authService";
-import { SYSTEM_USERNAME } from "./constants";
+import { isBuiltInAccount, SYSTEM_USERNAME, WORKFLOWS_USERNAME } from "./constants";
 import type { UserStore } from "./userStore";
 
 /** Outcome of a seeding run, for logging by the caller. */
@@ -32,6 +32,8 @@ export interface SeedResult {
   adminUserId: string;
   /** The built-in system user's id (ensured on every run). */
   systemUserId: string;
+  /** Id of the built-in account workflow steps act as. */
+  workflowsUserId: string;
   /**
    * The generated one-time admin password, present only when an admin was
    * created without an explicitly configured password. The caller logs it once.
@@ -130,22 +132,22 @@ function generatePassword(): string {
 }
 
 /**
- * Ensures the built-in non-login `system` user exists and holds the `system`
- * role, returning its id.
+ * Ensures a built-in non-login account exists and holds its role, returning its id.
  *
  * The account has an empty password hash (which never verifies), so it cannot
- * log in; it exists only so a system-principal internal token can be minted.
+ * log in; it exists only so internal tokens can be minted for it.
  *
  * @param userStore - The user store.
- * @param systemRoleId - The id of the `system` role.
- * @returns The system user's id.
+ * @param username - The account's username.
+ * @param roleId - The id of the account's role.
+ * @returns The account's user id.
  */
-function ensureSystemUser(userStore: UserStore, systemRoleId: string | undefined): string {
-  const existing = userStore.getUserByUsername(SYSTEM_USERNAME);
+function ensureBuiltInAccount(userStore: UserStore, username: string, roleId: string | undefined): string {
+  const existing = userStore.getUserByUsername(username);
   if (existing) return existing.id;
-  const user = userStore.createUser({ username: SYSTEM_USERNAME, passwordHash: "", provider: "system" });
-  if (systemRoleId) {
-    userStore.setUserRoles(user.id, [systemRoleId]);
+  const user = userStore.createUser({ username, passwordHash: "", provider: "system" });
+  if (roleId) {
+    userStore.setUserRoles(user.id, [roleId]);
   }
   return user.id;
 }
@@ -172,19 +174,21 @@ export async function seedAuth(opts: SeedAuthOptions): Promise<SeedResult> {
 
   // Decide admin seeding based on whether any real (non-system) user exists,
   // captured BEFORE ensuring the system user (which would make the table non-empty).
-  const humanUsersExist = userStore.listUsers().some((u) => u.username !== SYSTEM_USERNAME);
+  const humanUsersExist = userStore.listUsers().some((u) => !isBuiltInAccount(u.username));
 
-  // The system user is ensured on every boot (idempotent), independent of admin seeding.
-  const systemUserId = ensureSystemUser(userStore, roleIds.get(ROLE_SYSTEM));
+  // The built-in accounts are ensured on every boot (idempotent), independent of admin seeding.
+  const systemUserId = ensureBuiltInAccount(userStore, SYSTEM_USERNAME, roleIds.get(ROLE_SYSTEM));
+  const workflowsUserId = ensureBuiltInAccount(userStore, WORKFLOWS_USERNAME, roleIds.get(ROLE_WORKFLOWS));
 
   if (humanUsersExist) {
     const existingAdmin = userStore
       .listUsers()
-      .find((u) => u.username !== SYSTEM_USERNAME && userStore.getUserRoleNames(u.id).includes(ROLE_ADMIN));
+      .find((u) => !isBuiltInAccount(u.username) && userStore.getUserRoleNames(u.id).includes(ROLE_ADMIN));
     return {
       createdAdmin: false,
       adminUserId: existingAdmin?.id ?? "",
       systemUserId,
+      workflowsUserId,
       claimedSessions: 0,
       claimedTriggers: 0,
     };
@@ -206,6 +210,7 @@ export async function seedAuth(opts: SeedAuthOptions): Promise<SeedResult> {
     createdAdmin: true,
     adminUserId: admin.id,
     systemUserId,
+    workflowsUserId,
     generatedPassword: generated,
     claimedSessions,
     claimedTriggers,

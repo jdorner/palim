@@ -241,13 +241,9 @@ gets the form values as `{{trigger.payload.data}}` and who sent them as
 to run an iterator over. An agent step can then, for example, convert a
 photographed receipt with the converter.
 
-**Who the run acts as.** Portal accounts may not run workflows themselves,
-so the run acts as the operator who last saved the workflow in the editor,
-the same way a schedule or webhook runs as its owner. **Runs as** on the
-trigger shows that account. A portal workflow that was never saved in the
-editor can't be started yet; the workflow page warns about it. Editing the
-workflow file does not change the binding, and the bound account can't be
-deleted while workflows use it.
+**What the run may do.** The run does what the approved workflow says. The
+person who sent the form needs no further permissions, and you don't choose an
+account for it. Only admins see the results of the run on its page.
 
 ## Following what you sent
 

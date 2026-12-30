@@ -20,8 +20,6 @@ export interface PortalLauncherDef {
   form: FormSpec;
   /** Role names that may use the launcher; empty = everyone holding `portal:start`. */
   roles: string[];
-  /** Id of the operator account the run executes as; null when not bound. */
-  runAsUserId: string | null;
 }
 
 /** Supplies launchers and starts them. Registered via `ctx.internal.portal`. */
@@ -33,11 +31,10 @@ export interface PortalLauncherProvider {
    *
    * @param name - Launcher (workflow) name
    * @param payload - The trigger payload
-   * @param initiatorUserId - Id of the account the run executes as (the checked `runAsUserId`)
    * @param runId - Id the run must use
    * @throws When the launcher no longer exists or the dispatch fails
    */
-  start(name: string, payload: unknown, initiatorUserId: string, runId: string): Promise<void>;
+  start(name: string, payload: unknown, runId: string): Promise<void>;
   /**
    * Tells how far a run is.
    *
@@ -66,13 +63,6 @@ export interface PortalApi {
    * @returns A function that removes the registration (call it in `shutdown()`)
    */
   registerLauncherProvider(provider: PortalLauncherProvider): () => void;
-  /**
-   * Describes the account a portal-started run would execute as.
-   *
-   * @param userId - The bound run-as user id
-   * @returns The username and whether the account is usable (exists, enabled, operator); null when it does not exist
-   */
-  describeRunAs(userId: string): { username: string; usable: boolean } | null;
   /**
    * Sends a message to the person who started a run from the portal.
    *

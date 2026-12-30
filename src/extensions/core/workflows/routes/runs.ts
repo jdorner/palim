@@ -8,7 +8,7 @@
  */
 
 import type { CancelRunResult, RemoveRunResult, RerunResult } from "../workflowRuns";
-import { NOT_APPROVED_ERROR, type WorkflowRouteDeps } from "./types";
+import { NOT_APPROVED_ERROR, TEST_RUN_PERMISSION, type WorkflowRouteDeps } from "./types";
 
 /** HTTP answers for rerun refusals. */
 const RERUN_REFUSALS: Record<Extract<RerunResult, { ok: false }>["reason"], { error: string; status: number }> = {
@@ -47,7 +47,11 @@ export function registerRunsRoutes(deps: WorkflowRouteDeps): void {
   ctx.routes.register("POST", "/runs/:runId/rerun", async (reqCtx) => {
     const runId = (reqCtx.params as Record<string, string>).runId;
     if (!runId) return Response.json({ error: "Missing runId" }, { status: 400 });
-    const result = await runs.rerun(runId, ctx.auth.requestUserId(reqCtx.request));
+    const result = await runs.rerun(
+      runId,
+      ctx.auth.requestUserId(reqCtx.request),
+      ctx.auth.requestHasPermission(reqCtx.request, TEST_RUN_PERMISSION),
+    );
     if (!result.ok) {
       const { error, status } = RERUN_REFUSALS[result.reason];
       return Response.json({ error }, { status });

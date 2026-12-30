@@ -124,10 +124,10 @@ The links to run pages use `WEB_PUBLIC_URL` when it is set (see [Configuration](
 
 ## Security
 
-- **One identity.** All clients share the token and act as the run-as user. That user's permissions apply, the user owns the runs, and the steps run as that user, including access to secrets and connections.
+- **One identity.** All clients share the token and act as the run-as user. That user's permissions decide what clients may start, and the user sees the results of those runs. The steps do what the approved workflow says, including access to the secrets and connections granted to it.
 - **Starting means running.** A client's model can start every allowed workflow, with everything it does: agent steps, HTTP requests, messages. Allow only workflows you would let that model start by itself.
 - **Results leave Palim.** Step results go to the client and the model behind it, which may be a cloud service. They can contain confidential data, also values from secrets that a step puts into its result.
-- **Revoking access.** Change `MCP_TOKEN` to lock out all clients; it takes effect at once. Disabling the run-as user also blocks every request, and runs that user started fail at their next step. The user cannot be deleted while it is selected in the settings.
+- **Revoking access.** Change `MCP_TOKEN` to lock out all clients; it takes effect at once. Disabling the run-as user also blocks every request; runs already started continue. The user cannot be deleted while it is selected in the settings.
 
 ## Troubleshooting
 

@@ -425,7 +425,7 @@ The submitter follows the run on a page of their own in the portal ("My requests
 
 To ask the submitter something later (a missing document, a correction), assign a `humanTask` to them: `"assignees": { "users": ["{{trigger.payload.submittedBy.username}}"] }`. Their page opens the task by itself. Their account needs `portal-user` or another role with `hitl:respond` for that, not only `portal:start`; tell the user.
 
-The run executes as the operator who last saved the workflow in the editor, so a workflow written as a file must be saved once in the editor before the portal can start it.
+The portal offers the workflow only after someone clicked **Approve and activate**.
 
 ### Extension trigger types
 

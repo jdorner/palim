@@ -29,6 +29,8 @@ let reloads: string[];
 let loadErrors: WorkflowLoadError[];
 let handler: RouteHandler;
 let handlers: Map<string, RouteHandler>;
+/** Whether the caller holds `workflows:manage`. */
+let mayTest: boolean;
 let started: { definition: DagWorkflowDefinition; testRun?: boolean }[];
 
 beforeEach(async () => {
@@ -38,11 +40,12 @@ beforeEach(async () => {
   reloads = [];
   loadErrors = [];
   started = [];
+  mayTest = true;
   createWorkflowTestDb();
   handlers = new Map<string, RouteHandler>();
   const ctx = {
     routes: { register: (method: string, p: string, h: RouteHandler) => handlers.set(`${method} ${p}`, h) },
-    auth: { requestUserId: () => "u1" },
+    auth: { requestUserId: () => "u1", requestHasPermission: () => mayTest },
     messaging: { broadcast: () => {} },
     triggerTypes: { get: () => undefined, list: () => [] },
     urls: { origin: "http://localhost" },
@@ -251,6 +254,17 @@ describe("POST /run/:name", () => {
       ["hi", false],
       ["changed", true],
     ]);
+  });
+
+  test("without workflows:manage the file never runs, only the approved version", async () => {
+    mayTest = false;
+    expect((await call("POST /run/:name", "report", {}, "?workingCopy=true")).status).toBe(409);
+
+    await call("POST /:name/approve", "report", { hash: definitionHash(current()) });
+    await agentWrites("changed");
+    const res = await call("POST /run/:name", "report", {}, "?workingCopy=true");
+    expect(await res.json()).toMatchObject({ insteadOfFile: true });
+    expect(started.map((s) => [promptOf(s.definition), s.testRun])).toEqual([["hi", false]]);
   });
 
   test("an unknown workflow is a 404", async () => {

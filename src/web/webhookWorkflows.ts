@@ -48,8 +48,6 @@ export interface ReceivedWebhookCall {
   slug: string;
   /** The parsed body. */
   payload: unknown;
-  /** The webhook's owner, for whom the runs act. */
-  initiatorUserId?: string;
   /** How long to wait for an answer, in milliseconds. */
   timeoutMs: number;
   /** Aborts when the caller disconnects. */

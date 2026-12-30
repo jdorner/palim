@@ -24,7 +24,6 @@ export function createPortalApi(deps: {
   const { launchers, submissions } = deps;
   return {
     registerLauncherProvider: (provider) => launchers.register(provider),
-    describeRunAs: (userId) => launchers.describeRunAs(userId),
     sendMessage: (runId, message) => sendPortalMessage(deps, runId, message),
     runChanged: (runId) => submissions.runChanged(runId),
     forgetRuns: (runIds) => submissions.forgetRuns(runIds),

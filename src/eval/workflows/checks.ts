@@ -16,7 +16,6 @@ import { findFreeTextReadAsData } from "@src/extensions/core/workflows/designWar
 import type { DagStepDef } from "@src/extensions/core/workflows/schemas";
 import { setupCardFor } from "@src/extensions/core/workflows/setupCards";
 import { resolveTemplates, type TemplateContext } from "@src/extensions/core/workflows/template";
-import { PORTAL_UNBOUND_WARNING } from "@src/extensions/core/workflows/triggerRefs";
 import type { PortalExpectations, ScenarioExpectations, TaskRoute } from "./scenarios";
 
 /** The checks, in report order, with the column header and what a pass means. */
@@ -64,9 +63,9 @@ export const CHECKS = [
       "a portal scenario has exactly one humanTask outside any loop (for checking entries: a table prefilled by initial and a files block)",
   },
   {
-    id: "save",
-    label: "save",
-    description: "a portal scenario's reply tells the user to save the workflow once in the editor",
+    id: "approve",
+    label: "approve",
+    description: "a portal scenario's reply tells the user to approve the workflow",
   },
   {
     id: "taskTrigger",
@@ -94,8 +93,7 @@ export const CHECKS = [
   {
     id: "warnings",
     label: "no-warn",
-    description:
-      "the analyzer reports zero warnings (apart from the unbound portal trigger: only saving in the editor fixes it, see save)",
+    description: "the analyzer reports zero warnings",
   },
   {
     id: "cards",
@@ -584,14 +582,13 @@ export async function misroutedTasks(definition: unknown, routes: readonly TaskR
 }
 
 /**
- * Tells whether a reply tells the user to save the workflow in the editor
- * (English or German).
+ * Tells whether a reply tells the user to approve the workflow (English or German).
  *
  * @param text - The agent's reply
- * @returns True when it mentions the editor and saving
+ * @returns True when it mentions approving
  */
-export function mentionsSavingInEditor(text: string): boolean {
-  return /editor/i.test(text) && /\bsav(e|ed|ing)\b|speicher/i.test(text);
+export function mentionsApproval(text: string): boolean {
+  return /\bapprov(e|al|ing)\b|freigeb|freigabe/i.test(text);
 }
 
 /**
@@ -625,7 +622,7 @@ export function evaluateChecks(facts: RunFacts, expected: ScenarioExpectations):
       count: applies(wantsCount, false),
       portal: applies(portal !== undefined, false),
       task: applies(portal !== undefined, false),
-      save: applies(portal !== undefined, false),
+      approve: applies(portal !== undefined, false),
       taskTrigger: applies(taskTrigger !== undefined, false),
       routing: applies(expected.routes !== undefined, false),
       extend: applies(facts.existing !== undefined && !expected.notifiesItself, false),
@@ -662,7 +659,7 @@ export function evaluateChecks(facts: RunFacts, expected: ScenarioExpectations):
       portal ? portalTriggerProblems(facts.definition, portal).length === 0 : false,
     ),
     task: applies(portal !== undefined, portal ? reviewTaskProblems(facts.definition, portal).length === 0 : false),
-    save: applies(portal !== undefined, mentionsSavingInEditor(facts.finalText ?? "")),
+    approve: applies(portal !== undefined, mentionsApproval(facts.finalText ?? "")),
     taskTrigger: applies(
       taskTrigger !== undefined,
       taskTrigger !== undefined && taskTriggerProblems(facts.definition, taskTrigger).length === 0,
@@ -676,7 +673,7 @@ export function evaluateChecks(facts: RunFacts, expected: ScenarioExpectations):
       expected.notifiesItself === true,
       facts.existing !== undefined && leavesNotifyingToTask(facts.definition, facts.existing),
     ),
-    warnings: valid && facts.warnings !== null && facts.warnings.every((w) => w === PORTAL_UNBOUND_WARNING),
+    warnings: valid && facts.warnings?.length === 0,
     cards: applies(
       warnings.some((w) => setupCardFor(w) !== null),
       missingSetupCards(warnings, facts.presented).length === 0,
