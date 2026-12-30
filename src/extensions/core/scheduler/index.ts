@@ -29,7 +29,6 @@ import type {
 } from "@ext/types";
 import { Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
-import { registerTriggerOwnerCounter } from "@src/web/triggerOwnership";
 import { nextRuns, PREVIEW_MAX, registerSchedulePresentType } from "./presentType";
 
 /** Payload for jobs produced by the scheduler. */
@@ -94,7 +93,6 @@ const manifest = {
  */
 export function createExtension(): Extension {
   let logger: Logger;
-  let unregisterOwnerCounter: (() => void) | undefined;
   let unregisterPresentType: (() => void) | undefined;
   let emitEvent: (event: EventParam) => void;
   let queue: ManagedQueuePort<ScheduledJobData> | null = null;
@@ -107,7 +105,7 @@ export function createExtension(): Extension {
    * @returns The timestamp when the event was emitted
    */
   async function processScheduledJob(job: QueueJob<ScheduledJobData>): Promise<ScheduledJobResult> {
-    const { description, schedulerId, label, createdByUserId } = job.data;
+    const { description, schedulerId, label } = job.data;
 
     job.log(`Firing schedule "${schedulerId}"`);
 
@@ -119,7 +117,6 @@ export function createExtension(): Extension {
         slug: schedulerId,
         description,
         label,
-        ...(createdByUserId ? { initiatorUserId: createdByUserId } : {}),
       },
     });
 
@@ -170,14 +167,6 @@ export function createExtension(): Extension {
       // Log existing schedulers
       const existing = await queue.getSchedulers();
       logger.info(`Loaded ${existing.length} existing scheduler(s)`);
-
-      // Lets user deletion refuse while the user still owns schedules.
-      unregisterOwnerCounter = registerTriggerOwnerCounter("schedule", async (userId) => {
-        if (!queue) return 0;
-        const schedulers = await queue.getSchedulers();
-        return schedulers.filter((s) => (s.data as Record<string, unknown> | undefined)?.createdByUserId === userId)
-          .length;
-      });
 
       // The chat card `schedule` (sandbox program `present`).
       unregisterPresentType = registerSchedulePresentType({
@@ -271,7 +260,6 @@ export function createExtension(): Extension {
         const data = info.data as Record<string, unknown> | undefined;
         const description = data?.description as string | undefined;
         const label = data?.label as string | undefined;
-        const createdByUserId = (data?.createdByUserId as string | null | undefined) ?? null;
 
         // Emit event directly - bypasses the scheduler queue so this
         // doesn't increment the scheduler's execution count.
@@ -283,7 +271,6 @@ export function createExtension(): Extension {
             slug: id,
             description,
             label,
-            ...(createdByUserId ? { initiatorUserId: createdByUserId } : {}),
           },
         });
 
@@ -310,7 +297,6 @@ export function createExtension(): Extension {
     },
 
     async shutdown() {
-      unregisterOwnerCounter?.();
       unregisterPresentType?.();
       if (queue) {
         await queue.close();

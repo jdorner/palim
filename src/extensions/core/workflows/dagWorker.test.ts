@@ -16,9 +16,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { StepExecutionContext, StepTypeHandler } from "@ext/types";
 import { Type } from "@sinclair/typebox";
-import { setIdentityMinter } from "@src/auth";
+import { setIdentityMinter, setWorkflowsAccount } from "@src/auth";
 import { createTestDb } from "@src/test/db";
-import { resolveAmbientUserId } from "@src/utils/fetch";
+import { resolveAmbientToken, resolveAmbientUserId } from "@src/utils/fetch";
 import type { DagStepJobData } from "./dagEngine";
 import * as dagRunStore from "./dagRunStore";
 import { createDagStepProcessor, type DagStepWorkerDeps } from "./dagWorker";
@@ -262,91 +262,59 @@ describe("createDagStepProcessor - custom step template handling", () => {
   });
 });
 
-describe("createDagStepProcessor - initiator identity", () => {
+describe("createDagStepProcessor - identity", () => {
   afterEach(() => {
     setIdentityMinter(() => null);
+    setWorkflowsAccount(null);
   });
 
-  test("refuses the step without running the handler when the initiator is disabled/deleted", async () => {
-    const runId = "run-disabled-initiator";
+  /** Runs one step whose handler records the identity it sees. */
+  async function runStep(runId: string, starter?: string) {
     seedRunWithProbeResult(runId, "x");
-    setIdentityMinter((userId) => (userId === "disabled-user" ? null : `tok-${userId}`));
-
-    let ran = false;
-    const handler: StepTypeHandler = {
-      schema: Type.Object({}),
-      label: "Fake",
-      async execute() {
-        ran = true;
-        return null;
-      },
-    };
-    const deps: DagStepWorkerDeps = {
-      ctx: fakeCtx(),
-      emitEvent: () => {},
-      log: fakeLog,
-      getStepHandler: () => handler,
-    };
-    const processor = createDagStepProcessor(deps);
-    const job = fakeJob({ slug: "probe-consumer", type: "fake" }, runId);
-    job.data.initiatorUserId = "disabled-user";
-
-    await expect(processor(job)).rejects.toThrow(/disabled, deleted/);
-    expect(ran).toBe(false);
-  });
-
-  test("runs the step when the initiator is active", async () => {
-    const runId = "run-active-initiator";
-    seedRunWithProbeResult(runId, "x");
-    setIdentityMinter((userId) => `tok-${userId}`);
-
-    const handler: StepTypeHandler = {
-      schema: Type.Object({}),
-      label: "Fake",
-      async execute() {
-        return "ok";
-      },
-    };
-    const deps: DagStepWorkerDeps = {
-      ctx: fakeCtx(),
-      emitEvent: () => {},
-      log: fakeLog,
-      getStepHandler: () => handler,
-    };
-    const processor = createDagStepProcessor(deps);
-    const job = fakeJob({ slug: "probe-consumer", type: "fake" }, runId);
-    job.data.initiatorUserId = "active-user";
-
-    expect(await processor(job)).toBe("ok");
-  });
-
-  test("exposes the initiator to the handler so dispatched workflows inherit it", async () => {
-    const runId = "run-inherit-initiator";
-    seedRunWithProbeResult(runId, "x");
-    setIdentityMinter((userId) => `tok-${userId}`);
-
-    let seenUserId: string | undefined;
+    const seen: { userId: string | undefined; token: string }[] = [];
     const handler: StepTypeHandler = {
       schema: Type.Object({}),
       label: "Fake",
       async execute() {
         await Promise.resolve();
-        seenUserId = resolveAmbientUserId();
+        seen.push({ userId: resolveAmbientUserId(), token: resolveAmbientToken() });
         return null;
       },
     };
-    const deps: DagStepWorkerDeps = {
+    const processor = createDagStepProcessor({
       ctx: fakeCtx(),
       emitEvent: () => {},
       log: fakeLog,
       getStepHandler: () => handler,
-    };
-    const processor = createDagStepProcessor(deps);
+    });
     const job = fakeJob({ slug: "probe-consumer", type: "fake" }, runId);
-    job.data.initiatorUserId = "alice";
+    if (starter) job.data.initiatorUserId = starter;
+    const outcome = await Promise.resolve(processor(job)).then(
+      () => null,
+      (err: Error) => err.message,
+    );
+    return { seen, error: outcome };
+  }
 
-    await processor(job);
-    expect(seenUserId).toBe("alice");
+  test("a step acts as the workflows account, and passes the starter on to runs it starts", async () => {
+    setIdentityMinter((userId) => (userId === "wf" ? "tok-wf" : null));
+    setWorkflowsAccount("wf");
+    // The starter cannot be authenticated (disabled, deleted): that does not matter.
+    expect(await runStep("run-started-by-alice", "alice")).toEqual({
+      seen: [{ userId: "alice", token: "tok-wf" }],
+      error: null,
+    });
+    expect(await runStep("run-started-by-trigger")).toEqual({
+      seen: [{ userId: undefined, token: "tok-wf" }],
+      error: null,
+    });
+  });
+
+  test("refuses the step when no token can be minted for the workflows account", async () => {
+    setWorkflowsAccount("wf");
+    const { seen, error } = await runStep("run-without-token", "alice");
+    expect(seen).toEqual([]);
+    expect(error).toMatch(/cannot be authenticated/);
   });
 });
 

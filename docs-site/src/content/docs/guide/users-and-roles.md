@@ -113,9 +113,9 @@ Click the disable icon (**Disable**) and confirm to lock someone out. This
 signs them out everywhere at once. The list marks the account _disabled_. Their chats, schedules and other data stay in place, and
 **Enable** brings the account back.
 
-While an account is disabled, work that runs on that person's behalf stops:
-their queued jobs and the remaining steps of workflow runs they started are
-refused, and their schedules, file watchers and webhooks fail when they fire.
+While an account is disabled, that person's queued chat and agent jobs are
+refused. Workflows are not affected: runs they started continue, and their
+schedules, file watchers and webhooks keep working.
 
 ### Deleting a user
 
@@ -123,10 +123,9 @@ Open the user with the pencil and click **Delete** at the bottom of the
 form, then confirm. This removes the account and **all of
 their chat sessions**. It can't be undone.
 
-Palim refuses to delete someone who still owns schedules, file watchers or
-webhooks, and tells you how many. Those triggers run with their owner's
-authority and would silently stop working. Delete them first, or have
-someone else edit them (editing a trigger makes the editor its new owner).
+Schedules, file watchers, webhooks and workflows they created stay and keep
+working. Palim refuses to delete an account that an extension acts as, for
+example the one chosen as **Run as user** for the MCP server.
 
 If you only want to lock someone out for now, disable them instead.
 
@@ -143,23 +142,24 @@ granted by all of their roles together.
 | `user`        | Chat, start and cancel workflow runs, manage jobs and triggers, write Data Tables, and answer assigned human tasks. It cannot edit workflow definitions, secrets, variables, models, extensions, or users. |
 | `portal-user` | Portal-only account role that can answer assigned human tasks.                                                                                                                                             |
 | `system`      | Reserved for Palim's own background work. It cannot be assigned to anyone.                                                                                                                                 |
+| `system:workflows` | Reserved for the steps of workflows. It cannot be assigned to anyone. |
 
 ![The Roles tab: the built-in roles admin, portal-user, system, and user, and a custom role editor, with their permissions and how many people hold them](../../../assets/screenshots/roles.png)
 
 You can open a built-in role to see what it includes, but you can't change or
 delete it. Palim resets their permissions on every start.
 
-The Users list also shows a `system` account. It's Palim's own identity for
-background work that no person started. Nobody can sign in as it, and it
-can't be edited.
+The Users list also shows two built-in accounts: `system`, for background
+work that no person started, and `system:workflows`, which carries out the
+steps of all workflows. Nobody can sign in as them, and they can't be edited.
 
 ### Permissions
 
 | Permission         | Lets someone                                                   |
 | ------------------ | -------------------------------------------------------------- |
 | `chat:write`       | Start chats and send messages; clear or delete their own chats |
-| `workflows:write`  | Start workflow runs; cancel, signal or delete runs             |
-| `workflows:manage` | Create, edit and delete workflow definitions                   |
+| `workflows:write`  | Start approved workflows; cancel, signal or delete runs        |
+| `workflows:manage` | Create, edit, test, approve and delete workflows               |
 | `jobs:write`       | Cancel, retry and clean up jobs                                |
 | `triggers:write`   | Create, edit and delete schedules, file watchers and webhooks  |
 | `secrets:write`    | Add, change and remove secrets                                 |
@@ -173,15 +173,36 @@ can't be edited.
 | `portal:start`     | Start workflows offered through the portal                     |
 
 :::caution[Grant `workflows:manage` with care]
-Workflow definitions are shared. When someone's schedule or webhook starts a
-workflow, it runs with _their_ permissions. Whoever can edit the definition
-can therefore change what runs on other people's behalf. Treat
-`workflows:manage` as an admin-level permission.
+An approved workflow does what its steps say, for everyone who starts it.
+Whoever can approve decides what runs for all, including with the secrets and
+connections granted to that workflow. Treat `workflows:manage` as an
+admin-level permission.
 :::
 
 `triggers:write` lets someone edit **any** schedule, file watcher or webhook,
-not only their own. Editing one makes them its new owner, so it then runs
-with their permissions rather than the original owner's.
+not only their own.
+
+### Who may do what with workflows
+
+Three rules cover all cases:
+
+1. **Whoever has `workflows:manage` approves and tests workflows.** The agent in
+   the chat may test for such a person, but never approves.
+2. **An approved workflow may do exactly what its steps say**, no matter who or
+   what starts it: a person, a schedule, a webhook or someone in the portal.
+   There is no account to choose.
+3. **In the chat, your own permissions apply.**
+
+| You want to…                         | You need                                      |
+| ------------------------------------ | --------------------------------------------- |
+| Start an approved workflow           | `workflows:write`                             |
+| Start it from the portal             | `portal:start`                                |
+| Create, change, test or approve one  | `workflows:manage`                            |
+| Set up a schedule, watcher or webhook | `triggers:write`                             |
+| See a run's results                  | To have started the run, or the `admin` role  |
+
+Nobody in particular starts an automatic run or a run from the portal, so only
+admins see its results.
 
 ### Custom roles
 

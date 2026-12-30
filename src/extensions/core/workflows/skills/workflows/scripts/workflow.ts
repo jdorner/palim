@@ -1605,6 +1605,10 @@ function buildAssigneesHandler(scriptCtx: SkillScriptContext) {
 const TEST_RUN_NOTE =
   "This is a test run, because the user has not approved this version: it gets no secrets and connections granted to the workflow. Everything else is real: human tasks go to the people they are assigned to.";
 
+/** Told when the server ran the approved version although the file differs. */
+const INSTEAD_OF_FILE_NOTE =
+  "This ran the approved version, not the changed file: a change nobody approved can only be tested by someone with the permission workflows:manage.";
+
 function buildTriggerHandler(scriptCtx: SkillScriptContext) {
   return async (ctx: CommandContext, args: ParsedArgs): Promise<ExecResult> => {
     const name = args.get("name");
@@ -1628,11 +1632,17 @@ function buildTriggerHandler(scriptCtx: SkillScriptContext) {
         body: payload,
       });
 
-      const result = (await resp.json()) as { ok?: boolean; workflowRunId?: string; testRun?: boolean; error?: string };
+      const result = (await resp.json()) as {
+        ok?: boolean;
+        workflowRunId?: string;
+        testRun?: boolean;
+        insteadOfFile?: boolean;
+        error?: string;
+      };
 
       if (resp.ok && result.ok) {
         const card = result.workflowRunId ? await presentCard(ctx, "run", result.workflowRunId) : "";
-        const note = result.testRun ? `\n${TEST_RUN_NOTE}` : "";
+        const note = result.testRun ? `\n${TEST_RUN_NOTE}` : result.insteadOfFile ? `\n${INSTEAD_OF_FILE_NOTE}` : "";
         return {
           exitCode: 0,
           stdout: `Workflow "${name}" triggered - run ${result.workflowRunId}${note}${card}`,

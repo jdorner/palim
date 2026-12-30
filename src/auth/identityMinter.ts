@@ -64,3 +64,26 @@ export function resolveInitiatorToken(
   }
   return token;
 }
+
+/** User id of the account workflow steps act as, or null before boot sets it. */
+let _workflowsAccountId: string | null = null;
+
+/**
+ * Sets the account workflow steps act as.
+ *
+ * @param userId - Id of the built-in workflows account, or null to clear it.
+ */
+export function setWorkflowsAccount(userId: string | null): void {
+  _workflowsAccountId = userId;
+}
+
+/**
+ * Mints the token the steps of workflow runs act with: that of the built-in
+ * workflows account, whoever or whatever started the run.
+ *
+ * @returns The bearer token, or null when no account is set (isolated tests).
+ * @throws When the account is set but no token can be minted for it.
+ */
+export function mintWorkflowsToken(): string | null {
+  return resolveInitiatorToken(_workflowsAccountId ?? undefined, mintIdentityToken);
+}

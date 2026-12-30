@@ -14,7 +14,6 @@ import { AuthService, UserStore } from "@src/auth";
 import { createTestDb, type TestDb } from "@src/auth/testDb";
 import {
   createPortalLauncherRegistry,
-  describeRunAsUser,
   formHash,
   type PortalLauncherDef,
   type PortalLauncherRegistry,
@@ -52,7 +51,7 @@ describe("portal workflow API", () => {
   let registry: PortalLauncherRegistry;
   let workDir: string;
   let launchers: PortalLauncherDef[];
-  let started: { name: string; payload: unknown; initiatorUserId: string; runId: string }[];
+  let started: { name: string; payload: unknown; runId: string }[];
   let submissions: PortalSubmissions;
   let failStart: boolean;
   let app: ReturnType<typeof buildApp>;
@@ -88,7 +87,6 @@ describe("portal workflow API", () => {
       description: null,
       form: fileForm,
       roles: [],
-      runAsUserId: store.getUserByUsername("owner")!.id,
       ...overrides,
     };
   }
@@ -157,14 +155,14 @@ describe("portal workflow API", () => {
     launchers = [launcher()];
     started = [];
     failStart = false;
-    registry = createPortalLauncherRegistry({ describeRunAs: (id) => describeRunAsUser(store, id) });
+    registry = createPortalLauncherRegistry();
     registry.register({
       list: () => launchers,
-      start: async (name, payload, initiatorUserId, runId) => {
+      start: async (name, payload, runId) => {
         // A run's first step may already send a message.
         expect(submissions.hasRun(runId)).toBe(true);
         if (failStart) throw new Error("queue down");
-        started.push({ name, payload, initiatorUserId, runId });
+        started.push({ name, payload, runId });
       },
       runState: () => "active",
     });
@@ -176,7 +174,7 @@ describe("portal workflow API", () => {
     await rm(workDir, { recursive: true, force: true });
   });
 
-  test("lists visible launchers without roles or run-as", async () => {
+  test("lists visible launchers without roles", async () => {
     launchers = [launcher(), launcher({ name: "invoices", title: "Invoices", roles: ["accounting"] })];
     const body = (await (
       await app.handle(
@@ -187,7 +185,6 @@ describe("portal workflow API", () => {
     ).json()) as PortalWorkflow[];
     expect(body.map((w) => w.name)).toEqual(["receipts"]);
     expect(body[0]).not.toHaveProperty("roles");
-    expect(body[0]).not.toHaveProperty("runAsUserId");
 
     const acc = (await (
       await app.handle(
@@ -209,7 +206,7 @@ describe("portal workflow API", () => {
     expect((await upload(token, png())).status).toBe(403);
   });
 
-  test("starts a run as the run-as account with the uploaded files", async () => {
+  test("starts a run with the uploaded files", async () => {
     const token = await login("sam");
     const receipts = [await uploaded(token, png()), await uploaded(token, png())];
     expect(await pending()).toHaveLength(2);
@@ -222,8 +219,7 @@ describe("portal workflow API", () => {
     const submission = submissions.get(submissionId, store.getUserByUsername("sam")!.id);
     expect(submission).toMatchObject({ workflow: "receipts", title: "Receipts", runId });
 
-    const { payload, initiatorUserId } = started[0]!;
-    expect(initiatorUserId).toBe(store.getUserByUsername("owner")!.id);
+    const { payload } = started[0]!;
     const p = payload as { data: { receipts: FormFile[]; note: unknown }; submittedBy: { username: string } };
     expect(p).not.toHaveProperty("file");
     // Files with the same name do not overwrite each other; empty fields arrive as null.
@@ -326,22 +322,5 @@ describe("portal workflow API", () => {
     const res = await start(await login("sam"), {}, { formHash: "old" });
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ code: "formChanged" });
-  });
-
-  test("refuses to start without a usable run-as account and keeps the uploads for another try", async () => {
-    launchers = [launcher({ runAsUserId: null })];
-    const token = await login("sam");
-    const data = { receipts: [await uploaded(token, png())] };
-    const clientKey = crypto.randomUUID();
-    expect((await start(token, data, { clientKey })).status).toBe(409);
-
-    // Portal accounts can never be run-as accounts.
-    launchers = [launcher({ runAsUserId: store.getUserByUsername("acc")!.id })];
-    expect((await start(token, data, { clientKey })).status).toBe(409);
-    expect(started).toHaveLength(0);
-    expect(await readdir(path.join(workDir, "uploads/portal"))).toEqual([]);
-
-    launchers = [launcher()];
-    expect((await start(token, data, { clientKey })).status).toBe(202);
   });
 });

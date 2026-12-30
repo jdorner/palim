@@ -51,7 +51,7 @@ export interface DagWorkflowRun {
   failureReason: string | null;
   /** How many runs deep this run was started from another run (0 = not started from a run). */
   dispatchDepth: number;
-  /** Id of the user who initiated the run (null for user-less runs). */
+  /** Id of the person who started the run (null when a trigger or the portal did). */
   createdByUserId: string | null;
   /** The definition version the run executes (null for runs from before versions were stored). */
   versionId: string | null;

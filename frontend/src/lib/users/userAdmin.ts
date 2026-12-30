@@ -8,7 +8,7 @@
  */
 
 import { type CoreTranslate, englishT } from "$lib/i18nCore";
-import { isPortalSafePermissionSet, type Permission, ROLE_ADMIN, ROLE_SYSTEM, type UserKind } from "$shared/auth";
+import { isPortalSafePermissionSet, isReservedRole, type Permission, ROLE_ADMIN, type UserKind } from "$shared/auth";
 
 /** A user row returned by GET /api/users. */
 export interface UserRow {
@@ -50,13 +50,13 @@ export function isPortalRole(role: RoleRow): boolean {
 export const MIN_PASSWORD_LENGTH = 8;
 
 /**
- * Whether the row is the built-in, non-login system account.
+ * Whether the row is a built-in, non-login account (background jobs, workflow steps).
  *
  * @param user - The user row.
- * @returns True for the system account.
+ * @returns True for a built-in account.
  */
 export function isSystemUser(user: UserRow): boolean {
-  return user.roles.includes(ROLE_SYSTEM);
+  return user.roles.some(isReservedRole);
 }
 
 /**
@@ -139,7 +139,7 @@ export function roleLockReason(
   currentUserId?: string,
   t: CoreTranslate = englishT,
 ): string | null {
-  if (role.name === ROLE_SYSTEM) return t("users.reasonSystemRole");
+  if (isReservedRole(role.name)) return t("users.reasonSystemRole");
   if (role.name === ROLE_ADMIN && user.roles.includes(ROLE_ADMIN)) {
     if (user.id === currentUserId) return t("users.reasonRemoveOwnAdmin");
     if (isLastAdmin(user, users)) return t("users.reasonLastAdmin");

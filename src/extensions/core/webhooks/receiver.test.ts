@@ -116,7 +116,7 @@ describe("webhook receiver: bearer", () => {
       expect(events).toEqual([
         {
           type: "webhook:received",
-          context: { source: "webhooks", id: "hook", slug: "hook", payload: { order: 42 }, initiatorUserId: "alice" },
+          context: { source: "webhooks", id: "hook", slug: "hook", payload: { order: 42 } },
         },
       ]);
     },
@@ -224,7 +224,7 @@ describe("webhook receiver: calls a workflow answers", () => {
       expect(res.headers.get("content-security-policy")).toBe("sandbox");
     }
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({ slug: "hook", payload: { a: 1 }, initiatorUserId: "alice", timeoutMs: 5000 });
+    expect(calls[0]).toMatchObject({ slug: "hook", payload: { a: 1 }, timeoutMs: 5000 });
   });
 
   test("names the run and the status URL only on the call itself", async () => {

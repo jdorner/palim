@@ -8,7 +8,6 @@
 export { createPortalApi } from "./api";
 export {
   createPortalLauncherRegistry,
-  describeRunAsUser,
   formHash,
   PortalLauncherError,
   type PortalLauncherRegistry,

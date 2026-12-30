@@ -168,7 +168,7 @@ const RULES: readonly AuthorizationRule[] = [
   },
   { methods: ["POST"], pattern: /^\/ext\/workflows\/signals\/[^/]+$/, action: "update", subject: "WorkflowRun" },
   { methods: ["DELETE"], pattern: /^\/ext\/workflows\/runs\/[^/]+$/, action: "delete", subject: "WorkflowRun" },
-  { methods: ["POST"], pattern: /^\/ext\/workflows\/meta\/validate$/, action: "read", subject: "Workflow" },
+  { methods: ["POST"], pattern: /^\/ext\/workflows\/meta\/(validate|analyze)$/, action: "read", subject: "Workflow" },
   // What a workflow may do on its own is a person's decision, never the agent's:
   // saving (which approves), approving, discarding, automatic starts, deleting.
   {
@@ -190,7 +190,7 @@ const RULES: readonly AuthorizationRule[] = [
   { methods: ["GET"], pattern: /^\/ext\/workflows\/meta\/assignees$/, action: "manage", subject: "Workflow" },
 
   // Triggers: any principal with triggers:write may change any trigger; the
-  // handlers re-bind an edited trigger to the editor.
+  // handlers record who edited it last.
   // (Webhook receive routes are registered public and never reach this table.)
   { methods: ["POST"], pattern: /^\/ext\/scheduler\/schedules\/[^/]+\/trigger$/, action: "update", subject: "Trigger" },
   {

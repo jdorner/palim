@@ -140,9 +140,6 @@ export async function fetchTriggerRefs(
  * reserved `__trigger__` step slug so the UI attributes them to the trigger
  * node. Refs whose lookup failed are not reported.
  *
- * Portal triggers have no ref; they are reported when their run-as binding
- * is missing or unusable (when `describeRunAs` is given).
- *
  * Extension trigger types are checked against their registration (when
  * `getTriggerType` is given): an unregistered type is reported, since the
  * workflow never starts until an extension registers it again, and so is a
@@ -150,33 +147,15 @@ export async function fetchTriggerRefs(
  *
  * @param definition - The DAG workflow definition to check
  * @param refs - Known trigger refs per trigger type
- * @param describeRunAs - Describes a portal workflow's run-as account (null = unbound or deleted); omit to skip the check
  * @param getTriggerType - Looks up extension trigger types; omit to skip checking extension triggers
  * @returns Array of trigger warnings (empty if the trigger is valid or unverifiable)
  */
-/**
- * The warning for a portal workflow that was never saved in the editor. Only
- * a person can fix it (saving binds the run-as account), so the workflow
- * design eval leaves it out of its zero-warnings check.
- */
-export const PORTAL_UNBOUND_WARNING =
-  "Portal trigger has no run-as account: save the workflow in the editor to bind it";
-
 export function getTriggerRefWarnings(
   definition: DagWorkflowDefinition,
   refs: TriggerRefLookup,
-  describeRunAs?: (workflowName: string) => { username: string; usable: boolean } | null,
   getTriggerType?: TriggerTypeLookup,
 ): TemplateWarning[] {
   const { type, ref } = definition.trigger;
-  if (type === "portal") {
-    if (!describeRunAs) return [];
-    const runAs = describeRunAs(definition.name);
-    const warn = (message: string): TemplateWarning[] => [{ stepSlug: "__trigger__", field: "runAs", message }];
-    if (!runAs) return warn(PORTAL_UNBOUND_WARNING);
-    if (!runAs.usable) return warn(`Run-as account "${runAs.username}" is disabled or not an operator account`);
-    return [];
-  }
   if (!isBuiltinTriggerType(type)) {
     if (!getTriggerType) return [];
     const registered = getTriggerType(type);

@@ -17,14 +17,14 @@ Every extension receives a scoped `ExtensionContext` during `initialize()`. The 
 | `ctx.paths.data`             | `string`            | Absolute path to the data directory (databases, generated content)                                                                          |
 | `ctx.paths.extensions`       | `string`            | Absolute path to the extensions directory                                                                                                   |
 | `ctx.db`                     | `BunSQLiteDatabase` | Shared Drizzle database instance                                                                                                            |
-| `ctx.fetch`                  | `typeof fetch`      | Identity-bound fetch - authenticates internal calls as the initiating user, confined to this extension's routes; external URLs pass through |
+| `ctx.fetch`                  | `typeof fetch`      | Identity-bound fetch - authenticates internal calls as the job's identity, confined to this extension's routes; external URLs pass through |
 | `ctx.urls.origin`            | `string`            | Server origin (e.g. `http://localhost:3000`), for server-side requests                                                                      |
 | `ctx.urls.base`              | `string`            | This extension's route base, `<origin>/ext/<name>`                                                                                          |
 | `ctx.urls.public`            | `string`            | Base URL users open the UI at (`WEB_PUBLIC_URL`, else the origin), for links in notifications                                               |
 | `ctx.sessions`               | `SessionStorePort`  | Shared session store for conversation persistence                                                                                           |
 | `ctx.ui.emit(type, payload)` | function            | Broadcast a public extension UI event to connected page instances                                                                           |
 
-Use `ctx.fetch` instead of the global `fetch()` when calling your extension's own routes. It adds authentication for you and runs as the user who started the current job (chat, agent job or workflow run). Background work with no user runs as the built-in `system` account. Your code never sees a token.
+Use `ctx.fetch` instead of the global `fetch()` when calling your extension's own routes. It adds authentication for you and runs as the user who started the current chat or agent job. Workflow steps run as the built-in `system:workflows` account, whoever started the run. Background work with no user runs as the built-in `system` account. Your code never sees a token.
 
 For local server URLs, `ctx.fetch` only reaches this extension's own routes (`/ext/<name>/*`). Requests to any other local path, such as another extension's routes or `/api/secrets`, return `403` without leaving the process. External URLs pass through unchanged and never carry a token.
 
@@ -90,6 +90,7 @@ Avoid unnecessary prefixes like `/admin/` - all extension routes are already beh
 | `ctx.auth.requestUserId(request)`   | Id of the user who made the request, or `undefined` when it is unauthenticated (a `public: true` route, or auth disabled)  |
 | `ctx.auth.requestUsername(request)` | Username of that user, for messages that name them (e.g. "Cancelled by alice"); record ownership with the id               |
 | `ctx.auth.requestIsAdmin(request)`  | Whether that user holds the built-in `admin` role, for data only its owner or an admin may see; false when unauthenticated |
+| `ctx.auth.requestHasPermission(request, permission)` | Whether that user holds a permission (e.g. `workflows:manage`), for a route that does more for some callers than its route rule requires; false when unauthenticated |
 
 Use it in a route handler to record who created or changed something:
 
@@ -309,7 +310,7 @@ function checkWorkflow(ctx: ExtensionContext): void {
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ctx.internal?.variables`                                    | Optional plaintext global-variable store for trusted core integrations; values have no ACL or encryption.                                                                                                                                                                             |
 | `ctx.internal?.hitl`                                         | Optional human-task service, present only when `HITL_ENABLED=true`.                                                                                                                                                                                                                   |
-| `ctx.internal?.portal`                                       | Optional portal launcher/run-as API, present only when `HITL_ENABLED=true`.                                                                                                                                                                                                           |
+| `ctx.internal?.portal`                                       | Optional portal launcher API, present only when `HITL_ENABLED=true`.                                                                                                                                                                                                           |
 | `ctx.internal?.secrets.resolveAs(key, consumer)`             | Resolve a secret with a custom consumer identity (e.g. for workflow templates)                                                                                                                                                                                                        |
 | `ctx.internal?.identity.listOperatorUsernames()`             | Usernames of the accounts an extension may act as: enabled operators without the `admin` or `system` role (e.g. for a "run as" dropdown via `dynamicItems`)                                                                                                                           |
 | `ctx.internal?.identity.mintToken(username, ttlMs?)`         | Short-lived bearer token to call the API as that operator (logged with the extension name); null for any account not listed above                                                                                                                                                     |

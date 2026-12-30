@@ -20,7 +20,7 @@ import type {
 } from "@ext/types";
 import { missingCapabilities } from "@shared/connections";
 import type { OutputSchemaShorthand } from "@shared/workflows";
-import { mintIdentityToken, resolveInitiatorToken } from "@src/auth";
+import { mintWorkflowsToken } from "@src/auth";
 import { SANDBOX_TOOL_NAMES } from "@src/tools/file";
 import { WORK_DIR_MAX_FILE_READ_BYTES } from "@src/tools/sandbox";
 import { runWithIdentity } from "@src/utils/fetch";
@@ -288,14 +288,12 @@ export function createDagStepProcessor(deps: DagStepWorkerDeps) {
   }
 
   return async (job: QueueJob<DagStepJobData>): Promise<unknown> => {
-    // Bind the run's initiating identity for the whole step so any internal call
-    // (agent skills, ctx.fetch, custom step handlers hitting /ext or /api) is
-    // authorized as that user rather than a shared privileged identity. If the
-    // initiator can no longer be authenticated (disabled/deleted) the step is
-    // refused instead of escalating to the ambient/system identity; only runs
-    // with no recorded initiator execute as system.
+    // Internal calls of the step (agent skills, ctx.fetch, custom step handlers
+    // hitting /ext or /api) act as the built-in workflows account, whoever
+    // started the run: the approved definition decides what a step can do.
+    // The starter is only passed on so that runs this step starts belong to them.
     const { initiatorUserId, workflowRunId } = job.data;
-    const token = resolveInitiatorToken(initiatorUserId, mintIdentityToken);
+    const token = mintWorkflowsToken();
     // Runs started while this step executes count as this run's children.
     const dispatchDepth = dagRunStore.get(workflowRunId)?.dispatchDepth ?? 0;
     const inRunScope = () => runInRunScope(workflowRunId, dispatchDepth, () => processStep(job));

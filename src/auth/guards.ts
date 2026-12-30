@@ -19,8 +19,8 @@
  * @module
  */
 
-import { isPortalSafePermissionSet, type Permission, ROLE_ADMIN, ROLE_SYSTEM, type UserKind } from "@shared/auth";
-import { SYSTEM_USERNAME } from "./constants";
+import { isPortalSafePermissionSet, isReservedRole, type Permission, ROLE_ADMIN, type UserKind } from "@shared/auth";
+import { isBuiltInAccount } from "./constants";
 import type { RoleRecord, UserRecord, UserStore } from "./userStore";
 
 /** A proposed change to a user account. */
@@ -41,11 +41,11 @@ export interface UserChange {
  * @returns True when the user counts toward the "at least one admin" invariant.
  */
 function isActiveAdmin(store: UserStore, user: UserRecord): boolean {
-  return !user.disabled && user.username !== SYSTEM_USERNAME && store.getUserRoleNames(user.id).includes(ROLE_ADMIN);
+  return !user.disabled && !isBuiltInAccount(user.username) && store.getUserRoleNames(user.id).includes(ROLE_ADMIN);
 }
 
 /**
- * Checks role ids requested for assignment to a (non-system) user.
+ * Checks role ids requested for assignment to a (not built-in) user.
  *
  * Portal accounts may only hold roles whose permissions are all portal-safe
  * (never `admin`, which implicitly holds everything).
@@ -60,9 +60,9 @@ export function checkRoleAssignment(
   roleIds: readonly string[],
   kind: UserKind = "operator",
 ): string | null {
-  const system = store.getRoleByName(ROLE_SYSTEM);
-  if (system && roleIds.includes(system.id)) {
-    return `The "${ROLE_SYSTEM}" role is reserved for the built-in system account`;
+  for (const roleId of roleIds) {
+    const role = store.getRoleById(roleId);
+    if (role && isReservedRole(role.name)) return `The "${role.name}" role is reserved for a built-in account`;
   }
   if (kind === "portal") {
     for (const roleId of roleIds) {
@@ -112,8 +112,8 @@ export function checkUserChange(
   target: UserRecord,
   change: UserChange,
 ): string | null {
-  if (target.username === SYSTEM_USERNAME) {
-    return "The built-in system account cannot be modified";
+  if (isBuiltInAccount(target.username)) {
+    return "Built-in accounts cannot be modified";
   }
 
   const kind = change.kind ?? target.kind;
@@ -155,7 +155,7 @@ export function checkUserChange(
 /**
  * Checks whether an actor may delete a target user.
  *
- * Mirrors the disable rules: the system account, the actor's own account, and
+ * Mirrors the disable rules: a built-in account, the actor's own account, and
  * the last enabled admin cannot be deleted.
  *
  * @param store - The user store.
@@ -164,8 +164,8 @@ export function checkUserChange(
  * @returns A violation message, or null when the delete is allowed.
  */
 export function checkUserDelete(store: UserStore, actorId: string | undefined, target: UserRecord): string | null {
-  if (target.username === SYSTEM_USERNAME) {
-    return "The built-in system account cannot be deleted";
+  if (isBuiltInAccount(target.username)) {
+    return "Built-in accounts cannot be deleted";
   }
   if (actorId === target.id) {
     return "You cannot delete your own account";

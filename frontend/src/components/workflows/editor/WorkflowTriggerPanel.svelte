@@ -42,8 +42,6 @@ interface Props {
   draftTrigger: DraftTrigger | null;
   /** Validation errors map (reads `trigger.type` / `trigger.ref` / `trigger.portal.form`). */
   validationErrors: Map<string, string>;
-  /** The account portal-started runs execute as (null when unbound). */
-  portalRunAs?: { username: string; usable: boolean } | null;
   /** Available refs per trigger type. */
   availableTriggerRefs: TriggerRefs;
   /** Users and roles, for the allowed roles (null while loading or not readable). */
@@ -65,7 +63,6 @@ let {
   workflowName,
   draftTrigger,
   validationErrors,
-  portalRunAs = null,
   availableTriggerRefs,
   assignables,
   metaLoading,
@@ -151,24 +148,6 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
   {/if}
 {/snippet}
 
-{#snippet runAsInfo(editing: boolean)}
-  <div class="flex flex-col gap-0.5" data-field="runAs">
-    <span class="text-xs font-medium text-muted-foreground">{t("triggerPanel.portalRunAs")}</span>
-    {#if portalRunAs}
-      <span class="text-xs {portalRunAs.usable ? "" : "text-destructive"}">
-        {portalRunAs.usable
-          ? portalRunAs.username
-          : t("triggerPanel.portalRunAsUnusable", { username: portalRunAs.username })}
-      </span>
-      {#if editing}
-        <span class="text-xs text-muted-foreground">{t("triggerPanel.portalRunAsRebind")}</span>
-      {/if}
-    {:else}
-      <span class="text-xs text-muted-foreground">{t("triggerPanel.portalRunAsUnbound")}</span>
-    {/if}
-  </div>
-{/snippet}
-
 {#snippet portalEditor()}
   <p class="text-xs text-muted-foreground">{t("triggerPanel.portalHint")}</p>
   <div class="flex flex-col gap-1">
@@ -240,7 +219,6 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
       onError={(error) => updatePortal({}, error ? { portalFieldsError: error } : {})}
     />
   </div>
-  {@render runAsInfo(true)}
 {/snippet}
 
 {#snippet portalSummary()}
@@ -255,7 +233,6 @@ function updatePortal(patch: Partial<PortalTriggerConfig>, extra: Partial<DraftT
     <span class="text-xs font-medium text-muted-foreground">{t("triggerPanel.portalFields")}</span>
     <FieldListEditor id="portal-fields-view" mode="form" value={config.form} readonly />
   </div>
-  {@render runAsInfo(false)}
 {/snippet}
 
 <div class="w-95 h-full flex flex-col">

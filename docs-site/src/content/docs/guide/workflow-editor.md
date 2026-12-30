@@ -185,8 +185,11 @@ The switch **Automatic starts**, on the workflow's page and in the list,
 pauses a workflow: while it is off, neither its trigger nor other workflows
 nor the portal start it. You can still run it by hand.
 
-Approving needs the permission `workflows:manage`. The
-[reference](/reference/workflows/definitions/#approval) has the details, also
+Approving needs the permission `workflows:manage`. Without it, the banner says
+that someone with the permission must approve, and shows no buttons. Once
+approved, a workflow does what its steps say, whoever starts it; see
+[Who may do what with workflows](/guide/users-and-roles/#who-may-do-what-with-workflows).
+The [reference](/reference/workflows/definitions/#approval) has the details, also
 on workflows from before approvals existed.
 
 ## Delete a workflow

@@ -4,8 +4,8 @@
  * @module
  */
 
-import { PERMISSIONS, ROLE_ADMIN, ROLE_SYSTEM } from "@shared/auth";
-import { SYSTEM_USERNAME } from "@src/auth/constants";
+import { isReservedRole, PERMISSIONS, ROLE_ADMIN } from "@shared/auth";
+import { isBuiltInAccount } from "@src/auth/constants";
 import type { UserRecord, UserStore } from "@src/auth/userStore";
 import type { HitlDirectory } from "./hitlService";
 import type { NotifiableUser, RecipientDirectory } from "./taskNotifier";
@@ -27,14 +27,14 @@ function abilitiesOf(store: UserStore, user: UserRecord): { roles: string[]; can
 
 /** Whether a user is assigned (directly or by role), enabled, and may answer tasks. */
 function canAnswerFor(store: UserStore, user: UserRecord, assignees: TaskAssignees): boolean {
-  if (user.disabled || user.username === SYSTEM_USERNAME) return false;
+  if (user.disabled || isBuiltInAccount(user.username)) return false;
   const { roles, canAnswer } = abilitiesOf(store, user);
   return canAnswer && (assignees.users.includes(user.id) || roles.some((role) => assignees.roles.includes(role)));
 }
 
 /**
  * Creates a directory that resolves users and roles from the user store. The
- * built-in system account and role cannot be assigned tasks.
+ * built-in accounts and their roles cannot be assigned tasks.
  *
  * @param store - The user store
  * @returns The directory
@@ -42,11 +42,11 @@ function canAnswerFor(store: UserStore, user: UserRecord, assignees: TaskAssigne
 export function createUserDirectory(store: UserStore): HitlDirectory {
   return {
     findUserIdByUsername(username) {
-      if (username === SYSTEM_USERNAME) return null;
+      if (isBuiltInAccount(username)) return null;
       return store.getUserByUsername(username)?.id ?? null;
     },
     roleExists(name) {
-      return name !== ROLE_SYSTEM && store.getRoleByName(name) !== undefined;
+      return !isReservedRole(name) && store.getRoleByName(name) !== undefined;
     },
     describeUser(id) {
       const user = store.getUserById(id);
@@ -58,7 +58,7 @@ export function createUserDirectory(store: UserStore): HitlDirectory {
     listPeople() {
       const users = store
         .listUsers()
-        .filter((user) => user.username !== SYSTEM_USERNAME)
+        .filter((user) => !isBuiltInAccount(user.username))
         .map((user) => ({
           username: user.username,
           displayName: user.displayName ?? null,
@@ -67,7 +67,7 @@ export function createUserDirectory(store: UserStore): HitlDirectory {
         }));
       const roles = store
         .listRoles()
-        .filter((role) => role.name !== ROLE_SYSTEM)
+        .filter((role) => !isReservedRole(role.name))
         .map((role) => ({ name: role.name, description: role.description ?? null }));
       return { users, roles };
     },

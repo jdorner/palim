@@ -13,7 +13,11 @@ import type { WorkflowFileIndex } from "../workflowFileIndex";
 import type { WorkflowRuns } from "../workflowRuns";
 
 /** Why a workflow without an approved version is not started. */
-export const NOT_APPROVED_ERROR = "This workflow has no approved version. Approve it first.";
+export const NOT_APPROVED_ERROR =
+  "This workflow has no approved version. Someone with the permission workflows:manage has to approve it first.";
+
+/** Permission to approve workflows, and so to run what nobody approved (test runs). */
+export const TEST_RUN_PERMISSION = "workflows:manage";
 
 /** State and services of a workflows extension instance that its routes use. */
 export interface WorkflowRouteDeps {

@@ -127,7 +127,7 @@ To trigger a workflow from a webhook, set the workflow's trigger to:
 }
 ```
 
-The workflow receives the webhook payload as its trigger payload, accessible via the `{{trigger.payload}}` template variable. The run acts with the authority of the webhook's owner: the user who created or last edited it.
+The workflow receives the webhook payload as its trigger payload, accessible via the `{{trigger.payload}}` template variable. The run has no starting user, so only admins see its results.
 
 ## Answering the Caller
 

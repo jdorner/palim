@@ -15,7 +15,7 @@ import "@dotenvx/dotenvx/config";
 import { randomBytes } from "node:crypto";
 import { ROLE_ADMIN } from "@shared/auth";
 import { AuthService, UserStore } from "@src/auth";
-import { SYSTEM_USERNAME } from "@src/auth/constants";
+import { isBuiltInAccount } from "@src/auth/constants";
 import { AUTH_ADMIN_USER } from "@src/config";
 import { closeDb, getDb } from "@src/db";
 
@@ -34,11 +34,11 @@ export interface ResetAdminResult {
  * @param auth - The auth service (for password hashing).
  * @param username - The account to restore.
  * @returns Whether the user was created and the new password.
- * @throws When the username is the built-in system account, the `admin` role is missing, or a write fails.
+ * @throws When the username is a built-in account, the `admin` role is missing, or a write fails.
  */
 export async function resetAdmin(store: UserStore, auth: AuthService, username: string): Promise<ResetAdminResult> {
-  if (username === SYSTEM_USERNAME) {
-    throw new Error("The built-in system account cannot be made an admin");
+  if (isBuiltInAccount(username)) {
+    throw new Error("A built-in account cannot be made an admin");
   }
   const adminRole = store.getRoleByName(ROLE_ADMIN);
   if (!adminRole) {

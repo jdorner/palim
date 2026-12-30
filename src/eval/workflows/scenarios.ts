@@ -38,8 +38,8 @@ export interface ScenarioExpectations {
   countWithFunctions?: boolean;
   /**
    * A portal workflow: a `portal` trigger with a form, exactly one `humanTask`
-   * outside any loop, and a reply that says to save the workflow once in the
-   * editor (the portal starts it only then).
+   * outside any loop, and a reply that says to approve the workflow (the
+   * portal offers it only then).
    */
   portal?: PortalExpectations;
   /**
@@ -69,7 +69,7 @@ export interface TaskRoute {
   topics: string[];
 }
 
-/** What a portal scenario expects beyond the trigger, the task and the save hint. */
+/** What a portal scenario expects beyond the trigger, the task and the approval hint. */
 export interface PortalExpectations {
   /** The portal form must have a file field (one file or several). */
   files: boolean;

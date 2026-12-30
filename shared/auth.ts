@@ -30,17 +30,16 @@ export const PERMISSIONS = {
   /** Run workflows and cancel, signal, or delete workflow runs. */
   WORKFLOWS_WRITE: "workflows:write",
   /**
-   * Create, edit, and delete workflow definitions. Definitions are shared and
-   * unowned (runs triggered by other users' schedules/webhooks execute them with
-   * those users' authority), so editing one is a privileged operation.
+   * Create, edit, approve, test, and delete workflow definitions. An approved
+   * workflow may do whatever its steps say, whoever starts it, so only trusted
+   * users should hold this.
    */
   WORKFLOWS_MANAGE: "workflows:manage",
   /** Cancel, retry, and clean jobs. */
   JOBS_WRITE: "jobs:write",
   /**
    * Create, edit, and delete scheduler/filewatcher/webhook trigger registrations.
-   * Editing a trigger makes the editor its owner, so it never runs modified
-   * config with another user's authority.
+   * They decide when an approved workflow starts and with which data, never what it does.
    */
   TRIGGERS_WRITE: "triggers:write",
   /** Create, edit, and delete secrets. */
@@ -136,6 +135,26 @@ export const ROLE_PORTAL_USER = "portal-user";
  * {@link PERMISSIONS.USERS_MANAGE} or {@link PERMISSIONS.SECRETS_WRITE}.
  */
 export const ROLE_SYSTEM = "system";
+/**
+ * The canonical name of the built-in role workflow steps run with.
+ *
+ * Its account is NOT a login account either. The colon keeps the name out of
+ * reach for custom roles.
+ */
+export const ROLE_WORKFLOWS = "system:workflows";
+
+/** Built-in roles that belong to a built-in account and cannot be assigned to a user. */
+const RESERVED_ROLES: readonly string[] = [ROLE_SYSTEM, ROLE_WORKFLOWS];
+
+/**
+ * Whether a role is reserved for a built-in account.
+ *
+ * @param name - The role name.
+ * @returns True for the roles of the built-in accounts.
+ */
+export function isReservedRole(name: string): boolean {
+  return RESERVED_ROLES.includes(name);
+}
 
 /** Definition of a built-in role: its name, description, and granted permissions. */
 export interface RoleDefinition {
@@ -178,11 +197,27 @@ const PORTAL_USER_PERMISSIONS: PermissionSet = [PERMISSIONS.HITL_RESPOND];
 const SYSTEM_PERMISSIONS: PermissionSet = [PERMISSIONS.CHAT_WRITE];
 
 /**
+ * What the steps of a workflow run may do through skills. The approved
+ * definition decides which tools and skills a step has, so this covers all a
+ * skill can offer. Without {@link PERMISSIONS.WORKFLOWS_MANAGE}: an agent in a
+ * run must not start a workflow nobody approved. Users, secrets, variables and
+ * models have no skill and are left out.
+ */
+const WORKFLOWS_PERMISSIONS: PermissionSet = [
+  PERMISSIONS.CHAT_WRITE,
+  PERMISSIONS.WORKFLOWS_WRITE,
+  PERMISSIONS.TRIGGERS_WRITE,
+  PERMISSIONS.EXTENSIONS_WRITE,
+  PERMISSIONS.DATATABLES_WRITE,
+];
+
+/**
  * The built-in roles seeded on first boot, keyed by role name.
  *
  * `admin` is a superuser (`permissions: null` -> implicit `manage all`);
  * `user` is the standard scoped role; `portal-user` is the role for portal
- * accounts; `system` is the narrow non-login background principal.
+ * accounts; `system` is the narrow non-login background principal, and
+ * `system:workflows` the non-login principal of workflow steps.
  */
 export const BUILT_IN_ROLES: Readonly<Record<string, RoleDefinition>> = {
   [ROLE_ADMIN]: {
@@ -205,6 +240,11 @@ export const BUILT_IN_ROLES: Readonly<Record<string, RoleDefinition>> = {
     name: ROLE_SYSTEM,
     description: "Narrow background principal for system-initiated calls with no user.",
     permissions: SYSTEM_PERMISSIONS,
+  },
+  [ROLE_WORKFLOWS]: {
+    name: ROLE_WORKFLOWS,
+    description: "Principal of workflow steps: what a run may do is decided by the approved workflow.",
+    permissions: WORKFLOWS_PERMISSIONS,
   },
 } as const;
 

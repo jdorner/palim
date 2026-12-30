@@ -12,7 +12,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { OAUTH_CALLBACK_PATH } from "@shared/connections";
 import { isCancelReason } from "@shared/jobs";
 import type { WebSocketMessage } from "@shared/websocket";
-import { AuthService, seedAuth, setIdentityMinter, UserStore } from "@src/auth";
+import { AuthService, seedAuth, setIdentityMinter, setWorkflowsAccount, UserStore } from "@src/auth";
 import {
   AUTH_ADMIN_PASSWORD,
   AUTH_ADMIN_USER,
@@ -65,7 +65,6 @@ import {
   createPortalApi,
   createPortalLauncherRegistry,
   createSubmissionViews,
-  describeRunAsUser,
   PortalSubmissions,
   PortalUploads,
 } from "@src/portal";
@@ -306,9 +305,7 @@ export class AppBootstrap {
       : undefined;
     if (!HITL_ENABLED) log.info("Human tasks (HITL) are disabled (set HITL_ENABLED=true to enable)");
     // Portal workflow launchers live in the portal, which only exists with HITL.
-    const portalLaunchers = HITL_ENABLED
-      ? createPortalLauncherRegistry({ describeRunAs: (userId) => describeRunAsUser(userStore, userId) })
-      : undefined;
+    const portalLaunchers = HITL_ENABLED ? createPortalLauncherRegistry() : undefined;
     const portalSubmissions = HITL_ENABLED ? new PortalSubmissions(getDb()) : undefined;
     try {
       const seed = await seedAuth({
@@ -343,6 +340,7 @@ export class AppBootstrap {
       setIdentityMinter(
         (userId, ttlMs) => authService.mintInternalToken(userId, ttlMs ?? 60 * 60 * 1000)?.token ?? null,
       );
+      setWorkflowsAccount(seed.workflowsUserId);
     } catch (err) {
       log.error("Auth seeding failed:", (err as Error).message);
       throw err;

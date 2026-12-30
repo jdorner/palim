@@ -19,6 +19,12 @@ export {
   checkUserChange,
   checkUserDelete,
 } from "./guards";
-export { mintIdentityToken, resolveInitiatorToken, setIdentityMinter } from "./identityMinter";
+export {
+  mintIdentityToken,
+  mintWorkflowsToken,
+  resolveInitiatorToken,
+  setIdentityMinter,
+  setWorkflowsAccount,
+} from "./identityMinter";
 export { seedAuth } from "./seed";
 export { UserStore } from "./userStore";

@@ -875,6 +875,15 @@ export interface ExtensionContext {
      * @returns True for an admin; false otherwise, including unauthenticated requests
      */
     requestIsAdmin(request: Request): boolean;
+    /**
+     * Whether the user who made a request holds a permission (admins hold all),
+     * for a check that depends on more than the route.
+     *
+     * @param request - The incoming request
+     * @param permission - The permission, e.g. `workflows:manage`
+     * @returns True when the user holds it; false otherwise, including unauthenticated requests
+     */
+    requestHasPermission(request: Request, permission: string): boolean;
   };
 
   // -------------------------------------------------------------------------

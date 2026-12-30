@@ -42,9 +42,8 @@ export interface DagStepJobData {
   /** Slug of the iterator this step belongs to (when inside an iteration body). */
   iteratorSlug?: string;
   /**
-   * Id of the user who initiated the run (the trigger's creator or the user who
-   * started it). Internal calls made during step execution authorize as this
-   * user; absent for genuinely user-less runs (fall back to system).
+   * Id of the person who started the run; absent when something else did. The
+   * run's results are visible to them. It gives the steps no permissions.
    */
   initiatorUserId?: string;
 }

@@ -33,9 +33,13 @@ let confirming = $state<"activate" | "discard" | null>(null);
 const showActions = $derived(canDecide && !editing);
 
 const message = $derived.by(() => {
-  if (approval.state === "none") return editing ? t("workflows.approvalNoneEditing") : t("workflows.approvalNone");
+  if (approval.state === "none") {
+    if (!canDecide) return t("workflows.approvalNoneOthers");
+    return editing ? t("workflows.approvalNoneEditing") : t("workflows.approvalNone");
+  }
   if (editing) return t("workflows.approvalPendingEditing");
-  return t(autoStart ? "workflows.approvalPendingLive" : "workflows.approvalPending", {
+  const pending = autoStart ? "workflows.approvalPendingLive" : "workflows.approvalPending";
+  return t(canDecide ? pending : "workflows.approvalPendingOthers", {
     number: approval.version ?? "",
     time: formatTimestamp(approval.approvedAt ?? undefined, "—"),
   });

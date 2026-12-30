@@ -7,6 +7,10 @@
  * | by hand (operator UI, API, MCP server)     | the approved one                          |
  * | by hand with `workingCopy` (chat agent)    | the file; a test run unless it is approved |
  *
+ * A test run runs what nobody approved, so only who may approve may start one
+ * (`workflows:manage`). Everyone else, and every agent in a workflow run, gets
+ * the approved version instead.
+ *
  * This module is the only place that decides it.
  *
  * @module
@@ -25,6 +29,8 @@ export type ManualStart =
       definition: DagWorkflowDefinition;
       /** Whether the definition is not approved, so the run gets no secrets or connections of the workflow. */
       testRun: boolean;
+      /** Set when the file was asked for but differs, and the approved version runs because the caller may not test. */
+      insteadOfFile?: true;
     }
   | { ok: false; reason: "not_found" | "not_approved" };
 
@@ -59,9 +65,10 @@ export interface StartSelection {
    *
    * @param name - The workflow name
    * @param workingCopy - Whether to run the file instead of the approved version
+   * @param mayTest - Whether the caller may start test runs (holds `workflows:manage`)
    * @returns The definition to run, or why there is none
    */
-  forManualStart(name: string, workingCopy: boolean): ManualStart;
+  forManualStart(name: string, workingCopy: boolean, mayTest: boolean): ManualStart;
   /**
    * Tells why a loaded workflow cannot be started by another workflow.
    *
@@ -117,13 +124,15 @@ export function createStartSelection(
       throw new Error(missingWorkflowMessage(name, loadErrorFor(name)));
     },
 
-    forManualStart(name, workingCopy) {
+    forManualStart(name, workingCopy, mayTest) {
       const definition = approved(getBinding(name));
       const file = store.get(name);
       if (workingCopy) {
         if (!file) return { ok: false, reason: "not_found" };
         const isApproved = definition !== undefined && definitionHash(definition) === definitionHash(file);
-        return { ok: true, definition: isApproved ? definition : file, testRun: !isApproved };
+        if (isApproved) return { ok: true, definition, testRun: false };
+        if (mayTest) return { ok: true, definition: file, testRun: true };
+        if (definition) return { ok: true, definition, testRun: false, insteadOfFile: true };
       }
       if (definition) return { ok: true, definition, testRun: false };
       return { ok: false, reason: file ? "not_approved" : "not_found" };

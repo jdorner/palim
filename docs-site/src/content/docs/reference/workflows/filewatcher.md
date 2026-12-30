@@ -81,7 +81,7 @@ To trigger a workflow from a file watcher, set the workflow's trigger to:
 }
 ```
 
-The workflow receives the detected file event as its trigger payload. The user who creates or updates a watcher becomes its owner, so runs it triggers execute with that owner's identity.
+The workflow receives the detected file event as its trigger payload. The runs have no starting user, so only admins see their results.
 
 ## Event Payload
 

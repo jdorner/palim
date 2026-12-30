@@ -2,10 +2,9 @@
  * Helpers for capturing trigger and workflow-run ownership.
  *
  * Trigger registrations (webhooks, file watchers, schedules) record the user
- * who created or last edited them (`createdByUserId`). Background runs spawned
- * by a trigger act with that user's authority. Ownership does not restrict who
- * may change a trigger (that is gated by `triggers:write` alone), which is why
- * an edit re-binds the trigger to the editor.
+ * who created or last edited them (`createdByUserId`). This is only a record: it
+ * neither restricts who may change a trigger (that is gated by `triggers:write`
+ * alone) nor decides what a started workflow may do.
  *
  * These helpers read the request principal established by the core auth check,
  * so they work uniformly for core-extension routes (which are protected by the
@@ -14,6 +13,7 @@
  * @module
  */
 
+import type { Permission } from "@shared/auth";
 import { getPrincipal } from "./auth";
 
 /**
@@ -51,9 +51,24 @@ export function requestIsAdmin(request: Request): boolean {
 }
 
 /**
- * Counts the triggers of one kind that a user created. Registered by the
- * trigger-owning core extensions so user deletion can refuse while the user
- * still owns triggers (which would otherwise fire with an unresolvable initiator).
+ * Whether the user who made the current request holds a permission (admins
+ * hold all). False when unauthenticated.
+ *
+ * @param request - The incoming request.
+ * @param permission - The permission.
+ * @returns True when the user holds it.
+ */
+export function requestHasPermission(request: Request, permission: Permission): boolean {
+  const principal = getPrincipal(request);
+  return (
+    principal !== undefined && principal !== null && (principal.isAdmin || principal.permissions.includes(permission))
+  );
+}
+
+/**
+ * Counts the things of one kind that act as a user. Registered through
+ * `ctx.internal.identity.registerOwnerCounter` so user deletion can refuse
+ * while something still needs the account.
  */
 export type TriggerOwnerCounter = (userId: string) => number | Promise<number>;
 

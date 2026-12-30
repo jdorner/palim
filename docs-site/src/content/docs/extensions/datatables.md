@@ -96,7 +96,7 @@ When `table` and the column names are fixed (not templates), `workflow validate`
 
 ## Agent command
 
-The `datatables` skill gives the agent a `datatable` command. It calls the extension's API with the identity of the current job, so the user's permissions apply.
+The `datatables` skill gives the agent a `datatable` command. It calls the extension's API with the identity of the current job: in the chat the user's permissions apply, in a workflow step those of the built-in `system:workflows` account, which may write Data Tables.
 
 ```bash
 datatable list

@@ -115,7 +115,7 @@ export async function handleDagStepCompletion(
  * @param definition - The validated workflow definition
  * @param triggerPayload - The trigger's input data (webhook body, etc.)
  * @param deps - Injected dependencies
- * @param initiatorUserId - The user the run executes as, if any
+ * @param initiatorUserId - The person who started the run, if any (they may see its results)
  * @param dispatchDepth - How many runs deep the run is started from another run (0 = not from a run)
  * @param workflowRunId - The new run's ID, when the caller needs to know it before the run starts
  * @param testRun - Whether nobody approved the definition, so the run gets no secrets or connections of the workflow

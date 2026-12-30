@@ -63,25 +63,40 @@ describe("automatic starts", () => {
     loadError = undefined;
     expect(selection.autoStartable()).toEqual([]);
     expect(() => selection.forDispatch("report")).toThrow("report");
-    expect(selection.forManualStart("report", false)).toEqual({ ok: false, reason: "not_found" });
+    expect(selection.forManualStart("report", false, true)).toEqual({ ok: false, reason: "not_found" });
   });
 });
 
 describe("starts by hand", () => {
   test("run the approved version, or the file as a test run", () => {
-    expect(selection.forManualStart("report", false)).toEqual({ ok: false, reason: "not_approved" });
-    expect(selection.forManualStart("report", true)).toEqual({ ok: true, definition: approved, testRun: true });
+    expect(selection.forManualStart("report", false, true)).toEqual({ ok: false, reason: "not_approved" });
+    expect(selection.forManualStart("report", true, true)).toEqual({ ok: true, definition: approved, testRun: true });
 
     approveDefinition(approved, { userId: "u1", origin: "file" });
-    expect(selection.forManualStart("report", true)).toEqual({ ok: true, definition: approved, testRun: false });
+    expect(selection.forManualStart("report", true, true)).toEqual({ ok: true, definition: approved, testRun: false });
 
     store.set("report", changed);
-    expect(selection.forManualStart("report", false)).toEqual({ ok: true, definition: approved, testRun: false });
-    expect(selection.forManualStart("report", true)).toEqual({ ok: true, definition: changed, testRun: true });
+    expect(selection.forManualStart("report", false, true)).toEqual({ ok: true, definition: approved, testRun: false });
+    expect(selection.forManualStart("report", true, true)).toEqual({ ok: true, definition: changed, testRun: true });
+  });
+
+  test("run what nobody approved only for who may approve", () => {
+    expect(selection.forManualStart("report", true, false)).toEqual({ ok: false, reason: "not_approved" });
+
+    approveDefinition(approved, { userId: "u1", origin: "file" });
+    expect(selection.forManualStart("report", true, false)).toEqual({ ok: true, definition: approved, testRun: false });
+
+    store.set("report", changed);
+    expect(selection.forManualStart("report", true, false)).toEqual({
+      ok: true,
+      definition: approved,
+      testRun: false,
+      insteadOfFile: true,
+    });
   });
 
   test("report an unknown workflow", () => {
-    expect(selection.forManualStart("other", true)).toEqual({ ok: false, reason: "not_found" });
-    expect(selection.forManualStart("other", false)).toEqual({ ok: false, reason: "not_found" });
+    expect(selection.forManualStart("other", true, true)).toEqual({ ok: false, reason: "not_found" });
+    expect(selection.forManualStart("other", false, true)).toEqual({ ok: false, reason: "not_found" });
   });
 });
