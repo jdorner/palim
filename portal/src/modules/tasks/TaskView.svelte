@@ -16,7 +16,7 @@ import { carryOver, initialValues } from "$app/form/values";
 import { i18n, t } from "$app/i18n.svelte";
 import { Textarea } from "$lib/components/ui/textarea";
 import { createMarkdownPlugins, MARKDOWN_PARSER_OPTIONS } from "$lib/ui/markdownPlugins";
-import { columnFields, type FormError, prefill } from "$shared/forms";
+import { columnFields, type FormError, isHiddenColumn, prefill } from "$shared/forms";
 import type { HumanTaskDetail, HumanTaskOutcome } from "$shared/portal";
 import { dueText, eventText, isUrgent, outcomeLabel, userName } from "./labels";
 import { tasks } from "./store.svelte";
@@ -286,7 +286,7 @@ const outcomeVariant = (o: HumanTaskOutcome) =>
                 {const field = $derived(fields.find((f) => f.key === key))}
                 {const text = $derived(displayValue(field, value))}
                 {#if field?.kind === "table" && Array.isArray(value)}
-                  {const columns = $derived(columnFields(field))}
+                  {const columns = $derived(columnFields(field).filter((c) => !isHiddenColumn(c)))}
                   <dt class="col-span-2 text-muted-foreground">{field.label}</dt>
                   <dd class="col-span-2 min-w-0">
                     <LayoutTable

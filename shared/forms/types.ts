@@ -87,7 +87,8 @@ export interface FormField {
 /**
  * Why a value was refused. `check` is a failed check of the form; its
  * `params.message` is the author's text. `file` means an uploaded file is gone (expired, or
- * not uploaded for this field). Clients translate the code; `params` fills in the
+ * not uploaded for this field). `locked` is a table row whose hidden or
+ * read-only cells were changed, or that may not be added. Clients translate the code; `params` fills in the
  * details (e.g. `{ limit: 10 }`).
  */
 export type FormErrorCode =
@@ -106,6 +107,7 @@ export type FormErrorCode =
   | "minItems"
   | "maxItems"
   | "file"
+  | "locked"
   | "tooLarge"
   | "check";
 

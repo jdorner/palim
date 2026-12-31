@@ -7,7 +7,9 @@
 
 import { columnFields, formFields, isRecord, pointer } from "./fields";
 import { type FileRef, fileRules } from "./files";
-import { MAX_TABLE_ROWS } from "./layout";
+import { prefill } from "./initial";
+import { MAX_TABLE_ROWS, tableFieldOptions } from "./layout";
+import { isLockedColumn, lockedCells } from "./locked";
 import { type FormState, failedChecks, formState } from "./rules";
 import type { FormError, FormErrorCode, FormField, FormResult, FormSpec, JsonSchema } from "./types";
 
@@ -45,19 +47,30 @@ interface Decided {
   required: (key: string) => boolean;
   /** The decisions for the cells of a table row. */
   row: (table: string, index: number) => Decided;
+  /** The locked cells of each submitted row of a table (see `lockedCells`). */
+  locked: (table: FormField, rows: unknown[]) => ReturnType<typeof lockedCells>;
 }
 
 /** Nothing decided: no field hidden, nothing required beyond the schema. */
-const UNDECIDED: Decided = { hidden: () => false, required: () => false, row: () => UNDECIDED };
+const UNDECIDED: Decided = { hidden: () => false, required: () => false, row: () => UNDECIDED, locked: () => null };
 
 /** The decisions of the rules, as {@link evaluateFields} uses them. */
-function decided(state: FormState): Decided {
+function decided(form: FormSpec, state: FormState): Decided {
   return {
     hidden: (key) => state.hidden.has(key),
     required: (key) => state.required.has(key),
     row: (table, index) => {
       const cells = state.tables.get(table)?.required[index];
       return cells ? { ...UNDECIDED, required: (key) => cells.has(key) } : UNDECIDED;
+    },
+    locked: (table, rows) => {
+      if (!columnFields(table).some(isLockedColumn)) return null;
+      return lockedCells(
+        table,
+        rows,
+        prefill(form).values[table.key],
+        tableFieldOptions(form.layout, table.key).addRows,
+      );
     },
   };
 }
@@ -244,13 +257,25 @@ function evaluateTable(
     if (issue) errors.push({ path, ...issue });
   }
   const columns = columnFields(field);
+  const locked = rules.locked(field, value);
   return value.map((row, r) => {
     const at = `${path}${pointer(r)}`;
     if (!isRecord(row)) {
       errors.push({ path: at, code: "type" });
       return {};
     }
-    return evaluateFields(columns, row, complete, at, errors, rules.row(field.key, r));
+    if (!locked) return evaluateFields(columns, row, complete, at, errors, rules.row(field.key, r));
+    const cells = locked[r];
+    if (!cells) errors.push({ path: at, code: "locked" });
+    const open = Object.entries(row).filter(([key]) => !columns.some((c) => c.key === key && isLockedColumn(c)));
+    return evaluateFields(
+      columns,
+      { ...Object.fromEntries(open), ...cells },
+      complete,
+      at,
+      errors,
+      rules.row(field.key, r),
+    );
   });
 }
 
@@ -308,6 +333,10 @@ function cleanValue(field: FormField, value: unknown): unknown {
  * unsupported type cannot be filled in: it yields its schema `default`,
  * whatever was submitted.
  *
+ * Hidden and read-only columns of a table keep their prefilled cells: a row
+ * with others is refused with the code `locked`, also when the form need not be
+ * complete (see `locked.ts`).
+ *
  * The rules of the form apply first (see `formState`): a hidden field is empty
  * and not checked, a computed field holds its computed value whatever was
  * submitted, and `required` rules add required fields. When the form must be
@@ -326,7 +355,7 @@ export function evaluateForm(form: FormSpec, input: unknown, options: EvaluateFo
   if (!isRecord(input)) return { valid: false, data: {}, errors: [{ path: "", code: "type" }] };
 
   const state = formState(form, input, outcome);
-  const data = evaluateFields(formFields(form), state.data, complete, "", errors, decided(state));
+  const data = evaluateFields(formFields(form), state.data, complete, "", errors, decided(form, state));
   if (complete) {
     for (const check of failedChecks(form, data, outcome)) {
       const params = { message: check.message };

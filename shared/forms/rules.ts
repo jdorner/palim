@@ -16,6 +16,7 @@ import { compileExpression, type Expression, type ExpressionName, evaluateExpres
 import { columnFields, formFields, isRecord } from "./fields";
 import { isFileField } from "./files";
 import { type LayoutItem, placedKey } from "./layout";
+import { isLockedColumn } from "./locked";
 import type { FormField, FormProblem, FormSpec } from "./types";
 
 /** Most expressions of a form: rules, checks, and `visible` of blocks together. */
@@ -165,7 +166,10 @@ function compileForm(form: FormSpec): CompiledForm {
       }
       const rule = name as keyof FieldRules;
       if (table && rule === "visible") {
-        report(`${path}.visible`, "a column cannot be hidden; use required, or show the field only when needed");
+        report(
+          `${path}.visible`,
+          'a column cannot be shown by a rule; to always hide it, set "hidden": true in its schema',
+        );
         continue;
       }
       if (rule === "value" && (isFileField(field) || field.kind === "table" || field.kind === "unsupported")) {
@@ -192,6 +196,9 @@ function compileForm(form: FormSpec): CompiledForm {
       if (table?.kind !== "table") report(path, `"${column[1]}" is not a table field of the form`);
       else if (!field) report(path, `"${column[2]}" is not a column of "${table.key}"`);
       else {
+        if (isLockedColumn(field)) {
+          report(path, "a hidden or read-only column holds its prefilled value, so it cannot have rules");
+        }
         const columns = columnRules.get(table.key) ?? new Map<string, CompiledRules>();
         columns.set(field.key, ruleSet(value, path, field, table));
         columnRules.set(table.key, columns);

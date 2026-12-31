@@ -89,6 +89,7 @@
       "maxItems": "Bitte wähle höchstens {limit} aus.",
       "tooLarge": "Deine Eingaben sind zu groß (höchstens {limit} KB).",
       "file": "Eine Datei ist nicht mehr verfügbar. Bitte entferne sie und füge sie erneut hinzu.",
+      "locked": "Eine Zeile passt nicht mehr zu den vorgegebenen Daten. Bitte lade die Seite neu.",
       "rows": {
         "minItems": "Bitte füge mindestens {limit} Zeilen hinzu.",
         "maxItems": "Hier sind höchstens {limit} Zeilen möglich."

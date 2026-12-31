@@ -101,7 +101,23 @@
     "field": {
       "anyOf": [
         {
-          "$ref": "#/$defs/column"
+          "allOf": [
+            {
+              "$ref": "#/$defs/column"
+            },
+            {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": ["readOnly"]
+                  },
+                  {
+                    "required": ["hidden"]
+                  }
+                ]
+              }
+            }
+          ]
         },
         {
           "title": "Multiple choice",
@@ -272,7 +288,7 @@
       ]
     },
     "column": {
-      "description": "A field with a single value; also a column of a table.",
+      "description": "A field with a single value; also a column of a table. readOnly and hidden are only for columns.",
       "anyOf": [
         {
           "title": "Text",
@@ -307,6 +323,12 @@
             "pattern": {
               "type": "string",
               "maxLength": 200
+            },
+            "readOnly": {
+              "type": "boolean"
+            },
+            "hidden": {
+              "type": "boolean"
             }
           }
         },
@@ -343,6 +365,12 @@
             "multipleOf": {
               "type": "number",
               "exclusiveMinimum": 0
+            },
+            "readOnly": {
+              "type": "boolean"
+            },
+            "hidden": {
+              "type": "boolean"
             }
           }
         },
@@ -362,6 +390,12 @@
               "type": "string"
             },
             "default": {
+              "type": "boolean"
+            },
+            "readOnly": {
+              "type": "boolean"
+            },
+            "hidden": {
               "type": "boolean"
             }
           }
@@ -411,6 +445,12 @@
                 "type": "object",
                 "required": ["const"]
               }
+            },
+            "readOnly": {
+              "type": "boolean"
+            },
+            "hidden": {
+              "type": "boolean"
             }
           }
         }

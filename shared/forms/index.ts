@@ -54,6 +54,7 @@ export {
   taskFiles,
   walkLayout,
 } from "./layout";
+export { isHiddenColumn, isLockedColumn, lockedCells } from "./locked";
 export { isVersionedForm, normalizeForm } from "./normalize";
 export {
   checkRules,

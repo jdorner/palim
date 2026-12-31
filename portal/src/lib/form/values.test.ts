@@ -102,6 +102,46 @@ describe("carryOver", () => {
   });
 });
 
+describe("tables with hidden and read-only columns", () => {
+  const properties = {
+    _id: { type: "integer", hidden: true },
+    at: { type: "string", format: "date-time", readOnly: true },
+    opened: { type: "boolean", readOnly: true },
+    taken: { type: "boolean" },
+  };
+  const stock = (rows: Record<string, unknown>[]) =>
+    normalizeForm({
+      version: 1,
+      schema: {
+        type: "object",
+        properties: { stock: { type: "array", items: { type: "object", properties } } },
+      },
+      initial: { stock: rows },
+    })!;
+  const before = stock([{ _id: 1, at: "2026-12-20T13:30:15.5Z" }, { _id: 2 }]);
+  const stockFields = formFields(before);
+  const entered = () => {
+    const values = initialValues(stockFields, prefill(before).values);
+    (values.stock as Record<string, unknown>[])[0]!.taken = true;
+    return values;
+  };
+
+  test("prefilled and added rows pass the server's check", () => {
+    const { errors, data } = evaluateForm(before, collectData(stockFields, entered()));
+    expect(errors).toEqual([]);
+    expect(data.stock).toMatchObject([{ _id: 1, at: "2026-12-20T13:30:15.5Z", taken: true }, { _id: 2 }]);
+    const added = { stock: [newRow(stockFields[0]!)] };
+    expect(evaluateForm(before, collectData(stockFields, added)).errors).toEqual([]);
+  });
+
+  test("a changed form keeps the rows only while they belong to its prefilled ones", () => {
+    const values = entered();
+    expect(carryOver(stockFields, stockFields, values, prefill(before).values)).toEqual(values);
+    const preset = prefill(stock([{ _id: 7 }])).values;
+    expect(carryOver(stockFields, stockFields, values, preset)).toEqual(initialValues(stockFields, preset));
+  });
+});
+
 describe("local date and time", () => {
   test("keep the moment when converted back and forth", () => {
     const iso = fromLocalDateTime("2026-07-01T08:05");
