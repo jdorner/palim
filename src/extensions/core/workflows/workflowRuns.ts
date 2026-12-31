@@ -322,6 +322,18 @@ export interface WorkflowRuns {
    */
   cleanDecision(runId: string, cleanType: string): RunCleanDecision;
   /**
+   * Deletes finished runs that have no job in the queue, like {@link forget}.
+   * A queue clean finds runs through their jobs, so it misses these: runs whose
+   * steps never needed a job (human tasks, control flow) and runs whose jobs
+   * the queue dropped.
+   *
+   * @param cleanType - The state being cleaned; only "completed" and "failed" match runs
+   * @param grace - Minimum time in ms since the run ended
+   * @param limit - Most runs to delete, the oldest first
+   * @returns How many runs were deleted
+   */
+  cleanWithoutJobs(cleanType: string, grace: number, limit: number): Promise<number>;
+  /**
    * Status of every persisted run.
    *
    * @returns One entry per run
@@ -768,6 +780,21 @@ export function createWorkflowRuns(deps: WorkflowRunsDeps): WorkflowRuns {
       if (!run) return "default";
       if (dagRunStore.isActiveRunStatus(run.status)) return "keep";
       return run.status === cleanType ? "remove" : "keep";
+    },
+
+    async cleanWithoutJobs(cleanType, grace, limit) {
+      if (cleanType !== "completed" && cleanType !== "failed") return 0;
+      // Only runs that ended before the queue is read: the jobs of a run that
+      // ends meanwhile may be missing from the list.
+      const endedUntil = Date.now() - grace;
+      const withJobs = new Set((await stepsQueue.getAllJobs()).map((job) => stepData(job).workflowRunId));
+      const runs = dagRunStore
+        .listByStatus(cleanType, endedUntil)
+        .filter((run) => !withJobs.has(run.id))
+        .slice(0, limit);
+      forget(new Map(runs.map((run) => [run.id, run.workflowName])));
+      if (runs.length > 0) log.info(`Deleted ${runs.length} ${cleanType} workflow run(s) without jobs`);
+      return runs.length;
     },
 
     statuses() {

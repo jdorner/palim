@@ -516,6 +516,24 @@ describe("QueueMonitor clean guard - protected jobs", () => {
     expect(remaining()).toContain("fresh");
   });
 
+  test("reports every clean afterwards, also without jobs, and survives a failing callback", async () => {
+    const { queue } = createCleanableQueue("agents", []);
+    const monitor = new QueueMonitor([queue]);
+    const calls: unknown[][] = [];
+    monitor.setOnAfterClean(async (...args) => void calls.push(args));
+    expect(await monitor.cleanAllQueues(5, 100, "failed")).toEqual([]);
+    await monitor.cleanAllQueues(0, 10);
+    expect(calls).toEqual([
+      ["failed", 5, 100],
+      ["completed", 0, 10],
+    ]);
+
+    monitor.setOnAfterClean(async () => {
+      throw new Error("store unavailable");
+    });
+    expect(await monitor.cleanAllQueues(0, 100, "failed")).toEqual([]);
+  });
+
   test("cleans a run's steps only when the parent run status matches the clean type", async () => {
     // The step job is "completed" at the queue level, but its parent run FAILED.
     // The boot-time rule cleans the run's steps only when the run status matches

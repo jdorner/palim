@@ -31,6 +31,9 @@ function handleWorkflowEvent(msg: WorkflowEvent) {
     runStatuses = { ...runStatuses, [msg.workflowRunId]: "completed" };
   } else if (msg.type === "workflow_failed" && msg.workflowRunId) {
     runStatuses = { ...runStatuses, [msg.workflowRunId]: "failed" };
+  } else if (msg.type === "workflow_run_removed" && msg.workflowRunId) {
+    const { [msg.workflowRunId]: _removed, ...rest } = runStatuses;
+    runStatuses = rest;
   }
 }
 
@@ -60,6 +63,10 @@ const unsubWorkflow = workflowStore.subscribe(handleWorkflowEvent);
   }
 })();
 
+/** Whether there is something to delete: a job, or a workflow run, which may have no jobs (any more). */
+const hasFinished = (status: "completed" | "failed") =>
+  $jobs.some((j) => j.status === status) || Object.values(runStatuses).includes(status);
+
 let filteredJobs = $derived(
   (() => {
     let filtered = $jobs;
@@ -78,7 +85,7 @@ let filteredJobs = $derived(
   <Button
     size="sm"
     variant="outline"
-    disabled={$cleaning || !$jobs.some((j) => j.status === "completed")}
+    disabled={$cleaning || !hasFinished("completed")}
     onclick={() => (pendingClean = "completed")}
   >
     <CheckCircleIcon size={14} class="mr-1.5" aria-hidden="true" />
@@ -87,7 +94,7 @@ let filteredJobs = $derived(
   <Button
     size="sm"
     variant="destructive-outline"
-    disabled={$cleaning || !$jobs.some((j) => j.status === "failed")}
+    disabled={$cleaning || !hasFinished("failed")}
     onclick={() => (pendingClean = "failed")}
   >
     <TrashIcon size={14} class="mr-1.5" aria-hidden="true" />

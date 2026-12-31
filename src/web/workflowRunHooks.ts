@@ -28,6 +28,16 @@ export interface WorkflowRunHooks {
    * @param runs - Run IDs mapped to their workflow name
    */
   forget(runs: ReadonlyMap<string, string | undefined>): void;
+  /**
+   * Deletes finished runs that have no job in the queue, which a clean cannot
+   * find through its jobs.
+   *
+   * @param cleanType - The state being cleaned
+   * @param grace - Minimum time in ms since the run ended
+   * @param limit - Most runs to delete
+   * @returns How many runs were deleted
+   */
+  cleanWithoutJobs(cleanType: string, grace: number, limit: number): Promise<number>;
 }
 
 let registered: WorkflowRunHooks | null = null;
@@ -63,4 +73,16 @@ export function workflowRunCleanDecision(runId: string, cleanType: string): Clea
  */
 export function forgetWorkflowRuns(runs: ReadonlyMap<string, string | undefined>): void {
   registered?.forget(runs);
+}
+
+/**
+ * Deletes finished workflow runs that have no job in the queue.
+ *
+ * @param cleanType - The state being cleaned
+ * @param grace - Minimum time in ms since the run ended
+ * @param limit - Most runs to delete
+ * @returns How many runs were deleted (0 when no workflows extension is loaded)
+ */
+export async function cleanWorkflowRunsWithoutJobs(cleanType: string, grace: number, limit: number): Promise<number> {
+  return registered ? registered.cleanWithoutJobs(cleanType, grace, limit) : 0;
 }

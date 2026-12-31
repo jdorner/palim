@@ -10,7 +10,7 @@
 
 import type { RunTemplateInfo } from "@shared/workflows";
 import { publicBaseUrl } from "@src/config";
-import { count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, lte, sql } from "drizzle-orm";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
 import { initApprovalStore } from "./approvalStore";
 import type { DagRunStatus, EdgeState, RunPatch, StepStatus } from "./runKernel";
@@ -400,6 +400,23 @@ export function getStatuses(workflowName?: string): { id: string; status: DagRun
     .where(workflowName === undefined ? undefined : eq(workflowRuns.workflowName, workflowName))
     .all()
     .map((row) => ({ id: row.id, status: row.status as DagRunStatus }));
+}
+
+/**
+ * Lists the runs with a status that were last updated up to a point in time,
+ * oldest first, without reading the run blobs.
+ *
+ * @param status - The run status
+ * @param updatedUntil - Latest update time (epoch ms, inclusive)
+ * @returns Run and workflow name per run
+ */
+export function listByStatus(status: DagRunStatus, updatedUntil: number): { id: string; workflowName: string }[] {
+  return db
+    .select({ id: workflowRuns.id, workflowName: workflowRuns.workflowName })
+    .from(workflowRuns)
+    .where(and(eq(workflowRuns.status, status), lte(workflowRuns.updatedAt, updatedUntil)))
+    .orderBy(asc(workflowRuns.updatedAt))
+    .all();
 }
 
 /**
