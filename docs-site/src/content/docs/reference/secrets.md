@@ -76,6 +76,8 @@ The startup log makes this explicit:
 [WARN]  SecretVault disabled: no SECRETS_MASTER_KEY or .env.keys available
 ```
 
+Keep a copy of the key outside Palim: [backups](/reference/backup/) never contain it, and without it the stored secrets can't be decrypted.
+
 ### Master key check
 
 The vault stores an encrypted canary in the `app_config` entry `secrets.vaultCanary`. At every boot the master key must decrypt it. If it does not, for example after `.env.keys` was rotated or `SECRETS_MASTER_KEY` changed, **Palim does not start** and logs a `VaultKeyMismatchError`. Running on would leave every stored secret unreadable.

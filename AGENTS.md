@@ -33,6 +33,7 @@ src/
 │   ├── core/         # Core extensions: filewatcher, scheduler, webhooks, workflows
 │   └── <name>/       # Other extensions (index.ts default-exports an Extension)
 ├── auth/ secrets/ variables/   # RBAC + identity API, SecretVault, plaintext VariableStore
+├── backup/           # Backup and restore of DATA_DIR + workflow files (CLIs in tools/)
 ├── connections/      # Connections: core types (http), service (table + vault scope), type registry
 ├── hitl/ portal/     # Human tasks service, portal workflow launchers and uploads
 ├── skills/ tools/    # Skill loading, file tools + sandbox setup
@@ -112,6 +113,8 @@ bun run verify           # Everything CI checks: lint, tsc, backend tests, svelt
 bun run ci:local         # The real CI workflow in Docker via act (clean env, pinned Bun); for ci.yml changes or "green locally, red in CI"
 bun run eval:workflows   # Workflow design eval: chat agent writes workflows, checks print as a table (needs the LLM; --runs, --scenario, --model)
 bun run reset-admin [username]   # Break-glass: re-enable user, grant admin, print new password
+bun run backup                   # Back up databases, extensions and workflows (never the vault key)
+bun run restore <backup>         # Restore a backup; Palim must be stopped
 cd frontend && bun run build     # Build frontend
 cd portal && bun install && bun run build  # Build portal (served at /portal/; dev: bun run dev on :5174)
 ```

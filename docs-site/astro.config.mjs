@@ -148,6 +148,7 @@ export default defineConfig({
             { label: "Secrets Management", slug: "reference/secrets" },
             { label: "API Security Model", slug: "reference/api-security-model" },
             { label: "Docker / Podman", slug: "reference/docker" },
+            { label: "Backup and Restore", slug: "reference/backup" },
           ],
         },
         {

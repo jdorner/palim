@@ -52,6 +52,8 @@
     "dev": "bun run --watch src/main.ts",
     "eval:workflows": "bun src/eval/workflows/run.ts",
     "reset-admin": "bun src/tools/resetAdmin.ts",
+    "backup": "bun src/tools/backup.ts",
+    "restore": "bun src/tools/restore.ts",
     "publish": "bun scripts/publish.ts",
     "setup": "bun scripts/setup.ts",
     "start": "bun src/main.ts",
