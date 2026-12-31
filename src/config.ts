@@ -294,20 +294,8 @@ export const PORTAL_PUBLIC_URL: string = (() => {
   return raw.replace(/\/+$/, "");
 })();
 
-/**
- * Whether human tasks (HITL) are enabled: the `humanTask` workflow step, the
- * portal API and the bundled portal app. Experimental, so off by default; set
- * `HITL_ENABLED=true` to turn it on. Stored tasks and portal accounts are kept
- * while it is off, but nothing can create or answer tasks.
- */
-export const HITL_ENABLED: boolean = (() => {
-  const raw = process.env.HITL_ENABLED?.trim().toLowerCase() ?? "";
-  assert(
-    ["", "true", "false", "1", "0"].includes(raw),
-    `Invalid HITL_ENABLED: "${process.env.HITL_ENABLED}" (must be "true" or "false")`,
-  );
-  return raw === "true" || raw === "1";
-})();
+/** Environment variables that are set but no longer do anything; boot logs a hint for each. */
+export const OBSOLETE_ENV_VARS: readonly string[] = ["HITL_ENABLED"].filter((name) => process.env[name]?.trim());
 
 /**
  * Default time zone of the workflow template date functions (`formatDate`,

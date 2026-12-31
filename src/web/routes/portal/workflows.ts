@@ -33,7 +33,7 @@ import { getPrincipal } from "../../auth";
 
 /** Dependencies of {@link portalWorkflowRoutes}. */
 export interface PortalWorkflowRouteDeps {
-  /** Getter for the launcher registry (undefined when the portal is disabled). */
+  /** Getter for the launcher registry (undefined when the server runs without a portal). */
   getLaunchers: () => PortalLauncherRegistry | undefined;
   /** Getter for the upload store. */
   getUploads: () => PortalUploads | undefined;

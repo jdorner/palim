@@ -1530,8 +1530,8 @@ export interface ExtensionContext {
     hitl?: HitlApi;
     /**
      * The portal: workflow launchers, and messages to the people who started a
-     * run there. Undefined when the portal is disabled
-     * (`HITL_ENABLED` off) or in tests. The registration must be removed with
+     * run there. Undefined when no portal is
+     * configured (e.g. in tests). The registration must be removed with
      * the returned function in `shutdown()`.
      */
     portal?: PortalApi;

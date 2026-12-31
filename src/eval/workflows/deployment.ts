@@ -186,7 +186,6 @@ export async function startEvalDeployment(options: EvalDeploymentOptions): Promi
     WEB_PORT: String(port),
     AUTH_ADMIN_USER: "admin",
     AUTH_ADMIN_PASSWORD: adminPassword,
-    HITL_ENABLED: "true",
   };
   // Set by the parent's boot code or .env for the real deployment; the child derives its own.
   delete env.DATA_PATH;

@@ -60,8 +60,8 @@ guessing.
 
 Then it suggests one test run per branch.
 
-With the [portal](/guide/portal/) on (`HITL_ENABLED=true`), the agent also
-builds workflows for people who are not operators. Describe what they submit
+The agent also builds workflows for people who are not operators but use the
+[portal](/guide/portal/). Describe what they submit
 and who checks it:
 
 ```text
@@ -120,7 +120,7 @@ Tell the agent when the workflow should run; it picks the trigger:
 | "every morning at 7", "every 15 minutes" | a schedule, which the agent creates first     |
 | "when a file lands in inbox/"           | a file watcher on that folder                 |
 | "when GitHub sends a push"              | a webhook; the card shows the URL to give the sender |
-| "people submit ... in the portal"       | a portal trigger with a form (needs `HITL_ENABLED=true`) |
+| "people submit ... in the portal"       | a portal trigger with a form                  |
 | nothing                                 | manual: you start it                          |
 
 Say the time zone with a schedule ("at 7 Berlin time"); otherwise the agent

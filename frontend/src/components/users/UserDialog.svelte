@@ -211,42 +211,37 @@ function saveShortcut() {
     </div>
 
     <!-- Used for task notifications only. -->
-    {#if identity.hitlEnabled || initial?.email}
-      <div class="space-y-1">
-        <label for="user-email" class="text-xs font-medium text-muted-foreground">
-          {t("users.email")} <span class="font-normal">{t("common.optional")}</span>
-        </label>
-        <Input
-          id="user-email"
-          type="email"
-          autocomplete="off"
-          bind:value={email}
-          class="sm:w-1/2"
-          aria-describedby="user-email-hint"
-        />
-        <p id="user-email-hint" class="text-xs text-muted-foreground">{t("users.emailHint")}</p>
-      </div>
-    {/if}
+    <div class="space-y-1">
+      <label for="user-email" class="text-xs font-medium text-muted-foreground">
+        {t("users.email")} <span class="font-normal">{t("common.optional")}</span>
+      </label>
+      <Input
+        id="user-email"
+        type="email"
+        autocomplete="off"
+        bind:value={email}
+        class="sm:w-1/2"
+        aria-describedby="user-email-hint"
+      />
+      <p id="user-email-hint" class="text-xs text-muted-foreground">{t("users.emailHint")}</p>
+    </div>
 
-    <!-- Portal accounts only matter with human tasks; existing ones stay editable so they can be switched back. -->
-    {#if identity.hitlEnabled || initialKind === "portal"}
-      <div class="space-y-1">
-        <label for="user-kind" class="text-xs font-medium text-muted-foreground">{t("users.accountType")}</label>
-        <NativeSelect
-          id="user-kind"
-          value={kind}
-          onchange={(e) => changeKind(e.currentTarget.value as UserKind)}
-          class="sm:w-1/2"
-          aria-describedby="user-kind-hint"
-        >
-          <option value="operator">{t("users.kindOperator")}</option>
-          <option value="portal">{t("users.kindPortal")}</option>
-        </NativeSelect>
-        <p id="user-kind-hint" class="text-xs text-muted-foreground">
-          {kind === "portal" ? t("users.kindPortalHint") : t("users.kindOperatorHint")}
-        </p>
-      </div>
-    {/if}
+    <div class="space-y-1">
+      <label for="user-kind" class="text-xs font-medium text-muted-foreground">{t("users.accountType")}</label>
+      <NativeSelect
+        id="user-kind"
+        value={kind}
+        onchange={(e) => changeKind(e.currentTarget.value as UserKind)}
+        class="sm:w-1/2"
+        aria-describedby="user-kind-hint"
+      >
+        <option value="operator">{t("users.kindOperator")}</option>
+        <option value="portal">{t("users.kindPortal")}</option>
+      </NativeSelect>
+      <p id="user-kind-hint" class="text-xs text-muted-foreground">
+        {kind === "portal" ? t("users.kindPortalHint") : t("users.kindOperatorHint")}
+      </p>
+    </div>
 
     {#if isCreate}
       <PasswordFields idPrefix="new-user" bind:password bind:confirm />

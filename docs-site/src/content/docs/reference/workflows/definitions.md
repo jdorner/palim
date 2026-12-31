@@ -117,7 +117,7 @@ In chat, the agent can show a workflow or a run as a card (`present workflow <na
 | `webhook`     | Triggered by an incoming webhook            | Webhooks extension                    |
 | `schedule`    | Triggered by a cron/interval schedule       | Scheduler extension                   |
 | `filewatcher` | Triggered by a file system event            | File Watcher extension                |
-| `portal`      | Submitted by an end user through the [portal](/guide/portal/#starting-workflows-from-the-portal) | Portal (requires `HITL_ENABLED=true`) |
+| `portal`      | Submitted by an end user through the [portal](/guide/portal/#starting-workflows-from-the-portal) | Portal |
 
 Webhook, schedule, and file-watcher triggers require `ref`, which must match the slug/ID of the corresponding integration. Manual and portal triggers must omit `ref`; a portal trigger uses its optional `portal` configuration instead.
 
@@ -163,7 +163,7 @@ The `http-request` step type supports additional options: custom `headers`, `tim
 - `case` - multi-way branching; `paths` is an array of branch key strings, branches connected via `branch` edges. When nothing matches, the run takes the branch named by `default` (a path key or a key of its own), or else an edge with `branch: "default"`; without either, the run fails
 - `iterator` / `aggregator` - run the body steps between them once per item of a list, one item after the other. The aggregator's result is `{ results, totalItems, succeeded, failed }`. `results` has one object per pass, keyed by the slug of every body step that ran in that pass; a step on a branch not taken in that pass is absent. A failed body step fails the run, so `succeeded` always equals `totalItems` and `failed` is 0; neither counts categories. Count those from `results` instead. A loop cannot contain another loop: such a workflow is refused. Use one loop over all inner elements instead, e.g. `"items": "{{ flatten(pluck(trigger.payload.mails, 'attachments')) }}"`.
 - `waitFor` - pauses its own branch until an external signal arrives (blocks only its successors, not the whole run)
-- `humanTask` - asks a person in the portal and pauses its own branch until they answer (see [Human Tasks](#human-tasks)) - experimental, requires `HITL_ENABLED=true`
+- `humanTask` - asks a person in the portal and pauses its own branch until they answer (see [Human Tasks](#human-tasks))
 - `emit` - broadcasts a signal to workflows waiting on that event (fire-and-forget)
 - `fail` - aborts the run with a message (provided by `core-wf-steps`)
 
@@ -281,7 +281,7 @@ Workflow files that could not be loaded, each with the reason. The workflow list
 
 ### GET /ext/workflows/meta/step-types
 
-Every available step type: the engine's own (control flow, `agent`, and `humanTask` when HITL is enabled) and those registered by extensions. Backs `workflow step-types`.
+Every available step type: the engine's own (control flow, `agent`, and `humanTask`) and those registered by extensions. Backs `workflow step-types`.
 
 ### POST /ext/workflows/meta/validate
 
@@ -552,11 +552,6 @@ Unresolvable or unrecognized expressions are left in place literally and a
 warning is recorded in the run logs, rather than failing the step.
 
 ## Portal triggers and human tasks
-
-:::caution[Experimental feature]
-Portal triggers and human-task support are experimental. They require
-`HITL_ENABLED=true`.
-:::
 
 A `portal` trigger offers a workflow to portal users with `portal:start`. They
 fill in its form, for example with photos, and send it:

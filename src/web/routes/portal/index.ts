@@ -16,7 +16,7 @@ import { portalTaskRoutes } from "./tasks";
 import { type PortalUploadRouteDeps, portalUploadRoutes } from "./uploads";
 import { type PortalWorkflowRouteDeps, portalWorkflowRoutes } from "./workflows";
 
-/** Dependencies of {@link portalRoutes}; the getters return undefined when the portal is disabled. */
+/** Dependencies of {@link portalRoutes}; the getters return undefined when the server runs without a portal. */
 export interface PortalRouteDeps extends PortalWorkflowRouteDeps, PortalUploadRouteDeps, PortalNotificationRouteDeps {
   /** Getter for the portal event hub. */
   getHub: () => PortalEventHub | undefined;

@@ -21,8 +21,6 @@ interface EngineStepType {
   label: string;
   description: string;
   category: StepTypeInfo["category"];
-  /** Only available when human tasks are enabled (`HITL_ENABLED=true`). */
-  hitlOnly?: boolean;
 }
 
 /** The engine-evaluated step types, in palette order. */
@@ -68,7 +66,6 @@ const ENGINE_STEP_TYPES: EngineStepType[] = [
     label: "Human Task",
     description: "Asks a person in the portal for a decision or input and waits for the answer (approval).",
     category: "control-flow",
-    hitlOnly: true,
   },
 ];
 
@@ -86,13 +83,11 @@ export function readStepDocs(type: string): Promise<string> {
 /**
  * Lists the engine-evaluated step types with their docs.
  *
- * @param options.hitl - Whether human tasks are enabled; `humanTask` is listed only then
  * @returns One {@link StepTypeInfo} per engine step type
  */
-export async function listEngineStepTypes(options: { hitl: boolean }): Promise<StepTypeInfo[]> {
-  const types = ENGINE_STEP_TYPES.filter((t) => options.hitl || !t.hitlOnly);
+export async function listEngineStepTypes(): Promise<StepTypeInfo[]> {
   return Promise.all(
-    types.map(async ({ hitlOnly: _hitlOnly, ...t }) => ({
+    ENGINE_STEP_TYPES.map(async (t) => ({
       ...t,
       extensionName: ENGINE_OWNER,
       docs: await readStepDocs(t.type),

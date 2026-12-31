@@ -3,7 +3,7 @@ title: Docker / Podman
 description: Run Palim in a container with the multi-stage Dockerfile and provided compose file.
 ---
 
-A multi-stage [Dockerfile](https://github.com/jdorner/palim/blob/main/Dockerfile) produces a minimal production image with the operator frontend and the [portal](/guide/portal/) pre-bundled. The portal is served only when `HITL_ENABLED=true`; it is still experimental.
+A multi-stage [Dockerfile](https://github.com/jdorner/palim/blob/main/Dockerfile) produces a minimal production image with the operator frontend and the [portal](/guide/portal/) pre-bundled. The portal is served at `/portal/`.
 
 ## Quick Start
 

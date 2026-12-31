@@ -74,7 +74,7 @@ import { createWorkflowRuns, type WorkflowRuns } from "./workflowRuns";
 
 const manifest = {
   name: "workflows",
-  version: "5.2.1",
+  version: "5.3.0",
   description: "DAG job pipelines defined in JSON5",
   dependencies: [],
   core: true,
@@ -393,7 +393,6 @@ export function createExtension(): Extension {
         loadErrors: fileIndex,
         workflowsDir: state.workflowsDir,
         runs,
-        hitlEnabled: hitl !== undefined,
         scheduleReload: (filename) => state.reloads?.schedule(filename),
         analyzeWorkflow: createWorkflowAnalyzer(ctx, selection),
       });

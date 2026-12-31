@@ -1,6 +1,6 @@
 ---
 title: Portal
-description: Experimental end-user portal for human tasks and portal-triggered workflows.
+description: The end-user portal for human tasks and portal-triggered workflows.
 ---
 
 The portal is the end-user app of Palim. The Palim web interface is an
@@ -17,25 +17,10 @@ access to any of that:
 
 The portal is a small web app that also works well on a phone.
 
-:::caution[Experimental feature]
-The portal and human tasks are experimental. They are off by default and
-need `HITL_ENABLED=true`.
-:::
-
 ## Setting it up
 
-### Turn on human tasks
-
-Set this in `.env` and restart Palim:
-
-```bash
-HITL_ENABLED=true
-```
-
-While it is off, the workflow editor does not offer the **Human Task** step,
-workflows that use one show a warning and fail when they reach it, and the
-portal is not served. Existing tasks and portal accounts are kept and come
-back when you turn it on again.
+The portal is part of every installation. Until you create portal accounts and
+a workflow that uses the portal, there is nothing for anyone to do in it.
 
 ### Build it
 

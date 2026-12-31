@@ -1,6 +1,6 @@
 /**
- * Tests that decisions about what a workflow does on its own need a person's
- * login: the agent and workflow steps work with tokens of the same user, which
+ * Tests that decisions about what a workflow does on its own, and answers to
+ * human tasks, need a person's login: the agent and workflow steps work with tokens of the same user, which
  * must not be enough.
  */
 
@@ -28,9 +28,13 @@ const DECISIONS = [
   ["POST", "/ext/workflows/report/approve"],
   ["POST", "/ext/workflows/report/discard"],
   ["PATCH", "/ext/workflows/report/auto-start"],
+  ["POST", "/api/portal/tasks/t1/complete"],
+  ["POST", "/api/portal/tasks/t1/cancel"],
+  ["PATCH", "/api/portal/tasks/t1/assignees"],
+  ["POST", "/api/portal/tasks/t1/uploads"],
 ] as const;
 
-describe("workflow decisions", () => {
+describe("decisions of a person", () => {
   test.each([...DECISIONS])("%s %s is refused for a minted token, even an admin's", (method, path) => {
     expect(check(method, path, "internal")).toBe(403);
     expect(check(method, path, "login")).toBeNull();

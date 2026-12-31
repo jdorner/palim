@@ -30,12 +30,12 @@ composable as you grow your setup.
   start workflows from MCP clients such as Claude Code.
 - **Use Data Tables** (an optional extension) to keep typed JSON rows available
   to workflows and agents.
-- **Involve people when needed** with the experimental portal and human tasks
-  when an operator enables `HITL_ENABLED=true`.
+- **Involve people when needed** with human tasks: approvals and input in
+  a separate portal for people who are not operators.
 - **Stay private** by pointing Palim at a local model so nothing leaves your
   network.
 
-Data Tables and the portal are optional capabilities, not default requirements.
+Data Tables and the portal are optional: Palim works without setting them up.
 See [Data Tables](/extensions/datatables/) and
 [Portal](/guide/portal/) for their setup and access rules.
 

@@ -30,7 +30,7 @@ type Reply = (code: number, body: unknown) => unknown;
 
 /** Dependencies of {@link portalUploadRoutes}. */
 export interface PortalUploadRouteDeps {
-  /** Getter for the upload store (undefined when the portal is disabled). */
+  /** Getter for the upload store (undefined when the server runs without a portal). */
   getUploads: () => PortalUploads | undefined;
   /** Getter for the HITL service. */
   getService: () => HitlService | undefined;

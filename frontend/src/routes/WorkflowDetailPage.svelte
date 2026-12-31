@@ -165,11 +165,9 @@ async function loadEditorMeta() {
   fetchWorkflowGroups().then((groups) => {
     knownGroups = groups;
   });
-  if (identity.hitlEnabled) {
-    fetchAssignables().then((people) => {
-      assignables = people;
-    });
-  }
+  fetchAssignables().then((people) => {
+    assignables = people;
+  });
   const meta = await fetchWorkflowEditorMeta();
   availableTools = meta.tools;
   availableSkills = meta.skills;

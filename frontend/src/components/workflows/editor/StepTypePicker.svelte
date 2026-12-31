@@ -9,7 +9,6 @@
 import MagnifyingGlassIcon from "phosphor-svelte/lib/MagnifyingGlassIcon";
 import { onMount } from "svelte";
 import { t } from "$lib/i18n.svelte";
-import { identity } from "$lib/identity.svelte";
 import { visualForStepType } from "$lib/workflows/graph/nodeVisuals";
 import {
   buildPickerSections,
@@ -80,10 +79,7 @@ let inputEl = $state<HTMLInputElement | null>(null);
 let listEl = $state<HTMLDivElement | null>(null);
 
 let sections = $derived(
-  filterPickerSections(
-    buildPickerSections(builtinTypes, customStepTypes, { includeControlFlow, hitlEnabled: identity.hitlEnabled }),
-    query,
-  ),
+  filterPickerSections(buildPickerSections(builtinTypes, customStepTypes, { includeControlFlow }), query),
 );
 /** Sections with the flat index of their first item, for keyboard navigation. */
 let rows = $derived.by(() => {

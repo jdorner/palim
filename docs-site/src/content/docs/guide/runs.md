@@ -80,10 +80,9 @@ A run can pause:
 - **Waiting for a signal:** a *Wait For* step waits for an event from outside,
   for example a payment confirmation. Click the step to see what it waits for;
   **Deliver Signal** sends the event by hand, with a payload as JSON.
-- **Waiting for a person** (experimental, only when the portal is enabled): a
-  *Human Task* step waits for someone to answer a task in the portal. The step
-  shows the task with **Open in portal**, and **Cancel task**, which fails the
-  run.
+- **Waiting for a person:** a *Human Task* step waits for someone to answer a
+  task in the portal. The step shows the task with **Open in portal**, and
+  **Cancel task**, which fails the run.
 
 A waiting run counts as yellow in the workflow list.
 

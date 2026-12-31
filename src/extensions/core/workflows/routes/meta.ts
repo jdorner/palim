@@ -84,7 +84,7 @@ export function registerMetaRoutes(deps: WorkflowRouteDeps): void {
       .list()
       .slice()
       .sort((a, b) => a.type.localeCompare(b.type));
-    return Response.json([...(await listEngineStepTypes({ hitl: deps.hitlEnabled })), ...registered]);
+    return Response.json([...(await listEngineStepTypes()), ...registered]);
   });
 
   /**
@@ -201,11 +201,11 @@ export function registerMetaRoutes(deps: WorkflowRouteDeps): void {
    * whether they can answer or start, and the channels assignees are notified
    * through. Users and roles are not open to read, so
    * the route needs `workflows:manage` (`src/web/authorize.ts`). Backs the
-   * `workflow assignees` command. 404 while human tasks are disabled.
+   * `workflow assignees` command. 404 without the human task service (in tests).
    */
   ctx.routes.register("GET", "/meta/assignees", async () => {
     const hitl = ctx.internal?.hitl;
-    if (!hitl) return Response.json({ error: "Human tasks are disabled (set HITL_ENABLED=true)" }, { status: 404 });
+    if (!hitl) return Response.json({ error: "Human tasks are not available" }, { status: 404 });
     const response: AssignablesResponse = {
       ...listAssignable(hitl.listPeople()),
       notificationChannels: hitl.notificationChannels(),

@@ -35,7 +35,7 @@ function routeHandler(route: string): RouteHandler {
     selectManualStart: () => ({ ok: false, reason: "not_found" }),
     hitl: undefined,
   });
-  const deps = { ctx, logger: log, store: new Map(), runs, hitlEnabled: false } as unknown as WorkflowRouteDeps;
+  const deps = { ctx, logger: log, store: new Map(), runs } as unknown as WorkflowRouteDeps;
   registerRunsRoutes(deps);
   const handler = handlers.get(route);
   if (!handler) throw new Error(`${route} not registered`);

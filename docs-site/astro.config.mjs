@@ -94,12 +94,6 @@ export default defineConfig({
             {
               label: "Portal",
               slug: "guide/portal",
-              attrs: { "data-portal-sidebar-link": "true" },
-              badge: {
-                text: "Experimental",
-                variant: "caution",
-                class: "portal-experimental-badge",
-              },
             },
           ],
         },
