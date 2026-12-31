@@ -101,6 +101,7 @@ export class QueueMonitor {
         }
       },
       decideJobClean: (job, cleanType) => (this.cleanGuard ? this.cleanGuard(job, cleanType) : "default"),
+      onAfterClean: async (cleanType, grace, limit) => this.afterCleanCallback?.(cleanType, grace, limit),
     });
     this.addQueues(queues);
   }
@@ -122,6 +123,19 @@ export class QueueMonitor {
     callback: (jobIds: string[], getCachedJob: (id: string) => JobEntry | undefined) => void,
   ): void {
     this.beforeJobsRemovedCallback = callback;
+  }
+
+  /** Optional callback invoked after the jobs of a clean were removed. */
+  private afterCleanCallback: ((cleanType: string, grace: number, limit: number) => Promise<unknown>) | null = null;
+
+  /**
+   * Registers a callback invoked after each clean, also when it removed no job.
+   * Used to delete workflow runs that have no job in the queue.
+   *
+   * @param callback - Function receiving the cleaned state, the grace period, and the limit
+   */
+  setOnAfterClean(callback: (cleanType: string, grace: number, limit: number) => Promise<unknown>): void {
+    this.afterCleanCallback = callback;
   }
 
   /** Optional guard consulted during clean operations to decide per-job handling. */

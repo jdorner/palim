@@ -118,7 +118,9 @@ export class ManagedQueue<T = unknown, R = unknown> implements ManagedQueuePort<
     if (opts?.stallConfig) {
       this.queue.setStallConfig(opts.stallConfig);
     }
-    this.queue.setDlqConfig({ autoRetry: false });
+    // Failed jobs stay, with their logs, until someone deletes them (bunqueue
+    // would drop them after 7 days). Its limit of 10,000 per queue remains.
+    this.queue.setDlqConfig({ autoRetry: false, maxAge: null });
 
     this.worker = new Worker<T, R>(
       name,

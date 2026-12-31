@@ -276,6 +276,16 @@ describe("ManagedQueue.removeJobs", () => {
     await mq.close();
   });
 
+  test("a failed job does not expire", async () => {
+    const mq = new ManagedQueue(TEST_QUEUE, async () => {}, { autorun: false, dataPath: null });
+    const jobId = await mq.add("failed-job", {});
+    await mq.cancelJob(jobId);
+    const { queue } = mq as unknown as { queue: { getDlq(): { job: { id: string }; expiresAt: number | null }[] } };
+    expect(queue.getDlq().find((entry) => entry.job.id === jobId)?.expiresAt).toBeNull();
+    await mq.removeJobs([jobId]);
+    await mq.close();
+  });
+
   test("returns empty array for empty input", async () => {
     const mq = new ManagedQueue(TEST_QUEUE, async () => {}, { autorun: false, dataPath: null });
     expect(await mq.removeJobs([])).toEqual([]);

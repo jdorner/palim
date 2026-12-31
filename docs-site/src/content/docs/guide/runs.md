@@ -111,4 +111,7 @@ that groups its steps.
 - **Retry** runs a failed job again (not for workflow steps: use **Run again**
   on the run page).
 - **Delete completed** and **Delete failed** clear finished jobs and workflow
-  runs, with their logs. Failed includes cancelled ones.
+  runs, with their logs. Failed includes cancelled ones. This also deletes runs
+  that no longer appear in the list because they have no jobs.
+
+Failed jobs and runs stay until you delete them.

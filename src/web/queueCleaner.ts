@@ -50,6 +50,11 @@ export interface QueueCleanerDeps {
    * removal so the guard's decision is honored precisely.
    */
   decideJobClean?: (job: JobEntry, cleanType: string) => CleanDecision;
+  /**
+   * Optional callback invoked after the jobs of a clean were removed, also when
+   * there were none. Lets a consumer clean records that have no job (any more).
+   */
+  onAfterClean?: (cleanType: string, grace: number, limit: number) => Promise<unknown>;
 }
 
 /**
@@ -207,6 +212,12 @@ export class QueueCleaner {
     }
 
     this.deps.removeJobs(allRemoved);
+    try {
+      await this.deps.onAfterClean?.(type ?? "completed", grace, limit);
+    } catch (err) {
+      // The jobs are gone already: report them, and let the next clean try again.
+      log.warn("Cleaning records without jobs failed", { err });
+    }
     return allRemoved;
   }
 

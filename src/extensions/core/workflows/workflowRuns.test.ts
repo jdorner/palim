@@ -6,7 +6,7 @@
  * a fake flow producer.
  */
 
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import type { HitlApi, Logger } from "@ext/types";
 import { createWorkflowTestDb } from "@src/test/db";
 import type { DagStepJobData } from "./dagEngine";
@@ -466,6 +466,66 @@ describe("cleanDecision", () => {
     expect(harness.runs.cleanDecision(workflowRunId, "failed")).toBe("remove");
     expect(harness.runs.cleanDecision(workflowRunId, "completed")).toBe("keep");
     expect(harness.runs.cleanDecision("orphan", "completed")).toBe("default");
+  });
+});
+
+describe("cleanWithoutJobs", () => {
+  /** Starts a run and ends it with a status, `ago` ms in the past; `keepJobs` leaves its jobs in the queue. */
+  async function finished(status: "completed" | "failed", ago: number, keepJobs = false) {
+    const { workflowRunId } = await harness!.runs.start(fanOut, null);
+    if (!keepJobs) harness!.jobs.length = 0;
+    setSystemTime(new Date(Date.now() - ago));
+    dagRunStore.updateStatus(workflowRunId, status, "x");
+    setSystemTime();
+    return workflowRunId;
+  }
+
+  test("deletes only finished runs of the status that have no job", async () => {
+    harness = createHarness([fanOut, waiting]);
+    const failed = await finished("failed", 0);
+    const completed = await finished("completed", 0);
+    // Waits on a signal without a job.
+    const active = (await harness.runs.start(waiting, null)).workflowRunId;
+    const withJobs = await finished("failed", 0, true);
+
+    expect(await harness.runs.cleanWithoutJobs("failed", 0, 100)).toBe(1);
+    expect(dagRunStore.get(failed)).toBeNull();
+    for (const runId of [completed, active, withJobs]) expect(dagRunStore.get(runId)).not.toBeNull();
+    expect(harness.broadcasts.at(-1)).toEqual({
+      type: "workflow_run_removed",
+      workflowRunId: failed,
+      workflowName: "fan-out",
+    });
+    expect(harness.portalCalls.at(-1)).toBe(`forgot ${failed}`);
+
+    expect(await harness.runs.cleanWithoutJobs("waiting", 0, 100)).toBe(0);
+    expect(await harness.runs.cleanWithoutJobs("completed", 0, 100)).toBe(1);
+    expect(dagRunStore.get(active)).not.toBeNull();
+  });
+
+  test("respects the grace period and the limit, oldest first", async () => {
+    harness = createHarness([fanOut]);
+    const old = await finished("failed", 20_000);
+    const older = await finished("failed", 30_000);
+    const fresh = await finished("failed", 0);
+
+    expect(await harness.runs.cleanWithoutJobs("failed", 10_000, 1)).toBe(1);
+    expect(dagRunStore.get(older)).toBeNull();
+    expect(await harness.runs.cleanWithoutJobs("failed", 10_000, 100)).toBe(1);
+    expect(dagRunStore.get(old)).toBeNull();
+    expect(dagRunStore.get(fresh)).not.toBeNull();
+  });
+
+  test("keeps a run that ends while the queue is read", async () => {
+    harness = createHarness([fanOut]);
+    const { workflowRunId } = await harness.runs.start(fanOut, null);
+    harness.jobs.length = 0;
+    const cleaning = harness.runs.cleanWithoutJobs("failed", 0, 100);
+    setSystemTime(new Date(Date.now() + 50));
+    dagRunStore.updateStatus(workflowRunId, "failed", "x");
+    setSystemTime();
+    expect(await cleaning).toBe(0);
+    expect(dagRunStore.get(workflowRunId)).not.toBeNull();
   });
 });
 

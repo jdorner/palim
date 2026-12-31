@@ -86,7 +86,7 @@ import { setConnectionLister } from "@src/web/dynamicProviders";
 import type { QueueMonitor } from "@src/web/monitor";
 import { createWebServer, startWebServer } from "@src/web/server";
 import { registerSessionChat, unregisterSessionChat } from "@src/web/sessionChatMap";
-import { forgetWorkflowRuns, workflowRunCleanDecision } from "@src/web/workflowRunHooks";
+import { cleanWorkflowRunsWithoutJobs, forgetWorkflowRuns, workflowRunCleanDecision } from "@src/web/workflowRunHooks";
 import { shutdownManager } from "bunqueue/client";
 import type { AnyElysia } from "elysia";
 import { createCoreQueues } from "./queueFactory";
@@ -542,6 +542,9 @@ export class AppBootstrap {
     this.monitor.setCleanGuard((job, cleanType) =>
       job.workflowRunId ? workflowRunCleanDecision(job.workflowRunId, cleanType) : "default",
     );
+
+    // Runs without a job are not found through the removed jobs.
+    this.monitor.setOnAfterClean(cleanWorkflowRunsWithoutJobs);
 
     this.monitor.setOnBeforeJobsRemoved((jobIds, getCachedJob) => {
       // Map each affected workflow run to its name (for the removal broadcast).
