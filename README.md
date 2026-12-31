@@ -162,6 +162,8 @@ bun run ci:local                 # The real CI workflow in Docker via act (clean
 bun run cli                      # Interactive sandbox shell (just-bash)
 bun run eval:workflows           # Workflow design eval against the configured LLM
 bun run reset-admin [username]   # Break-glass: re-enable user, grant admin, print new password
+bun run backup                   # Back up databases, extensions and workflows (never the vault key)
+bun run restore <backup>         # Restore a backup; Palim must be stopped
 ```
 
 Run `bun run verify` before pushing; it is also the pre-push hook (installed by `bun install`).
@@ -201,6 +203,7 @@ Recommendations:
 - Set `AUTH_ADMIN_PASSWORD` before first boot (or note the generated one-time password in the log) and change it after logging in. All API and WebSocket endpoints require a user login; see [API Security Model](docs-site/src/content/docs/reference/api-security-model.md) for the full security model
 - If you lose admin access, run `bun run reset-admin [username]` on the host
 - Use a reverse proxy (nginx, Caddy) for TLS termination
+- Back up regularly with `bun run backup`, and save `.env` / `.env.keys` and the work directory yourself: backups contain neither the vault key, without which secrets are lost, nor your files. See [Backup and Restore](docs-site/src/content/docs/reference/backup.md)
 
 ## Docker / Podman
 

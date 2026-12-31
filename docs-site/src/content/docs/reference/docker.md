@@ -171,3 +171,7 @@ The container reads environment variables from two sources (in order of preceden
 This means you can keep your `.env` pointed at `localhost` for native development while compose overrides only what's needed for the container context.
 
 See [Configuration](/reference/configuration/) for all available variables.
+
+## Backup
+
+`bun run backup` saves neither your `.env` with the vault key nor the files in the `app-work` volume, except the workflows. See [Backup and Restore](/reference/backup/#docker-and-podman).
