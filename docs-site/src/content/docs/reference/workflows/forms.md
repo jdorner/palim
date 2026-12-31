@@ -168,6 +168,57 @@ bookings read from several receipts. Each row has the same columns:
 - Each cell is checked like a field. A refused cell has the path of its row and
   column, e.g. `/bookings/2/amount` (see [Error codes](#error-codes)).
 
+#### Hidden and read-only columns
+
+Two keywords protect a column from changes. They are only for columns of a
+table, not for fields of the form:
+
+| Keyword            | Effect                                                       |
+| ------------------ | ------------------------------------------------------------ |
+| `"readOnly": true` | The column is shown as text and cannot be edited             |
+| `"hidden": true`   | The column is not shown; its value is still part of each row |
+
+Both get their values from the [prefilled](#prefilled-values) rows. A typical
+use is a list of data table rows to choose from. The row's `_id` stays hidden
+and tells the next step which row to update:
+
+```json5
+"form": {
+  "version": 1,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "stock": {
+        "type": "array",
+        "title": "Stock",
+        "items": {
+          "type": "object",
+          "properties": {
+            "_id": { "type": "integer", "hidden": true },
+            "name": { "type": "string", "title": "Name", "readOnly": true },
+            "taken": { "type": "boolean", "title": "Taken?" }
+          }
+        }
+      }
+    }
+  },
+  "initial": { "stock": "{{steps.query.result.rows}}" },
+  "layout": [{ "type": "field", "key": "stock", "addRows": false, "removeRows": false }]
+}
+```
+
+- The server checks these cells too. If a row does not have the hidden and
+  read-only values of a prefilled row, the answer is refused with the code
+  `locked`. Each prefilled row can be submitted once.
+- In a row the person adds, these columns hold their `default` or stay empty.
+  With `"addRows": false`, the server refuses added rows of such a table.
+- `"removeRows": false` only removes the button; the server accepts an answer
+  with fewer rows.
+- These columns cannot be listed in `required` and cannot have
+  [rules](#rules).
+- **Hidden does not mean secret.** The browser receives the values, so do not
+  put confidential data in a hidden column.
+
 To write the corrected rows to a data table, pass the list on as it is, e.g.
 `{{steps.review.result.data.bookings}}`.
 
@@ -318,7 +369,8 @@ fields together.
 | `checks`   | `assert` must hold, else `message` is shown at `fields` (or for the whole form)            |
 
 - `rules` is keyed by field. A table column is written `<table>[].<column>`;
-  columns have `required` and `value`, but cannot be hidden.
+  columns have `required` and `value`, but no `visible`. To always hide a
+  column, see [Hidden and read-only columns](#hidden-and-read-only-columns).
 - File fields and tables cannot be computed. A computed value that does not fit
   its field (a text for a number, a fraction for an integer) leaves it empty.
 - The portal evaluates the rules while the person types, and the server
@@ -414,5 +466,6 @@ In a table the path names the row (counted from 0) and the column. The limits
 
 The codes are `required`, `type`, `option` (not one of the choices), `format`,
 `pattern`, `tooLarge`, `file` (an upload that is gone or belongs to someone else),
-`check` (a failed [check](#rules); `params.message` is its message), and the
+`locked` (a table row whose [hidden or read-only cells](#hidden-and-read-only-columns)
+were changed, or that may not be added), `check` (a failed [check](#rules); `params.message` is its message), and the
 name of the violated limit, e.g. `maxLength`.

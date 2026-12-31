@@ -161,7 +161,7 @@ describe("normalizeForm and formFields", () => {
 
 describe("checkForm", () => {
   test("accepts the forms of the spec cases", async () => {
-    for (const name of ["fields", "files", "initial", "layout", "rules", "table"]) {
+    for (const name of ["fields", "files", "initial", "layout", "locked-columns", "rules", "table"]) {
       const { form } = (await Bun.file(path.join(import.meta.dir, `spec/cases/${name}.json`)).json()) as CaseFile;
       expect(checkForm(form)).toEqual([]);
     }
@@ -279,7 +279,7 @@ describe("checkForm", () => {
     ).toEqual([
       'schema.properties.rows.items: "title" is not supported here; allowed: type, properties, required',
       'schema.properties.rows.items.required: "x" is not a column of the table',
-      'schema.properties.rows.items.properties.a: "multiline" is not supported here; allowed: type, title, description, default, minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf',
+      'schema.properties.rows.items.properties.a: "multiline" is not supported here; allowed: type, title, description, default, minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, readOnly, hidden',
       "schema.properties.rows.items.properties.b: a column holds a single value: no multiple choice, no files, no tables",
       "schema.properties.rows.items.properties.f: a column holds a single value: no multiple choice, no files, no tables",
     ]);
@@ -287,6 +287,44 @@ describe("checkForm", () => {
       'schema.properties.rows: "default" is not supported here; allowed: type, title, description, items, minItems, maxItems',
       'schema.properties.rows: "maxItems" of a table must be between 1 and 500',
     ]);
+  });
+
+  test("reports mistakes in hidden and read-only columns", () => {
+    const table = (properties: Record<string, unknown>, required: string[] = []) =>
+      form({ rows: { type: "array", items: { type: "object", properties, required } } });
+    const name = { type: "string" };
+    expect(messages(table({ id: { type: "integer", hidden: true }, name }))).toEqual([]);
+    expect(messages(table({ id: { type: "integer", hidden: "yes" }, name }))).toEqual([
+      'schema.properties.rows.items.properties.id: "hidden" must be true or false',
+    ]);
+    expect(messages(table({ id: { type: "integer", hidden: true } }))).toEqual([
+      "schema.properties.rows.items.properties: at least one column must be shown, not hidden",
+    ]);
+    const readOnly = { id: { type: "integer", readOnly: true }, name };
+    expect(messages(table(readOnly, ["id"]))).toEqual([
+      "schema.properties.rows.items.properties.id: a hidden or read-only column cannot be required: the person could not fill it in",
+    ]);
+    expect(messages({ ...table(readOnly), rules: { "rows[].id": { value: "1" } } })).toEqual([
+      "rules.rows[].id: a hidden or read-only column holds its prefilled value, so it cannot have rules",
+    ]);
+    // Only for columns, not for fields of the form.
+    expect(messages(form({ note: { type: "string", hidden: true } }))[0]).toStartWith(
+      'schema.properties.note: "hidden" is not supported here',
+    );
+  });
+
+  test("a table with locked columns refuses new rows when none may be added", () => {
+    const properties = { state: { type: "string", readOnly: true, default: "new" }, note: { type: "string" } };
+    const spec = (addRows: boolean) =>
+      normalizeForm({
+        ...form({ rows: { type: "array", items: { type: "object", properties } } }),
+        layout: [{ type: "group", title: "Rows", items: [{ type: "field", key: "rows", addRows }] }],
+      })!;
+    const input = { rows: [{ state: "new", note: "x" }] };
+    const locked = [{ path: "/rows/0", code: "locked" as const }];
+    expect(evaluateForm(spec(true), input)).toEqual({ valid: true, data: input, errors: [] });
+    expect(evaluateForm(spec(false), input).errors).toEqual(locked);
+    expect(evaluateForm(spec(true), { rows: [{ state: "done" }] }).errors).toEqual(locked);
   });
 
   test("limits the number of fields", () => {
@@ -479,7 +517,7 @@ describe("independence", () => {
   })();
 
   test("the published JSON Schema agrees with checkForm", async () => {
-    for (const name of ["fields", "files", "initial", "layout", "rules", "table"]) {
+    for (const name of ["fields", "files", "initial", "layout", "locked-columns", "rules", "table"]) {
       const { form } = (await Bun.file(path.join(import.meta.dir, `spec/cases/${name}.json`)).json()) as CaseFile;
       expect(validateJsonSchema(expanded, form).valid).toBe(true);
     }
@@ -546,7 +584,9 @@ describe("rules", () => {
     expect(messages({ ...form(fields), rules: { "t[].x": { required: "row.z > 1" } } })).toEqual([
       'rules.t[].x.required: row.z: "z" is not a column of "t"',
     ]);
-    expect(messages({ ...form(fields), rules: { "t[].x": { visible: "true" } } })[0]).toContain("cannot be hidden");
+    expect(messages({ ...form(fields), rules: { "t[].x": { visible: "true" } } })[0]).toContain(
+      "cannot be shown by a rule",
+    );
     expect(messages({ ...form(fields), rules: { "t[].z": {} } })[0]).toContain('"z" is not a column of "t"');
     expect(messages({ ...form(fields), rules: { t: { value: "[]" } } })[0]).toContain(
       "only a field with a single value",

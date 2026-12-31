@@ -232,6 +232,22 @@ function fieldOptions(item: unknown): Pick<FieldBlock, "addRows" | "removeRows">
   return Object.keys(options).length > 0 ? options : null;
 }
 
+/**
+ * The row options of a table field, as its layout sets them.
+ *
+ * @param layout - The form's layout
+ * @param key - The field key
+ * @returns Whether rows can be added and removed (default: both)
+ */
+export function tableFieldOptions(layout: unknown, key: string): { addRows: boolean; removeRows: boolean } {
+  let options: ReturnType<typeof fieldOptions> = null;
+  walkLayout(layout, (item) => {
+    if (placedKey(item) === key) options ??= fieldOptions(item);
+  });
+  const { addRows, removeRows } = (options ?? {}) as Pick<FieldBlock, "addRows" | "removeRows">;
+  return { addRows: addRows !== false, removeRows: removeRows !== false };
+}
+
 /** Keeps the entries of a layout that can be shown: known fields (once) and known blocks. */
 function usable(items: unknown, keys: Set<string>, placed: Set<string>): LayoutItem[] {
   if (!Array.isArray(items)) return [];

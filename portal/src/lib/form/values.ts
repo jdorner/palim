@@ -7,7 +7,7 @@
  * @module
  */
 
-import { columnFields, type FormField, isFileField } from "$shared/forms";
+import { columnFields, type FormField, isFileField, lockedCells } from "$shared/forms";
 import type { FileItem } from "./uploads.svelte";
 
 /**
@@ -101,7 +101,9 @@ export function initialValues(fields: FormField[], preset: Record<string, unknow
 
 /**
  * Initial values for a form that was changed while it was being filled in:
- * inputs of fields that still exist with the same type are kept.
+ * inputs of fields that still exist with the same type are kept. The rows of a
+ * table with hidden or read-only columns are kept only while they still belong
+ * to the prefilled ones, because the server refuses others.
  *
  * @param before - The fields so far
  * @param after - The fields now
@@ -116,8 +118,12 @@ export function carryOver(
   preset: Record<string, unknown> = {},
 ): Record<string, unknown> {
   const next = initialValues(after, preset);
-  for (const { key, kind } of after) {
-    if (key in values && before.some((f) => f.key === key && f.kind === kind)) next[key] = values[key];
+  for (const field of after) {
+    const { key, kind } = field;
+    if (!(key in values) || !before.some((f) => f.key === key && f.kind === kind)) continue;
+    const rows = kind === "table" ? collectData([field], values)[key] : null;
+    if (Array.isArray(rows) && lockedCells(field, rows, preset[key])?.includes(null)) continue;
+    next[key] = values[key];
   }
   return next;
 }

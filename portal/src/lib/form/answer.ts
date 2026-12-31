@@ -87,7 +87,7 @@ export function describeErrors(fields: FormField[], errors: FormError[]): Answer
     }
     const column = columnFields(field).find((c) => c.key === cell.column);
     if (column) byKey[error.path] ??= errorText(error, column);
-    byKey[key] ??= t("form.table.checkRows");
+    byKey[key] ??= error.code === "locked" ? errorText(error) : t("form.table.checkRows");
   }
   if (general.length > 0) return { fields: byKey, summary: general[0]! };
   const labels = fields.filter((f) => f.key in byKey).map((f) => f.label);

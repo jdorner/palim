@@ -1,6 +1,7 @@
 <!--
   A table field: rows to edit, one input per cell. A table on wide screens, one
-  card per row on phones. Each cell shows its own error and its "Recognized: …"
+  card per row on phones. Hidden columns are not shown, their cells stay in the
+  rows. Read-only and computed ones are plain text, which wraps. Each cell shows its own error and its "Recognized: …"
   hint (keyed by the cell's path, see `errorCell`).
 -->
 <script lang="ts">
@@ -8,10 +9,19 @@ import { Button } from "@palim/ui";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import { tick, untrack } from "svelte";
-import { columnFields, type FormField, MAX_TABLE_ROWS, pointer, type TableState } from "$shared/forms";
+import {
+  columnFields,
+  type FormField,
+  isHiddenColumn,
+  isLockedColumn,
+  MAX_TABLE_ROWS,
+  pointer,
+  type TableState,
+} from "$shared/forms";
 import { t } from "../i18n.svelte";
+import { displayValue } from "./answer";
 import FieldControl from "./FieldControl.svelte";
-import { newRow } from "./values";
+import { collectData, newRow } from "./values";
 
 interface Props {
   /** The table field. */
@@ -47,7 +57,9 @@ let {
 const cellRequired = (row: number, column: FormField) =>
   column.required || (rules?.required[row]?.has(column.key) ?? false);
 
-const columns = $derived(columnFields(field));
+/** The columns shown. */
+const columns = $derived(columnFields(field).filter((c) => !isHiddenColumn(c)));
+const isReadOnly = (column: FormField) => isLockedColumn(column) || (rules?.computed.has(column.key) ?? false);
 const rows = $derived((Array.isArray(values[field.key]) ? values[field.key] : []) as Record<string, unknown>[]);
 const maxRows = $derived(
   Math.min(typeof field.schema.maxItems === "number" ? field.schema.maxItems : MAX_TABLE_ROWS, MAX_TABLE_ROWS),
@@ -79,7 +91,7 @@ async function add() {
   values[field.key] = [...rows, newRow(field)];
   rowHints = [...rowHints, {}];
   await tick();
-  const first = columns[0];
+  const first = columns.find((c) => !isReadOnly(c));
   if (first) document.getElementById(cellId(rows.length - 1, first.key))?.focus();
 }
 
@@ -92,6 +104,10 @@ async function remove(index: number) {
   const next = document.getElementById(`${base}-remove-${Math.min(index, rows.length - 1)}`);
   (next ?? document.getElementById(`${base}-add`))?.focus();
 }
+
+/** The text of a cell that cannot be edited ("–" when empty). */
+const cellText = (row: Record<string, unknown>, column: FormField) =>
+  displayValue(column, collectData([column], row)[column.key]) || "–";
 
 /** ARIA attributes of a cell input. */
 function described(row: number, column: string) {
@@ -138,31 +154,46 @@ function described(row: number, column: string) {
                 {const id = $derived(cellId(r, column.key))}
                 {const error = $derived(errors[cellPath(r, column.key)])}
                 {const hint = $derived(rowHints[r]?.[column.key])}
+                {const readOnly = $derived(isReadOnly(column))}
                 {const required = $derived(cellRequired(r, column))}
                 <td class="block align-top sm:table-cell sm:min-w-32 sm:px-1.5 sm:py-1.5">
                   <div
-                    class="space-y-1 {column.kind === "boolean" ? "flex items-center gap-2 space-y-0 sm:min-h-9" : ""}"
+                    class="space-y-1 {column.kind === "boolean" && !readOnly
+                      ? "flex items-center gap-2 space-y-0 sm:min-h-9"
+                      : ""}"
                   >
-                    <label
-                      class="text-xs font-medium text-muted-foreground sm:sr-only {column.kind === "boolean"
-                        ? "order-2"
-                        : "block"}"
-                      for={id}
-                    >
-                      {column.label}
-                      {#if required}
-                        <span class="text-destructive" title={t("form.required")}>*</span>
-                      {/if}
-                    </label>
-                    <FieldControl
-                      {id}
-                      field={column}
-                      bind:value={row[column.key]}
-                      invalid={error !== undefined}
-                      {disabled}
-                      readonly={rules?.computed.has(column.key) ?? false}
-                      described={described(r, column.key)}
-                    />
+                    {#if readOnly}
+                      <span class="block text-xs font-medium text-muted-foreground sm:hidden">{column.label}</span>
+                      <!-- Focusable by script: a refused computed value is an error of this cell. -->
+                      <p
+                        {id}
+                        tabindex="-1"
+                        class="text-sm break-words whitespace-pre-wrap sm:px-0.5 sm:py-2"
+                        aria-describedby={described(r, column.key)["aria-describedby"]}
+                      >
+                        {cellText(row, column)}
+                      </p>
+                    {:else}
+                      <label
+                        class="text-xs font-medium text-muted-foreground sm:sr-only {column.kind === "boolean"
+                          ? "order-2"
+                          : "block"}"
+                        for={id}
+                      >
+                        {column.label}
+                        {#if required}
+                          <span class="text-destructive" title={t("form.required")}>*</span>
+                        {/if}
+                      </label>
+                      <FieldControl
+                        {id}
+                        field={column}
+                        bind:value={row[column.key]}
+                        invalid={error !== undefined}
+                        {disabled}
+                        described={described(r, column.key)}
+                      />
+                    {/if}
                   </div>
                   {#if hint !== undefined}
                     <p id="{id}-hint" class="warning-box mt-1 px-2 py-1 text-xs">

@@ -89,6 +89,7 @@
       "maxItems": "Please choose at most {limit}.",
       "tooLarge": "Your input is too large (at most {limit} KB).",
       "file": "A file is no longer available. Please remove it and add it again.",
+      "locked": "A row no longer matches the given data. Please reload the page.",
       "rows": {
         "minItems": "Please add at least {limit} rows.",
         "maxItems": "At most {limit} rows are possible here."

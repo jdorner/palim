@@ -23,6 +23,7 @@ import {
   readFileEntries,
   TABLE_FIELD_OPTIONS,
 } from "./layout";
+import { isHiddenColumn, isLockedColumn } from "./locked";
 import { isVersionedForm, normalizeForm } from "./normalize";
 import { checkRules, VISIBLE_BLOCK_TYPES } from "./rules";
 import { FORM_VERSION, type FormField, type FormProblem, type JsonSchema } from "./types";
@@ -42,6 +43,9 @@ const TEXT_KEYS = ["format", "multiline", "minLength", "maxLength", "pattern"];
 const NUMBER_KEYS = ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"];
 const FILE_KEYS = ["accept", "maxSizeMb"];
 const CHOICE_KEYS = ["enum", "anyOf", "oneOf"];
+
+/** Keywords only a column of a table may use. */
+const COLUMN_KEYS = ["readOnly", "hidden"];
 
 /** Formats a text field may have. */
 const TEXT_FORMATS = ["date", "date-time", "email", "uri"];
@@ -148,8 +152,18 @@ function checkTableField(field: FormField, path: string, report: (path: string, 
     if (column.kind === "table" || column.kind === "multiselect" || isFileField(column)) {
       report(at, "a column holds a single value: no multiple choice, no files, no tables");
     } else {
-      checkField(column, report, at);
+      checkField(column, report, at, COLUMN_KEYS);
     }
+    for (const key of COLUMN_KEYS) {
+      const value = column.schema[key];
+      if (value !== undefined && typeof value !== "boolean") report(at, `"${key}" must be true or false`);
+    }
+    if (column.required && isLockedColumn(column)) {
+      report(at, "a hidden or read-only column cannot be required: the person could not fill it in");
+    }
+  }
+  if (columns.length > 0 && columns.every(isHiddenColumn)) {
+    report(`${path}.items.properties`, "at least one column must be shown, not hidden");
   }
   const { minItems, maxItems } = field.schema;
   if (typeof maxItems === "number" && (maxItems < 1 || maxItems > MAX_TABLE_ROWS)) {
@@ -160,11 +174,15 @@ function checkTableField(field: FormField, path: string, report: (path: string, 
   }
 }
 
-/** Checks one field; `path` is where it is (default: the form's property). */
+/**
+ * Checks one field; `path` is where it is (default: the form's property),
+ * `extraKeys` are keywords it may use besides those of its kind.
+ */
 function checkField(
   field: FormField,
   report: (path: string, message: string) => void,
   path = `schema.properties.${field.key}`,
+  extraKeys: string[] = [],
 ): void {
   const { schema } = field;
   if (field.kind === "unsupported") {
@@ -173,7 +191,7 @@ function checkField(
     return;
   }
 
-  const allowed = allowedKeys(field);
+  const allowed = [...allowedKeys(field), ...extraKeys];
   for (const key of Object.keys(schema)) {
     if (!allowed.includes(key)) report(path, `"${key}" is not supported here; allowed: ${allowed.join(", ")}`);
   }
