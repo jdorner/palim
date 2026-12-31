@@ -721,9 +721,7 @@ describe("stepLogs", () => {
       ["extract", "agent", "completed"],
       ["review", "humanTask", "failed"],
     ]);
-    expect(logs?.steps[1]?.logs.map((l) => l.message)).toEqual([
-      "Error: Human tasks are disabled (set HITL_ENABLED=true)",
-    ]);
+    expect(logs?.steps[1]?.logs.map((l) => l.message)).toEqual(["Error: Human tasks are not available"]);
   });
 
   test("lists a waiting signal step that never had a job", async () => {

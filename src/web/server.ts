@@ -92,11 +92,11 @@ interface WebServerDeps {
   authService?: AuthService;
   /** User store for account/role lookups (used by admin routes). */
   userStore?: UserStore;
-  /** Human task (HITL) service backing the portal API. Absent when HITL is disabled. */
+  /** Human task (HITL) service backing the portal API. Absent only in tests. */
   hitlService?: HitlService;
   /** Notifies assignees about their tasks (set together with `hitlService`). */
   taskNotifier?: TaskNotifier;
-  /** Portal workflow launchers. Absent when HITL (and with it the portal) is disabled. */
+  /** Portal workflow launchers. Absent when HITL is absent. */
   portalLaunchers?: PortalLauncherRegistry;
   /** Files uploaded in the portal. */
   portalUploads?: PortalUploads;
@@ -116,7 +116,7 @@ export interface ApiRouteDeps extends WebServerDeps {
   notifySessionChanged: NotifySessionChanged;
   /** Re-checks open WebSockets after credentials change. */
   revalidateSockets: () => void;
-  /** Getter for the portal event hub (absent when HITL is disabled). */
+  /** Getter for the portal event hub (absent without the HITL service). */
   getPortalEventHub: () => PortalEventHub | undefined;
 }
 
@@ -167,7 +167,7 @@ export async function createWebServer(deps: WebServerDeps) {
     .use(securityHeaders())
     .get("/health", () => "OK")
     .use(compression())
-    // The portal (end-user app), when built and HITL is enabled, at /portal/ (before the operator UI's catch-all).
+    // The portal (end-user app), when built, at /portal/ (before the operator UI's catch-all).
     .use(deps.hitlService ? await portalStatic() : new Elysia({ name: "portal-static" }))
     .use(await staticFiles(path.join(PROJECT_DIR, "frontend", "dist")))
     .use(corsHeaders())

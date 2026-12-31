@@ -36,8 +36,6 @@ export interface WorkflowRouteDeps {
   workflowsDir: string;
   /** The run lifecycle (start, describe, remove, signal delivery deps). */
   runs: WorkflowRuns;
-  /** Whether the human task service is configured (`humanTask` steps available). */
-  hitlEnabled: boolean;
   /**
    * Schedules a debounced reload of one workflow file from disk (the file
    * watcher usually reports the same write; the duplicate is merged).

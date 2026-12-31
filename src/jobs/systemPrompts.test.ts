@@ -18,9 +18,8 @@ describe("buildChatSystemPrompt", () => {
     expect(prompt).toContain("`workflow-design`");
   });
 
-  test("explains the portal and tasks only when they are on", () => {
-    expect(buildChatSystemPrompt("<skills/>")).not.toContain("portal");
-    const prompt = buildChatSystemPrompt("<skills/>", "", { portal: true });
+  test("explains the portal and tasks", () => {
+    const prompt = buildChatSystemPrompt("<skills/>");
     expect(prompt).toContain("`portal` trigger");
     expect(prompt).toContain("`humanTask` step");
   });

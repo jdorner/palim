@@ -85,12 +85,12 @@ Click **Add User** and fill in:
   around but can't change anything. The list marks such users with
   _no roles_.
 
-With the experimental [portal](/guide/portal/) switched on, the form also
-asks for the **Account type**: an **Operator** uses this web interface
-within the limits of their roles; a **Portal account** only uses the portal
-to answer the tasks assigned to them and can't open this interface. A
-portal account can only hold roles with portal permissions (`hitl:respond`,
-`hitl:manage`, `portal:start`), such as the built-in `portal-user`.
+The form also asks for the **Account type**: an **Operator** uses this web
+interface within the limits of their roles; a **Portal account** only uses the
+[portal](/guide/portal/) to answer the tasks assigned to them and can't open
+this interface. A portal account can only hold roles with portal permissions
+(`hitl:respond`, `hitl:manage`, `portal:start`), such as the built-in
+`portal-user`.
 
 ### Editing a user
 

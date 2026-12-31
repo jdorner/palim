@@ -96,7 +96,7 @@ Core extensions cannot be deactivated. Optional extensions are disabled by defau
 
 Per-extension documentation lives in [the extension pages](docs-site/src/content/docs/extensions/). For writing your own extensions, see [Writing Extensions](docs-site/src/content/docs/developers/extensions/).
 
-The `humanTask` workflow step and `/portal/` are experimental and disabled by default. Set `HITL_ENABLED=true` and restart Palim to enable them; see [Portal](docs-site/src/content/docs/guide/portal.md).
+The portal, where people without operator access answer tasks and start workflows, is served at `/portal/`; see [Portal](docs-site/src/content/docs/guide/portal.md).
 
 ## Configuration
 
@@ -118,7 +118,6 @@ The `humanTask` workflow step and `/portal/` are experimental and disabled by de
 | `AUTH_ADMIN_USER`        | Username of the admin account seeded on first boot                                                       | `admin`                     |
 | `AUTH_ADMIN_PASSWORD`    | Password for the seeded admin (empty = generate a one-time password and log it once)                     | -                           |
 | `AUTH_SESSION_TTL_MS`    | Login token lifetime in ms                                                                               | `604800000` (7 days)        |
-| `HITL_ENABLED`           | Enable the experimental human-task/portal feature                                                        | `false`                     |
 | `PORTAL_PUBLIC_URL`      | Public URL of the [portal](docs-site/src/content/docs/guide/portal.md)                                   | -                           |
 | `DATA_DIR`               | Directory for databases, generated content, and external extensions (must not overlap `AGENT_WORK_DIR`)  | `<project>/.palim/`         |
 | `SECRETS_MASTER_KEY`     | Derivation key for SecretVault encryption                                                                | -                           |
@@ -144,7 +143,7 @@ A connection is a named, reusable set of access data for an outside service: an 
 - **Local LLMs** - Tested with models in the 20B-35B parameter range (Qwen 3.6, Gemma 4, gpt-oss). Smaller models (like Qwen 3.6 4B) work but may struggle with complex multi-turn tasks. A reasoning level other than off is recommended for most models; set it per intent next to the model in Settings.
 - **Extensions** - Functional with a stable SDK (`src/extensions/sdk.ts`). The API surface is still evolving.
 - **Workflows** - DAG-based engine with parallel fan-out, join barriers, control flow (`if`, `case`), per-item loops (`iterator`/`aggregator`), and signals (`waitFor`, `emit`). Agent steps can return structured output via an `outputSchema`. String fields support `{{...}}` template expressions with composable built-in function calls (e.g. `{{ jsonEscape(stripDataUri(image.dataUrl)) }}`). The chat agent can design workflows conversationally (`workflow-design` skill) and start, inspect, and wait for runs via the `workflow` command. Visual DAG editing in the web UI is functional but still being refined.
-- **Human tasks and portal** - Experimental (`HITL_ENABLED=true`): workflows can ask people for approvals or input in a separate end-user [portal](docs-site/src/content/docs/guide/portal.md).
+- **Human tasks and portal** - Workflows can ask people for approvals or input in a separate end-user [portal](docs-site/src/content/docs/guide/portal.md).
 
 ## Development
 
@@ -196,7 +195,7 @@ cd portal && bun install --frozen-lockfile && bun run build && cd ..
 bun run start
 ```
 
-The portal build is needed only to serve the optional HITL portal, but `bun run setup` includes it.
+The portal build is needed only to serve the portal at `/portal/`; `bun run setup` includes it.
 
 Recommendations:
 
@@ -236,8 +235,8 @@ src/
 ├── secrets/       # Encrypted vault, ACL, audit logging
 ├── variables/     # Plaintext global variable store (no ACL, no encryption)
 ├── connections/   # Connections to outside services: types (http, OAuth2, mail), service, vault scope
-├── hitl/          # Human task service (experimental)
-├── portal/        # Portal workflow launchers (experimental)
+├── hitl/          # Human task service
+├── portal/        # Portal workflow launchers
 ├── skills/        # Skill loading and YAML frontmatter parsing
 ├── tools/         # Agent tools (file ops, sandbox shell)
 ├── eval/          # Workflow design eval

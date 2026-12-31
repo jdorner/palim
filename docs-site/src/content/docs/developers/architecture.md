@@ -27,7 +27,7 @@ You give Palim a working directory - a folder on your machine where it can read,
 
 The agent operates inside a sandboxed shell. It has full access to your designated workspace but cannot touch anything else on your system. Extensions handle external integrations (APIs, messaging, web access) on behalf of the agent, keeping secrets and credentials separate.
 
-Everything runs through a job queue system. Whether it is a chat message, a scheduled task, or a webhook trigger, work is queued, processed, and logged. You can monitor it through the operator web UI. The separate `portal/` package is served at `/portal/` only when its build exists and `HITL_ENABLED=true`; compiled external extension UI bundles are stored under `DATA_DIR` and served at `/ext-ui/`.
+Everything runs through a job queue system. Whether it is a chat message, a scheduled task, or a webhook trigger, work is queued, processed, and logged. You can monitor it through the operator web UI. The separate `portal/` package is served at `/portal/` when its build exists; compiled external extension UI bundles are stored under `DATA_DIR` and served at `/ext-ui/`.
 
 ## Built-in Capabilities
 
@@ -44,7 +44,7 @@ Everything runs through a job queue system. Whether it is a chat message, a sche
 | MCP bridging           | Connect any Model Context Protocol server                                                                         |
 | Web access             | Let the agent fetch and read web pages                                                                            |
 | Data Tables            | Optional typed JSON-row tables with CSV/XLSX import/export, workflow steps, and an agent command                  |
-| Portal and human tasks | Experimental end-user task and workflow-launch portal; available only with `HITL_ENABLED=true` and a built portal |
+| Portal and human tasks | End-user portal for answering tasks and starting workflows; served when it is built |
 
 ## Who Is This For?
 

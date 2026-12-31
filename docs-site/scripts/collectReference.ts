@@ -125,7 +125,6 @@ export async function collectReference(options: { log?: (line: string) => void }
       OPENAI_DEFAULT_MODEL: "docs-model",
       AUTH_ADMIN_USER: "admin",
       AUTH_ADMIN_PASSWORD: password,
-      HITL_ENABLED: "true",
     },
     stdout: "pipe",
     stderr: "pipe",

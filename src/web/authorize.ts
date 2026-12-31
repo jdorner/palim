@@ -109,18 +109,28 @@ const RULES: readonly AuthorizationRule[] = [
 
   // Portal human tasks: cancelling and reassigning need hitl:manage; every
   // other portal call (reads included) needs hitl:respond. Which tasks a caller
-  // may see is decided by the HITL service.
+  // may see is decided by the HITL service. Acting on a task is a person's
+  // decision, never the agent's, so it also needs a login.
   {
     methods: ["POST"],
     pattern: /^\/api\/portal\/tasks\/[^/]+\/cancel$/,
     action: "manage",
     subject: "HumanTask",
+    login: true,
   },
   {
     methods: ["PATCH"],
     pattern: /^\/api\/portal\/tasks\/[^/]+\/assignees$/,
     action: "manage",
     subject: "HumanTask",
+    login: true,
+  },
+  {
+    methods: WRITE_METHODS,
+    pattern: /^\/api\/portal\/tasks\//,
+    action: "update",
+    subject: "HumanTask",
+    login: true,
   },
   // Portal submissions: what the caller started. The handlers return only the caller's own.
   {

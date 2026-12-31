@@ -20,7 +20,7 @@ const types = (sections: ReturnType<typeof buildPickerSections>) => sections.map
 
 describe("buildPickerSections", () => {
   test("orders built-ins first, sorts by label, and drops custom types shadowing a built-in", () => {
-    const sections = buildPickerSections(builtins, custom, { includeControlFlow: true, hitlEnabled: true });
+    const sections = buildPickerSections(builtins, custom, { includeControlFlow: true });
     expect(sections.map((s) => s.id)).toEqual(["steps", "control-flow"]);
     expect(types(sections)).toEqual([
       ["agent", "chunk", "http-request"],
@@ -28,19 +28,14 @@ describe("buildPickerSections", () => {
     ]);
   });
 
-  test("hides humanTask without HITL", () => {
-    const sections = buildPickerSections(builtins, custom, { includeControlFlow: true, hitlEnabled: false });
-    expect(types(sections)[1]).not.toContain("humanTask");
-  });
-
   test("omits the control-flow section when excluded", () => {
-    const sections = buildPickerSections(builtins, custom, { includeControlFlow: false, hitlEnabled: true });
+    const sections = buildPickerSections(builtins, custom, { includeControlFlow: false });
     expect(sections.map((s) => s.id)).toEqual(["steps"]);
   });
 });
 
 describe("filterPickerSections", () => {
-  const sections = buildPickerSections(builtins, custom, { includeControlFlow: true, hitlEnabled: true });
+  const sections = buildPickerSections(builtins, custom, { includeControlFlow: true });
 
   test("returns all sections for a blank query", () => {
     expect(filterPickerSections(sections, "  ")).toEqual(sections);

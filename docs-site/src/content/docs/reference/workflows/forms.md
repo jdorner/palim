@@ -3,11 +3,6 @@ title: Forms
 description: The format of portal forms, with every field type, its options, and how answers are checked.
 ---
 
-:::caution[Experimental feature]
-Forms belong to the portal and human tasks, which are experimental and require
-`HITL_ENABLED=true`.
-:::
-
 A form describes what a person fills in. The same format is used in two places:
 
 - `form` of a [Human Task step](/reference/workflows/definitions/#human-tasks)

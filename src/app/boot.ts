@@ -21,7 +21,7 @@ import {
   configuredPublicUrl,
   DATA_DIR,
   EXTERNAL_EXTENSIONS_DIR,
-  HITL_ENABLED,
+  OBSOLETE_ENV_VARS,
   PORTAL_PUBLIC_URL,
   PORTAL_UPLOADS_DIR,
   PROJECT_DIR,
@@ -179,7 +179,7 @@ export class AppBootstrap {
     private app: AnyElysia,
     private registryInitDeps: RegistryInitDeps,
     private authService: AuthService,
-    private portalUploads?: PortalUploads,
+    private portalUploads: PortalUploads,
   ) {}
 
   /**
@@ -278,35 +278,27 @@ export class AppBootstrap {
 
     // ---------------------------------------------------------------------------
     // Initialize human tasks (HITL), answered by users in the portal.
-    // Experimental: only when HITL_ENABLED is set.
     // ---------------------------------------------------------------------------
-    const portalUploads = HITL_ENABLED
-      ? new PortalUploads({ db: getDb(), dir: PORTAL_UPLOADS_DIR, workDir: WORK_DIR })
-      : undefined;
+    for (const name of OBSOLETE_ENV_VARS) log.warn(`${name} no longer has any effect; remove it from your environment`);
+    const portalUploads = new PortalUploads({ db: getDb(), dir: PORTAL_UPLOADS_DIR, workDir: WORK_DIR });
     const taskFiles = workDirTaskFiles(WORK_DIR);
     const taskStore = new TaskStore(getDb());
-    const hitlService = HITL_ENABLED
-      ? createHitlService({
-          store: taskStore,
-          uploads: portalUploads,
-          files: taskFiles,
-          directory: createUserDirectory(userStore),
-        })
-      : undefined;
-    const taskNotifier = hitlService
-      ? createTaskNotifier({
-          db: getDb(),
-          store: taskStore,
-          hitl: hitlService,
-          directory: createRecipientDirectory(userStore),
-          portalUrl: PORTAL_PUBLIC_URL,
-          timeZone: WORKFLOW_TIMEZONE,
-        })
-      : undefined;
-    if (!HITL_ENABLED) log.info("Human tasks (HITL) are disabled (set HITL_ENABLED=true to enable)");
-    // Portal workflow launchers live in the portal, which only exists with HITL.
-    const portalLaunchers = HITL_ENABLED ? createPortalLauncherRegistry() : undefined;
-    const portalSubmissions = HITL_ENABLED ? new PortalSubmissions(getDb()) : undefined;
+    const hitlService = createHitlService({
+      store: taskStore,
+      uploads: portalUploads,
+      files: taskFiles,
+      directory: createUserDirectory(userStore),
+    });
+    const taskNotifier = createTaskNotifier({
+      db: getDb(),
+      store: taskStore,
+      hitl: hitlService,
+      directory: createRecipientDirectory(userStore),
+      portalUrl: PORTAL_PUBLIC_URL,
+      timeZone: WORKFLOW_TIMEZONE,
+    });
+    const portalLaunchers = createPortalLauncherRegistry();
+    const portalSubmissions = new PortalSubmissions(getDb());
     try {
       const seed = await seedAuth({
         userStore,
@@ -447,15 +439,12 @@ export class AppBootstrap {
       portalLaunchers,
       portalUploads,
       portalSubmissions,
-      portalSubmissionViews:
-        portalLaunchers && portalSubmissions && hitlService
-          ? createSubmissionViews({
-              launchers: portalLaunchers,
-              submissions: portalSubmissions,
-              hitl: hitlService,
-              files: taskFiles,
-            })
-          : undefined,
+      portalSubmissionViews: createSubmissionViews({
+        launchers: portalLaunchers,
+        submissions: portalSubmissions,
+        hitl: hitlService,
+        files: taskFiles,
+      }),
     });
 
     // Route registry backed by the runtime extension router (served via `/ext/*`),
@@ -492,10 +481,7 @@ export class AppBootstrap {
       userStore,
       hitlService,
       taskNotifier,
-      portalApi:
-        portalLaunchers && portalSubmissions
-          ? createPortalApi({ launchers: portalLaunchers, submissions: portalSubmissions, files: taskFiles })
-          : undefined,
+      portalApi: createPortalApi({ launchers: portalLaunchers, submissions: portalSubmissions, files: taskFiles }),
     };
 
     return new AppBootstrap(
@@ -708,7 +694,7 @@ export class AppBootstrap {
     );
 
     // Portal uploads whose answer was never sent.
-    this.portalUploads?.startCleanup();
+    this.portalUploads.startCleanup();
 
     // Notify assignees and announce due human tasks; the extensions have registered their
     // channels and subscribed by now.
@@ -750,7 +736,7 @@ export class AppBootstrap {
     shutdownManager();
     stopSessionPurgeTimer();
     this.authService.stopPurgeTimer();
-    this.portalUploads?.stopCleanup();
+    this.portalUploads.stopCleanup();
     this.monitor.stopRevalidationTimer();
     closeLogStore();
     closeDb();

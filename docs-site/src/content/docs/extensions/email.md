@@ -7,8 +7,6 @@ The email extension tells people by e-mail that a [human task](/guide/portal/) i
 
 ## Setting it up
 
-The extension needs the experimental portal (`HITL_ENABLED=true`).
-
 1. On the [Connections](/guide/connections-secrets-variables/) page, add a mail connection with an SMTP server, or use an existing one. Google and Microsoft connections work too when they may send mail over SMTP. Allow the extension **email** (`ext:email`) to use it.
 2. Enable the extension under **Settings > Extensions** and select the connection in its settings.
 3. Enter the people's e-mail addresses on the [Users](/guide/users-and-roles/#adding-a-user) page.

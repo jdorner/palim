@@ -407,7 +407,7 @@ Custom steps have access to the same template engine as built-in steps:
 `env` and `secret` are deliberately unavailable inside calculated expressions;
 use their dedicated plain references. Custom extension steps are distinct from
 engine-native control nodes such as `if`, `case`, `iterator`, `waitFor`, `emit`,
-and experimental `humanTask` (available only when HITL is enabled).
+and `humanTask`.
 
 The `config` accessor is particularly useful for schema propagation: an agent step can reference a downstream step's column definitions to know what JSON structure to produce.
 

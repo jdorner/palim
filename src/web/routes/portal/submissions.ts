@@ -36,7 +36,7 @@ function submissionViewerFor(principal: ResolvedPrincipal): SubmissionViewer {
 /**
  * Creates the portal submission routes.
  *
- * @param getViews - Getter for the submission views (undefined when the portal is disabled)
+ * @param getViews - Getter for the submission views (undefined when the server runs without a portal)
  * @returns Elysia plugin
  */
 export function portalSubmissionRoutes(getViews: () => SubmissionViews | undefined) {

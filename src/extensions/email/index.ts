@@ -20,7 +20,7 @@ const CONSUMER = "ext:email";
 
 const manifest = {
   name: "email",
-  version: "1.0.0",
+  version: "1.0.1",
   description: "Notify people by e-mail about the tasks assigned to them",
   settingsSchema: Type.Object({
     connection: Type.Optional(
@@ -80,7 +80,7 @@ export function createExtension(): Extension {
 
       const hitl = ctx.internal?.hitl;
       if (!hitl) {
-        ctx.status.setWarnings(["Human tasks are disabled (HITL_ENABLED), so there is nothing to notify about."]);
+        ctx.status.setWarnings(["Human tasks are not available, so there is nothing to notify about."]);
         return;
       }
 

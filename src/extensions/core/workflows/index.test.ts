@@ -391,12 +391,12 @@ describe("getDependencyWarnings (humanTask)", () => {
     expect(warnings).toEqual([]);
   });
 
-  test("warns when human tasks are disabled", () => {
+  test("warns when human tasks are not available", () => {
     const warnings = getDependencyWarnings(
       wf({ type: "humanTask", title: "Approve", assignees: { users: ["a"] } }),
       mockCtx(false),
     );
-    expect(warnings.some((w) => w.message.includes("disabled"))).toBe(true);
+    expect(warnings.some((w) => w.message.includes("not available"))).toBe(true);
   });
 });
 

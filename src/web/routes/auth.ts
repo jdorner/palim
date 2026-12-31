@@ -3,7 +3,7 @@
  *
  * - `POST /api/auth/login` - exchange username/password for an opaque bearer token.
  * - `POST /api/auth/logout` - revoke the presented bearer token.
- * - `GET /api/auth/me` - return the authenticated user, serialized ability, portal URL (null when unset), enabled features, and the server version (operators only).
+ * - `GET /api/auth/me` - return the authenticated user, serialized ability, portal URL (null when unset), and the server version (operators only).
  * - `PUT /api/auth/me/locale` - set or clear the caller's preferred UI locale.
  *
  * @module
@@ -15,7 +15,7 @@ import { Type } from "@sinclair/typebox";
 import { APP_VERSION } from "@src/appVersion";
 import type { AuthResolver, ResolvedPrincipal, UserStore } from "@src/auth";
 import { serializeAbility } from "@src/auth";
-import { HITL_ENABLED, PORTAL_PUBLIC_URL } from "@src/config";
+import { PORTAL_PUBLIC_URL } from "@src/config";
 import { Elysia } from "elysia";
 import { clientAddress, extractBearerToken, getPrincipal } from "../auth";
 import type { LoginThrottle } from "../loginThrottle";
@@ -119,7 +119,6 @@ export function authRoutes(
         user: principal.user,
         ability: serializeAbility(principal),
         portalUrl: PORTAL_PUBLIC_URL || null,
-        features: { hitl: HITL_ENABLED },
         // End users have no use for the version, so portal accounts don't get it.
         ...(principal.user.kind === "portal" ? {} : { version: APP_VERSION }),
       });

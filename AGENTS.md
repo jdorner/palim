@@ -71,7 +71,6 @@ portal/src/           # End-user portal (separate package; `$lib` = frontend/src
 - Forms (fields, checks, rules, normalization) live only in `shared/forms/`, which imports nothing from outside itself except `subscript/justin` (only its `parse`) and `shared/templateFunctions`. Server and portal both call `evaluateForm` (portal rendering: `formState`); never validate form data or evaluate rules another way. Rule expressions run only in the interpreter in `expression.ts`, never through `subscript`'s evaluator. A new field type or rule needs cases in `spec/cases/`.
 - Form answers refer to files as `{ id }`; only `PortalUploads.resolve()` turns them into files in the work directory, and every caller ends it with `commit()` or `rollback()`.
 - `shared/templateFunctions/` must run in the browser too: no `Buffer`, `Bun` or `node:*`.
-- `humanTask`, portal triggers, and the portal are experimental and active only with `HITL_ENABLED=true`.
 
 ### Documentation
 

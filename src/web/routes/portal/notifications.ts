@@ -21,7 +21,7 @@ import { hitlViewerFor } from "../../portalEvents";
 
 /** Dependencies of {@link portalNotificationRoutes}. */
 export interface PortalNotificationRouteDeps {
-  /** Getter for the task notifier (undefined when the portal is disabled). */
+  /** Getter for the task notifier (undefined when the server runs without a portal). */
   getNotifier: () => TaskNotifier | undefined;
   /** Getter for the user store. */
   getUserStore: () => UserStore | undefined;

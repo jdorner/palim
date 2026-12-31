@@ -317,14 +317,6 @@ function stepTypePage(st: CollectedStepType, order: number): string {
   if (st.optional) {
     md += `:::note[Optional extension]\nThis step type is available when the ${ownerText} extension is enabled under **Settings > Extensions**.\n:::\n\n`;
   }
-  if (st.type === "humanTask") {
-    md +=
-      ":::caution[Experimental]\nHuman tasks are experimental and available only with `HITL_ENABLED=true`. See [Portal](/guide/portal/).\n:::\n\n";
-  }
-  if (st.type === "portal-message") {
-    md +=
-      ":::caution[Experimental]\nThe portal is experimental and available only with `HITL_ENABLED=true`. See [Portal](/guide/portal/).\n:::\n\n";
-  }
   if (st.docs?.trim()) md += `## Usage\n\n${st.docs.trim()}\n\n`;
   const config = configTable(st.configSchema as JsonSchema | undefined);
   if (config)
@@ -414,7 +406,7 @@ const BUILTIN_TRIGGERS: { type: string; what: string; source: string }[] = [
   { type: "filewatcher", what: "A file system event", source: "[File Watcher](/reference/workflows/filewatcher/)" },
   {
     type: "portal",
-    what: "An end user submitting a form in the portal (experimental, `HITL_ENABLED=true`)",
+    what: "An end user submitting a form in the portal",
     source: "[Portal](/guide/portal/)",
   },
 ];

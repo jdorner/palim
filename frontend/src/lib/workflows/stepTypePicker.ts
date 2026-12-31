@@ -30,8 +30,6 @@ export interface PickerSection {
 export interface PickerSectionOptions {
   /** Whether to include the Control Flow section. */
   includeControlFlow: boolean;
-  /** Whether human tasks are enabled on the server (gates `humanTask`). */
-  hitlEnabled: boolean;
 }
 
 const byLabel = (a: PickerStepType, b: PickerStepType) => a.label.localeCompare(b.label);
@@ -42,7 +40,7 @@ const byLabel = (a: PickerStepType, b: PickerStepType) => a.label.localeCompare(
  * Steps: built-in non-control-flow types in the given order, then custom action
  * types by label. Control Flow: built-in control-flow types by label, then
  * custom control-flow types by label. Custom types that reuse a built-in slug
- * are dropped; `humanTask` is only offered when HITL is enabled.
+ * are dropped.
  *
  * @param builtins - Built-in step types (localized)
  * @param custom - Step types registered by extensions (localized)
@@ -55,8 +53,6 @@ export function buildPickerSections(
   options: PickerSectionOptions,
 ): PickerSection[] {
   const builtinSlugs = new Set(builtins.map((b) => b.type));
-  // Human tasks are experimental and only offered when the server enables them.
-  const offered = builtins.filter((b) => b.type !== "humanTask" || options.hitlEnabled);
   const customTypes = custom.filter((c) => !builtinSlugs.has(c.type));
   const isControlFlow = (st: PickerStepType) => st.category === "control-flow";
 
@@ -64,7 +60,7 @@ export function buildPickerSections(
     {
       id: "steps",
       items: [
-        ...offered.filter((b) => !isControlFlow(b)),
+        ...builtins.filter((b) => !isControlFlow(b)),
         ...customTypes.filter((c) => !isControlFlow(c)).sort(byLabel),
       ],
     },
@@ -72,7 +68,7 @@ export function buildPickerSections(
   if (options.includeControlFlow) {
     sections.push({
       id: "control-flow",
-      items: [...offered.filter(isControlFlow).sort(byLabel), ...customTypes.filter(isControlFlow).sort(byLabel)],
+      items: [...builtins.filter(isControlFlow).sort(byLabel), ...customTypes.filter(isControlFlow).sort(byLabel)],
     });
   }
   return sections.filter((s) => s.items.length > 0);

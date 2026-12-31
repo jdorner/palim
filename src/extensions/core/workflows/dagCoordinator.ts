@@ -612,7 +612,7 @@ async function registerHumanTaskNode(
 ): Promise<void> {
   const { log, hitl } = deps;
   if (!hitl) {
-    await failStep(runId, slug, "Human tasks are disabled (set HITL_ENABLED=true)", deps);
+    await failStep(runId, slug, "Human tasks are not available", deps);
     return;
   }
 

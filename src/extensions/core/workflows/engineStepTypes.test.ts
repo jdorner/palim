@@ -4,7 +4,7 @@ import { DagStepDefSchema } from "./schemas";
 
 describe("listEngineStepTypes", () => {
   test("lists every engine step type with non-empty docs", async () => {
-    const types = await listEngineStepTypes({ hitl: true });
+    const types = await listEngineStepTypes();
 
     expect(types.map((t) => t.type)).toEqual(["agent", "if", "case", "iterator", "aggregator", "waitFor", "humanTask"]);
     for (const t of types) {
@@ -19,15 +19,9 @@ describe("listEngineStepTypes", () => {
     const schemaTypes = variants
       .map((s) => s.properties?.type?.const)
       .filter((t): t is string => typeof t === "string" && t !== "emit");
-    const listed = (await listEngineStepTypes({ hitl: true })).map((t) => t.type);
+    const listed = (await listEngineStepTypes()).map((t) => t.type);
 
     expect([...listed].sort()).toEqual([...schemaTypes].sort());
-  });
-
-  test("omits humanTask when human tasks are disabled", async () => {
-    const types = await listEngineStepTypes({ hitl: false });
-
-    expect(types.map((t) => t.type)).not.toContain("humanTask");
   });
 });
 
