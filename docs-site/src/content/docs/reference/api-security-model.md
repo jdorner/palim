@@ -55,7 +55,7 @@ On first boot, while the users table is empty, Palim seeds an **admin account** 
 | --------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------- |
 | `AUTH_ADMIN_USER`     | Username of the seeded admin                                                                                   | `admin`              |
 | `AUTH_ADMIN_PASSWORD` | Password of the seeded admin. When empty, a strong one-time password is generated and printed to the log once. | —                    |
-| `AUTH_SESSION_TTL_MS` | Lifetime of a login token                                                                                      | `604800000` (7 days) |
+| `AUTH_SESSION_TTL_MS` | How long a login token stays valid without being used                                                          | `604800000` (7 days) |
 
 These only apply to seeding. Once any user exists, changing them has no effect. Manage further accounts on the **Users** page (see [Users and Roles](/guide/users-and-roles/)) or via the [administration API](#user-and-role-administration).
 
@@ -73,6 +73,7 @@ See [Internal calls](#internal-calls).
 - `POST /api/auth/login` exchanges a username and password for an **opaque bearer token** and its expiry.
 - Passwords are hashed with **argon2id**.
 - Tokens are 32 random bytes. Only their **SHA-256 hash** is stored, so a database leak doesn't expose usable tokens.
+- Every request with a login token keeps it valid for another `AUTH_SESSION_TTL_MS` (moved at most once an hour), so it expires only after that long without a request. An open WebSocket or portal event stream alone doesn't extend it, and the tokens Palim mints for [internal calls](#internal-calls) are never extended. The expiry returned by the login is therefore the earliest one.
 - A token stops working when it expires, when the user logs out (`POST /api/auth/logout`), when the account is disabled, or when an admin sets a new password for the account. Disabling an account or setting its password revokes all its tokens immediately; an admin who sets their own password keeps the session they did it from.
 - `GET /api/auth/me` returns the current user and their serialized permissions, which the web UI uses to hide actions the user can't perform. Operator accounts also get the version and commit of the server; portal accounts don't.
 

@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { PASSWORD_MAX_LENGTH, PERMISSIONS, ROLE_ADMIN, ROLE_USER } from "@shared/auth";
 import { AuthService, UserStore } from "@src/auth";
+import { hashToken } from "@src/auth/authService";
 import { createTestDb, type TestDb } from "@src/auth/testDb";
 import { Elysia } from "elysia";
 import pkg from "../../package.json";
@@ -70,6 +71,22 @@ describe("web auth (authCheck + auth routes)", () => {
 
   afterEach(() => {
     ctx.sqlite.close();
+  });
+  test.each(["/api/auth/me", "/ext/demo/private"])("a request to %s extends the login session", async (path) => {
+    await seedUser(auth, store, "active", "pw", [{ name: ROLE_USER }]);
+    const login = await auth.login("active", "pw");
+    if (!login) throw new Error("login failed");
+    const later = login.expiresAt - 1000;
+    setSystemTime(later);
+    try {
+      const res = await app.handle(
+        new Request(`http://localhost${path}`, { headers: { authorization: `Bearer ${login.token}` } }),
+      );
+      expect(res.status).toBe(200);
+      expect(store.findSessionByTokenHash(hashToken(login.token))?.expiresAt).toBeGreaterThan(login.expiresAt);
+    } finally {
+      setSystemTime();
+    }
   });
 
   /** Logs in and returns the bearer token. */

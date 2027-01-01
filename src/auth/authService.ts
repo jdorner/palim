@@ -23,6 +23,15 @@ import type { SessionOrigin, UserRecord, UserStore } from "./userStore";
 /** Default lifetime of an issued session token, in milliseconds (7 days). */
 const DEFAULT_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
+/**
+ * A login session in use is extended at most once per this interval, so busy
+ * clients do not rewrite its expiry on every request.
+ */
+const SESSION_EXTEND_INTERVAL_MS = 60 * 60 * 1000;
+
+/** Upper bound of the extend interval as a fraction of the lifetime, for short lifetimes. */
+const SESSION_EXTEND_TTL_FRACTION = 0.1;
+
 /** Number of random bytes in an opaque session token. */
 const TOKEN_BYTES = 32;
 
@@ -47,6 +56,17 @@ export interface ResolvedPrincipal {
   sessionOrigin: SessionOrigin;
 }
 
+/** Options for {@link AuthResolver.resolveToken}. */
+export interface ResolveTokenOptions {
+  /**
+   * Whether this use keeps a login session alive by moving its expiry to a full
+   * lifetime from now. Set it only for requests a client sends, not for
+   * background checks of open connections: those would keep a forgotten tab
+   * signed in forever. Internal tokens are never extended.
+   */
+  extendSession?: boolean;
+}
+
 /**
  * Contract for resolving a bearer token to an authenticated principal.
  *
@@ -59,16 +79,17 @@ export interface AuthResolver {
    * Resolve a bearer token to a principal.
    *
    * @param token - The opaque bearer token.
+   * @param opts - Whether this use extends the session.
    * @returns The resolved principal, or null when the token is invalid/expired.
    */
-  resolveToken(token: string): ResolvedPrincipal | null;
+  resolveToken(token: string, opts?: ResolveTokenOptions): ResolvedPrincipal | null;
 }
 
 /** Result of a successful login. */
 export interface LoginResult {
   /** The opaque bearer token to present on subsequent requests. */
   token: string;
-  /** Epoch timestamp (ms) when the token expires. */
+  /** Epoch timestamp (ms) when the token expires unless it is used before then. */
   expiresAt: number;
   /** The resolved principal for the newly authenticated user. */
   principal: ResolvedPrincipal;
@@ -90,7 +111,7 @@ export interface PasswordCost {
 
 /** Options controlling {@link AuthService} behavior. */
 export interface AuthServiceOptions {
-  /** Session token lifetime in ms; defaults to {@link DEFAULT_SESSION_TTL_MS}. */
+  /** Session token lifetime in ms, for logins counted from the last use; defaults to {@link DEFAULT_SESSION_TTL_MS}. */
   sessionTtlMs?: number;
   /**
    * Optional argon2id cost override. When omitted, `Bun.password` library
@@ -221,12 +242,14 @@ export class AuthService implements AuthResolver {
    * Resolve a bearer token to an authenticated principal.
    *
    * Rejects unknown or expired tokens and disabled users. On success, refreshes
-   * the session's last-used timestamp.
+   * the session's last-used timestamp and, when asked to, extends a login session.
    *
    * @param token - The opaque bearer token.
+   * @param opts - Whether this use extends the session.
    * @returns The resolved principal, or null when invalid/expired.
+   * @throws When the store read or write fails.
    */
-  resolveToken(token: string): ResolvedPrincipal | null {
+  resolveToken(token: string, opts: ResolveTokenOptions = {}): ResolvedPrincipal | null {
     if (!token) return null;
     const session = this.store.findSessionByTokenHash(hashToken(token));
     if (!session) return null;
@@ -241,8 +264,19 @@ export class AuthService implements AuthResolver {
     const user = this.store.getUserById(session.userId);
     if (!user || user.disabled) return null;
 
-    this.store.touchSession(session.id, now);
+    const extend = opts.extendSession === true && session.origin === "login";
+    this.store.touchSession(session.id, now, extend ? this.extendedExpiry(session.expiresAt, now) : undefined);
     return this.buildPrincipal(user, session.origin);
+  }
+
+  /**
+   * The new expiry of a login session used now, or undefined when it was
+   * extended recently enough (or already expires later).
+   */
+  private extendedExpiry(expiresAt: number, now: number): number | undefined {
+    const extended = now + this.sessionTtlMs;
+    const interval = Math.min(SESSION_EXTEND_INTERVAL_MS, this.sessionTtlMs * SESSION_EXTEND_TTL_FRACTION);
+    return extended - expiresAt >= interval ? extended : undefined;
   }
 
   /**

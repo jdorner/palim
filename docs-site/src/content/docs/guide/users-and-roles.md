@@ -27,8 +27,9 @@ click the key icon (**Password**) in your own row.
 Both settings only matter on that first start. Changing them later has no
 effect; manage accounts from the **Users** page instead.
 
-A sign-in lasts 7 days by default. Change this with `AUTH_SESSION_TTL_MS`
-(in milliseconds).
+You stay signed in as long as you use Palim. After 7 days without any
+activity you have to sign in again. Change this period with
+`AUTH_SESSION_TTL_MS` (in milliseconds).
 
 The menu under your name, top right, signs you out and sets the language
 of the interface for your account. **Browser default** follows the

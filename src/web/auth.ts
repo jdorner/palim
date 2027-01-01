@@ -55,6 +55,7 @@ const resolved = new WeakMap<Request, ResolvedPrincipal | null>();
 
 /**
  * Resolves the request's bearer token to a principal, memoized per request.
+ * A request counts as activity, so it extends a login session.
  *
  * @param request - The incoming request.
  * @param resolver - The resolver mapping tokens to principals.
@@ -63,7 +64,9 @@ const resolved = new WeakMap<Request, ResolvedPrincipal | null>();
 export function resolveRequestPrincipal(request: Request, resolver: AuthResolver): ResolvedPrincipal | null {
   const cached = resolved.get(request);
   if (cached !== undefined) return cached;
-  const principal = resolver.resolveToken(extractBearerToken(request.headers.get("authorization")));
+  const principal = resolver.resolveToken(extractBearerToken(request.headers.get("authorization")), {
+    extendSession: true,
+  });
   resolved.set(request, principal);
   return principal;
 }
