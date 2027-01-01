@@ -466,6 +466,10 @@
       },
       "description": "Eine Web-API unter einer Basis-URL, mit Token, Benutzername und Passwort oder API-Schlüssel.",
       "fields": {
+        "allowPrivateNetwork": {
+          "description": "Der Server darf im eigenen Netz liegen (localhost, 192.168.x.x, …). Aus: Nur öffentliche Adressen werden kontaktiert",
+          "title": "Internes Netz erlauben"
+        },
         "allowSelfSigned": {
           "description": "Jedes TLS-Zertifikat dieses Servers ungeprüft akzeptieren; nur für einen Server im eigenen Netz",
           "title": "Selbstsignierte Zertifikate erlauben"
@@ -604,6 +608,10 @@
       },
       "description": "Jede API mit OAuth2-Anmeldung; du gibst die Endpunkte des Anbieters ein.",
       "fields": {
+        "allowPrivateNetwork": {
+          "description": "Die API und die Endpunkte dürfen im eigenen Netz liegen (localhost, 192.168.x.x, …). Aus: Nur öffentliche Adressen werden kontaktiert",
+          "title": "Internes Netz erlauben"
+        },
         "authUrl": {
           "title": "Autorisierungs-Endpunkt"
         },
@@ -976,6 +984,8 @@
   "mcp": {
     "addServer": "MCP-Server hinzufügen",
     "addTitle": "MCP-Server hinzufügen",
+    "allowPrivateNetwork": "Internes Netz erlauben",
+    "allowPrivateNetworkHint": "Der Server darf im eigenen Netz liegen (localhost, 192.168.x.x, …). Aus: Nur öffentliche Adressen werden kontaktiert",
     "arguments": "Argumente (kommagetrennt)",
     "colLastSynced": "Zuletzt synchronisiert",
     "command": "Befehl",

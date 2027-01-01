@@ -83,11 +83,15 @@ export function createHttpAccessResolver(ctx: Pick<ExtensionContext, "connection
     const own = config.headers ?? {};
     if (!config.connection) {
       if (!config.url) throw new Error(`MCP server "${server.name}" has no url`);
-      return { url: new URL(config.url), headers: { ...own } };
+      return {
+        url: new URL(config.url),
+        headers: { ...own },
+        ...(config.allowPrivateNetwork === true ? { allowPrivateNetwork: true } : {}),
+      };
     }
     const resolved = await ctx.connections.resolve(config.connection, { consumer: MCP_CONSUMER });
     if (!resolved.http) throw new Error(`Connection "${config.connection}" gives no HTTP access`);
-    const { baseUrl, headers, query, allowSelfSigned } = resolved.http;
+    const { baseUrl, headers, query, allowSelfSigned, allowPrivateNetwork } = resolved.http;
     // The connection's headers win, whatever the case of the server's own.
     const taken = new Set(Object.keys(headers).map((key) => key.toLowerCase()));
     const kept = Object.fromEntries(Object.entries(own).filter(([key]) => !taken.has(key.toLowerCase())));
@@ -95,6 +99,7 @@ export function createHttpAccessResolver(ctx: Pick<ExtensionContext, "connection
       url: serverUrl(baseUrl, config.url ?? "", query),
       headers: { ...kept, ...headers },
       ...(allowSelfSigned ? { allowSelfSigned } : {}),
+      ...(allowPrivateNetwork ? { allowPrivateNetwork } : {}),
     };
   };
 }

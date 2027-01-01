@@ -1,11 +1,12 @@
 /**
- * Tests for the TLS handling of the MCP client manager's HTTP transports.
+ * Tests for the HTTP transports of the MCP client manager: TLS handling, and
+ * which addresses they may reach.
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { SELF_SIGNED_TEST_TLS } from "@src/utils/selfSignedTestTls";
 import type { Logger } from "logging";
-import { createClientManager, unverifiedFetch } from "./clientManager";
+import { createClientManager } from "./clientManager";
 import type { McpServerDefinition } from "./types";
 
 const logger = { debug() {}, info() {}, warn() {}, error() {} } as unknown as Logger;
@@ -53,7 +54,12 @@ describe("self-signed MCP servers", () => {
 
   test("connects only when the access allows it, and reconnects when that changes", async () => {
     let allowSelfSigned = false;
-    const manager = createClientManager(logger, async () => ({ url, headers: {}, allowSelfSigned }));
+    const manager = createClientManager(logger, async () => ({
+      url,
+      headers: {},
+      allowSelfSigned,
+      allowPrivateNetwork: true,
+    }));
     try {
       await expect(manager.listTools(definition)).rejects.toThrow("self signed certificate");
       allowSelfSigned = true;
@@ -64,9 +70,43 @@ describe("self-signed MCP servers", () => {
       await manager.shutdown();
     }
   });
+});
 
-  test("another origin is still verified", async () => {
-    await expect(unverifiedFetch("https://mcp.example")(url)).rejects.toThrow("self signed certificate");
-    expect((await unverifiedFetch(url.origin)(url)).status).toBe(405);
+describe("internal MCP servers", () => {
+  let server: ReturnType<typeof Bun.serve>;
+  let hits: string[] = [];
+
+  beforeAll(() => {
+    server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch(req) {
+        hits.push(`${req.method} ${new URL(req.url).pathname}`);
+        return new Response("internal", { status: 404 });
+      },
+    });
   });
+
+  afterAll(() => {
+    server.stop(true);
+  });
+
+  for (const type of ["streamable-http", "sse"] as const) {
+    test(`${type}: nothing reaches an internal address unless it is allowed`, async () => {
+      let allowPrivateNetwork = false;
+      // By name: the check looks at the address, not at the spelling.
+      const url = new URL(`http://localhost:${server.port}/mcp`);
+      const manager = createClientManager(logger, async () => ({ url, headers: {}, allowPrivateNetwork }));
+      hits = [];
+      try {
+        await expect(manager.listTools({ ...definition, type })).rejects.toThrow("Allow internal network");
+        expect(hits).toEqual([]);
+        allowPrivateNetwork = true;
+        await expect(manager.listTools({ ...definition, type })).rejects.toThrow();
+        expect(hits.length).toBeGreaterThan(0);
+      } finally {
+        await manager.shutdown();
+      }
+    });
+  }
 });

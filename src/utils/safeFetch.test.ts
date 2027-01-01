@@ -3,11 +3,13 @@ import {
   allowHostsFromSetting,
   BlockedTargetError,
   embeddedIPv4,
+  findPrivateTarget,
+  guardedFetch,
   type HostResolver,
   isBlockedAddress,
   parseAllowlist,
   RequestTimeoutError,
-  resolveTarget,
+  resolveTargets,
   safeFetch,
 } from "./safeFetch";
 import { SELF_SIGNED_TEST_TLS } from "./selfSignedTestTls";
@@ -73,7 +75,7 @@ describe("allowHostsFromSetting", () => {
   });
 });
 
-describe("resolveTarget", () => {
+describe("resolveTargets", () => {
   const resolveTo =
     (...addresses: string[]): HostResolver =>
     async () =>
@@ -81,14 +83,14 @@ describe("resolveTarget", () => {
 
   test("refuses non-http schemes and credentials in the URL", async () => {
     const list = parseAllowlist();
-    await expect(resolveTarget(new URL("file:///etc/passwd"), list, resolveTo())).rejects.toThrow(BlockedTargetError);
-    await expect(resolveTarget(new URL("http://u:p@example.com/"), list, resolveTo("8.8.8.8"))).rejects.toThrow(
+    await expect(resolveTargets(new URL("file:///etc/passwd"), list, resolveTo())).rejects.toThrow(BlockedTargetError);
+    await expect(resolveTargets(new URL("http://u:p@example.com/"), list, resolveTo("8.8.8.8"))).rejects.toThrow(
       "credentials",
     );
   });
 
   test("refuses a name with any private address among its answers", async () => {
-    const run = resolveTarget(new URL("http://mixed.example/"), parseAllowlist(), resolveTo("8.8.8.8", "10.0.0.1"));
+    const run = resolveTargets(new URL("http://mixed.example/"), parseAllowlist(), resolveTo("8.8.8.8", "10.0.0.1"));
     await expect(run).rejects.toThrow("10.0.0.1");
   });
 
@@ -96,25 +98,24 @@ describe("resolveTarget", () => {
     const failing: HostResolver = async () => {
       throw new Error("ENOTFOUND");
     };
-    await expect(resolveTarget(new URL("http://nope.example/"), parseAllowlist(), failing)).rejects.toThrow(
+    await expect(resolveTargets(new URL("http://nope.example/"), parseAllowlist(), failing)).rejects.toThrow(
       "Cannot resolve",
     );
   });
 
   test("lets allowlisted names, suffixes and ranges through", async () => {
     const list = parseAllowlist(["llm.lan", ".corp.example", "192.168.1.0/24", "[fd00::5]"]);
-    await expect(resolveTarget(new URL("http://LLM.lan/"), list, resolveTo("10.0.0.9"))).resolves.toEqual({
-      address: "10.0.0.9",
-      family: 4,
-    });
+    await expect(resolveTargets(new URL("http://LLM.lan/"), list, resolveTo("10.0.0.9"))).resolves.toEqual([
+      { address: "10.0.0.9", family: 4 },
+    ]);
     await expect(
-      resolveTarget(new URL("http://wiki.corp.example/"), list, resolveTo("10.1.1.1")),
+      resolveTargets(new URL("http://wiki.corp.example/"), list, resolveTo("10.1.1.1")),
     ).resolves.toBeDefined();
-    await expect(resolveTarget(new URL("http://printer/"), list, resolveTo("192.168.1.20"))).resolves.toBeDefined();
-    await expect(resolveTarget(new URL("http://[fd00::5]/"), list, resolveTo())).resolves.toBeDefined();
-    await expect(resolveTarget(new URL("http://192.168.2.1/"), list, resolveTo())).rejects.toThrow(BlockedTargetError);
+    await expect(resolveTargets(new URL("http://printer/"), list, resolveTo("192.168.1.20"))).resolves.toBeDefined();
+    await expect(resolveTargets(new URL("http://[fd00::5]/"), list, resolveTo())).resolves.toBeDefined();
+    await expect(resolveTargets(new URL("http://192.168.2.1/"), list, resolveTo())).rejects.toThrow(BlockedTargetError);
     // A suffix entry does not match the bare domain.
-    await expect(resolveTarget(new URL("http://corp.example/"), list, resolveTo("10.1.1.1"))).rejects.toThrow(
+    await expect(resolveTargets(new URL("http://corp.example/"), list, resolveTo("10.1.1.1"))).rejects.toThrow(
       BlockedTargetError,
     );
   });
@@ -316,5 +317,108 @@ describe("safeFetch", () => {
 
   test("refuses an invalid URL", async () => {
     await expect(safeFetch("not a url", opts)).rejects.toThrow("Invalid URL");
+  });
+});
+
+describe("guardedFetch", () => {
+  const loopback = { address: "127.0.0.1", family: 4 };
+
+  test("streams the response and shows the requested URL, not the pinned address", async () => {
+    let finish = () => {};
+    const server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode("first"));
+              finish = () => controller.close();
+            },
+          }),
+        ),
+    });
+    try {
+      const url = `http://app.test:${server.port}/events`;
+      const res = await guardedFetch({ allowHosts: ["app.test"], resolve: async () => [loopback] })(url);
+      expect(res.url).toBe(url);
+      // Readable while the response is still open.
+      const chunk = await res.body!.getReader().read();
+      expect(new TextDecoder().decode(chunk.value)).toBe("first");
+      finish();
+    } finally {
+      server.stop(true);
+    }
+  });
+
+  test("refuses a name that turns from a public to an internal address", async () => {
+    let address = "93.184.216.34";
+    const list = parseAllowlist();
+    const resolve: HostResolver = async () => [{ address, family: 4 }];
+    await expect(resolveTargets(new URL("http://rebind.test/"), list, resolve)).resolves.toHaveLength(1);
+    address = "127.0.0.1";
+    await expect(guardedFetch({ resolve })("http://rebind.test/")).rejects.toThrow(BlockedTargetError);
+  });
+
+  test("returns a redirect instead of following it", async () => {
+    const server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: () => new Response(null, { status: 307, headers: { location: "http://169.254.169.254/" } }),
+    });
+    try {
+      const res = await guardedFetch({ allowHosts: ["127.0.0.1"] })(`http://127.0.0.1:${server.port}/`);
+      expect(res.status).toBe(307);
+    } finally {
+      server.stop(true);
+    }
+  });
+
+  test("tries the next address when the first refuses the connection", async () => {
+    const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: async (req) => new Response(await req.text()) });
+    try {
+      const resolve: HostResolver = async () => [{ address: "::1", family: 6 }, loopback];
+      const res = await guardedFetch({ allowHosts: ["app.test"], resolve })(`http://app.test:${server.port}/`, {
+        method: "POST",
+        body: "payload",
+      });
+      expect(await res.text()).toBe("payload");
+    } finally {
+      server.stop(true);
+    }
+  });
+
+  test("skips the certificate check only for the given origin", async () => {
+    const server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      tls: SELF_SIGNED_TEST_TLS,
+      fetch: () => new Response("ok"),
+    });
+    const origin = `https://127.0.0.1:${server.port}`;
+    const send = (unverifiedOrigin: string) => guardedFetch({ allowHosts: ["127.0.0.1"], unverifiedOrigin })(origin);
+    try {
+      await expect(send("https://mcp.example")).rejects.toThrow("self signed certificate");
+      expect((await send(origin)).status).toBe(200);
+    } finally {
+      server.stop(true);
+    }
+  });
+});
+
+describe("findPrivateTarget", () => {
+  test("names the internal address, null for public, undefined when unknown", async () => {
+    const mixed: HostResolver = async () => [
+      { address: "8.8.8.8", family: 4 },
+      { address: "10.0.0.1", family: 4 },
+    ];
+    expect(await findPrivateTarget("http://NAS.lan/x", mixed)).toEqual({ hostname: "nas.lan", address: "10.0.0.1" });
+    expect(await findPrivateTarget("http://[::1]:80/")).toEqual({ hostname: "::1", address: "::1" });
+    expect(await findPrivateTarget("https://8.8.8.8/")).toBeNull();
+    expect(await findPrivateTarget("not a url")).toBeUndefined();
+    const failing: HostResolver = async () => {
+      throw new Error("ENOTFOUND");
+    };
+    expect(await findPrivateTarget("http://gone.test/", failing)).toBeUndefined();
   });
 });

@@ -15,6 +15,10 @@
  *
  * Operators let intentional internal targets through with `allowHosts`.
  *
+ * `guardedFetch` has the same address check and pinning for clients that
+ * stream responses and handle redirects and time limits themselves (the MCP
+ * SDK). `findPrivateTarget` tells when an address is saved whether it is internal.
+ *
  * Kept free of `@src`/`@shared` imports: it is re-exported from `@ext/sdk`.
  */
 
@@ -304,24 +308,24 @@ function addressAllowed(address: string, list: HostAllowlist): boolean {
 const defaultResolve: HostResolver = (hostname) => dnsLookup(hostname, { all: true, verbatim: true });
 
 /**
- * Resolves a URL's host and picks the address to connect to, refusing
- * blocked addresses that the allowlist does not cover. Every address of the
- * name must pass, so a mixed public/private answer is refused too.
+ * Resolves a URL's host to the addresses to connect to, refusing blocked
+ * addresses that the allowlist does not cover. Every address of the name must
+ * pass, so a mixed public/private answer is refused too.
  *
  * @param url - The target URL
  * @param list - The parsed allowlist
  * @param resolve - Hostname resolver
- * @returns The address to connect to
+ * @returns The addresses to connect to, in the resolver's order (at least one)
  * @throws {BlockedTargetError} When the scheme is not http(s), the name does not resolve, or an address is blocked
  */
-export async function resolveTarget(url: URL, list: HostAllowlist, resolve: HostResolver): Promise<ResolvedAddress> {
+export async function resolveTargets(url: URL, list: HostAllowlist, resolve: HostResolver): Promise<ResolvedAddress[]> {
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new BlockedTargetError(`Only http and https URLs are allowed, not ${url.protocol}`);
   }
   if (url.username || url.password) {
     throw new BlockedTargetError("URLs with credentials (user:pass@host) are not allowed");
   }
-  const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  const hostname = bareHostname(url);
   const literal = isIP(hostname);
   let addresses: ResolvedAddress[];
   if (literal) {
@@ -339,11 +343,76 @@ export async function resolveTarget(url: URL, list: HostAllowlist, resolve: Host
     if (!byName && isBlockedAddress(a.address) && !addressAllowed(a.address, list)) {
       throw new BlockedTargetError(
         `Refusing to connect to ${hostname} (${a.address}): private, loopback or reserved address. ` +
-          "An administrator can allow it in the extension's allowHosts setting.",
+          'An administrator can allow it: with "Allow internal network" on the connection or MCP server, ' +
+          "else in the extension's allowHosts setting.",
       );
     }
   }
-  return addresses[0]!;
+  return addresses;
+}
+
+/**
+ * The hostname of a URL in lower case, without the brackets of an IPv6 address.
+ *
+ * @param url - The URL
+ * @returns The bare hostname
+ */
+function bareHostname(url: URL): string {
+  return url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+}
+
+/** An address in the internal network that a URL leads to. */
+export interface PrivateTarget {
+  /** The URL's hostname. */
+  hostname: string;
+  /** The private, loopback or reserved address it stands for. */
+  address: string;
+}
+
+/** Time limit of the name lookup in {@link findPrivateTarget}. */
+const LOOKUP_TIMEOUT_MS = 3_000;
+
+/**
+ * Tells whether a URL leads into the internal network right now. Meant for
+ * hints when an address is saved; it protects nothing, because a name can
+ * change its address later. Requests need {@link safeFetch} or {@link guardedFetch}.
+ *
+ * @param url - The URL
+ * @param resolve - Hostname resolver
+ * @returns The first internal address, null when all are public, or undefined when the URL is invalid or its name does not resolve (in time)
+ */
+export async function findPrivateTarget(
+  url: string,
+  resolve: HostResolver = defaultResolve,
+): Promise<PrivateTarget | null | undefined> {
+  if (!URL.canParse(url)) return undefined;
+  const hostname = bareHostname(new URL(url));
+  if (isIP(hostname)) return isBlockedAddress(hostname) ? { hostname, address: hostname } : null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<ResolvedAddress[]>((done) => {
+    timer = setTimeout(() => done([]), LOOKUP_TIMEOUT_MS);
+  });
+  try {
+    const addresses = await Promise.race([resolve(hostname), timeout]);
+    if (addresses.length === 0) return undefined;
+    const blocked = addresses.find((a) => isBlockedAddress(a.address));
+    return blocked ? { hostname, address: blocked.address } : null;
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Why an address is refused that leads into the internal network.
+ *
+ * @param target - The internal address
+ * @returns The message, naming the setting that allows it
+ */
+export function privateTargetMessage(target: PrivateTarget): string {
+  const where = target.hostname === target.address ? target.hostname : `${target.hostname} (${target.address})`;
+  return `${where} is in the internal network; turn on "Allow internal network" to use it`;
 }
 
 /** Headers that must not follow a redirect to another origin. */
@@ -401,6 +470,96 @@ function pinnedUrl(url: URL, address: ResolvedAddress): string {
   return pinned.href;
 }
 
+/** Error codes of Bun's fetch for a connection that was never made, so nothing was sent (the last two: Bun 1.4). */
+const NOT_CONNECTED_CODES = new Set([
+  "ECONNREFUSED",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
+  "ConnectionRefused",
+  "FailedToOpenSocket",
+]);
+
+/**
+ * Sends one request to the first of the checked addresses that accepts a
+ * connection (`localhost` is often `::1` and `127.0.0.1`, with a server on only
+ * one of them). Redirects are not followed.
+ *
+ * @param url - The requested URL
+ * @param addresses - The checked addresses
+ * @param init - The request; its `headers` get the original `Host`
+ * @param unverified - Whether any TLS certificate is accepted
+ * @returns The response
+ * @throws The error of the last address tried
+ */
+async function fetchPinned(
+  url: URL,
+  addresses: readonly ResolvedAddress[],
+  init: RequestInit & { headers: Headers },
+  unverified: boolean,
+): Promise<Response> {
+  init.headers.set("host", url.host);
+  const hostname = bareHostname(url);
+  const request = {
+    ...init,
+    redirect: "manual",
+    ...(url.protocol === "https:"
+      ? {
+          tls: {
+            ...(isIP(hostname) ? {} : { serverName: hostname }),
+            ...(unverified ? { rejectUnauthorized: false } : {}),
+          },
+        }
+      : {}),
+  } as RequestInit;
+  for (let i = 0; ; i++) {
+    try {
+      return await fetch(pinnedUrl(url, addresses[i]!), request);
+    } catch (err) {
+      const code = (err as { code?: unknown } | null)?.code;
+      if (i + 1 >= addresses.length || typeof code !== "string" || !NOT_CONNECTED_CODES.has(code)) throw err;
+    }
+  }
+}
+
+/** Options for {@link guardedFetch}. */
+export interface GuardedFetchOptions {
+  /** Internal targets that are allowed, as in {@link SafeFetchOptions.allowHosts}. */
+  allowHosts?: readonly string[];
+  /** Origin whose TLS certificate is not verified. */
+  unverifiedOrigin?: string;
+  /** Hostname resolver. Default `dns.lookup` with `all: true`. */
+  resolve?: HostResolver;
+}
+
+/**
+ * Creates a `fetch` that checks and pins the target address of every request
+ * like {@link safeFetch}, but streams the response. It never follows a
+ * redirect: the caller gets the 3xx response and sends the next request through
+ * the same function. Size and time limits are the caller's.
+ *
+ * @param options - Allowed internal targets and TLS exemption
+ * @returns The fetch function; it throws {@link BlockedTargetError} for a refused target
+ */
+export function guardedFetch(
+  options: GuardedFetchOptions = {},
+): (input: string | URL, init?: RequestInit) => Promise<Response> {
+  const list = parseAllowlist(options.allowHosts);
+  const resolve = options.resolve ?? defaultResolve;
+  return async (input, init) => {
+    const url = new URL(input);
+    const addresses = await resolveTargets(url, list, resolve);
+    const response = await fetchPinned(
+      url,
+      addresses,
+      { ...init, headers: new Headers(init?.headers) },
+      url.origin === options.unverifiedOrigin,
+    );
+    // Callers resolve relative addresses against it, so it must not show the pinned IP.
+    Object.defineProperty(response, "url", { value: url.href });
+    return response;
+  };
+}
+
 /**
  * Sends an HTTP request to a target the agent or a workflow controls, with the
  * SSRF, redirect, size and time limits described in the module comment.
@@ -439,26 +598,10 @@ export async function safeFetch(input: string | URL, options: SafeFetchOptions =
   const unverifiedOrigin = options.allowSelfSigned ? url.origin : undefined;
 
   for (let hop = 0; ; hop++) {
-    const address = await resolveTarget(url, list, resolve);
-    headers.set("host", url.host);
-    const hostname = url.hostname.replace(/^\[|\]$/g, "");
+    const addresses = await resolveTargets(url, list, resolve);
     let res: Response;
     try {
-      res = await fetch(pinnedUrl(url, address), {
-        method,
-        headers,
-        body,
-        redirect: "manual",
-        signal,
-        ...(url.protocol === "https:"
-          ? {
-              tls: {
-                ...(isIP(hostname) ? {} : { serverName: hostname }),
-                ...(url.origin === unverifiedOrigin ? { rejectUnauthorized: false } : {}),
-              },
-            }
-          : {}),
-      } as RequestInit);
+      res = await fetchPinned(url, addresses, { method, headers, body, signal }, url.origin === unverifiedOrigin);
     } catch (err) {
       throw mapAbort(err);
     }

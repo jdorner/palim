@@ -69,7 +69,7 @@ function resolver(access: Partial<ResolvedConnection> = {}) {
       authMode: "bearer",
       config: { baseUrl },
       secrets: { token: "t0k3n" },
-      http: { baseUrl, headers: { Authorization: "Bearer t0k3n" }, query: { key: "q1" } },
+      http: { baseUrl, headers: { Authorization: "Bearer t0k3n" }, query: { key: "q1" }, allowPrivateNetwork: true },
       ...access,
     };
   };
@@ -155,7 +155,13 @@ describe("performConnectionRequest", () => {
       fetch: () => new Response("ok"),
     });
     const send = (allowSelfSigned: boolean) => {
-      const http = { baseUrl: `https://127.0.0.1:${secure.port}`, headers: {}, query: {}, allowSelfSigned };
+      const http = {
+        baseUrl: `https://127.0.0.1:${secure.port}`,
+        headers: {},
+        query: {},
+        allowSelfSigned,
+        allowPrivateNetwork: true,
+      };
       return performConnectionRequest(get("/"), deps(resolver({ http }).resolve));
     };
     try {
@@ -164,6 +170,13 @@ describe("performConnectionRequest", () => {
     } finally {
       secure.stop(true);
     }
+  });
+
+  test("refuses an internal base URL when the connection does not allow it", async () => {
+    const { resolve } = resolver({ http: { baseUrl, headers: {}, query: {} } });
+    const err = await performConnectionRequest(get("repos"), deps(resolve)).catch((e) => e);
+    expect(err).toBeInstanceOf(ConnectionRequestError);
+    expect(err.message).toContain("Allow internal network");
   });
 
   test("never hands the access data back", async () => {

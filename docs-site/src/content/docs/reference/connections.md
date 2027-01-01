@@ -135,6 +135,17 @@ Microsoft issues a token for one resource at a time, so mail needs a Microsoft c
 
 The `scopes` field lists the scopes the connection needs. After the sign-in, Palim compares them with the scopes the provider granted. A missing one makes the connection `missing_scopes`: the list shows which, and **Extend permission** signs in again, asking for the scopes granted before plus the missing ones. Adding a scope to an existing connection works the same way: the tokens stay, the status shows the missing scope until the permission is extended.
 
+## Internal Network
+
+Palim contacts the server of a connection only at public addresses, unless **Allow internal network** (`allowPrivateNetwork`) is on. Turn it on for a server in your own network or on the same machine: `localhost`, `10.x`, `172.16.x`–`172.31.x`, `192.168.x`, and the other private, loopback, and reserved ranges. The types `http`, `oauth2`, and `mcp` have the setting; it is off by default.
+
+- **On save**, an address that is in the internal network is refused with a message that names the IP, until you turn the setting on. A name that does not resolve at that time is saved.
+- **On every request**, the address is checked again and the request goes to the checked IP. So a public name that points to an internal address later is refused, too (DNS rebinding).
+- It covers only the hosts you entered: the base URL, and for `oauth2` the token and device endpoints. Redirects to other internal hosts stay refused.
+- `google`, `microsoft`, and `github` have no such setting; their base URL must be public. `mail` connections are not checked: their hosts may be internal.
+
+Connections from before this setting got it on the first start after the update: on when their address was internal then, otherwise off. If a name did not resolve at that moment, the log has a warning; turn the setting on yourself if the server is internal.
+
 ## TLS Certificates
 
 Palim verifies the TLS certificate of every server a connection talks to: it must come from a trusted certificate authority (CA) and match the hostname. There are two ways to reach a server whose certificate fails that check:
@@ -162,11 +173,12 @@ All methods share these fields. Capability: `http`.
 | Field             | Description                                                                                             |
 | ----------------- | ------------------------------------------------------------------------------------------------------- |
 | `baseUrl`         | Address request paths are relative to; must start with `http://` or `https://`                          |
+| `allowPrivateNetwork` | The base URL's host may be a private address (default: off); see [Internal network](#internal-network) |
 | `allowSelfSigned` | Accept any TLS certificate of the server (default: off); see [TLS certificates](#tls-certificates) |
 
-**Use in `http-request`:** the step's `url` is a path relative to the base URL (an absolute URL on the same origin also works); a URL that leads to another origin fails the step. The connection's headers replace same-named headers of the step, and its query parameter is added. The base URL's own host may be a private address, as in the test. Its auth headers (including an API key header) are dropped when a redirect leaves the origin.
+**Use in `http-request`:** the step's `url` is a path relative to the base URL (an absolute URL on the same origin also works); a URL that leads to another origin fails the step. The connection's headers replace same-named headers of the step, and its query parameter is added. The base URL's own host may be a private address only with `allowPrivateNetwork`, as in the test. Its auth headers (including an API key header) are dropped when a redirect leaves the origin.
 
-**Test:** a `GET` request to the base URL with the access data. `401` and `403` count as refused access data; every other answer means the server is reachable and accepts them. The base URL's own host may be a private address (whoever may change connections chose it); every other private target, e.g. after a redirect, is refused as in `http-request`.
+**Test:** a `GET` request to the base URL with the access data. `401` and `403` count as refused access data; every other answer means the server is reachable and accepts them. The base URL's own host may be a private address only with `allowPrivateNetwork`; every other private target, e.g. after a redirect, is refused as in `http-request`.
 
 ### `mail` (core)
 

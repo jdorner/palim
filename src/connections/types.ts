@@ -255,6 +255,12 @@ export interface ConnectionHttpAccess {
    * URL's origin are accepted. Pass it on to `safeFetch`. Default false.
    */
   allowSelfSigned?: boolean;
+  /**
+   * Whether the base URL's host may be a private, loopback or reserved address.
+   * Users of the access put the host into `allowHosts` of `safeFetch` only
+   * then. Default false.
+   */
+  allowPrivateNetwork?: boolean;
 }
 
 /** Options for {@link ConnectionTypeDefinition.test}. */
@@ -295,6 +301,17 @@ export interface ConnectionTypeDefinition {
    * the base URL). Secret properties are marked `sensitive: true`.
    */
   fields?: TObject;
+  /**
+   * The URLs Palim itself requests for a connection, for a type whose `fields`
+   * have the boolean `allowPrivateNetwork`. Saving a connection with the field
+   * off is refused when one of them leads into the internal network. A stored
+   * connection without the field gets it on first use: on when one of them is
+   * internal at that time.
+   *
+   * @param connection - The connection's sign-in method and plain settings
+   * @returns The URLs; empty strings are ignored
+   */
+  addresses?: (connection: ConnectionCapabilityInput) => string[];
   /** The sign-in methods, keyed by mode id, in display order. At least one. */
   authModes: Record<string, ConnectionAuthModeDefinition>;
   /**

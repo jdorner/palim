@@ -46,7 +46,16 @@ Each MCP server entry has a **Name** (lowercase letters, digits and hyphens; it 
 The form edits command and args; env and working directory come from an
 import (or the API) and are kept when you edit the server in the form.
 
-HTTP and SSE servers take a **URL** and optional **Headers** (e.g. `Authorization: Bearer …`) instead of command, args and env, or a **Connection** (see [Remote Servers with Connections](#remote-servers-with-connections)).
+HTTP and SSE servers take a **URL**, **Allow internal network** and optional **Headers** (e.g. `Authorization: Bearer …`) instead of command, args and env, or a **Connection** (see [Remote Servers with Connections](#remote-servers-with-connections)).
+
+**Allow internal network** is off by default: Palim then contacts the server only at a public address. Turn it on for a server in your own network or on the same machine (`localhost`, `192.168.x.x`, …).
+
+- Saving a server whose address is internal is refused until the setting is on. Every request checks the address again, so a public name that points to an internal address later is refused, too.
+- For a server that uses a connection, the [connection's setting](/reference/connections/#internal-network) counts.
+- In an imported JSON configuration, add `"allowPrivateNetwork": true` to the server's entry. An internal server without it is added, but cannot be synced until you turn the setting on.
+- Servers from before this setting got it on the first start after the update: on when their address was internal then, otherwise off.
+
+The setting covers only the address Palim connects to. An MCP server's tools run on that server, outside Palim's checks: a browser or fetch server can reach whatever its own machine can reach, so choose servers with that in mind.
 
 Palim speaks MCP protocol revision 2026-07-28 and falls back to 2025-11-25 for older servers. On connect it asks the server with `server/discover` which revisions it supports. A stdio server that does not answer within 2 seconds is treated as an older server. The SSE transport still works but is deprecated in the MCP specification: prefer streamable HTTP when a server offers it.
 
@@ -80,6 +89,7 @@ Every consent and token request carries the server URL as resource indicator (RF
 | Field         | Description                                                                                                                                                       |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Server URL    | The MCP server's endpoint (Streamable HTTP or SSE)                                                                                                                |
+| Allow internal network | The server's host may be a private address (default: off) |
 | Scopes        | Optional. Empty: the scopes the server asks for in its challenge, else those its metadata lists                                                                   |
 | Client ID     | Optional. Only for an authorization server that takes neither Palim's client metadata document nor dynamic client registration: a client registered there by hand |
 | Client secret | Optional, for such a pre-registered client                                                                                                                        |
@@ -89,7 +99,7 @@ Set up an MCP server with OAuth like this:
 1. On the Connections page, add a connection of type **MCP server (OAuth)** with the server URL and the consumer `ext:mcp`, and sign in.
 2. On the MCP Servers page, add a `streamable-http` (or `sse`) server and pick the connection.
 
-The connection's test connects to the server with the access token and reports its name. The server's own host may be a private address (you entered it); the authorization server and every other address its metadata names must be public.
+The connection's test connects to the server with the access token and reports its name. The server's own host may be a private address only with **Allow internal network**; the authorization server and every other address its metadata names must be public.
 
 ## Generated Skills
 

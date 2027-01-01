@@ -9,6 +9,7 @@ import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import ToggleSwitch from "$lib/components/ToggleSwitch.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
+import { Checkbox } from "$lib/components/ui/checkbox";
 import { Dialog } from "$lib/components/ui/dialog";
 import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
@@ -64,6 +65,7 @@ let formArgs = $state("");
 let formUrl = $state("");
 let formHeaders = $state("");
 let formConnection = $state("");
+let formAllowPrivate = $state(false);
 let formError = $state<string | null>(null);
 let submitting = $state(false);
 
@@ -160,6 +162,7 @@ async function openEditForm(server: McpServer) {
     formArgs = Array.isArray(config.args) ? config.args.join(", ") : "";
     formUrl = typeof config.url === "string" ? config.url : "";
     formConnection = typeof config.connection === "string" ? config.connection : "";
+    formAllowPrivate = config.allowPrivateNetwork === true;
     formHeaders =
       config.headers && typeof config.headers === "object"
         ? Object.entries(config.headers as Record<string, string>)
@@ -190,7 +193,9 @@ function buildConfig(): Record<string, unknown> {
       if (idx > 0) headers[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
     }
   }
-  return formConnection ? { url: formUrl, headers, connection: formConnection } : { url: formUrl, headers };
+  return formConnection
+    ? { url: formUrl, headers, connection: formConnection }
+    : { url: formUrl, headers, allowPrivateNetwork: formAllowPrivate };
 }
 
 async function submitForm() {
@@ -236,6 +241,7 @@ function resetForm() {
   formUrl = "";
   formHeaders = "";
   formConnection = "";
+  formAllowPrivate = false;
   formError = null;
 }
 
@@ -523,6 +529,16 @@ $effect(() => {
           <p class="text-xs text-muted-foreground">{t("mcp.pathHint")}</p>
         {/if}
       </div>
+      <!-- With a connection, the connection's own setting counts -->
+      {#if !formConnection}
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <Checkbox id="mcp-allow-private" bind:checked={formAllowPrivate} />
+            <label for="mcp-allow-private" class="text-sm">{t("mcp.allowPrivateNetwork")}</label>
+          </div>
+          <p class="text-xs text-muted-foreground">{t("mcp.allowPrivateNetworkHint")}</p>
+        </div>
+      {/if}
       <div class="space-y-1">
         <label for="mcp-headers" class="text-xs font-medium text-muted-foreground">{t("mcp.headers")}</label>
         <Textarea

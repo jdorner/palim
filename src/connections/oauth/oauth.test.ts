@@ -70,6 +70,7 @@ async function setup(types = new ConnectionTypeRegistry(), options: { clientMeta
   let clock = 1_000_000;
   const now = () => clock;
   const service = new ConnectionService(db, () => vault, types, {
+    resolveHost: async () => [],
     oauthHttp: provider.http,
     now,
   });
@@ -524,6 +525,7 @@ describe("changes and other grants", () => {
           clientId: "c",
           scopes: "api",
           baseUrl: "https://api.lan",
+          allowPrivateNetwork: true,
         },
         consumers: [],
       },
