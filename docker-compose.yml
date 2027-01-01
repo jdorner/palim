@@ -1,9 +1,12 @@
 services:
   app:
+    # Released image; pin a version with PALIM_VERSION=0.2.0 in .env. PALIM_IMAGE takes
+    # it from another registry. `up --build` builds it from this folder instead.
+    image: ${PALIM_IMAGE:-ghcr.io/jdorner/palim}:${PALIM_VERSION:-latest}
     build:
       context: .
       args:
-        # Commit shown in the UI: PALIM_COMMIT=$(git rev-parse HEAD) docker compose build
+        # Commit shown in the UI: PALIM_COMMIT=$(git rev-parse HEAD) docker compose up --build
         PALIM_COMMIT: ${PALIM_COMMIT:-}
     ports:
       - "3000:3000"

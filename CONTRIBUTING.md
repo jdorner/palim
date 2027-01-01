@@ -107,3 +107,23 @@ Before opening a PR, make sure:
 - [ ] New code has JSDoc comments on exports
 - [ ] New features include co-located tests
 - [ ] The PR description summarizes what changed and why
+- [ ] Changes that users notice are listed under **Unreleased** in `CHANGELOG.md`
+
+## Releases
+
+For maintainers. A version tag on `main` publishes the release: `.github/workflows/release.yml` checks the tag, pushes the image to `ghcr.io/jdorner/palim`, and creates the GitHub release with the notes from `CHANGELOG.md`.
+
+1. In a pull request, set the new `version` in `package.json` and move the entries under **Unreleased** in `CHANGELOG.md` to a heading `## [0.3.0] - YYYY-MM-DD`. Add **Before you update** if something needs the user's attention, and update the links at the end of the file.
+2. Merge it and wait until CI on `main` is green.
+3. Tag the merged commit and push the tag:
+
+   ```bash
+   git switch main && git pull
+   git tag -a v0.3.0 -m "Palim 0.3.0"
+   git push origin v0.3.0
+   ```
+
+4. Check the release page and the image.
+5. To publish the image to another registry as well, run `bun run publish` on the same commit with a clean working tree. `scripts/publish.ts` describes the settings (`REGISTRY_*`).
+
+While the version starts with `0.`, raise the minor version for new features and changes that need attention, and the patch version for fixes. A tag such as `v0.3.0-rc.1` becomes a pre-release and doesn't move the `latest` image.

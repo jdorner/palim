@@ -11,12 +11,14 @@ A multi-stage [Dockerfile](https://github.com/jdorner/palim/blob/main/Dockerfile
 # 1. Run setup to create your .env and admin credentials (if you haven't already)
 bun run setup
 
-# 2. Build the image
-docker build -t palim .
+# 2. Load the released image
+docker compose pull
 
 # 3. Run with your .env injected at runtime
 docker compose up
 ```
+
+The image comes from `ghcr.io/jdorner/palim` and is built for `amd64` machines. Set `PALIM_VERSION` in `.env` to stay on one version, for example `PALIM_VERSION=0.2.0`; without it, compose uses the newest release. See [Updating Palim](/reference/updating/).
 
 Or without compose:
 
@@ -29,18 +31,18 @@ docker run \
   -e OPENAI_API_BASE_URL='http://host.containers.internal:11434/v1' \
   -p 3000:3000 \
   --name palim \
-  -it palim
+  -it ghcr.io/jdorner/palim:0.2.0
 ```
 
 Everything above works identically with Podman:
 
 ```bash
-podman compose up --build
+podman compose up
 ```
 
-## Version shown in the UI
+## Build the image yourself
 
-The user menu shows the version and the commit Palim runs from, for example `Palim 0.1.0 (13664cd)`. The image contains no git history, so pass the commit when you build it:
+To run your own changes, or on a machine that isn't `amd64`, build the image from the repository. The user menu shows the version and the commit Palim runs from, for example `Palim 0.2.0 (13664cd)`. The image contains no git history, so pass the commit when you build it:
 
 ```bash
 docker build --build-arg PALIM_COMMIT=$(git rev-parse HEAD) -t palim .
@@ -53,6 +55,8 @@ PALIM_COMMIT=$(git rev-parse HEAD) docker compose up --build
 ```
 
 Without it, the menu shows only the version number.
+
+To use an image from your own registry with compose, set `PALIM_IMAGE` in `.env`, for example `PALIM_IMAGE=registry.example.com/team/palim`.
 
 ## Networking
 
@@ -138,7 +142,7 @@ docker run \
   -v ~/palim-db:/app/.palim \
   -p 3000:3000 \
   --name palim \
-  -it palim
+  -it ghcr.io/jdorner/palim:0.2.0
 ```
 
 Note: the container runs as root, so files created inside will be owned by `root` on the host. With Podman you can add `--userns=keep-id` to map the container root to your host user.
