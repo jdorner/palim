@@ -29,6 +29,7 @@ These points concern installations from before this release:
 - **`workflows:manage` is an admin-level permission.** Steps of an approved workflow now act as a built-in account, not as the person who started it. Check which roles have the permission.
 - **The portal is part of every installation.** `HITL_ENABLED` has no effect any more; remove it from `.env`. Only accounts with the matching permissions can use the portal.
 - **Internal addresses need a setting.** MCP servers and connections reach addresses in your own network only with **Allow internal network** on. Existing entries with an internal address get it automatically. If the name could not be resolved at that moment, the log has a warning, and you have to switch it on yourself.
+- **The container image is based on Alpine** instead of Debian and about half the size. Its shell is `sh`, not `bash`, and native npm packages of external extensions must support Alpine (musl).
 - **`AUTH_SESSION_TTL_MS` counts from the last use.** Using Palim extends a login; before, it ended a fixed time after signing in.
 
 [Unreleased]: https://github.com/jdorner/palim/compare/v0.2.0...HEAD

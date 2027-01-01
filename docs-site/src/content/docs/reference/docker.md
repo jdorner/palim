@@ -20,6 +20,8 @@ docker compose up
 
 The image comes from `ghcr.io/jdorner/palim` and is built for `amd64` machines. Set `PALIM_VERSION` in `.env` to stay on one version, for example `PALIM_VERSION=0.2.0`; without it, compose uses the newest release. See [Updating Palim](/reference/updating/).
 
+The image is based on Alpine Linux. Its shell is `sh`, not `bash`. External extensions with native npm packages work only if those packages support Alpine (musl).
+
 Or without compose:
 
 ```bash

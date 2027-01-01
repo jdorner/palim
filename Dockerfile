@@ -1,7 +1,7 @@
 # ============================================================
 # Stage 1: Install dependencies and build frontend and portal
 # ============================================================
-FROM docker.io/oven/bun:1.5-debian AS builder
+FROM docker.io/oven/bun:1.5-alpine AS builder
 
 WORKDIR /app
 
@@ -32,7 +32,7 @@ RUN cd portal && bun run build
 # tarball is extracted exactly once. Raising the open-file-descriptor limit for
 # the install avoids intermittent "Fail extracting tarball" errors,
 # where Bun extracts many files concurrently (just-bash unpacks ~900 files).
-FROM docker.io/oven/bun:1.5-debian AS deps
+FROM docker.io/oven/bun:1.5-alpine AS deps
 
 WORKDIR /app
 
@@ -45,16 +45,25 @@ RUN ulimit -n 65535 && bun install --frozen-lockfile --production
 COPY frontend/package.json frontend/bun.lock frontend/
 RUN cd frontend && bun install --frozen-lockfile --production
 
+# Drop what only development needs: source maps, type declarations, and the build
+# tools and type packages that are installed as peer dependencies.
+RUN find node_modules frontend/node_modules -type f \
+    \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' \) -delete \
+  && rm -rf \
+    node_modules/typescript node_modules/@typescript node_modules/@types node_modules/bun-types \
+    node_modules/@tailwindcss/oxide-wasm32-wasi \
+    frontend/node_modules/typescript frontend/node_modules/@typescript frontend/node_modules/@types \
+    frontend/node_modules/vite frontend/node_modules/rolldown frontend/node_modules/@rolldown \
+    frontend/node_modules/lightningcss frontend/node_modules/lightningcss-*
+
 # ============================================================
 # Stage 3: Production image
 # ============================================================
-FROM docker.io/oven/bun:1.5-debian
+FROM docker.io/oven/bun:1.5-alpine
 
 # git and ssh for the Extension Hub, which installs extensions from git
-# repositories (tar, also needed, is part of the base image)
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends git openssh-client ca-certificates \
-  && rm -rf /var/lib/apt/lists/*
+# repositories. GNU tar for backups, which BusyBox tar does not fully support.
+RUN apk add --no-cache git openssh-client ca-certificates tar tzdata
 
 WORKDIR /app
 
