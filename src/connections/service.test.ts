@@ -7,6 +7,9 @@ import { describe, expect, test } from "bun:test";
 import { Type } from "@sinclair/typebox";
 import { SecretVault } from "@src/secrets/vault";
 import { createTestDb } from "@src/test/db";
+import type { HostResolver } from "@src/utils/safeFetch";
+import { eq } from "drizzle-orm";
+import { connections } from "./schema";
 import { CONNECTION_CORE_CONSUMER, ConnectionError, ConnectionService, type ConnectionWrite } from "./service";
 import { ConnectionTypeRegistry, type RegisteredConnectionType } from "./typeRegistry";
 
@@ -32,12 +35,18 @@ const echoType: RegisteredConnectionType = {
   },
 };
 
+/** Names of the tests: `*.lan` is internal, `gone.*` does not resolve, everything else is public. */
+const resolveHost: HostResolver = async (hostname) => {
+  if (hostname.startsWith("gone.")) throw new Error("ENOTFOUND");
+  return [{ address: hostname.endsWith(".lan") ? "192.168.1.10" : "93.184.216.34", family: 4 }];
+};
+
 async function setup(options: { vault?: boolean; extensionTypes?: RegisteredConnectionType[] } = {}) {
   const db = createTestDb();
   const vault =
     options.vault === false ? undefined : await SecretVault.create({ database: db, masterKey: Buffer.alloc(32, 7) });
   const types = new ConnectionTypeRegistry(() => options.extensionTypes ?? [echoType]);
-  return { db, vault, service: new ConnectionService(db, () => vault, types) };
+  return { db, vault, service: new ConnectionService(db, () => vault, types, { resolveHost }) };
 }
 
 const bearer: ConnectionWrite = {
@@ -70,7 +79,7 @@ describe("ConnectionService.create", () => {
       name: "github",
       type: "http",
       authMode: "bearer",
-      config: { baseUrl: "https://api.example.com", allowSelfSigned: false },
+      config: { baseUrl: "https://api.example.com", allowSelfSigned: false, allowPrivateNetwork: false },
       secretsSet: ["token"],
       consumers: ["workflow:report"],
       status: "untested",
@@ -91,6 +100,7 @@ describe("ConnectionService.create", () => {
     expect(created.config).toEqual({
       baseUrl: "https://x.example",
       allowSelfSigned: false,
+      allowPrivateNetwork: false,
       placement: "header",
       keyName: "X-API-Key",
     });
@@ -249,7 +259,7 @@ describe("ConnectionService.resolve", () => {
       name: "github",
       type: "http",
       authMode: "bearer",
-      config: { baseUrl: "https://api.example.com", allowSelfSigned: false },
+      config: { baseUrl: "https://api.example.com", allowSelfSigned: false, allowPrivateNetwork: false },
       secrets: { token: "s3cret" },
       http: { baseUrl: "https://api.example.com", headers: { Authorization: "Bearer s3cret" }, query: {} },
     });
@@ -279,7 +289,7 @@ describe("ConnectionService.resolve", () => {
     let types: RegisteredConnectionType[] = [echoType];
     const db = createTestDb();
     const vault = await SecretVault.create({ database: db, masterKey: Buffer.alloc(32, 7) });
-    const service = new ConnectionService(db, () => vault, new ConnectionTypeRegistry(() => types));
+    const service = new ConnectionService(db, () => vault, new ConnectionTypeRegistry(() => types), { resolveHost });
     await service.create(
       "echo",
       { type: "echo", authMode: "token", config: { host: "h" }, secrets: { token: "good" }, consumers: [] },
@@ -345,5 +355,76 @@ describe("ConnectionService.test and remove", () => {
     await service.create("zeta", bearer, ACTOR);
     await service.create("alpha", bearer, ACTOR);
     expect(service.list().map((c) => c.name)).toEqual(["alpha", "zeta"]);
+  });
+});
+
+describe("internal network", () => {
+  const at = (baseUrl: string, extra: Record<string, unknown> = {}): ConnectionWrite => ({
+    type: "http",
+    authMode: "none",
+    config: { baseUrl, ...extra },
+    consumers: ["workflow:report"],
+  });
+
+  test("an internal address is saved only when the connection allows it", async () => {
+    const { service } = await setup();
+    await expectError(service.create("nas", at("http://nas.lan"), ACTOR), 400, "nas.lan (192.168.1.10)");
+    await expectError(service.create("nas", at("http://127.0.0.1:80"), ACTOR), 400, "Allow internal network");
+    expect(service.get("nas")).toBeNull();
+
+    await service.create("nas", at("http://nas.lan", { allowPrivateNetwork: true }), ACTOR);
+    expect((await service.resolve("nas", "workflow:report")).http?.allowPrivateNetwork).toBe(true);
+    await expectError(service.update("nas", at("http://nas.lan"), ACTOR), 400, "nas.lan");
+  });
+
+  test("a public or unknown name is saved without the permission", async () => {
+    const { service } = await setup();
+    await service.create("pub", at("https://api.example.com"), ACTOR);
+    await service.create("off", at("https://gone.example.com"), ACTOR);
+    expect((await service.resolve("pub", "workflow:report")).http).not.toHaveProperty("allowPrivateNetwork");
+  });
+
+  test("the oauth2 type checks its token endpoint too", async () => {
+    const { service } = await setup();
+    const input: ConnectionWrite = {
+      type: "oauth2",
+      authMode: "clientCredentials",
+      config: { baseUrl: "https://api.example.com", tokenUrl: "https://sso.lan/token", clientId: "c" },
+      secrets: { clientSecret: "s" },
+      consumers: [],
+    };
+    await expectError(service.create("sso", input, ACTOR), 400, "sso.lan");
+    await service.create("sso", { ...input, config: { ...input.config, allowPrivateNetwork: true } }, ACTOR);
+  });
+
+  test("connections from before the setting get it once, by where they lead now", async () => {
+    const { service, db } = await setup();
+    /** Stores a connection as an older version did: without the setting. */
+    const legacy = async (name: string, baseUrl: string) => {
+      await service.create(name, at("https://api.example.com"), ACTOR);
+      db.update(connections)
+        .set({ config: JSON.stringify({ baseUrl, allowSelfSigned: false }) })
+        .where(eq(connections.name, name))
+        .run();
+    };
+    await legacy("nas", "http://nas.lan");
+    await legacy("pub", "https://api.example.com");
+    await legacy("off", "http://gone.lan");
+    await legacy("lazy", "http://lazy.lan");
+
+    // Used before the boot step: decided on first use.
+    expect((await service.resolve("lazy", "workflow:report")).http?.allowPrivateNetwork).toBe(true);
+
+    await service.decideAllNetworkAccess();
+    const allowed = (name: string) => service.get(name)?.config.allowPrivateNetwork;
+    expect(["nas", "pub", "off", "lazy"].map(allowed)).toEqual([true, false, false, true]);
+
+    // A public name that turns internal later is not let in by another run.
+    db.update(connections)
+      .set({ config: JSON.stringify({ baseUrl: "http://moved.lan", allowPrivateNetwork: false }) })
+      .where(eq(connections.name, "pub"))
+      .run();
+    await service.decideAllNetworkAccess();
+    expect(allowed("pub")).toBe(false);
   });
 });

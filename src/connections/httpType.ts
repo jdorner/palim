@@ -62,7 +62,7 @@ export function httpAuthOf(connection: ResolvedConnection): HttpAuth {
  * The HTTP access of an `http` connection: its base URL and auth.
  *
  * @param connection - The resolved connection (type `http`)
- * @returns Base URL, auth headers and query parameters, and whether untrusted certificates are accepted
+ * @returns Base URL, auth headers and query parameters, and whether untrusted certificates and the internal network are allowed
  * @throws If a secret the sign-in method needs is missing
  */
 export function httpAccessOf(connection: ResolvedConnection): ConnectionHttpAccess {
@@ -70,15 +70,16 @@ export function httpAccessOf(connection: ResolvedConnection): ConnectionHttpAcce
     baseUrl: String(connection.config.baseUrl ?? ""),
     ...httpAuthOf(connection),
     ...(connection.config.allowSelfSigned === true ? { allowSelfSigned: true } : {}),
+    ...(connection.config.allowPrivateNetwork === true ? { allowPrivateNetwork: true } : {}),
   };
 }
 
 /**
  * Tests an `http` connection with a GET request to its base URL. A 401 or 403
  * answer counts as failed sign-in; any other answer means the server is
- * reachable and accepts the access data. The base URL's own host is allowed
- * even when it is private (whoever may change connections chose it); every
- * other private target, e.g. after a redirect, stays refused.
+ * reachable and accepts the access data. The base URL's own host may be private
+ * only when the connection allows the internal network; every other private
+ * target, e.g. after a redirect, stays refused.
  *
  * @param connection - The resolved connection
  * @param options - Abort signal for the time limit
@@ -92,7 +93,7 @@ async function testHttpConnection(
   const url = connectionUrl(auth.baseUrl, "", auth.query);
   const response = await safeFetch(url, {
     headers: auth.headers,
-    allowHosts: [url.hostname],
+    allowHosts: auth.allowPrivateNetwork ? [url.hostname] : [],
     credentialHeaders: Object.keys(auth.headers),
     allowSelfSigned: auth.allowSelfSigned,
     maxBytes: 64 * 1024,
@@ -117,6 +118,12 @@ export const httpConnectionType: ConnectionTypeDefinition = {
       description: "Address the request paths are relative to, e.g. https://api.example.com/v1",
       pattern: "^https?://[^\\s/?#]+[^\\s]*$",
     }),
+    allowPrivateNetwork: Type.Boolean({
+      title: "Allow internal network",
+      description:
+        "The server may be in your own network (localhost, 192.168.x.x, …). Off: only public addresses are contacted",
+      default: false,
+    }),
     allowSelfSigned: Type.Boolean({
       title: "Allow self-signed certificates",
       description:
@@ -124,6 +131,7 @@ export const httpConnectionType: ConnectionTypeDefinition = {
       default: false,
     }),
   }),
+  addresses: ({ config }) => [String(config.baseUrl ?? "")],
   authModes: {
     none: { label: "No sign-in" },
     bearer: {

@@ -98,10 +98,18 @@ describe("http connection test", () => {
   afterAll(() => server.stop(true));
 
   const run = (token: string) =>
-    httpConnectionType.test!(connection("bearer", { baseUrl }, { token }), { signal: AbortSignal.timeout(5000) });
+    httpConnectionType.test!(connection("bearer", { baseUrl, allowPrivateNetwork: true }, { token }), {
+      signal: AbortSignal.timeout(5000),
+    });
 
-  test("succeeds when the server accepts the access data (private base URL host allowed)", async () => {
+  test("succeeds when the server accepts the access data (internal network allowed)", async () => {
     expect(await run("good")).toEqual({ ok: true, message: "HTTP 200 OK" });
+  });
+
+  test("refuses an internal base URL unless the connection allows the internal network", async () => {
+    await expect(
+      httpConnectionType.test!(connection("none", { baseUrl }), { signal: AbortSignal.timeout(5000) }),
+    ).rejects.toThrow("Allow internal network");
   });
 
   test("fails on 401", async () => {
@@ -118,9 +126,12 @@ describe("http connection test", () => {
       fetch: () => new Response("ok"),
     });
     const probe = (allowSelfSigned: boolean) =>
-      httpConnectionType.test!(connection("none", { baseUrl: `https://127.0.0.1:${secure.port}`, allowSelfSigned }), {
-        signal: AbortSignal.timeout(5000),
-      });
+      httpConnectionType.test!(
+        connection("none", { baseUrl: `https://127.0.0.1:${secure.port}`, allowSelfSigned, allowPrivateNetwork: true }),
+        {
+          signal: AbortSignal.timeout(5000),
+        },
+      );
     try {
       await expect(probe(false)).rejects.toThrow("self signed certificate");
       expect(await probe(true)).toEqual({ ok: true, message: "HTTP 200 OK" });

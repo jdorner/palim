@@ -14,7 +14,10 @@ import { connectionRoutes, extensionUsagesOf, type NamedUsageProvider } from "./
 async function createApp(providers: NamedUsageProvider[] = []) {
   const db = createTestDb();
   const vault = await SecretVault.create({ database: db, masterKey: Buffer.alloc(32, 3) });
-  const service = new ConnectionService(db, () => vault, new ConnectionTypeRegistry());
+  const service = new ConnectionService(db, () => vault, new ConnectionTypeRegistry(), {
+    // No real name lookups.
+    resolveHost: async () => [],
+  });
   return new Elysia().use(
     connectionRoutes(
       () => service,
@@ -70,7 +73,11 @@ describe("connection routes", () => {
     expect(list).toMatchObject({ vaultAvailable: true, connections: [{ name: "github" }] });
 
     const one = await call(app, "GET", "/api/connections/github");
-    expect((await json(one)).config).toEqual({ baseUrl: "https://api.example.com", allowSelfSigned: false });
+    expect((await json(one)).config).toEqual({
+      baseUrl: "https://api.example.com",
+      allowPrivateNetwork: false,
+      allowSelfSigned: false,
+    });
 
     const { name: _name, secrets: _secrets, ...update } = github;
     const updated = await call(app, "PUT", "/api/connections/github", { ...update, description: "GitHub API" });
@@ -112,7 +119,7 @@ describe("connection routes", () => {
       ...github,
       authMode: "none",
       secrets: undefined,
-      config: { baseUrl: "http://127.0.0.1:1" },
+      config: { baseUrl: "http://127.0.0.1:1", allowPrivateNetwork: true },
     });
     // A refused connection fails without throwing.
     const res = await call(app, "POST", "/api/connections/github/test");

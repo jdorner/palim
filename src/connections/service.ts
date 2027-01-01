@@ -30,8 +30,9 @@ import { isValidConsumerPattern, matchesPattern, missingConsumerPatterns } from 
 import { type TSchema, Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import { SecretVault } from "@src/secrets/vault";
+import { findPrivateTarget, type HostResolver, privateTargetMessage } from "@src/utils/safeFetch";
 import { formatValidationErrors } from "@src/utils/validation";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
 import createLogger from "logging";
 import { defaultOAuthHttp, OAuthError, type OAuthHttp, type TokenSet } from "./oauth/protocol";
@@ -128,6 +129,8 @@ export interface ConnectionServiceOptions {
   oauthHttp?: OAuthHttp;
   /** Clock (injectable for tests). */
   now?: () => number;
+  /** Hostname resolver for the internal network check (injectable for tests). */
+  resolveHost?: HostResolver;
 }
 
 /** The settings of a connection, as written by the API. */
@@ -253,6 +256,7 @@ export class ConnectionService {
   /** OAuth2 tokens: cache, refresh, storage. */
   private readonly tokens: OAuthTokens;
   private readonly now: () => number;
+  private readonly resolveHost: HostResolver | undefined;
 
   /**
    * @param db - The shared Drizzle database
@@ -270,6 +274,7 @@ export class ConnectionService {
     this.getVault = getVault;
     this.types = types;
     this.now = options.now ?? Date.now;
+    this.resolveHost = options.resolveHost;
     this.tokens = new OAuthTokens({
       vault: getVault,
       http: options.oauthHttp ?? defaultOAuthHttp,
@@ -358,6 +363,7 @@ export class ConnectionService {
 
     const registered = this.requireType(input.type);
     const plan = this.planWrite(registered, input, []);
+    await this.refusePrivateAddress(registered, input.authMode, plan.config);
     await this.writeSecrets(name, plan.write, plan.remove, input.consumers, actor);
 
     const now = this.now();
@@ -407,6 +413,7 @@ export class ConnectionService {
       input,
       storedKeys.filter((key) => !isTokenKey(key)),
     );
+    await this.refusePrivateAddress(registered, input.authMode, plan.config);
 
     // OAuth2 tokens stay valid only for the same grant, client and endpoints.
     const oauth = oauthModeOf(registered, input.authMode);
@@ -665,7 +672,7 @@ export class ConnectionService {
     name: string,
     consumer: string,
   ): Promise<{ row: ConnectionRow; registered: RegisteredConnectionType; resolved: ResolvedConnection }> {
-    const row = this.row(name);
+    let row = this.row(name);
     if (!row) throw new ConnectionError(404, `Connection not found: ${name}`);
     const consumers = parseJson<string[]>(row.consumers, []);
     const allowed =
@@ -674,6 +681,7 @@ export class ConnectionService {
 
     const registered = this.types.get(row.type);
     if (!registered) throw new ConnectionError(404, `Connection type "${row.type}" is not available`);
+    row = await this.decideNetworkAccess(row, registered);
 
     const { secretKeys } = fieldLayout(registered, row.authMode);
     const secrets: Record<string, string> = {};
@@ -807,6 +815,84 @@ export class ConnectionService {
     const registered = this.types.get(type);
     if (!registered) throw new ConnectionError(400, `Unknown connection type: ${type}`);
     return registered;
+  }
+
+  /**
+   * Refuses to save a connection that leads into the internal network without
+   * allowing it. A name that does not resolve passes: its requests are checked
+   * again anyway.
+   *
+   * @param registered - The connection type
+   * @param authMode - The sign-in method
+   * @param config - The validated plain settings
+   * @throws {ConnectionError} 400 naming the internal address
+   */
+  private async refusePrivateAddress(
+    registered: RegisteredConnectionType,
+    authMode: string,
+    config: Record<string, unknown>,
+  ): Promise<void> {
+    if (config.allowPrivateNetwork === true) return;
+    const targets = await this.targetsOf(registered, authMode, config);
+    const internal = targets.find((target) => target);
+    if (internal) throw new ConnectionError(400, privateTargetMessage(internal));
+  }
+
+  /**
+   * Looks up where the addresses of a connection lead.
+   *
+   * @param registered - The connection type
+   * @param authMode - The sign-in method
+   * @param config - Plain settings
+   * @returns For each address what {@link findPrivateTarget} found
+   */
+  private targetsOf(registered: RegisteredConnectionType, authMode: string, config: Record<string, unknown>) {
+    const urls = registered.definition.addresses?.({ authMode, config }) ?? [];
+    return Promise.all(urls.filter((url) => url !== "").map((url) => findPrivateTarget(url, this.resolveHost)));
+  }
+
+  /**
+   * Gives a connection stored before the setting `allowPrivateNetwork` existed
+   * its value: on when one of its addresses is internal now, so it keeps
+   * working, else off. Decided only once; every later write stores the setting.
+   *
+   * @param row - The stored row
+   * @param registered - Its type
+   * @returns The row, with the setting
+   */
+  private async decideNetworkAccess(row: ConnectionRow, registered: RegisteredConnectionType): Promise<ConnectionRow> {
+    const config = parseJson<Record<string, unknown>>(row.config, {});
+    if (!registered.definition.addresses || Object.hasOwn(config, "allowPrivateNetwork")) return row;
+    const targets = await this.targetsOf(registered, row.authMode, config);
+    const allowPrivateNetwork = targets.some((target) => target);
+    if (allowPrivateNetwork) logger.info(`Connection "${row.name}" is in the internal network; it stays allowed`);
+    else if (targets.includes(undefined)) {
+      logger.warn(
+        `Connection "${row.name}": its address does not resolve, so the internal network is not allowed; if it is internal, turn on "Allow internal network" on the Connections page`,
+      );
+    }
+    // Only while the settings are the ones just checked: a save in the meantime wins.
+    this.db
+      .update(connections)
+      .set({ config: JSON.stringify({ ...config, allowPrivateNetwork }) })
+      .where(and(eq(connections.name, row.name), eq(connections.config, row.config)))
+      .run();
+    return this.row(row.name) ?? row;
+  }
+
+  /**
+   * Decides the setting `allowPrivateNetwork` for all connections stored before
+   * it existed (see {@link decideNetworkAccess}). Called at boot; connections
+   * used earlier, or whose type appears later, are decided on first use.
+   */
+  async decideAllNetworkAccess(): Promise<void> {
+    const rows = this.db.select().from(connections).all();
+    await Promise.all(
+      rows.map(async (row) => {
+        const registered = this.types.get(row.type);
+        if (registered) await this.decideNetworkAccess(row, registered);
+      }),
+    );
   }
 
   /**

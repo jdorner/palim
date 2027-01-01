@@ -10,11 +10,20 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { HostResolver } from "@ext/sdk";
 import type { ExtensionContext } from "@ext/types";
 import { createTestDb, type TestDb } from "@src/auth/testDb";
 import { parseSkillMd } from "@src/skills/frontmatter";
 import type { McpClientManager } from "./clientManager";
-import { deleteServer, getAllServers, getServer, restoreRedacted, updateServer } from "./config";
+import {
+  decideNetworkAccess,
+  deleteServer,
+  getAllServers,
+  getServer,
+  insertServer,
+  restoreRedacted,
+  updateServer,
+} from "./config";
 import { registerRoutes } from "./routes";
 import { removeOrphanSkills } from "./skillGenerator";
 import type { McpServerDefinition, McpToolDefinition } from "./types";
@@ -33,6 +42,11 @@ afterEach(async () => {
   testDb.sqlite.close();
   await rm(dataDir, { recursive: true, force: true });
 });
+
+/** Names of the tests: `*.lan` is internal, everything else is public. */
+const resolveHost: HostResolver = async (hostname) => [
+  { address: hostname.endsWith(".lan") ? "192.168.1.10" : "93.184.216.34", family: 4 },
+];
 
 /**
  * Registers the MCP routes against a fake context. `tools` answers each
@@ -66,7 +80,7 @@ function loadRoutes(tools: (server: McpServerDefinition) => McpToolDefinition[] 
       disconnected.push(name);
     },
   } as unknown as McpClientManager;
-  registerRoutes(ctx, clientManager);
+  registerRoutes(ctx, clientManager, resolveHost);
 
   /** Calls a registered route with a JSON body and path params. */
   async function call(method: string, path: string, body?: unknown, params: Record<string, string> = {}) {
@@ -203,13 +217,20 @@ describe("server routes", () => {
     const sse = await call("POST", "servers", {
       name: "events",
       type: "sse",
-      config: { url: "http://localhost:8931/sse" },
+      config: { url: "http://localhost:8931/sse", allowPrivateNetwork: true },
     });
 
     expect(http.status).toBe(201);
-    expect(http.body.config).toEqual({ url: "https://mcp.example.com/mcp", headers: { Authorization: "***" } });
+    expect(http.body.config).toEqual({
+      url: "https://mcp.example.com/mcp",
+      headers: { Authorization: "***" },
+      allowPrivateNetwork: false,
+    });
     expect(sse.status).toBe(201);
-    expect(getServer(testDb.db as never, "events")?.config).toEqual({ url: "http://localhost:8931/sse" });
+    expect(getServer(testDb.db as never, "events")?.config).toEqual({
+      url: "http://localhost:8931/sse",
+      allowPrivateNetwork: true,
+    });
   });
 
   test("POST /servers refuses a url that is not an absolute http(s) URL", async () => {
@@ -281,6 +302,7 @@ describe("server routes", () => {
     expect(getServer(testDb.db as never, "remote")?.config).toEqual({
       url: "https://b.example.com",
       headers: { Authorization: "Bearer secret" },
+      allowPrivateNetwork: false,
     });
   });
 
@@ -309,7 +331,11 @@ describe("server routes", () => {
     const remote = await call("GET", "servers/:name", undefined, { name: "remote" });
 
     expect(local.body.config).toEqual({ command: "npx", args: [], env: { API_KEY: "***" } });
-    expect(remote.body.config).toEqual({ url: "https://mcp.example.com", headers: { Authorization: "***" } });
+    expect(remote.body.config).toEqual({
+      url: "https://mcp.example.com",
+      headers: { Authorization: "***" },
+      allowPrivateNetwork: false,
+    });
   });
 
   test("POST and PUT /servers responses redact env and header values", async () => {
@@ -490,5 +516,60 @@ describe("restoreRedacted", () => {
       url: "https://b",
       headers: { Authorization: "***" },
     });
+  });
+});
+
+describe("internal network", () => {
+  test("an internal address is saved only when the server allows it", async () => {
+    const { call } = loadRoutes();
+    const add = (config: unknown) => call("POST", "servers", { name: "nas", type: "streamable-http", config });
+
+    const refused = await add({ url: "http://nas.lan/mcp" });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error).toContain("nas.lan (192.168.1.10) is in the internal network");
+    expect(getServer(testDb.db as never, "nas")).toBeNull();
+
+    expect((await add({ url: "http://nas.lan/mcp", allowPrivateNetwork: true })).status).toBe(201);
+    const off = await call("PUT", "servers/:name", { config: { url: "http://nas.lan/mcp" } }, { name: "nas" });
+    expect(off.status).toBe(400);
+  });
+
+  test("an import keeps an internal server, allowed only by its own field", async () => {
+    const { call } = loadRoutes();
+    const res = await call("POST", "/import", {
+      mcpServers: {
+        open: { url: "http://nas.lan/mcp", allowPrivateNetwork: true },
+        closed: { url: "http://nas.lan/mcp" },
+        local: { command: "run-it" },
+      },
+    });
+    expect(res.body.imported).toBe(3);
+    const config = (name: string) => getServer(testDb.db as never, name)?.config;
+    expect(config("open")).toMatchObject({ allowPrivateNetwork: true });
+    expect(config("closed")).toMatchObject({ allowPrivateNetwork: false });
+    expect(config("local")).not.toHaveProperty("allowPrivateNetwork");
+  });
+
+  test("servers from before the setting get it once, by where they lead now", async () => {
+    const db = testDb.db as never;
+    insertServer(db, "nas", "streamable-http", { url: "http://nas.lan/mcp" });
+    insertServer(db, "pub", "sse", { url: "https://mcp.example.com/sse" });
+    insertServer(db, "via", "streamable-http", { connection: "remote" });
+    insertServer(db, "off", "streamable-http", { url: "http://nas.lan/mcp", allowPrivateNetwork: false });
+    const warnings: unknown[] = [];
+    const log = { info() {}, warn: (message: unknown) => warnings.push(message) } as never;
+
+    await decideNetworkAccess(db, log, resolveHost);
+
+    const allowed = (name: string) => (getServer(db, name)!.config as Record<string, unknown>).allowPrivateNetwork;
+    expect(["nas", "pub", "via", "off"].map(allowed)).toEqual([true, false, undefined, false]);
+    expect(warnings).toEqual([]);
+
+    insertServer(db, "gone", "sse", { url: "http://gone.lan/sse" });
+    await decideNetworkAccess(db, log, async () => {
+      throw new Error("ENOTFOUND");
+    });
+    expect(allowed("gone")).toBe(false);
+    expect(warnings).toHaveLength(1);
   });
 });

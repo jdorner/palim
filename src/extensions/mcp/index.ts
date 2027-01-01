@@ -14,14 +14,14 @@ import { Type } from "@sinclair/typebox";
 import { createHttpAccessResolver } from "./access.ts";
 import type { McpClientManager } from "./clientManager.ts";
 import { createClientManager } from "./clientManager.ts";
-import { getAllServers, serversUsingConnection } from "./config.ts";
+import { decideNetworkAccess, getAllServers, serversUsingConnection } from "./config.ts";
 import { MCP_CONNECTION_TYPE, mcpConnectionType } from "./connectionType.ts";
 import { registerRoutes } from "./routes.ts";
 import { removeOrphanSkills, syncAllSkills } from "./skillGenerator.ts";
 
 const manifest = {
   name: "mcp",
-  version: "1.6.1",
+  version: "1.7.0",
   description: "Bridges MCP servers into the skill system",
   settingsSchema: Type.Object({
     autoSync: Type.Optional(
@@ -70,6 +70,9 @@ export function createExtension(): Extension {
       ctx.connections.registerUsageProvider((connection) =>
         serversUsingConnection(getAllServers(db), connection).map((label) => ({ label, route: "/mcp" })),
       );
+
+      // Servers from before the setting "Allow internal network"
+      await decideNetworkAccess(db, logger);
 
       // Create client manager; HTTP and SSE servers may take their access from a connection
       clientManager = createClientManager(logger, createHttpAccessResolver(ctx));

@@ -65,7 +65,18 @@ describe("createHttpAccessResolver", () => {
     );
     expect(access.url.href).toBe("https://own.example/mcp");
     expect(access.headers).toEqual({ "X-Key": "v" });
+    expect(access).not.toHaveProperty("allowPrivateNetwork");
     expect(resolves).toEqual([]);
+  });
+
+  test("the internal network comes from the server's own setting, or from the connection", async () => {
+    const resolve = createHttpAccessResolver(fakeConnections().ctx);
+    expect((await resolve(server({ url: "http://nas.lan", allowPrivateNetwork: true }))).allowPrivateNetwork).toBe(
+      true,
+    );
+    // The connection of the fake does not allow it, so the server's own value must not count.
+    const access = await resolve(server({ connection: "remote", allowPrivateNetwork: true }));
+    expect(access).not.toHaveProperty("allowPrivateNetwork");
   });
 
   test("a server with a connection uses its address, query and headers, resolved as ext:mcp", async () => {

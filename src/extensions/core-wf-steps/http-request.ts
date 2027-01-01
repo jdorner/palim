@@ -224,8 +224,7 @@ export function createHttpRequestHandler(options: HttpRequestHandlerOptions = {}
           headers[name] = value;
           credentialHeaders.push(name);
         }
-        // The base URL's host may be internal: whoever may change connections chose it.
-        connectionHosts.push(target.hostname);
+        if (connection.http.allowPrivateNetwork) connectionHosts.push(target.hostname);
         allowSelfSigned = connection.http.allowSelfSigned === true;
       }
 

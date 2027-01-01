@@ -121,7 +121,12 @@ function oauthHttpAccess(connection: ResolvedConnection): ConnectionHttpAccess {
   if (!connection.oauth) throw new Error(`Connection "${connection.name}" is not signed in`);
   const baseUrl = setting(connection.config, "baseUrl");
   if (!baseUrl) throw new Error(`Connection "${connection.name}" has no base URL`);
-  return { baseUrl, headers: { Authorization: `Bearer ${connection.oauth.accessToken}` }, query: {} };
+  return {
+    baseUrl,
+    headers: { Authorization: `Bearer ${connection.oauth.accessToken}` },
+    query: {},
+    ...(connection.config.allowPrivateNetwork === true ? { allowPrivateNetwork: true } : {}),
+  };
 }
 
 /**
@@ -222,6 +227,15 @@ interface ProviderTemplate {
    * scope gets that mail capability and signs in to the server with XOAUTH2.
    */
   mail?: ProviderMail;
+  /**
+   * The endpoints the operator enters and Palim requests. Set for a provider
+   * that may be in the internal network: its connections get the field
+   * `allowPrivateNetwork`.
+   *
+   * @param config - Plain settings
+   * @returns The endpoint URLs (the base URL is added)
+   */
+  enteredEndpoints?: (config: Record<string, unknown>) => string[];
   /** The supported grants with their client secret rule and own fields, in display order. */
   grants: Partial<Record<OAuthGrant, { secret: SecretRule; fields?: TProperties }>>;
   /**
@@ -263,6 +277,18 @@ function oauthConnectionType(template: ProviderTemplate): ConnectionTypeDefiniti
       ...(template.defaultBaseUrl ? { default: template.defaultBaseUrl } : {}),
     }),
   };
+  const endpoints = template.enteredEndpoints;
+  if (endpoints) {
+    fields.allowPrivateNetwork = Type.Boolean({
+      title: "Allow internal network",
+      description:
+        "The API and the endpoints may be in your own network (localhost, 192.168.x.x, …). Off: only public addresses are contacted",
+      default: false,
+    });
+  }
+  const addresses: Pick<ConnectionTypeDefinition, "addresses"> = endpoints
+    ? { addresses: ({ config }) => [setting(config, "baseUrl"), ...endpoints(config)] }
+    : {};
   const authModes: Record<string, ConnectionAuthModeDefinition> = {};
   for (const [grant, rule] of Object.entries(template.grants) as [
     OAuthGrant,
@@ -290,6 +316,7 @@ function oauthConnectionType(template: ProviderTemplate): ConnectionTypeDefiniti
       icon: template.icon,
       capabilities: [HTTP_CAPABILITY],
       fields: Type.Object(fields),
+      ...addresses,
       authModes,
       test: testOAuthConnection,
       httpAccess: oauthHttpAccess,
@@ -302,6 +329,7 @@ function oauthConnectionType(template: ProviderTemplate): ConnectionTypeDefiniti
     capabilities: [HTTP_CAPABILITY, ...Object.keys(mail)],
     capabilitiesOf: ({ config }: ConnectionCapabilityInput) => [HTTP_CAPABILITY, ...mailCapabilitiesOf(mail, config)],
     fields: Type.Object(fields),
+    ...addresses,
     authModes,
     test: testOAuthConnection,
     httpAccess: oauthHttpAccess,
@@ -488,6 +516,8 @@ const CUSTOM: ProviderTemplate = {
     },
     clientCredentials: { secret: "required" },
   },
+  // The browser opens the authorization endpoint, not Palim.
+  enteredEndpoints: (config) => [setting(config, "tokenUrl"), setting(config, "deviceCodeUrl")],
   settings: (config) => {
     const authUrl = setting(config, "authUrl");
     const tokenUrl = setting(config, "tokenUrl");
@@ -496,8 +526,8 @@ const CUSTOM: ProviderTemplate = {
       authUrl: authUrl || undefined,
       tokenUrl,
       deviceCodeUrl: deviceCodeUrl || undefined,
-      // The operator entered these endpoints, so they may be internal.
-      allowHosts: [...new Set([...hostOf(authUrl), ...hostOf(tokenUrl), ...hostOf(deviceCodeUrl)])],
+      allowHosts:
+        config.allowPrivateNetwork === true ? [...new Set([...hostOf(tokenUrl), ...hostOf(deviceCodeUrl)])] : [],
     };
   },
 };

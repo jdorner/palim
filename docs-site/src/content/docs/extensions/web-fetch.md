@@ -26,7 +26,7 @@ curl --connection gitea -X POST -H "Content-Type: application/json" -d '{"title"
 ```
 
 - The script posts the request to `POST /ext/web-fetch/connection-request`. The host resolves the connection as the consumer `agent:sandbox`, joins the path to its base URL, adds its sign-in headers and query parameters (replacing same-named headers of the agent), and sends it through `safeFetch`. Only the response goes back.
-- **Only the base URL:** a path that leads to another origin is refused, and the sign-in headers are dropped on a redirect that leaves the origin. The base URL's own host may be internal; other internal targets need `allowHosts`.
+- **Only the base URL:** a path that leads to another origin is refused, and the sign-in headers are dropped on a redirect that leaves the origin. The base URL's own host may be internal only when the connection [allows the internal network](/reference/connections/#internal-network); other internal targets need `allowHosts`.
 - **Release:** a connection is open to the agent only when its consumers match `agent:sandbox`: `agent:sandbox`, `agent:*`, or `*`. New connections have no consumers, so none is open by default. `connections list` (`GET /ext/web-fetch/connections`) shows the agent the open HTTP connections: name, type, status, base URL, description.
 - **Who may call it:** the route needs `chat:write`, like sending a chat prompt. The sandbox calls it with the identity of the job (the chat user, or a built-in account in workflow steps and background work).
 - **Audit:** the vault logs every secret read for the consumer `agent:sandbox`; the extension logs the user, the connection, the method and the path of each request.

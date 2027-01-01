@@ -27,6 +27,11 @@ const ConnectionNameSchema = Type.String({
   description: "Connection (capability http) that gives the address and the sign-in headers",
 });
 
+/** Schema of the `allowPrivateNetwork` field; with a connection, the connection's own setting counts. */
+const AllowPrivateNetworkSchema = Type.Boolean({
+  description: "Whether the URL's host may be a private or loopback address (default: false)",
+});
+
 /**
  * Schema for Streamable HTTP transport configuration. Without a connection the
  * `url` is required; with one it is optional (empty: the connection's address,
@@ -36,6 +41,7 @@ export const StreamableHttpConfigSchema = Type.Object({
   url: Type.Optional(Type.String({ description: "MCP server URL, or a path relative to the connection's address" })),
   headers: Type.Optional(Type.Record(Type.String(), Type.String(), { description: "HTTP headers" })),
   connection: Type.Optional(ConnectionNameSchema),
+  allowPrivateNetwork: Type.Optional(AllowPrivateNetworkSchema),
 });
 
 /** Schema for SSE transport configuration; `url` and `connection` as for Streamable HTTP. */
@@ -43,6 +49,7 @@ export const SseConfigSchema = Type.Object({
   url: Type.Optional(Type.String({ description: "SSE endpoint URL, or a path relative to the connection's address" })),
   headers: Type.Optional(Type.Record(Type.String(), Type.String(), { description: "HTTP headers" })),
   connection: Type.Optional(ConnectionNameSchema),
+  allowPrivateNetwork: Type.Optional(AllowPrivateNetworkSchema),
 });
 
 /** Schema for validating server name format. */

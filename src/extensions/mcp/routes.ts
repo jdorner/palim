@@ -5,6 +5,7 @@
  * and manual sync triggers. All routes are auto-prefixed with `/ext/mcp/`.
  */
 
+import { findPrivateTarget, type HostResolver, privateTargetMessage } from "@ext/sdk";
 import type { ExtensionContext } from "@ext/types";
 import { Value } from "@sinclair/typebox/value";
 import { connectionProblem } from "./access";
@@ -14,11 +15,13 @@ import {
   getAllServers,
   getServer,
   insertServer,
+  ownUrl,
   redactServer,
   restoreRedacted,
   serverUrlError,
   transportConfigError,
   updateServer,
+  withNetworkSetting,
 } from "./config";
 import { removeSkillDir, syncServer } from "./skillGenerator";
 import type { ServerType, TransportConfig } from "./types";
@@ -66,19 +69,32 @@ function errorMessage(err: unknown): string {
 
 /**
  * Checks a transport config against its type and, when it names a
- * connection, that the connection can serve as the server's access.
+ * connection, that the connection can serve as the server's access. An own
+ * address in the internal network needs `allowPrivateNetwork`; a name that
+ * does not resolve passes, as every request is checked again.
  *
  * @param ctx - Extension context (connections)
  * @param type - Transport type
  * @param config - Transport config to store
+ * @param resolveHost - Hostname resolver (tests)
  * @returns The 400 response, or null when the config is fine
  */
-function configProblem(ctx: ExtensionContext, type: ServerType, config: TransportConfig): Response | null {
+async function configProblem(
+  ctx: ExtensionContext,
+  type: ServerType,
+  config: TransportConfig,
+  resolveHost?: HostResolver,
+): Promise<Response | null> {
   const error = transportConfigError(type, config);
   if (error) return validationFailed([error]);
   const connection = type === "stdio" ? undefined : (config as { connection?: string }).connection;
   const problem = connection ? connectionProblem(ctx, connection) : null;
-  return problem ? validationFailed([{ path: "/config/connection", message: problem }]) : null;
+  if (problem) return validationFailed([{ path: "/config/connection", message: problem }]);
+
+  const url = ownUrl(type, config);
+  if (url === null || (config as { allowPrivateNetwork?: boolean }).allowPrivateNetwork === true) return null;
+  const target = await findPrivateTarget(url, resolveHost);
+  return target ? errorResponse(400, privateTargetMessage(target)) : null;
 }
 
 /**
@@ -86,8 +102,13 @@ function configProblem(ctx: ExtensionContext, type: ServerType, config: Transpor
  *
  * @param ctx - Extension context for route registration and DB access
  * @param clientManager - The MCP client manager for tool operations
+ * @param resolveHost - Hostname resolver for the internal network check (tests)
  */
-export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientManager): void {
+export function registerRoutes(
+  ctx: ExtensionContext,
+  clientManager: McpClientManager,
+  resolveHost?: HostResolver,
+): void {
   const db = ctx.db;
 
   /**
@@ -140,7 +161,8 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
     if (!Value.Check(AddServerSchema, body)) {
       return validationFailed(Value.Errors(AddServerSchema, body));
     }
-    const addProblem = configProblem(ctx, body.type, body.config as TransportConfig);
+    const addConfig = withNetworkSetting(body.type, body.config as TransportConfig);
+    const addProblem = await configProblem(ctx, body.type, addConfig, resolveHost);
     if (addProblem) return addProblem;
 
     // Check for duplicate
@@ -150,7 +172,7 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
     }
 
     const enabled = body.enabled ?? true;
-    insertServer(db, body.name, body.type, body.config as TransportConfig, enabled);
+    insertServer(db, body.name, body.type, addConfig, enabled);
     if (enabled) await syncAndRescan(body.name);
 
     const created = getServer(db, body.name);
@@ -171,9 +193,16 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
       return validationFailed(Value.Errors(UpdateServerSchema, body));
     }
     // A client edits a config it read redacted: "***" keeps the stored value
-    const config = body.config && restoreRedacted(body.config as TransportConfig, existing.config);
+    const config =
+      body.config &&
+      withNetworkSetting(body.type ?? existing.type, restoreRedacted(body.config as TransportConfig, existing.config));
     if (body.type !== undefined || config !== undefined) {
-      const updateProblem = configProblem(ctx, body.type ?? existing.type, config ?? existing.config);
+      const updateProblem = await configProblem(
+        ctx,
+        body.type ?? existing.type,
+        config ?? existing.config,
+        resolveHost,
+      );
       if (updateProblem) return updateProblem;
     }
     updateServer(db, name, { type: body.type, config, enabled: body.enabled });
@@ -351,7 +380,9 @@ export function registerRoutes(ctx: ExtensionContext, clientManager: McpClientMa
       }
 
       try {
-        insertServer(db, name, type, config);
+        // An internal address without `allowPrivateNetwork` is stored too; its sync reports the refusal
+        const allowPrivateNetwork = cfg.allowPrivateNetwork === true;
+        insertServer(db, name, type, withNetworkSetting(type, { ...config, allowPrivateNetwork } as TransportConfig));
 
         const created = getServer(db, name);
         const syncError = created?.enabled ? (await syncServer(ctx, clientManager, created)).error : null;

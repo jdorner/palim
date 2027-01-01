@@ -132,9 +132,9 @@ export function agentConnections(connections: readonly ConnectionInfo[]): AgentC
  * Sends a request with a connection's access data, as the agent.
  *
  * The connection's sign-in headers replace same-named headers of the request,
- * and its query parameters are added. The base URL's host may be internal
- * (whoever may change connections chose it); every other internal target,
- * e.g. after a redirect, needs the `allowHosts` setting.
+ * and its query parameters are added. The base URL's host may be internal when
+ * the connection allows the internal network; every other internal target, e.g.
+ * after a redirect, needs the `allowHosts` setting.
  *
  * @param request - The validated request
  * @param deps - Connection resolver, allowlist and limits
@@ -182,7 +182,7 @@ export async function performConnectionRequest(
       method: request.method,
       headers,
       body: request.body,
-      allowHosts: [...deps.allowHosts, target.hostname],
+      allowHosts: [...deps.allowHosts, ...(connection.http.allowPrivateNetwork ? [target.hostname] : [])],
       credentialHeaders,
       allowSelfSigned: connection.http.allowSelfSigned,
       maxBytes: deps.maxBytes,

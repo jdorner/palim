@@ -8,7 +8,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ConnectionOAuthSettings } from "@ext/types";
 import type { FetchLike } from "@modelcontextprotocol/client";
-import { discoverMcpOAuth, guardedFetch, mcpConnectionType } from "./connectionType";
+import { discoverMcpOAuth, discoveryFetch, mcpConnectionType } from "./connectionType";
 
 const SERVER = "https://mcp.example/mcp";
 const ISSUER = "https://auth.example";
@@ -77,13 +77,14 @@ const context = { redirectUri: REDIRECT, signal: AbortSignal.timeout(5_000) };
 const CLIENT_METADATA_URL = "https://palim.example/api/connection-oauth/client-metadata.json";
 
 describe("mcp connection type", () => {
-  test("its own settings are the server as resource and allowed host", () => {
+  test("its own settings are the server as resource, and its host allowed only with the internal network", () => {
     expect(ownSettings({ url: "https://mcp.example/mcp#x", scopes: "a b" })).toMatchObject({
       clientId: "",
       scopes: ["a", "b"],
       resource: SERVER,
-      allowHosts: ["mcp.example"],
+      allowHosts: [],
     });
+    expect(ownSettings({ url: SERVER, allowPrivateNetwork: true }).allowHosts).toEqual(["mcp.example"]);
   });
 
   test("discovers the authorization server from the challenge and registers a client", async () => {
@@ -215,7 +216,7 @@ describe("mcp connection type", () => {
   });
 
   test("the guarded fetch refuses private addresses that are not allowed", async () => {
-    const err = await guardedFetch([])("http://127.0.0.1:9/x").catch((e) => e);
+    const err = await discoveryFetch([])("http://127.0.0.1:9/x").catch((e) => e);
     expect(err).toBeInstanceOf(Error);
     expect(String(err.message)).toMatch(/127\.0\.0\.1|private|blocked|refused/i);
   });

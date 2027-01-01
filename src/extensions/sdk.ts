@@ -43,12 +43,22 @@ export type { JsonValidationFailure, JsonValidationResult, JsonValidationSuccess
 export { extractJson, validateJsonInput, validateJsonOutput } from "../utils/json";
 export type { JsonSchemaValidationError, JsonSchemaValidationResult } from "../utils/jsonSchema";
 export { validateJsonSchema } from "../utils/jsonSchema";
-export type { HostResolver, ResolvedAddress, SafeFetchOptions, SafeFetchResponse } from "../utils/safeFetch";
+export type {
+  GuardedFetchOptions,
+  HostResolver,
+  PrivateTarget,
+  ResolvedAddress,
+  SafeFetchOptions,
+  SafeFetchResponse,
+} from "../utils/safeFetch";
 export {
   allowHostsFromSetting,
   BlockedTargetError,
   DEFAULT_MAX_BYTES,
+  findPrivateTarget,
+  guardedFetch,
   isBlockedAddress,
+  privateTargetMessage,
   RequestTimeoutError,
   safeFetch,
 } from "../utils/safeFetch";

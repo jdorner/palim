@@ -35,6 +35,10 @@
         "clientSecret": {
           "title": "Client Secret",
           "description": "Nur für einen vorab registrierten Client, der eines hat"
+        },
+        "allowPrivateNetwork": {
+          "title": "Internes Netz erlauben",
+          "description": "Der Server darf im eigenen Netz liegen (localhost, 192.168.x.x, …). Aus: Nur öffentliche Adressen werden kontaktiert"
         }
       }
     }

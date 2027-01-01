@@ -516,6 +516,8 @@ export class AppBootstrap {
     // Initialize extensions (deps passed directly - no lazy resolution needed)
     // ---------------------------------------------------------------------------
     await this.registry.initializeAll(this.registryInitDeps);
+    // After the extensions, whose connection types exist only now.
+    await this.registryInitDeps.connectionService?.decideAllNetworkAccess();
 
     // Wire workflow run and session cleanup when jobs are cleaned from the
     // queue monitor. Extracts workflowRunId and sessionId from cached job entries

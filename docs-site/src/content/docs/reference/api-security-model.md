@@ -334,6 +334,8 @@ The agent picks the URLs for `web fetch` and `curl`, and it can write workflows,
 
 An administrator allows intentional internal targets (a local LLM endpoint, an intranet API) with the `allowHosts` setting of the `web-fetch` and `core-wf-steps` extensions: hostnames, domain suffixes (`.corp.example`), IPs or CIDR ranges. The setting is stored in the database, so the sandbox can't change it.
 
+Addresses an administrator enters get the same checks. A [connection](/reference/connections/#internal-network) or an [MCP server](/extensions/mcp/#server-configuration) reaches an internal address only with its setting **Allow internal network**, and every request goes to the checked IP. The MCP client streams its responses, so it uses `guardedFetch` instead of `safeFetch`; it follows redirects only within the server's origin.
+
 ## Webhook endpoint security
 
 Webhook receive endpoints are public but authenticate **per webhook**, independent of user accounts:

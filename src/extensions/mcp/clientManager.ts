@@ -11,7 +11,8 @@
  * to the target server if not already connected.
  */
 
-import type { Client, FetchLike } from "@modelcontextprotocol/client";
+import { guardedFetch } from "@ext/sdk";
+import type { Client } from "@modelcontextprotocol/client";
 import { SSEClientTransport, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import type { Logger } from "logging";
@@ -29,22 +30,8 @@ export interface HttpServerAccess {
   headers: Record<string, string>;
   /** Whether untrusted TLS certificates of the server's origin are accepted. */
   allowSelfSigned?: boolean;
-}
-
-/**
- * The fetch for a server whose TLS certificate is not verified. Only requests
- * to the server's own origin skip the check; the SDK follows redirects itself
- * and calls this once per hop.
- *
- * @param origin - The server's origin
- * @returns The fetch function
- */
-export function unverifiedFetch(origin: string): FetchLike {
-  return (url, init) =>
-    fetch(url, {
-      ...init,
-      ...(new URL(url).origin === origin ? { tls: { rejectUnauthorized: false } } : {}),
-    } as RequestInit);
+  /** Whether the server's host may be a private, loopback or reserved address. */
+  allowPrivateNetwork?: boolean;
 }
 
 /**
@@ -101,7 +88,14 @@ export function createClientManager(logger: Logger, resolveHttpAccess: HttpAcces
       throw new Error(`Transport type "${server.type}" is not supported`);
     }
     const access = server.type === "stdio" ? undefined : await resolveHttpAccess(server);
-    const accessKey = access && JSON.stringify([access.url.href, access.headers, access.allowSelfSigned === true]);
+    const accessKey =
+      access &&
+      JSON.stringify([
+        access.url.href,
+        access.headers,
+        access.allowSelfSigned === true,
+        access.allowPrivateNetwork === true,
+      ]);
 
     const existing = connections.get(server.name);
     if (existing?.connected && existing.accessKey === accessKey) {
@@ -181,7 +175,11 @@ export function createClientManager(logger: Logger, resolveHttpAccess: HttpAcces
     const requestInit = Object.keys(access.headers).length > 0 ? { headers: access.headers } : undefined;
     const options = {
       requestInit,
-      ...(access.allowSelfSigned ? { fetch: unverifiedFetch(access.url.origin) } : {}),
+      // Checks every request's address, so a name that turns to an internal one later is refused too.
+      fetch: guardedFetch({
+        allowHosts: access.allowPrivateNetwork ? [access.url.hostname] : [],
+        ...(access.allowSelfSigned ? { unverifiedOrigin: access.url.origin } : {}),
+      }),
     };
     // SSEClientTransport is deprecated with the SSE transport itself, but servers that only
     // speak SSE remain; the SDK asks clients to support both during the migration.

@@ -26,7 +26,7 @@
  * @module
  */
 
-import { safeFetch } from "@ext/sdk";
+import { guardedFetch, safeFetch } from "@ext/sdk";
 import type {
   ConnectionOAuthDiscoverContext,
   ConnectionOAuthDiscovery,
@@ -116,14 +116,14 @@ function canonicalResource(url: string): string {
 
 /**
  * A fetch for the MCP SDK's discovery functions that goes through `safeFetch`:
- * only the MCP server's own host may be a private address (the operator
- * entered it); every address the server's metadata leads to must be public.
+ * only the MCP server's own host may be a private address, when the connection
+ * allows the internal network; every other address must be public.
  *
  * @param allowHosts - Hosts that may be private addresses
  * @param signal - Aborts every request
  * @returns The fetch function
  */
-export function guardedFetch(allowHosts: readonly string[], signal?: AbortSignal): FetchLike {
+export function discoveryFetch(allowHosts: readonly string[], signal?: AbortSignal): FetchLike {
   return async (url, init) => {
     const body = init?.body;
     if (body !== undefined && body !== null && typeof body !== "string" && !(body instanceof URLSearchParams)) {
@@ -219,14 +219,14 @@ function tokenEndpointAuthMethod(supported: readonly string[] | undefined): stri
  *
  * @param settings - The connection's own settings (`resource` is the server URL)
  * @param context - Redirect URI, the previous discovery, abort signal
- * @param fetchFn - Fetch to use (tests); defaults to {@link guardedFetch}
+ * @param fetchFn - Fetch to use (tests); defaults to {@link discoveryFetch}
  * @returns The endpoints, the client, the resource indicator, and the scopes to ask for
  * @throws If the server has no usable authorization server, it lacks PKCE S256, or no client can be had (no metadata document support, no or failing registration)
  */
 export async function discoverMcpOAuth(
   settings: ConnectionOAuthSettings,
   context: ConnectionOAuthDiscoverContext,
-  fetchFn: FetchLike = guardedFetch(settings.allowHosts ?? [], context.signal),
+  fetchFn: FetchLike = discoveryFetch(settings.allowHosts ?? [], context.signal),
 ): Promise<ConnectionOAuthDiscovery> {
   const serverUrl = settings.resource;
   if (!serverUrl) throw new Error("The connection has no server URL");
@@ -339,7 +339,9 @@ async function testMcpConnection(
   options: { signal: AbortSignal },
 ): Promise<ConnectionTestResult> {
   if (!connection.oauth || !connection.http) return { ok: false, message: "Not signed in" };
-  const transport = new StreamableHTTPClientTransport(new URL(connection.http.baseUrl), {
+  const url = new URL(connection.http.baseUrl);
+  const transport = new StreamableHTTPClientTransport(url, {
+    fetch: guardedFetch({ allowHosts: connection.http.allowPrivateNetwork ? [url.hostname] : [] }),
     requestInit: { headers: connection.http.headers, signal: options.signal },
   });
   const client = createMcpClient();
@@ -369,6 +371,12 @@ export const mcpConnectionType: ConnectionTypeDefinition = {
       description: "Address of the MCP server (Streamable HTTP or SSE endpoint)",
       pattern: URL_PATTERN,
     }),
+    allowPrivateNetwork: Type.Boolean({
+      title: "Allow internal network",
+      description:
+        "The server may be in your own network (localhost, 192.168.x.x, …). Off: only public addresses are contacted",
+      default: false,
+    }),
     scopes: Type.Optional(
       Type.String({
         title: "Scopes",
@@ -383,6 +391,7 @@ export const mcpConnectionType: ConnectionTypeDefinition = {
       }),
     ),
   }),
+  addresses: ({ config }) => [setting(config, "url")],
   authModes: {
     authorizationCode: {
       label: "Sign in in the browser",
@@ -406,8 +415,8 @@ export const mcpConnectionType: ConnectionTypeDefinition = {
             clientSecret: secrets.clientSecret || undefined,
             scopes: splitScopes(setting(config, "scopes")),
             resource: canonicalResource(url),
-            // The operator entered the server, so it may be internal; its authorization server must not be.
-            allowHosts: hostOf(url),
+            // Only the server itself; its authorization server must be public.
+            allowHosts: config.allowPrivateNetwork === true ? hostOf(url) : [],
           };
         },
         discover: (settings, context) => discoverMcpOAuth(settings, context),
@@ -421,6 +430,7 @@ export const mcpConnectionType: ConnectionTypeDefinition = {
       baseUrl: setting(connection.config, "url"),
       headers: { Authorization: `Bearer ${connection.oauth.accessToken}` },
       query: {},
+      ...(connection.config.allowPrivateNetwork === true ? { allowPrivateNetwork: true } : {}),
     };
   },
 };

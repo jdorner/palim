@@ -201,7 +201,13 @@ describe("http-request with a connection", () => {
    */
   function connectionCtx(
     http:
-      | { baseUrl: string; headers: Record<string, string>; query: Record<string, string>; allowSelfSigned?: boolean }
+      | {
+          baseUrl: string;
+          headers: Record<string, string>;
+          query: Record<string, string>;
+          allowSelfSigned?: boolean;
+          allowPrivateNetwork?: boolean;
+        }
       | undefined,
     seen: Array<{ name: string; capabilities?: readonly string[] }> = [],
   ): StepExecutionContext {
@@ -214,7 +220,7 @@ describe("http-request with a connection", () => {
     } as unknown as StepExecutionContext;
   }
 
-  test("joins the path to the base URL and signs the request; the base URL's own host may be private", async () => {
+  test("joins the path to the base URL and signs the request; the base URL's own host may be private when allowed", async () => {
     const received: Array<{ path: string; auth: string | null; key: string | null }> = [];
     const server = Bun.serve({
       port: 0,
@@ -236,10 +242,11 @@ describe("http-request with a connection", () => {
           baseUrl: `http://127.0.0.1:${server.port}/v1`,
           headers: { Authorization: "Bearer s3cret" },
           query: { k: "q" },
+          allowPrivateNetwork: true,
         },
         seen,
       );
-      // No allowHosts: the connection's host is allowed on its own. The step's own
+      // No allowHosts: the connection allows its own host. The step's own
       // Authorization header is replaced by the connection's.
       const result = await createHttpRequestHandler().execute(
         {
@@ -257,6 +264,13 @@ describe("http-request with a connection", () => {
     } finally {
       server.stop(true);
     }
+  });
+
+  test("refuses an internal base URL when the connection does not allow it", async () => {
+    const ctx = connectionCtx({ baseUrl: "http://127.0.0.1:9", headers: {}, query: {} });
+    await expect(
+      createHttpRequestHandler().execute({ connection: "api", url: "/", method: "GET" }, ctx),
+    ).rejects.toThrow("Allow internal network");
   });
 
   test("refuses a URL that leads away from the base URL", async () => {
@@ -284,7 +298,12 @@ describe("http-request with a connection", () => {
       fetch: () => Response.redirect(`http://localhost:${other.port}/landing`, 302),
     });
     try {
-      const ctx = connectionCtx({ baseUrl: `http://127.0.0.1:${api.port}`, headers: { "X-API-Key": "k" }, query: {} });
+      const ctx = connectionCtx({
+        baseUrl: `http://127.0.0.1:${api.port}`,
+        headers: { "X-API-Key": "k" },
+        query: {},
+        allowPrivateNetwork: true,
+      });
       const result = await createHttpRequestHandler(LOCAL).execute({ connection: "api", url: "/", method: "GET" }, ctx);
       expect((result as { status: number }).status).toBe(200);
       expect(otherSawKey).toBeNull();
@@ -304,7 +323,13 @@ describe("http-request with a connection", () => {
     const send = (allowSelfSigned: boolean) =>
       createHttpRequestHandler().execute(
         { connection: "api", url: "/", method: "GET" },
-        connectionCtx({ baseUrl: `https://127.0.0.1:${secure.port}`, headers: {}, query: {}, allowSelfSigned }),
+        connectionCtx({
+          baseUrl: `https://127.0.0.1:${secure.port}`,
+          headers: {},
+          query: {},
+          allowSelfSigned,
+          allowPrivateNetwork: true,
+        }),
       );
     try {
       await expect(send(false)).rejects.toThrow("self signed certificate");
