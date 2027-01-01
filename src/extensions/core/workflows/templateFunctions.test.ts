@@ -8,6 +8,7 @@ import {
   jsonEscape,
   nowIso,
   num,
+  round,
   setClock,
   stripDataUri,
   TEMPLATE_FUNCTION_NAMES,
@@ -221,5 +222,40 @@ describe("int", () => {
   test("truncates toward zero", () => {
     expect(int("3.9")).toBe(3);
     expect(int(-3.9)).toBe(-3);
+  });
+});
+
+describe("round", () => {
+  test("rounds numbers that print with an exponent", () => {
+    expect(round(0.1 + 0.2 - 0.3, 2)).toBe(0);
+    expect(round(1.5e-7, 7)).toBe(2e-7);
+    expect(round(1e21)).toBe(1e21);
+    expect(round(-1.26e21, -20)).toBe(-1.3e21);
+  });
+
+  test("accepts digit counts beyond the number range", () => {
+    expect(round(1.5, 1e21)).toBe(1.5);
+    expect(round(1e308, 5)).toBe(1e308);
+    expect(round(1.5, -1e21)).toBe(0);
+  });
+
+  test("property: a finite number stays finite and moves by at most half a unit", () => {
+    fc.assert(
+      fc.property(fc.double({ noNaN: true, noDefaultInfinity: true }), fc.integer({ min: 0, max: 10 }), (n, digits) => {
+        const result = round(n, digits);
+        expect(Number.isFinite(result)).toBe(true);
+        const tolerance = 0.5 * 10 ** -digits + Math.abs(n) * Number.EPSILON;
+        expect(Math.abs(result - n)).toBeLessThanOrEqual(tolerance * (1 + 1e-9));
+      }),
+    );
+  });
+
+  test("property: rounding twice changes nothing", () => {
+    fc.assert(
+      fc.property(fc.double({ noNaN: true, noDefaultInfinity: true }), fc.integer({ min: 0, max: 10 }), (n, digits) => {
+        const once = round(n, digits);
+        expect(round(once, digits)).toBe(once);
+      }),
+    );
   });
 });

@@ -6,6 +6,10 @@ How to update: [Updating Palim](https://jdorner.github.io/palim/reference/updati
 
 ## [Unreleased]
 
+### Fixed
+
+- The template function `round` returned `NaN` for numbers very close to zero, such as `0.1 + 0.2 - 0.3`, and for numbers from `1e21`.
+
 ## [0.2.0] - 2027-01-01
 
 The first tagged release. Earlier installations all call themselves 0.1.0, whatever their commit.
