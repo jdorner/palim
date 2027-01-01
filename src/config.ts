@@ -262,7 +262,7 @@ export const AUTH_ADMIN_PASSWORD = process.env.AUTH_ADMIN_PASSWORD || "";
 
 /**
  * Session token lifetime in milliseconds. Defaults to 7 days. Controls how long
- * an issued login token remains valid before requiring re-authentication.
+ * a login stays valid without being used; requests extend it.
  */
 export const AUTH_SESSION_TTL_MS: number = (() => {
   const raw = process.env.AUTH_SESSION_TTL_MS?.trim();

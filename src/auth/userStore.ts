@@ -615,14 +615,16 @@ export class UserStore {
   }
 
   /**
-   * Update a session's last-used timestamp.
+   * Update a session's last-used timestamp and optionally its expiry.
    *
    * @param id - The session id.
    * @param lastUsedAt - The new last-used epoch timestamp (ms).
+   * @param expiresAt - The new expiry epoch timestamp (ms); unchanged when omitted.
    * @throws When the write fails.
    */
-  touchSession(id: string, lastUsedAt: number): void {
-    this.db.update(userSessions).set({ lastUsedAt }).where(eq(userSessions.id, id)).run();
+  touchSession(id: string, lastUsedAt: number, expiresAt?: number): void {
+    // Drizzle leaves out columns set to undefined.
+    this.db.update(userSessions).set({ lastUsedAt, expiresAt }).where(eq(userSessions.id, id)).run();
   }
 
   /**

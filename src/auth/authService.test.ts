@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { PERMISSIONS, ROLE_ADMIN, ROLE_USER } from "@shared/auth";
 import { ownedSubject } from "./ability";
 import { AuthService, hashToken, serializeAbility } from "./authService";
@@ -129,6 +129,69 @@ describe("AuthService", () => {
       expect(resolved?.ability.can("read", own)).toBe(true);
       expect(resolved?.ability.can("read", other)).toBe(false);
       expect(resolved?.ability.can("manage", "User")).toBe(false);
+    });
+  });
+
+  describe("session extension", () => {
+    const HOUR = 60 * 60 * 1000;
+    const DAY = 24 * HOUR;
+    const START = Date.UTC(2027, 0, 1);
+    let weekAuth: AuthService;
+    let userId: string;
+
+    beforeEach(async () => {
+      setSystemTime(START);
+      weekAuth = new AuthService(store, { sessionTtlMs: 7 * DAY, passwordCost: TEST_COST });
+      userId = await seedUser(weekAuth, store, "sam", "pw", [{ name: ROLE_USER }]);
+    });
+
+    afterEach(() => {
+      setSystemTime();
+    });
+
+    const expiryOf = (token: string) => store.findSessionByTokenHash(hashToken(token))?.expiresAt;
+    const login = async () => (await weekAuth.login("sam", "pw"))?.token ?? "";
+
+    test("a login in use outlives its original expiry, an unused one expires", async () => {
+      const token = await login();
+      setSystemTime(START + 6 * DAY);
+      expect(weekAuth.resolveToken(token, { extendSession: true })).not.toBeNull();
+      setSystemTime(START + 12 * DAY);
+      expect(weekAuth.resolveToken(token)).not.toBeNull();
+      setSystemTime(START + 13 * DAY + 1);
+      expect(weekAuth.resolveToken(token, { extendSession: true })).toBeNull();
+    });
+
+    test("the expiry moves at most once per hour", async () => {
+      const token = await login();
+      setSystemTime(START + HOUR - 1);
+      weekAuth.resolveToken(token, { extendSession: true });
+      expect(expiryOf(token)).toBe(START + 7 * DAY);
+      setSystemTime(START + HOUR);
+      weekAuth.resolveToken(token, { extendSession: true });
+      expect(expiryOf(token)).toBe(START + HOUR + 7 * DAY);
+    });
+
+    test("a lifetime shorter than the interval is extended too", async () => {
+      const shortAuth = new AuthService(store, { sessionTtlMs: 10_000, passwordCost: TEST_COST });
+      const token = (await shortAuth.login("sam", "pw"))?.token ?? "";
+      setSystemTime(START + 5_000);
+      shortAuth.resolveToken(token, { extendSession: true });
+      expect(expiryOf(token)).toBe(START + 15_000);
+    });
+
+    test("resolving without the option does not extend", async () => {
+      const token = await login();
+      setSystemTime(START + 2 * DAY);
+      weekAuth.resolveToken(token);
+      expect(expiryOf(token)).toBe(START + 7 * DAY);
+    });
+
+    test("internal tokens are never extended", () => {
+      const token = weekAuth.mintInternalToken(userId)?.token ?? "";
+      setSystemTime(START + 2 * DAY);
+      expect(weekAuth.resolveToken(token, { extendSession: true })).not.toBeNull();
+      expect(expiryOf(token)).toBe(START + 7 * DAY);
     });
   });
 

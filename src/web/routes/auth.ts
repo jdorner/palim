@@ -17,7 +17,7 @@ import type { AuthResolver, ResolvedPrincipal, UserStore } from "@src/auth";
 import { serializeAbility } from "@src/auth";
 import { PORTAL_PUBLIC_URL } from "@src/config";
 import { Elysia } from "elysia";
-import { clientAddress, extractBearerToken, getPrincipal } from "../auth";
+import { clientAddress, extractBearerToken, getPrincipal, resolveRequestPrincipal } from "../auth";
 import type { LoginThrottle } from "../loginThrottle";
 
 /** Minimal login-capable surface of the auth service. */
@@ -110,8 +110,7 @@ export function authRoutes(
     .get("/api/auth/me", ({ request, status }) => {
       const auth = getAuthService();
       if (!auth) return status(503, { error: "Auth service unavailable" });
-      const token = extractBearerToken(request.headers.get("authorization"));
-      const principal = auth.resolveToken(token);
+      const principal = resolveRequestPrincipal(request, auth);
       if (!principal) {
         return status(401, { error: "Unauthorized" });
       }

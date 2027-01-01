@@ -117,7 +117,7 @@ The portal, where people without operator access answer tasks and start workflow
 | `WORKFLOW_TIMEZONE`      | Default time zone of the workflow template date functions (IANA name, e.g. `Europe/Berlin`)              | - (server time zone)        |
 | `AUTH_ADMIN_USER`        | Username of the admin account seeded on first boot                                                       | `admin`                     |
 | `AUTH_ADMIN_PASSWORD`    | Password for the seeded admin (empty = generate a one-time password and log it once)                     | -                           |
-| `AUTH_SESSION_TTL_MS`    | Login token lifetime in ms                                                                               | `604800000` (7 days)        |
+| `AUTH_SESSION_TTL_MS`    | How long a login stays valid without being used, in ms                                                   | `604800000` (7 days)        |
 | `PORTAL_PUBLIC_URL`      | Public URL of the [portal](docs-site/src/content/docs/guide/portal.md)                                   | -                           |
 | `DATA_DIR`               | Directory for databases, generated content, and external extensions (must not overlap `AGENT_WORK_DIR`)  | `<project>/.palim/`         |
 | `SECRETS_MASTER_KEY`     | Derivation key for SecretVault encryption                                                                | -                           |
