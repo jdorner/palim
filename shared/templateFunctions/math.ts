@@ -57,8 +57,9 @@ export function round(value: unknown, digits?: unknown): number {
   if (!Number.isFinite(n)) return n;
   const d = Math.min(Math.max(toInt(digits, 0), -MAX_SHIFT), MAX_SHIFT);
   const shifted = shiftDecimal(Math.abs(n), d);
-  // Too large to shift: the number has no decimal places that could be rounded.
-  if (!Number.isFinite(shifted)) return n;
+  // From 2^53 on, one unit of the requested place is smaller than the number's
+  // own precision: nothing to round, and shifting back could change its last digit.
+  if (shifted >= 2 ** 53) return n;
   return Math.sign(n) * shiftDecimal(Math.round(shifted), -d);
 }
 

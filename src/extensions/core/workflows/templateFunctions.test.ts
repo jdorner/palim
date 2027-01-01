@@ -239,6 +239,11 @@ describe("round", () => {
     expect(round(1.5, -1e21)).toBe(0);
   });
 
+  test("returns numbers without digits at the requested place unchanged", () => {
+    expect(round(9.750439211803536e116, 5)).toBe(9.750439211803536e116);
+    expect(round(2 ** 53, 2)).toBe(2 ** 53);
+  });
+
   test("property: a finite number stays finite and moves by at most half a unit", () => {
     fc.assert(
       fc.property(fc.double({ noNaN: true, noDefaultInfinity: true }), fc.integer({ min: 0, max: 10 }), (n, digits) => {
