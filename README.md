@@ -203,6 +203,7 @@ Recommendations:
 - If you lose admin access, run `bun run reset-admin [username]` on the host
 - Use a reverse proxy (nginx, Caddy) for TLS termination
 - Back up regularly with `bun run backup`, and save `.env` / `.env.keys` and the work directory yourself: backups contain neither the vault key, without which secrets are lost, nor your files. See [Backup and Restore](docs-site/src/content/docs/reference/backup.md)
+- Run a [release](https://github.com/jdorner/palim/releases) instead of the latest commit, and read [Updating Palim](docs-site/src/content/docs/reference/updating.md) before you change versions
 
 ## Docker / Podman
 
@@ -210,7 +211,7 @@ A multi-stage [Dockerfile](Dockerfile) and [`docker-compose.yml`](docker-compose
 
 ```bash
 bun run setup          # Create .env (if you haven't already)
-docker build -t palim .
+docker compose pull    # Load the released image from ghcr.io/jdorner/palim
 docker compose up
 ```
 

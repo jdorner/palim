@@ -201,4 +201,4 @@ docker compose cp app:/app/.work ./palim-work
 
 Create a backup before you update Palim. A newer version can restore older backups,
 but not the other way round: to go back, reinstall the old version and restore the
-backup you made with it.
+backup you made with it. [Updating Palim](/reference/updating/) describes both ways.

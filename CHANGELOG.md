@@ -1,0 +1,35 @@
+# Changelog
+
+Notable changes in each Palim release. The versions follow [Semantic Versioning](https://semver.org/). While the version starts with `0.`, a new minor version (`0.2` to `0.3`) can contain changes that need your attention; they are listed under **Before you update**.
+
+How to update: [Updating Palim](https://jdorner.github.io/palim/reference/updating/).
+
+## [Unreleased]
+
+## [0.2.0] - 2027-01-01
+
+The first tagged release. Earlier installations all call themselves 0.1.0, whatever their commit.
+
+### What Palim does in this release
+
+- **Chat agent** that works in a sandbox with access to one folder, using a local model or any OpenAI-compatible endpoint.
+- **Workflows** with parallel steps, conditions, loops and triggers, built in the visual editor or by the agent. Only versions a person approved start automatically, and earlier versions can be restored.
+- **Human tasks and the portal**, where people without access to the operator UI answer tasks, fill in forms and start workflows.
+- **Extensions** for schedules, webhooks, file watching, data tables, Telegram, MCP, e-mail and more. The Extension Hub installs others from git repositories.
+- **Connections and an encrypted vault** for the access data of other services.
+- **User accounts** with roles and permissions.
+- **Backup and restore** of an installation with one command each.
+- **Container images** at `ghcr.io/jdorner/palim`.
+
+### Before you update
+
+These points concern installations from before this release:
+
+- **Workflows need approval.** Workflows that started automatically so far are approved once during the update and keep running. Later changes to a workflow file wait until someone approves them on the workflow page.
+- **`workflows:manage` is an admin-level permission.** Steps of an approved workflow now act as a built-in account, not as the person who started it. Check which roles have the permission.
+- **The portal is part of every installation.** `HITL_ENABLED` has no effect any more; remove it from `.env`. Only accounts with the matching permissions can use the portal.
+- **Internal addresses need a setting.** MCP servers and connections reach addresses in your own network only with **Allow internal network** on. Existing entries with an internal address get it automatically. If the name could not be resolved at that moment, the log has a warning, and you have to switch it on yourself.
+- **`AUTH_SESSION_TTL_MS` counts from the last use.** Using Palim extends a login; before, it ended a fixed time after signing in.
+
+[Unreleased]: https://github.com/jdorner/palim/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/jdorner/palim/releases/tag/v0.2.0

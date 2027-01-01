@@ -143,6 +143,7 @@ export default defineConfig({
             { label: "API Security Model", slug: "reference/api-security-model" },
             { label: "Docker / Podman", slug: "reference/docker" },
             { label: "Backup and Restore", slug: "reference/backup" },
+            { label: "Updating Palim", slug: "reference/updating" },
           ],
         },
         {

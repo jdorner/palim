@@ -25,7 +25,7 @@ a workflow that uses the portal, there is nothing for anyone to do in it.
 ### Build it
 
 `bun run setup` builds the portal together with the web interface. To build
-it by hand, for example after updating Palim:
+it by hand, for example after [updating Palim](/reference/updating/):
 
 ```bash
 cd portal
