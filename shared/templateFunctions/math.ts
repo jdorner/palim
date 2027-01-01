@@ -27,6 +27,23 @@ export function int(value: unknown): number {
   return Math.trunc(toNum(value));
 }
 
+/** Beyond any exponent a number can have (-324 to 308), so clamping the digits to it loses nothing. */
+const MAX_SHIFT = 400;
+
+/**
+ * Multiply by a power of ten by moving the exponent in the number's decimal
+ * notation, which avoids floating-point errors. Very small and very large
+ * numbers already print with an exponent (`1e-7`, `1e+21`), so it is added to.
+ *
+ * @param n - A finite number
+ * @param exponent - The power of ten
+ * @returns The shifted number, or an infinity when it is too large
+ */
+function shiftDecimal(n: number, exponent: number): number {
+  const [mantissa, ownExponent = "0"] = String(n).split("e");
+  return Number(`${mantissa}e${Number(ownExponent) + exponent}`);
+}
+
 /**
  * Round half away from zero to a number of decimal places. Uses exponent
  * shifting rather than multiplication so values like `1.005` round correctly.
@@ -38,9 +55,11 @@ export function int(value: unknown): number {
 export function round(value: unknown, digits?: unknown): number {
   const n = toNum(value);
   if (!Number.isFinite(n)) return n;
-  const d = toInt(digits, 0);
-  const shifted = Number(`${Math.abs(n)}e${d}`);
-  return Math.sign(n) * Number(`${Math.round(shifted)}e${-d}`);
+  const d = Math.min(Math.max(toInt(digits, 0), -MAX_SHIFT), MAX_SHIFT);
+  const shifted = shiftDecimal(Math.abs(n), d);
+  // Too large to shift: the number has no decimal places that could be rounded.
+  if (!Number.isFinite(shifted)) return n;
+  return Math.sign(n) * shiftDecimal(Math.round(shifted), -d);
 }
 
 /**
