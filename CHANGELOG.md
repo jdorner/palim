@@ -17,6 +17,7 @@ How to update: [Updating Palim](https://jdorner.github.io/palim/reference/updati
 - Users who may chat but not manage jobs (`chat:write` without `jobs:write`) can now stop a running reply. Before, the agent kept working.
 - A workflow loop stopped without an error when a branch for one item ended before the aggregator, for example at an `if` without an `else` edge. The remaining items and all steps after the loop were skipped. Such an item now ends its own pass only, and the loop goes on.
 - A workflow run with a loop over an empty list never ended when a step inside the loop also led to a step outside it. It also did not wait for parallel steps leading into the loop, so their results could be lost.
+- A workflow run failed with "cannot read iterator state" when a loop was on a branch not taken and another step led to its aggregator or into the loop.
 - Deleting all completed or failed jobs, running a schedule by hand, and switching a file watcher or webhook on or off now show an error when they fail.
 - The template function `round` returned `NaN` for numbers very close to zero, such as `0.1 + 0.2 - 0.3`, and for numbers from `1e21`.
 

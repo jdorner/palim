@@ -389,7 +389,7 @@ class GraphRules {
         incoming.map((e) => edgeId(e.from, e.to, e.branch)),
       );
       if (verdict === "waiting") continue;
-      const starts = verdict === "ready" ? !this.inEmptyLoop(slug) : this.closesRunningLoop(slug);
+      const starts = verdict === "ready" ? !this.inIdleLoop(slug) : this.closesRunningLoop(slug);
       if (starts) this.activate(slug);
       else this.markDead(slug);
     }
@@ -411,11 +411,16 @@ class GraphRules {
     return stepDef?.type === "aggregator" && this.t.statuses[(stepDef as DagAggregatorStep).iterator] === "completed";
   }
 
-  /** Whether a step is in the body of a loop without items: it never runs, even when a step outside the loop leads to it. */
-  private inEmptyLoop(slug: string): boolean {
+  /** Whether a loop makes no pass: it was skipped with its branch, or it has no items. */
+  private isIdleLoop(iterator: string): boolean {
+    const state = this.t.results[iterator] as IterationState | undefined;
+    return this.t.statuses[iterator] === "dead" || state?.items.length === 0;
+  }
+
+  /** Whether a step is in the body of an idle loop: it never runs, even when a step outside the loop leads to it. */
+  private inIdleLoop(slug: string): boolean {
     const iterator = this.topology.enclosingIterator(slug);
-    const state = iterator === undefined ? undefined : (this.t.results[iterator] as IterationState | undefined);
-    return state?.items.length === 0;
+    return iterator !== undefined && this.isIdleLoop(iterator);
   }
 
   /** Marks an unreachable step dead and propagates through its outgoing edges. */
@@ -521,7 +526,7 @@ class GraphRules {
 
   /**
    * Starts the first iteration. An empty array takes no branch: the body dies
-   * (see {@link inEmptyLoop}), and the aggregator closes the loop at its join.
+   * (see {@link isIdleLoop}), and the aggregator closes the loop at its join.
    */
   private iteratorEvaluated(slug: string, items: unknown[]): void {
     const { t } = this;
@@ -538,16 +543,16 @@ class GraphRules {
   private aggregate(slug: string, stepDef: DagAggregatorStep): void {
     const { t, topology } = this;
     const iterSlug = stepDef.iterator;
-    const prev = t.results[iterSlug] as IterationState | undefined;
-    if (!prev) {
-      t.fail(slug, `Aggregator "${slug}" cannot read iterator state from "${iterSlug}"`);
-      return;
-    }
-
-    if (prev.items.length === 0) {
+    if (this.isIdleLoop(iterSlug)) {
       const out = this.complete(slug, { results: [], totalItems: 0, succeeded: 0, failed: 0 });
       this.announce(slug);
       this.resolveSuccessors(out);
+      return;
+    }
+
+    const prev = t.results[iterSlug] as IterationState | undefined;
+    if (!prev) {
+      t.fail(slug, `Aggregator "${slug}" cannot read iterator state from "${iterSlug}"`);
       return;
     }
 
