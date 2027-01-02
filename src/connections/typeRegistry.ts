@@ -10,6 +10,7 @@ import {
   type ConnectionTypeInfo,
   HTTP_CAPABILITY,
   MAIL_CAPABILITIES,
+  sensitiveFieldKeys,
 } from "@shared/connections";
 import type { TObject } from "@sinclair/typebox";
 import { HTTP_CONNECTION_TYPE, httpConnectionType } from "./httpType";
@@ -90,6 +91,32 @@ export function connectionTypeProblem(type: string, definition: ConnectionTypeDe
     const oauth = modeDefinition?.oauth;
     if (oauth && (!OAUTH_GRANTS.includes(oauth.grant) || typeof oauth.settings !== "function")) {
       return `has an invalid OAuth2 sign-in method "${mode}" (needs a grant and settings())`;
+    }
+  }
+  return fieldGroupProblem(definition);
+}
+
+/**
+ * Checks the field groups of a connection type.
+ *
+ * @param definition - The definition to check
+ * @returns The reason they are invalid, or null when valid (or absent)
+ */
+function fieldGroupProblem({ fields, fieldGroups }: ConnectionTypeDefinition): string | null {
+  if (fieldGroups === undefined) return null;
+  if (!Array.isArray(fieldGroups)) return "has fieldGroups that are not a list";
+  const plain = new Set(Object.keys(fields?.properties ?? {}));
+  for (const key of sensitiveFieldKeys(fields as Record<string, unknown> | undefined)) plain.delete(key);
+  const ids = new Set<string>();
+  const grouped = new Set<string>();
+  for (const { id, label, key, fields: keys } of fieldGroups) {
+    if (!id || !label || ids.has(id)) return "needs an own id and a label for each field group";
+    ids.add(id);
+    if (!Array.isArray(keys) || !keys.includes(key)) return `needs the key field of group "${id}" among its fields`;
+    for (const field of keys) {
+      if (!plain.has(field)) return `has "${field}" in group "${id}", which is no shared plain field`;
+      if (grouped.has(field)) return `has the field "${field}" in more than one group`;
+      grouped.add(field);
     }
   }
   return null;
@@ -186,7 +213,7 @@ function plainSchema(schema: TObject | undefined): Record<string, unknown> | und
  * @returns A plain, serializable {@link ConnectionTypeInfo}
  */
 export function serializeConnectionType(registered: RegisteredConnectionType): ConnectionTypeInfo {
-  const { label, description, icon, capabilities, fields, authModes, test } = registered.definition;
+  const { label, description, icon, capabilities, fields, fieldGroups, authModes, test } = registered.definition;
   return {
     type: registered.type,
     label,
@@ -194,6 +221,7 @@ export function serializeConnectionType(registered: RegisteredConnectionType): C
     icon,
     capabilities: [...capabilities],
     fields: plainSchema(fields),
+    ...(fieldGroups ? { fieldGroups: structuredClone(fieldGroups) } : {}),
     authModes: Object.entries(authModes).map(([id, mode]) => ({
       id,
       label: mode.label,

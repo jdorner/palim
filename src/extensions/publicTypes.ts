@@ -27,6 +27,7 @@
  */
 
 export type {
+  ConnectionFieldGroup,
   ConnectionInfo,
   ConnectionTestResult,
   ConnectionTypeInfo,

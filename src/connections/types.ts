@@ -8,7 +8,7 @@
 import type { TObject } from "@sinclair/typebox";
 // Relative imports: this module is part of the public extension types (see
 // src/extensions/publicTypes.ts), which must resolve without path aliases.
-import type { ConnectionTestResult, OAuthGrant } from "../../shared/connections";
+import type { ConnectionFieldGroup, ConnectionTestResult, OAuthGrant } from "../../shared/connections";
 import type { StepIconName } from "../../shared/extensions";
 
 /** One sign-in method of a connection type. */
@@ -301,6 +301,14 @@ export interface ConnectionTypeDefinition {
    * the base URL). Secret properties are marked `sensitive: true`.
    */
   fields?: TObject;
+  /**
+   * Parts of {@link fields} a connection may leave out, e.g. the incoming and
+   * the outgoing server of a mail account. The form offers each with an "Add"
+   * button. A connection has a group when its key field is filled in, and needs
+   * at least one; the fields of a group it lacks are not stored, and `required`
+   * counts only within a group it has.
+   */
+  fieldGroups?: ConnectionFieldGroup[];
   /**
    * The URLs Palim itself requests for a connection, for a type whose `fields`
    * have the boolean `allowPrivateNetwork`. Saving a connection with the field

@@ -1,7 +1,7 @@
 /**
  * The core `mail` connection type: a mail account on any server, read over
- * IMAP or POP3 and (optionally) sent from over SMTP, signed in with a user
- * name and password (or app password). Gmail and Microsoft 365 accounts that
+ * IMAP or POP3, sent from over SMTP, or both, signed in with a user name and
+ * password (or app password). Gmail and Microsoft 365 accounts that
  * sign in with OAuth2 are `google` and `microsoft` connections with mail
  * scopes instead (see `oauthTypes.ts`).
  *
@@ -40,7 +40,7 @@ export function defaultMailPort(protocol: MailProtocol, security: MailSecurity):
   return DEFAULT_PORTS[protocol][security];
 }
 
-/** Pattern of a host name or IP address (the SMTP host may stay empty). */
+/** Pattern of a host name or IP address. */
 const HOST_PATTERN = "^[A-Za-z0-9._:\\[\\]-]+$";
 
 /** Schema of a security field. */
@@ -102,22 +102,26 @@ function incomingProtocolOf(config: Record<string, unknown>): "imap" | "pop3" {
 }
 
 /**
- * The capabilities of a mail connection: its incoming protocol, plus `smtp`
- * when it has an outgoing server.
+ * The capabilities of a mail connection: its incoming protocol when it has an
+ * incoming server, and `smtp` when it has an outgoing one.
  *
  * @param connection - The connection's settings
  * @returns The capabilities
  */
 function mailCapabilitiesOf(connection: ConnectionCapabilityInput): string[] {
-  const incoming = incomingProtocolOf(connection.config) === "pop3" ? POP3_CAPABILITY : IMAP_CAPABILITY;
-  return setting(connection.config, "smtpHost") ? [incoming, SMTP_CAPABILITY] : [incoming];
+  const capabilities: string[] = [];
+  if (setting(connection.config, "incomingHost")) {
+    capabilities.push(incomingProtocolOf(connection.config) === "pop3" ? POP3_CAPABILITY : IMAP_CAPABILITY);
+  }
+  if (setting(connection.config, "smtpHost")) capabilities.push(SMTP_CAPABILITY);
+  return capabilities;
 }
 
 /**
  * The mail servers of a `mail` connection, signed in with its password.
  *
  * @param connection - The resolved connection
- * @returns The incoming server, and the SMTP server when there is one
+ * @returns The incoming and the SMTP server, as far as the connection has them
  * @throws If the password is missing
  */
 function mailAccessOf(connection: ResolvedConnection): ConnectionMailAccess {
@@ -126,18 +130,20 @@ function mailAccessOf(connection: ResolvedConnection): ConnectionMailAccess {
   if (!password) throw new Error(`Connection "${connection.name}" has no password`);
   const user = setting(config, "username");
   const allowSelfSigned = config.allowSelfSigned === true;
-  const protocol = incomingProtocolOf(config);
-  const incomingSecurity = securityOf(config, "incomingSecurity", "tls");
-  const access: ConnectionMailAccess = {
-    [protocol]: {
-      host: setting(config, "incomingHost"),
+  const access: ConnectionMailAccess = {};
+  const incomingHost = setting(config, "incomingHost");
+  if (incomingHost) {
+    const protocol = incomingProtocolOf(config);
+    const incomingSecurity = securityOf(config, "incomingSecurity", "tls");
+    access[protocol] = {
+      host: incomingHost,
       port: portOf(config, "incomingPort", defaultMailPort(protocol, incomingSecurity)),
       security: incomingSecurity,
       allowSelfSigned,
       user,
       password,
-    },
-  };
+    };
+  }
   const smtpHost = setting(config, "smtpHost");
   if (smtpHost) {
     const smtpSecurity = securityOf(config, "smtpSecurity", "starttls");
@@ -197,7 +203,7 @@ async function testMailConnection(
 export const mailConnectionType: ConnectionTypeDefinition = {
   label: "Mail account",
   description:
-    "A mailbox read over IMAP or POP3, optionally with an SMTP server to send from. For Gmail or Microsoft 365 with OAuth2 sign-in, use a Google or Microsoft connection with mail scopes.",
+    "A mailbox read over IMAP or POP3, an SMTP server to send from, or both. For Gmail or Microsoft 365 with OAuth2 sign-in, use a Google or Microsoft connection with mail scopes.",
   icon: "EnvelopeIcon",
   capabilities: [IMAP_CAPABILITY, POP3_CAPABILITY, SMTP_CAPABILITY],
   capabilitiesOf: mailCapabilitiesOf,
@@ -225,13 +231,11 @@ export const mailConnectionType: ConnectionTypeDefinition = {
         maximum: 65535,
       }),
     ),
-    smtpHost: Type.Optional(
-      Type.String({
-        title: "Outgoing mail server (SMTP)",
-        description: "e.g. smtp.example.com; leave empty if the account only receives",
-        pattern: `^$|${HOST_PATTERN}`,
-      }),
-    ),
+    smtpHost: Type.String({
+      title: "Outgoing mail server (SMTP)",
+      description: "e.g. smtp.example.com",
+      pattern: HOST_PATTERN,
+    }),
     smtpSecurity: securityField("Outgoing mail security", "starttls"),
     smtpPort: Type.Optional(
       Type.Integer({
@@ -247,6 +251,20 @@ export const mailConnectionType: ConnectionTypeDefinition = {
       default: false,
     }),
   }),
+  fieldGroups: [
+    {
+      id: "incoming",
+      label: "Incoming Mail",
+      key: "incomingHost",
+      fields: ["incomingProtocol", "incomingHost", "incomingSecurity", "incomingPort"],
+    },
+    {
+      id: "outgoing",
+      label: "Outgoing Mail",
+      key: "smtpHost",
+      fields: ["smtpHost", "smtpSecurity", "smtpPort"],
+    },
+  ],
   authModes: {
     password: {
       label: "Password",

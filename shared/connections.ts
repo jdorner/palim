@@ -120,6 +120,22 @@ export interface ConnectionAuthModeInfo {
   oauth?: { grant: OAuthGrant };
 }
 
+/**
+ * An optional part of a connection's settings that the user adds as a whole,
+ * e.g. the outgoing server of a mail account. A connection has the part when
+ * its key field is filled in; a type with groups needs at least one of them.
+ */
+export interface ConnectionFieldGroup {
+  /** Group identifier (e.g. `outgoing`). */
+  id: string;
+  /** Human-readable label. Translatable via `connectionTypes.<type>.groups.<id>`. */
+  label: string;
+  /** The field that decides whether a connection has the group (e.g. `smtpHost`); one of {@link fields}. */
+  key: string;
+  /** Keys of the shared plain fields that belong to the group, in no other group. */
+  fields: string[];
+}
+
 /** A connection type, as sent to the frontend and listed for extensions. */
 export interface ConnectionTypeInfo {
   /** Type identifier (e.g. `http`). */
@@ -137,6 +153,8 @@ export interface ConnectionTypeInfo {
    * base URL). Properties marked `sensitive: true` are secret.
    */
   fields?: Record<string, unknown>;
+  /** Parts of {@link fields} a connection may leave out, but not all of them. */
+  fieldGroups?: ConnectionFieldGroup[];
   /** The available sign-in methods, in display order. */
   authModes: ConnectionAuthModeInfo[];
   /** Whether the type can test a connection. */
@@ -234,6 +252,18 @@ export function sensitiveFieldKeys(schema: Record<string, unknown> | undefined):
   return Object.entries(properties as Record<string, unknown>)
     .filter(([, prop]) => (prop as Record<string, unknown> | null)?.sensitive === true)
     .map(([key]) => key);
+}
+
+/**
+ * Whether a connection has an optional part of its type's settings.
+ *
+ * @param group - The field group
+ * @param config - The connection's plain settings
+ * @returns True when the group's key field is filled in
+ */
+export function hasFieldGroup(group: ConnectionFieldGroup, config: Record<string, unknown>): boolean {
+  const value = config[group.key];
+  return typeof value === "string" ? value.trim() !== "" : value !== undefined && value !== null;
 }
 
 /**

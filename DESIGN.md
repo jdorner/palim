@@ -133,6 +133,7 @@ Rules:
 - **Order:** in footers, right-aligned, the secondary action first, the primary last (Cancel · Save). In page headers, the primary comes first on the left, then secondary actions.
 - **Destructive actions:** the trigger is `destructive-outline`, or `IconAction tone="destructive"` in rows. The filled `destructive` only confirms. Never use `ghost` with red text for a destructive action.
 - **Sizes:** `sm` is the standard inside the app (page header, forms, dialogs, toolbars). `xs` is for compact areas (step panel, inline editors, pagination); it brings its own smaller text, so never set the font size on the button. `default` is only for standalone screens (login, portal forms). `icon` only through `IconAction`, or for toolbar toggles with `aria-label`.
+- **Adding inside a form** (a row, a field, an optional section): `variant="outline" size="xs"` with a leading `PlusIcon`, as wide as its text and left-aligned. Never full width: an outlined button over the whole width looks like an input. Several of them share one row (`flex flex-wrap gap-2`).
 - **Icons in buttons:** optional, leading, 14px. The "Add <Object>" button always has `PlusIcon`.
 - **Busy state:** disabled, with the label in progress form ("Saving…"). The width does not jump (`sm` has a min-width).
 

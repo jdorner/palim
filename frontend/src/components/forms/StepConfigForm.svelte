@@ -85,6 +85,8 @@ interface Props {
   fieldEditors?: Record<string, Snippet<[value: unknown, change: (value: unknown) => void]>>;
   /** Validation errors keyed by config field name (e.g. "url", "timeout"). */
   fieldErrors?: Map<string, string>;
+  /** Visible hints below single top-level fields (key = property name), for what the user must see while typing. */
+  fieldHints?: Record<string, string>;
   /** Prefix for element ids (nested forms use a distinct prefix to keep ids unique). */
   idPrefix?: string;
   /**
@@ -117,6 +119,7 @@ let {
   itemOptions,
   fieldEditors,
   fieldErrors,
+  fieldHints,
   idPrefix = "step-config-",
   pathPrefix = "",
   i18nScope,
@@ -770,6 +773,9 @@ function parseNumberList(raw: string): number[] {
       {:else}
         {@render fieldLabel(key, label, description)}
         <p class="text-xs text-muted-foreground italic">{t("schemaForm.complexField")}</p>
+      {/if}
+      {#if fieldHints?.[key]}
+        <p class="text-xs text-muted-foreground">{fieldHints[key]}</p>
       {/if}
       {@render fieldError(key)}
     </div>
