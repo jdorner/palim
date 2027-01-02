@@ -11,6 +11,8 @@
  * - **Loop step read after the loop:** a step outside an iterator body reads
  *   the result of a step inside it. Body results are kept from pass to pass,
  *   so after the loop the reference gets the last pass's result only.
+ * - **Step that leaves a loop:** a step that follows a loop step but does not
+ *   lead to the aggregator. It is outside the loop and runs at most once.
  * - **Task that ends before it is due:** a human task whose `timeout` is not
  *   longer than its `dueIn`. It works, but nobody is ever reminded.
  *
@@ -228,6 +230,36 @@ function getReadAfterLoopWarnings(definition: DagWorkflowDefinition): TemplateWa
 }
 
 /**
+ * Warns about steps that follow a step inside a loop but are outside it,
+ * because they do not lead to the aggregator. They run at most once, after the
+ * first pass, and not at all when only a later item takes their branch.
+ *
+ * A step that also follows the aggregator is meant to run once, after the loop.
+ *
+ * @param definition - The workflow definition
+ * @returns One warning per such step, on its `edges`
+ */
+function getLeavesLoopWarnings(definition: DagWorkflowDefinition): TemplateWarning[] {
+  const topology = definitionTopology(definition);
+  return topology.slugs.flatMap((slug) => {
+    for (const { from } of topology.incoming(slug)) {
+      const loop = topology.typeOf(from) === "iterator" ? from : topology.enclosingIterator(from);
+      const body = loop === undefined ? null : topology.iteratorBody(loop);
+      if (!body || body.steps.has(slug) || slug === body.aggregator) continue;
+      if (topology.ancestors(slug).has(body.aggregator)) continue;
+      return [
+        {
+          stepSlug: slug,
+          field: "edges",
+          message: `Step "${slug}" follows "${from}" in the loop "${loop}" but does not lead to its aggregator "${body.aggregator}", so it runs at most once, after the first item. To run it for every item, connect it to "${body.aggregator}". To run it once after the loop, start it from "${body.aggregator}" instead of "${from}".`,
+        },
+      ];
+    }
+    return [];
+  });
+}
+
+/**
  * Warns about human tasks that end before they are due, so their reminder
  * never comes.
  *
@@ -252,7 +284,8 @@ function getDueAfterTimeoutWarnings(definition: DagWorkflowDefinition): Template
 /**
  * Collects the design warnings of a workflow: whole lists pasted into agent
  * prompts, agent results read as data without an `outputSchema`, loop steps
- * read after the loop, and human tasks that end before they are due.
+ * read after the loop, steps that leave a loop, and human tasks that end before
+ * they are due.
  *
  * Pure: the output schemas are passed in, resolved once by the analyzer.
  *
@@ -268,6 +301,7 @@ export function getDesignWarnings(
     ...getWholeListWarnings(definition, resolveStepOutputSchema),
     ...getFreeTextAsDataWarnings(definition),
     ...getReadAfterLoopWarnings(definition),
+    ...getLeavesLoopWarnings(definition),
     ...getDueAfterTimeoutWarnings(definition),
   ];
 }

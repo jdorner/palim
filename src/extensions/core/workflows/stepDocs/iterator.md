@@ -88,6 +88,6 @@ The body steps between them are regular top-level nodes — they show up in the 
 - A loop cannot contain another loop. Use one loop over all inner elements instead, e.g. `"items": "{{ flatten(pluck(trigger.payload.mails, 'attachments')) }}"`
 - A branch in the body may end before the aggregator, e.g. an `if` with only a `then` edge to filter items: the pass then ends there and the next item starts. Its entry in `results` holds only the steps that ran
 - An empty array skips the body; the aggregator completes with an empty `results` and the run goes on. The same applies to a loop on a branch not taken whose aggregator is also reached from another step
-- A step that follows a body step but does not lead to the aggregator is outside the loop: it runs at most once, after the first pass. Put work for every item between the iterator and the aggregator
+- A step that follows a body step but does not lead to the aggregator is outside the loop: it runs at most once, after the first pass. Put work for every item between the iterator and the aggregator; the validator warns about such a step
 - Iteration is sequential — each item runs through the full body before the next starts
 - If a body step fails, the entire run fails (fail-fast)
