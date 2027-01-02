@@ -511,7 +511,7 @@
           "label": "Password"
         }
       },
-      "description": "A mailbox read over IMAP or POP3, optionally with an SMTP server to send from. For Gmail or Microsoft 365 with OAuth2 sign-in, use a Google or Microsoft connection with mail scopes.",
+      "description": "A mailbox read over IMAP or POP3, an SMTP server to send from, or both. For Gmail or Microsoft 365 with OAuth2 sign-in, use a Google or Microsoft connection with mail scopes.",
       "fields": {
         "allowSelfSigned": {
           "description": "Accept untrusted TLS certificates (e.g. a local server); never for a real mailbox",
@@ -536,7 +536,7 @@
           "title": "Password"
         },
         "smtpHost": {
-          "description": "e.g. smtp.example.com; leave empty if the account only receives",
+          "description": "e.g. smtp.example.com",
           "title": "Outgoing mail server (SMTP)"
         },
         "smtpPort": {
@@ -551,6 +551,10 @@
           "description": "Usually the e-mail address",
           "title": "User name"
         }
+      },
+      "groups": {
+        "incoming": "Incoming Mail",
+        "outgoing": "Outgoing Mail"
       },
       "label": "Mail account"
     },
@@ -646,6 +650,7 @@
   },
   "connections": {
     "add": "Add Connection",
+    "addGroup": "Add {group}",
     "addTitle": "Add Connection",
     "authMode": "Sign-in method",
     "colLastTested": "Last tested",
@@ -658,6 +663,8 @@
     "description": "Description (optional)",
     "editTitle": "Edit: {name}",
     "empty": "No connections set up, yet.",
+    "groupIncomplete": "{group}: fill in \"{field}\" or remove the section",
+    "groupNeeded": "Add at least one: {groups}",
     "intro": "Connections hold the access data for outside services in one place. Secret values are stored encrypted and are never shown again.",
     "lastTested": "Last tested: {time}",
     "loadFailed": "Could not load connections: {error}",
@@ -665,8 +672,9 @@
     "nameFormat": "Name: lowercase letters, digits, and dashes, starting with a letter (e.g. github-api)",
     "notUsed": "Nothing uses this connection.",
     "redirectUriHint": "Register this redirect address with the provider's app:",
+    "removeGroup": "Remove {group}",
     "saved": "Connection \"{name}\" saved",
-    "secretsKept": "Stored secret values are kept when their field is left empty: {keys}",
+    "secretKept": "Stored. Leave empty to keep it.",
     "signIn": {
       "action": "Sign in",
       "again": "Sign in again",

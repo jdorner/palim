@@ -38,8 +38,9 @@ status, and when it was last tested:
 3. Pick the **Type**. Palim brings these:
    - **HTTP API**: a web API at a base URL, with a bearer token, a user name
      and password, an API key, or no sign-in.
-   - **Mail account**: a mailbox over IMAP or POP3, optionally with SMTP for
-     sending.
+   - **Mail account**: a mailbox over IMAP or POP3, an SMTP server for
+     sending, or both. Add the ones you need with **Add Incoming Mail** and
+     **Add Outgoing Mail**.
    - **Google**, **Microsoft**, **GitHub**, and **OAuth2** for any other
      provider: an account you sign in to once (see
      [OAuth2 accounts](#oauth2-accounts)).

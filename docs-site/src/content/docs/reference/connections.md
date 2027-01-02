@@ -5,7 +5,7 @@ description: Named, reusable access data for outside services - core types, perm
 
 ## Overview
 
-A **connection** is a named, reusable set of access data for an outside service: an HTTP API with a token, a user name and password, or an API key; an account at Google, Microsoft, GitHub, or another OAuth2 provider; or a mail account (IMAP or POP3, optionally SMTP). Connections are set up once on the **Connections** page and then referred to by name.
+A **connection** is a named, reusable set of access data for an outside service: an HTTP API with a token, a user name and password, or an API key; an account at Google, Microsoft, GitHub, or another OAuth2 provider; or a mail account (IMAP or POP3, SMTP, or both). Connections are set up once on the **Connections** page and then referred to by name.
 
 A connection consists of:
 
@@ -182,7 +182,7 @@ All methods share these fields. Capability: `http`.
 
 ### `mail` (core)
 
-A mailbox on any mail server, signed in with a user name and password (or app password).
+A mail account on any mail server, signed in with a user name and password (or app password). It has an incoming server, an outgoing server, or both; the form adds each with its own button. At least one is needed.
 
 | Field                                  | Description                                                                                  |
 | -------------------------------------- | -------------------------------------------------------------------------------------------- |
@@ -190,12 +190,12 @@ A mailbox on any mail server, signed in with a user name and password (or app pa
 | `incomingProtocol`                     | `imap` (default) or `pop3`                                                                   |
 | `incomingHost`, `incomingPort`         | Incoming server; the port defaults to IMAP 993 / POP3 995 with TLS, 143 / 110 without        |
 | `incomingSecurity`                     | `tls` (default), `starttls`, or `none`                                                       |
-| `smtpHost`, `smtpPort`                 | Outgoing server, optional (empty: the account only receives); port 587 / 465 / 25 by default |
+| `smtpHost`, `smtpPort`                 | Outgoing server; port 587 / 465 / 25 by default                                              |
 | `smtpSecurity`                         | `starttls` (default), `tls`, or `none`                                                       |
 | `allowSelfSigned`                      | Accept untrusted TLS certificates (local test servers only)                                  |
 | `password` (sign-in method `password`) | Secret                                                                                       |
 
-Capabilities: `imap` or `pop3` (by `incomingProtocol`), plus `smtp` when `smtpHost` is set. For Gmail or Microsoft 365 with OAuth2 use a Google or Microsoft connection (see [Mail over OAuth2](#mail-over-oauth2)).
+Capabilities: `imap` or `pop3` (by `incomingProtocol`) when `incomingHost` is set, and `smtp` when `smtpHost` is set. The other fields of a server without a host are not stored. For Gmail or Microsoft 365 with OAuth2 use a Google or Microsoft connection (see [Mail over OAuth2](#mail-over-oauth2)).
 
 **Test:** connects to each server, signs in, and logs out. The hosts may be private addresses (whoever may change connections chose them).
 

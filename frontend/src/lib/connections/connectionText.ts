@@ -7,7 +7,7 @@
  * @module
  */
 
-import type { ConnectionAuthModeInfo, ConnectionTypeInfo } from "$shared/connections";
+import type { ConnectionAuthModeInfo, ConnectionFieldGroup, ConnectionTypeInfo } from "$shared/connections";
 import { tx } from "../i18n.svelte";
 import { type CoreKey, translateCore } from "../i18nCore";
 
@@ -66,6 +66,29 @@ export function authModeLabel(type: ConnectionTypeInfo, mode: ConnectionAuthMode
  */
 export function authModeDescription(type: ConnectionTypeInfo, mode: ConnectionAuthModeInfo): string {
   return mode.description ? typeText(type, `authModes.${mode.id}.description`, mode.description) : "";
+}
+
+/**
+ * The translated label of an optional part of a connection's settings.
+ *
+ * @param type - The connection type
+ * @param group - The field group
+ * @returns The label
+ */
+export function fieldGroupLabel(type: ConnectionTypeInfo, group: ConnectionFieldGroup): string {
+  return typeText(type, `groups.${group.id}`, group.label);
+}
+
+/**
+ * The translated title of a field shared by all sign-in methods.
+ *
+ * @param type - The connection type
+ * @param key - The field's key
+ * @returns The title
+ */
+export function connectionFieldTitle(type: ConnectionTypeInfo, key: string): string {
+  const properties = type.fields?.properties as Record<string, { title?: string }> | undefined;
+  return typeText(type, `fields.${key}.title`, properties?.[key]?.title ?? key);
 }
 
 /**

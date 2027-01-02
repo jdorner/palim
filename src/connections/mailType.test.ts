@@ -39,6 +39,7 @@ describe("mail connection type", () => {
     expect(caps({ incomingProtocol: "pop3", incomingHost: "h" })).toEqual(["pop3"]);
     expect(caps({ incomingHost: "h", smtpHost: "smtp.example.com" })).toEqual(["imap", "smtp"]);
     expect(caps({ incomingHost: "h", smtpHost: " " })).toEqual(["imap"]);
+    expect(caps({ smtpHost: "smtp.example.com" })).toEqual(["smtp"]);
   });
 
   test("hands out the servers with the usual ports and the password", async () => {
@@ -90,6 +91,61 @@ describe("mail connection type", () => {
     expect(resolved.mail?.imap).toMatchObject({ port: 1993, security: "tls", allowSelfSigned: true });
     expect(resolved.mail?.smtp).toBeUndefined();
     expect(service.get("inbox")?.capabilities).toEqual(["imap"]);
+  });
+
+  test("takes an account that only sends, and stores nothing of the incoming server", async () => {
+    const service = await setup();
+    const config = { username: "me@example.com", incomingProtocol: "imap", smtpHost: "smtp.example.com" };
+    await service.create("sender", { ...imapAccount, config }, ACTOR);
+    expect(service.get("sender")).toMatchObject({
+      capabilities: ["smtp"],
+      config: {
+        username: "me@example.com",
+        smtpHost: "smtp.example.com",
+        smtpSecurity: "starttls",
+        allowSelfSigned: false,
+      },
+    });
+    expect(Object.keys(service.get("sender")!.config)).not.toContain("incomingProtocol");
+    const resolved = await service.resolve("sender", "workflow:inbox");
+    expect(Object.keys(resolved.mail!)).toEqual(["smtp"]);
+    expect(resolved.mail?.smtp).toMatchObject({ host: "smtp.example.com", port: 587 });
+  });
+
+  test("takes settings as stored before a direction could be left out", async () => {
+    const service = await setup();
+    // A receive-only account used to carry the default of the unused outgoing security.
+    const config = {
+      username: "me@example.com",
+      incomingProtocol: "imap",
+      incomingHost: "imap.example.com",
+      incomingSecurity: "tls",
+      smtpHost: "",
+      smtpSecurity: "starttls",
+      allowSelfSigned: false,
+    };
+    await service.create("old", { ...imapAccount, config }, ACTOR);
+    expect(service.get("old")?.capabilities).toEqual(["imap"]);
+    expect(mailConnectionType.capabilitiesOf!({ authMode: "password", config })).toEqual(["imap"]);
+  });
+
+  test.each([{}, { incomingHost: "", smtpHost: " " }, { incomingPort: 993, smtpSecurity: "tls" }])(
+    "refuses an account with neither server: %p",
+    async (servers) => {
+      const service = await setup();
+      const config = { username: "me@example.com", ...servers };
+      await expect(service.create("none", { ...imapAccount, config }, ACTOR)).rejects.toThrow(
+        'at least one of these is needed: Incoming Mail ("incomingHost"), Outgoing Mail ("smtpHost")',
+      );
+    },
+  );
+
+  test("drops a server that is removed from the account", async () => {
+    const service = await setup();
+    const both = { ...imapAccount.config, smtpHost: "smtp.example.com" };
+    await service.create("office", { ...imapAccount, config: both }, ACTOR);
+    await service.update("office", { ...imapAccount, config: { username: "me", smtpHost: "smtp.example.com" } }, ACTOR);
+    expect(service.get("office")?.capabilities).toEqual(["smtp"]);
   });
 
   test("refuses an invalid host", async () => {
@@ -208,6 +264,33 @@ describe("mail capabilities of OAuth2 types", () => {
     expect(service.get("drive")?.capabilities).toEqual(["http"]);
     // Not signed in: resolving fails before any mail access is built.
     await expect(service.resolve("drive", CONNECTION_CORE_CONSUMER)).rejects.toThrow();
+  });
+});
+
+describe("connectionTypeProblem (field groups)", () => {
+  const problem = (fieldGroups: unknown) =>
+    connectionTypeProblem("relay", {
+      label: "Relay",
+      capabilities: [],
+      fields: Type.Object({ a: Type.String(), b: Type.String(), key: Type.String({ sensitive: true }) }),
+      fieldGroups: fieldGroups as never,
+      authModes: { none: { label: "None" } },
+    });
+  const group = { id: "one", label: "One", key: "a", fields: ["a"] };
+
+  test("accepts groups of shared plain fields", () => {
+    expect(problem(undefined)).toBeNull();
+    expect(problem([group, { id: "two", label: "Two", key: "b", fields: ["b"] }])).toBeNull();
+  });
+
+  test("refuses groups the form could not show", () => {
+    expect(problem("a")).toContain("not a list");
+    expect(problem([{ ...group, label: "" }])).toContain("label");
+    expect(problem([group, { ...group, key: "b", fields: ["b"] }])).toContain("own id");
+    expect(problem([{ ...group, key: "b" }])).toContain("key field");
+    expect(problem([{ ...group, fields: ["a", "missing"] }])).toContain('"missing"');
+    expect(problem([{ ...group, fields: ["a", "key"] }])).toContain('"key"');
+    expect(problem([group, { ...group, id: "two" }])).toContain("more than one group");
   });
 });
 

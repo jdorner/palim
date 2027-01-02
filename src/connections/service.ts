@@ -21,6 +21,7 @@ import {
   type ConnectionOAuthInfo,
   type ConnectionStatus,
   type ConnectionTestResult,
+  hasFieldGroup,
   MAIL_CAPABILITIES,
   type OAuthGrant,
   requiredFieldKeys,
@@ -921,11 +922,23 @@ export class ConnectionService {
     const layout = fieldLayout(registered, input.authMode);
     if (layout.secretKeys.length > 0 && !this.getVault()) throw new ConnectionError(503, "Secret vault not available");
 
+    // Optional parts the connection lacks: their other fields (e.g. a default) mean nothing and are dropped.
+    const given = structuredClone(input.config ?? {});
+    const groups = registered.definition.fieldGroups ?? [];
+    const lacking = groups.filter((group) => !hasFieldGroup(group, given));
+    if (groups.length > 0 && lacking.length === groups.length) {
+      const options = groups.map((group) => `${group.label} ("${group.key}")`).join(", ");
+      throw new ConnectionError(400, `Invalid settings: at least one of these is needed: ${options}`);
+    }
+    const dropped = new Set(lacking.flatMap((group) => group.fields));
+    for (const key of dropped) delete given[key];
+
     // Plain settings: exactly the type's plain fields, defaults applied.
-    const plainSchema = Type.Object(Object.fromEntries(layout.plainKeys.map((key) => [key, layout.properties[key]!])), {
+    const plainKeys = layout.plainKeys.filter((key) => !dropped.has(key));
+    const plainSchema = Type.Object(Object.fromEntries(plainKeys.map((key) => [key, layout.properties[key]!])), {
       additionalProperties: false,
     });
-    const config = Value.Default(plainSchema, structuredClone(input.config ?? {})) as Record<string, unknown>;
+    const config = Value.Default(plainSchema, given) as Record<string, unknown>;
     if (!Value.Check(plainSchema, config)) {
       throw new ConnectionError(400, `Invalid settings: ${formatValidationErrors(plainSchema, config)}`);
     }

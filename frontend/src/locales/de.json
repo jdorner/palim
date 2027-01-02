@@ -511,7 +511,7 @@
           "label": "Passwort"
         }
       },
-      "description": "Ein Postfach, gelesen über IMAP oder POP3, optional mit SMTP-Server zum Senden. Für Gmail oder Microsoft 365 mit OAuth2-Anmeldung eine Google- oder Microsoft-Verbindung mit Mail-Scopes verwenden.",
+      "description": "Ein Postfach, gelesen über IMAP oder POP3, ein SMTP-Server zum Senden oder beides. Für Gmail oder Microsoft 365 mit OAuth2-Anmeldung eine Google- oder Microsoft-Verbindung mit Mail-Scopes verwenden.",
       "fields": {
         "allowSelfSigned": {
           "description": "Nicht vertrauenswürdige TLS-Zertifikate akzeptieren (z. B. lokaler Server); nie für ein echtes Postfach",
@@ -536,7 +536,7 @@
           "title": "Passwort"
         },
         "smtpHost": {
-          "description": "z. B. smtp.example.com; leer lassen, wenn das Konto nur empfängt",
+          "description": "z. B. smtp.example.com",
           "title": "Server für ausgehende Mail (SMTP)"
         },
         "smtpPort": {
@@ -551,6 +551,10 @@
           "description": "Meist die E-Mail-Adresse",
           "title": "Benutzername"
         }
+      },
+      "groups": {
+        "incoming": "Eingehende Mail",
+        "outgoing": "Ausgehende Mail"
       },
       "label": "Mail-Konto"
     },
@@ -646,6 +650,7 @@
   },
   "connections": {
     "add": "Verbindung hinzufügen",
+    "addGroup": "{group} hinzufügen",
     "addTitle": "Verbindung hinzufügen",
     "authMode": "Anmeldeart",
     "colLastTested": "Zuletzt getestet",
@@ -658,6 +663,8 @@
     "description": "Beschreibung (optional)",
     "editTitle": "Bearbeiten: {name}",
     "empty": "Noch keine Verbindungen eingerichtet.",
+    "groupIncomplete": "{group}: „{field}“ ausfüllen oder den Bereich entfernen",
+    "groupNeeded": "Mindestens eines hinzufügen: {groups}",
     "intro": "Verbindungen bündeln die Zugangsdaten für externe Dienste an einer Stelle. Geheime Werte werden verschlüsselt gespeichert und nie wieder angezeigt.",
     "lastTested": "Zuletzt getestet: {time}",
     "loadFailed": "Verbindungen konnten nicht geladen werden: {error}",
@@ -665,8 +672,9 @@
     "nameFormat": "Name: Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben (z. B. github-api)",
     "notUsed": "Nichts benutzt diese Verbindung.",
     "redirectUriHint": "Diese Weiterleitungsadresse bei der App des Anbieters eintragen:",
+    "removeGroup": "{group} entfernen",
     "saved": "Verbindung \"{name}\" gespeichert",
-    "secretsKept": "Gespeicherte geheime Werte bleiben erhalten, wenn ihr Feld leer bleibt: {keys}",
+    "secretKept": "Gespeichert. Leer lassen, um den Wert zu behalten.",
     "signIn": {
       "action": "Anmelden",
       "again": "Erneut anmelden",
