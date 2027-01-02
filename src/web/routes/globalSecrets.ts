@@ -14,6 +14,7 @@
  */
 
 import { isValidConsumerPattern } from "@shared/consumers";
+import { GLOBAL_KEY_PATTERN } from "@shared/globalKeys";
 import { type Static, Type } from "@sinclair/typebox";
 import { SecretVault } from "@src/secrets/vault";
 import { Elysia } from "elysia";
@@ -21,9 +22,6 @@ import { Elysia } from "elysia";
 // ---------------------------------------------------------------------------
 // Validation helpers
 // ---------------------------------------------------------------------------
-
-/** Valid secret key: uppercase letters, digits, and underscores. */
-const SECRET_KEY_RE = /^[A-Z][A-Z0-9_]{0,63}$/;
 
 /** Request body schema shared by `POST` and `PUT /api/secrets`. */
 const WriteBody = Type.Object({
@@ -44,7 +42,7 @@ function validateWriteBody({ secrets, consumers, descriptions }: Static<typeof W
   if (keys.length === 0) return "No secrets provided";
 
   for (const key of keys) {
-    if (!SECRET_KEY_RE.test(key)) return `Invalid key format: "${key}" (must be UPPER_SNAKE_CASE, 1-64 chars)`;
+    if (!GLOBAL_KEY_PATTERN.test(key)) return `Invalid key format: "${key}" (must be UPPER_SNAKE_CASE, 1-64 chars)`;
   }
   for (const [key, value] of Object.entries(secrets)) {
     if (value.trim().length === 0) return `Empty value for key: ${key}`;

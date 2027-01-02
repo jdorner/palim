@@ -12,6 +12,8 @@ import { i18n, t } from "$lib/i18n.svelte";
 import { identity } from "$lib/identity.svelte";
 import { toast } from "$lib/toast.svelte";
 import { PERMISSIONS } from "$shared/auth";
+import { GLOBAL_KEY_PATTERN } from "$shared/globalKeys";
+import GlobalKeyInput from "../common/GlobalKeyInput.svelte";
 import PermissionNotice from "../common/PermissionNotice.svelte";
 import ConsumerPatternInput from "../connections/ConsumerPatternInput.svelte";
 import SecretDeleteDialog from "./SecretDeleteDialog.svelte";
@@ -120,7 +122,7 @@ async function submitForm() {
     formError = t("globalSecrets.keyRequired");
     return;
   }
-  if (!/^[A-Z][A-Z0-9_]{0,63}$/.test(trimmedKey)) {
+  if (!GLOBAL_KEY_PATTERN.test(trimmedKey)) {
     formError = t("globalSecrets.keyFormat");
     return;
   }
@@ -336,14 +338,7 @@ function saveShortcut() {
   <div class="space-y-3">
     <div class="space-y-1">
       <label for="secret-key" class="text-xs font-medium text-muted-foreground">{t("globalSecrets.keyLabel")}</label>
-      <Input
-        autocomplete="off"
-        id="secret-key"
-        type="text"
-        class="font-mono"
-        placeholder={t("globalSecrets.keyPlaceholder")}
-        bind:value={formKey}
-      />
+      <GlobalKeyInput id="secret-key" placeholder={t("globalSecrets.keyPlaceholder")} bind:value={formKey} />
     </div>
 
     <div class="space-y-1">
