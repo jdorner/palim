@@ -71,7 +71,7 @@ let runResults = $state<{
 let resultsError = $state<string | null>(null);
 
 /** Steps of the definition the run executes (DAG nodes as an array with slug). */
-let definitionSteps = $state<Array<Record<string, unknown>>>([]);
+let definitionSteps = $state<Array<Record<string, unknown> & { slug: string }>>([]);
 
 /** Edges of the definition the run executes. */
 let definitionEdges = $state<Array<{ from: string; to: string; branch?: string }>>([]);
@@ -215,7 +215,7 @@ const statusMap = $derived.by((): Record<string, StepStatus> => {
   return buildStatusMap(
     run.steps.map((s) => ({ slug: s.slug, status: s.status as string })),
     run.status,
-    definitionSteps.map((s) => s.slug as string),
+    definitionSteps,
     definitionEdges,
     workflowStore.chosenBranches,
   );

@@ -330,6 +330,59 @@ describe("iterator and aggregator", () => {
     expect(state.stepStatuses.collect).toBe("completed");
   });
 
+  describe("a branch that ends before the aggregator", () => {
+    // gate -then-> loop -each-> check -then-> body -> collect -> after
+    const filtered = wf(
+      {
+        gate: { type: "if", condition: { ref: "x", equals: "y" } } as Steps[string],
+        loop: { type: "iterator", items: "{{trigger.payload}}" } as Steps[string],
+        check: { type: "if", condition: { ref: "{{item}}", equals: "y" } } as Steps[string],
+        body: agent,
+        collect: { type: "aggregator", iterator: "loop" } as Steps[string],
+        after: agent,
+      },
+      [
+        { from: "gate", to: "loop", branch: "then" },
+        { from: "loop", to: "check", branch: "each" },
+        { from: "check", to: "body", branch: "then" },
+        { from: "body", to: "collect" },
+        { from: "collect", to: "after" },
+      ],
+    );
+    const decide = (slug: string, condition: boolean): RunEvent => ({
+      type: "ifEvaluated",
+      slug,
+      condition,
+      value: null,
+    });
+
+    test.each([
+      ["first", [false, true, true]],
+      ["middle", [true, false, true]],
+      ["last", [true, true, false]],
+      ["every", [false, false, false]],
+    ])("ends only its own pass (%s item)", (_name, taken) => {
+      const { state, effects } = replay(filtered, runOf(filtered, { steps: { gate: "running" } }), [
+        decide("gate", true),
+        { type: "iteratorEvaluated", slug: "loop", items: [1, 2, 3] },
+        ...taken.flatMap((t, i): RunEvent[] => [
+          decide("check", t),
+          ...(t ? [{ type: "stepCompleted", slug: "body", result: `b${i}` } as const] : []),
+        ]),
+      ]);
+      const collected = state.stepResults.collect as { results: Record<string, unknown>[]; totalItems: number };
+      expect(collected.totalItems).toBe(3);
+      expect(collected.results.map((r) => r.body)).toEqual(taken.map((t, i) => (t ? `b${i}` : undefined)));
+      expect(work(effects).at(-1)).toEqual({ type: "dispatch", slug: "after" });
+    });
+
+    test("a skipped loop still skips its aggregator", () => {
+      const { patch } = advance(runOf(filtered, { steps: { gate: "running" } }), filtered, decide("gate", false));
+      expect(patch.stepStatuses).toMatchObject({ loop: "dead", body: "dead", collect: "dead", after: "dead" });
+      expect(patch.status).toBe("completed");
+    });
+  });
+
   test("a missing iteration state fails the run and drops work started in the same transition", () => {
     // a completes: b is dispatched first, then the aggregator finds no iterator state.
     const broken = wf(

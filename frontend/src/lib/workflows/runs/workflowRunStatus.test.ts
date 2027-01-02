@@ -45,6 +45,8 @@ describe("normalizeStepStatus", () => {
   });
 });
 
+const steps = (...slugs: string[]) => slugs.map((slug) => ({ slug }));
+
 describe("buildStatusMap", () => {
   describe("basic mapping", () => {
     test("normalizes each run step status by slug", () => {
@@ -55,7 +57,7 @@ describe("buildStatusMap", () => {
           { slug: "c", status: "pending" },
         ],
         "running",
-        ["a", "b", "c"],
+        steps("a", "b", "c"),
       );
       expect(map).toEqual({ a: "completed", b: "active", c: "waiting" });
     });
@@ -64,25 +66,25 @@ describe("buildStatusMap", () => {
       // Reproduces the reported bug: on run start the first step arrives as
       // "running" from the API and must render as active (yellow highlight)
       // so its incoming trigger edge animates.
-      const map = buildStatusMap([{ slug: "create-motd", status: "running" }], "running", ["create-motd"]);
+      const map = buildStatusMap([{ slug: "create-motd", status: "running" }], "running", steps("create-motd"));
       expect(map["create-motd"]).toBe("active");
     });
   });
 
   describe("unexecuted definition steps", () => {
     test("marks steps absent from the run as skipped once the run completed", () => {
-      const map = buildStatusMap([{ slug: "a", status: "completed" }], "completed", ["a", "b"]);
+      const map = buildStatusMap([{ slug: "a", status: "completed" }], "completed", steps("a", "b"));
       expect(map.a).toBe("completed");
       expect(map.b).toBe("skipped");
     });
 
     test("marks steps absent from the run as skipped once the run failed", () => {
-      const map = buildStatusMap([{ slug: "a", status: "failed" }], "failed", ["a", "b"]);
+      const map = buildStatusMap([{ slug: "a", status: "failed" }], "failed", steps("a", "b"));
       expect(map.b).toBe("skipped");
     });
 
     test("leaves not-yet-reached steps absent while the run is still running", () => {
-      const map = buildStatusMap([{ slug: "a", status: "running" }], "running", ["a", "b"]);
+      const map = buildStatusMap([{ slug: "a", status: "running" }], "running", steps("a", "b"));
       expect(map.a).toBe("active");
       expect(map.b).toBeUndefined();
     });
@@ -94,7 +96,7 @@ describe("buildStatusMap", () => {
     });
 
     test("does not overwrite an executed step with skipped", () => {
-      const map = buildStatusMap([{ slug: "a", status: "completed" }], "completed", ["a"]);
+      const map = buildStatusMap([{ slug: "a", status: "completed" }], "completed", steps("a"));
       expect(map.a).toBe("completed");
     });
   });
@@ -164,7 +166,7 @@ describe("buildStatusMap with dead-branch derivation", () => {
     { from: "skipped-a", to: "join" },
     { from: "skipped-b", to: "join" },
   ];
-  const slugs = ["sort", "taken", "skipped-a", "skipped-b", "join"];
+  const definition = steps("sort", "taken", "skipped-a", "skipped-b", "join");
 
   test("marks not-taken branches skipped live during a running run", () => {
     const map = buildStatusMap(
@@ -174,7 +176,7 @@ describe("buildStatusMap with dead-branch derivation", () => {
         { slug: "join", status: "running" },
       ],
       "running",
-      slugs,
+      definition,
       edges,
       { sort: "y" },
     );
@@ -184,8 +186,35 @@ describe("buildStatusMap with dead-branch derivation", () => {
     expect(map.join).toBe("active");
   });
 
+  test("keeps the aggregator and what follows open while an item is filtered out of a running loop", () => {
+    const map = buildStatusMap(
+      [
+        { slug: "loop", status: "completed" },
+        { slug: "check", status: "completed" },
+      ],
+      "running",
+      [
+        { slug: "loop", type: "iterator" },
+        { slug: "check", type: "if" },
+        { slug: "body", type: "agent" },
+        { slug: "collect", type: "aggregator", iterator: "loop" },
+        { slug: "after", type: "agent" },
+      ],
+      [
+        { from: "loop", to: "check", branch: "each" },
+        { from: "check", to: "body", branch: "then" },
+        { from: "body", to: "collect" },
+        { from: "collect", to: "after" },
+      ],
+      { check: "else" },
+    );
+    expect(map.body).toBe("skipped");
+    expect(map.collect).toBeUndefined();
+    expect(map.after).toBeUndefined();
+  });
+
   test("does not skip branches before the case node has decided", () => {
-    const map = buildStatusMap([{ slug: "sort", status: "active" }], "running", slugs, edges, {});
+    const map = buildStatusMap([{ slug: "sort", status: "active" }], "running", definition, edges, {});
     expect(map["skipped-a"]).toBeUndefined();
     expect(map["skipped-b"]).toBeUndefined();
     expect(map.taken).toBeUndefined();

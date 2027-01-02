@@ -79,7 +79,7 @@ const statusMap = $derived(
     ? buildStatusMap(
         run.steps.map((s) => ({ slug: s.slug, status: s.status as string })),
         run.status,
-        Object.keys(definition.steps),
+        graphSteps,
         definition.edges,
         runState!.chosenBranches,
       )
