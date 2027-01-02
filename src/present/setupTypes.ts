@@ -16,10 +16,8 @@ import {
   sensitiveFieldKeys,
 } from "../../shared/connections";
 import { isValidConsumerPattern, missingConsumerPatterns } from "../../shared/consumers";
+import { GLOBAL_KEY_PATTERN } from "../../shared/globalKeys";
 import { registerPresentType } from "./registry";
-
-/** Valid key of a global secret or variable (same rule as their routes). */
-const SETUP_KEY_RE = /^[A-Z][A-Z0-9_]{0,63}$/;
 
 /** Longest proposed description. */
 const DESCRIPTION_MAX = 500;
@@ -187,7 +185,8 @@ export function registerSetupPresentTypes(deps: SetupPresentDeps): () => void {
     refHint: "<SECRET_KEY>",
     dataSchema: SecretProposal,
     validate: (ref, data) => {
-      if (!SETUP_KEY_RE.test(ref)) return `invalid secret key "${ref}" (uppercase letters, digits and underscores)`;
+      if (!GLOBAL_KEY_PATTERN.test(ref))
+        return `invalid secret key "${ref}" (uppercase letters, digits and underscores)`;
       if (!deps.globalSecrets()) return "the secret vault is not available (no master key configured)";
       return consumersProblem((data as Static<typeof SecretProposal> | undefined)?.consumers);
     },
@@ -211,7 +210,9 @@ export function registerSetupPresentTypes(deps: SetupPresentDeps): () => void {
     refHint: "<VARIABLE_KEY>",
     dataSchema: VariableProposal,
     validate: (ref) =>
-      SETUP_KEY_RE.test(ref) ? undefined : `invalid variable key "${ref}" (uppercase letters, digits and underscores)`,
+      GLOBAL_KEY_PATTERN.test(ref)
+        ? undefined
+        : `invalid variable key "${ref}" (uppercase letters, digits and underscores)`,
     summarize: (ref) =>
       deps.hasVariable(ref)
         ? `Variable ${ref}: set; the user can change it in the card`

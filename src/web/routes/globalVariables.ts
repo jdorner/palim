@@ -15,6 +15,7 @@
  */
 
 import path from "node:path";
+import { GLOBAL_KEY_PATTERN } from "@shared/globalKeys";
 import { type Static, Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import { WORK_DIR } from "@src/config";
@@ -31,14 +32,8 @@ import { Elysia } from "elysia";
 // ---------------------------------------------------------------------------
 
 /**
- * Valid variable key format: UPPER_SNAKE_CASE, 1 to 64 characters, starting
- * with a letter. Mirrors the global secret key format.
- */
-const VARIABLE_KEY_RE = /^[A-Z][A-Z0-9_]{0,63}$/;
-
-/**
  * Keys that must never be accepted because they can pollute an object's
- * prototype chain. These never match {@link VARIABLE_KEY_RE} anyway (they are
+ * prototype chain. These never match {@link GLOBAL_KEY_PATTERN} anyway (they are
  * lowercase), but they must be detected from the RAW request body: Elysia's
  * body parser silently drops them from the parsed object, so they would
  * otherwise disappear before the format check runs.
@@ -181,7 +176,7 @@ async function readWriteBody(request: Request): Promise<WriteBodyResult> {
 
   // Validate key format.
   for (const key of keys) {
-    if (!VARIABLE_KEY_RE.test(key)) {
+    if (!GLOBAL_KEY_PATTERN.test(key)) {
       return {
         ok: false,
         error: `Invalid key format: "${key}" (must be UPPER_SNAKE_CASE, 1-64 chars)`,

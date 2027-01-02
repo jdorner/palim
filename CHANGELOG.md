@@ -9,6 +9,7 @@ How to update: [Updating Palim](https://jdorner.github.io/palim/reference/updati
 ### Changed
 
 - Pages no longer offer actions your roles do not allow. They name the missing permissions instead, and show switches and settings you may not change as disabled.
+- The key field of secrets and variables formats the key while you type: letters become upper case, spaces and hyphens become `_`, and other characters that are not allowed are ignored.
 
 ### Fixed
 

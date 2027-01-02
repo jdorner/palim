@@ -136,7 +136,9 @@ connection type.
 **Add Secret** asks for:
 
 - **Key**: `UPPER_SNAKE_CASE`, starting with a letter, up to 64 characters,
-  e.g. `SLACK_WEBHOOK_URL`.
+  e.g. `SLACK_WEBHOOK_URL`. The field formats the key while you type:
+  `slack webhook-url` becomes `SLACK_WEBHOOK_URL`, and characters that are not
+  allowed are ignored.
 - **Value**: never shown again after saving. When editing, leave it empty to
   keep the stored value.
 - **Description** (optional).
