@@ -11,6 +11,7 @@ How to update: [Updating Palim](https://jdorner.github.io/palim/reference/updati
 - Pages no longer offer actions your roles do not allow. They name the missing permissions instead, and show switches and settings you may not change as disabled.
 - The key field of secrets and variables formats the key while you type: letters become upper case, spaces and hyphens become `_`, and other characters that are not allowed are ignored.
 - A mail account connection can have only an outgoing server. Before, the incoming server was required. The form adds the incoming and the outgoing server with a button each; existing connections work as before.
+- The workflow validation warns about a step that follows a step inside a loop but does not lead to the aggregator. Such a step runs at most once, not for every item.
 
 ### Fixed
 

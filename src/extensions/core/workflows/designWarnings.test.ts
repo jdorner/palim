@@ -227,6 +227,40 @@ describe("getDesignWarnings", () => {
     });
   });
 
+  describe("step that leaves a loop", () => {
+    const LOG = { type: "notify-ntfy", message: "{{mail.subject}}" };
+    const leaving = (...edges: Edge[]) => {
+      const def = withStep(LOOP, "log", LOG);
+      return getDesignWarnings({ ...def, edges: [...def.edges, ...edges] }, schemas).filter((w) => w.field === "edges");
+    };
+
+    test("warns on a step that follows a body step without leading to the aggregator", () => {
+      const warnings = leaving({ from: "classify", to: "log" });
+      expect(warnings.map((w) => w.stepSlug)).toEqual(["log"]);
+      expect(warnings[0]!.message).toContain('follows "classify" in the loop "each-mail"');
+      expect(warnings[0]!.message).toContain('connect it to "each-mail-done"');
+    });
+
+    test("warns on a step that follows the iterator directly", () => {
+      const warnings = leaving({ from: "each-mail", to: "log", branch: "each" });
+      expect(warnings.map((w) => w.stepSlug)).toEqual(["log"]);
+    });
+
+    test("warns once, on the first step outside the loop", () => {
+      const warnings = leaving(
+        { from: "each-mail", to: "log", branch: "each" },
+        { from: "classify", to: "log" },
+        { from: "log", to: "notify" },
+      );
+      expect(warnings.map((w) => w.stepSlug)).toEqual(["log"]);
+    });
+
+    test("is silent inside the loop, and for a step that also follows the aggregator", () => {
+      expect(leaving({ from: "classify", to: "log" }, { from: "log", to: "each-mail-done" })).toEqual([]);
+      expect(leaving({ from: "classify", to: "log" }, { from: "each-mail-done", to: "log" })).toEqual([]);
+    });
+  });
+
   describe("free text read as data", () => {
     const readBy = (reader: unknown, classify: unknown = { type: "agent", prompt: "Classify" }) =>
       getDesignWarnings(withStep(withStep(TAGGING, "classify", classify), "tag-mails", reader), schemas).filter(
