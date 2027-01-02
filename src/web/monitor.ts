@@ -685,15 +685,41 @@ export class QueueMonitor {
    * @returns True when the principal may access the job.
    */
   async canAccessJob(jobId: string, principal: ResolvedPrincipal | undefined): Promise<boolean> {
-    if (this.jobCache.has(jobId)) return this.isJobVisibleTo(jobId, principal ?? null);
+    const owner = await this.chatJobOwner(jobId);
+    return owner === undefined || (owner !== null && owner === principal?.user.id);
+  }
+
+  /**
+   * Whether a job is a chat job that the principal started, which they may stop
+   * without `jobs:write`. Unlike {@link canAccessJob}, false for unknown jobs.
+   *
+   * @param jobId - The job's id.
+   * @param principal - The requesting principal (undefined when unauthenticated).
+   * @returns True when the job is the principal's own chat job.
+   */
+  async isOwnChatJob(jobId: string, principal: ResolvedPrincipal | undefined): Promise<boolean> {
+    const owner = await this.chatJobOwner(jobId);
+    return typeof owner === "string" && owner === principal?.user.id;
+  }
+
+  /**
+   * Finds who started a chat job, in the cache or else in the queues.
+   *
+   * @param jobId - The job's id.
+   * @returns The user's id, null for a chat job with no recorded initiator, or
+   *   undefined when the job is unknown or not a chat job.
+   */
+  private async chatJobOwner(jobId: string): Promise<string | null | undefined> {
+    const cached = this.jobCache.get(jobId);
+    if (cached) return this.jobChats.has(jobId) ? (cached.userId ?? null) : undefined;
     for (const queue of this.queues) {
       const job = await queue.getJob(jobId);
       if (!job) continue;
-      if (!extractChatId(job.data)) return true;
+      if (!extractChatId(job.data)) return undefined;
       const owner = (job.data as Record<string, unknown>).initiatorUserId;
-      return typeof owner === "string" && owner === principal?.user.id;
+      return typeof owner === "string" ? owner : null;
     }
-    return true;
+    return undefined;
   }
 
   /**

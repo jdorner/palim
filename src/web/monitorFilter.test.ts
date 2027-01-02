@@ -298,4 +298,15 @@ describe("QueueMonitor chat job scoping", () => {
     expect(await monitor.canAccessJob("c-alice", principal("bob"))).toBe(false);
     expect(await monitor.canAccessJob("a-bob", principal("alice"))).toBe(true);
   });
+
+  test.each([true, false])("isOwnChatJob accepts only the initiator's chat jobs (cached: %p)", async (cached) => {
+    const { monitor } = await setup();
+    if (!cached) (monitor as never as { jobCache: Map<string, JobEntry> }).jobCache.clear();
+    expect(await monitor.isOwnChatJob("c-alice", principal("alice"))).toBe(true);
+    expect(await monitor.isOwnChatJob("c-alice", principal("bob"))).toBe(false);
+    expect(await monitor.isOwnChatJob("c-orphan", principal("alice"))).toBe(false);
+    expect(await monitor.isOwnChatJob("c-orphan", undefined)).toBe(false);
+    expect(await monitor.isOwnChatJob("a-bob", principal("bob"))).toBe(false);
+    expect(await monitor.isOwnChatJob("missing", principal("alice"))).toBe(false);
+  });
 });

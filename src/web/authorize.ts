@@ -95,8 +95,16 @@ const RULES: readonly AuthorizationRule[] = [
   { methods: WRITE_METHODS, pattern: /^\/api\/variables(\/|$)/, action: "manage", subject: "Variable" },
   // Model selection.
   { methods: ["PUT", "POST", "DELETE"], pattern: /^\/api\/models(\/|$)/, action: "update", subject: "Model" },
-  // Job control.
-  { methods: ["POST"], pattern: /^\/api\/jobs\/[^/]+\/(cancel|retry)$/, action: "update", subject: "Job" },
+  // Job control. Whoever may chat may also stop their own reply: without
+  // jobs:write, the cancel handler allows only the caller's own chat jobs.
+  {
+    methods: ["POST"],
+    pattern: /^\/api\/jobs\/[^/]+\/cancel$/,
+    action: "update",
+    subject: "Job",
+    or: { action: "create", subject: "Session" },
+  },
+  { methods: ["POST"], pattern: /^\/api\/jobs\/[^/]+\/retry$/, action: "update", subject: "Job" },
   { methods: ["DELETE"], pattern: /^\/api\/jobs\/[^/]+$/, action: "delete", subject: "Job" },
   { methods: ["POST"], pattern: /^\/api\/queues\/clean$/, action: "delete", subject: "Job" },
   // Extension enable/disable + settings mutations.

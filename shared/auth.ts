@@ -25,7 +25,7 @@
  * permissions.
  */
 export const PERMISSIONS = {
-  /** Create chat sessions and send messages in, clear, or delete your own sessions. */
+  /** Create chat sessions; send messages in, stop replies in, clear, or delete your own sessions. */
   CHAT_WRITE: "chat:write",
   /** Run workflows and cancel, signal, or delete workflow runs. */
   WORKFLOWS_WRITE: "workflows:write",

@@ -163,7 +163,7 @@ steps of all workflows. Nobody can sign in as them, and they can't be edited.
 
 | Permission         | Lets someone                                                   |
 | ------------------ | -------------------------------------------------------------- |
-| `chat:write`       | Start chats and send messages; clear or delete their own chats |
+| `chat:write`       | Start chats and send messages; stop replies in, clear or delete their own chats |
 | `workflows:write`  | Start approved workflows; cancel, signal or delete runs        |
 | `workflows:manage` | Create, edit, test, approve and delete workflows               |
 | `jobs:write`       | Cancel, retry and clean up jobs                                |

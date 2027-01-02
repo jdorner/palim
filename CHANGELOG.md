@@ -13,6 +13,7 @@ How to update: [Updating Palim](https://jdorner.github.io/palim/reference/updati
 
 ### Fixed
 
+- Users who may chat but not manage jobs (`chat:write` without `jobs:write`) can now stop a running reply. Before, the agent kept working.
 - Deleting all completed or failed jobs, running a schedule by hand, and switching a file watcher or webhook on or off now show an error when they fail.
 - The template function `round` returned `NaN` for numbers very close to zero, such as `0.1 + 0.2 - 0.3`, and for numbers from `1e21`.
 

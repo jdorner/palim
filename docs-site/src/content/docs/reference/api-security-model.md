@@ -167,7 +167,7 @@ A route that returns a `Response` with its own `Content-Security-Policy` header 
 Every signed-in user may read everything without any permission: workflow definitions and runs, jobs and their logs, triggers, secret metadata and audit logs, variables, models, extensions, data tables, and the files in the agent's work directory (`GET /api/files`, which the file card in chat uses; the agent, which any user can ask, reads them anyway). There are three exceptions:
 
 - **Chat sessions** are private to their owner.
-- **Chat jobs** are private to the user who started them, admins included. They are left out of the job feed (see [WebSocket](#websocket)), and the per-job routes (`GET /api/jobs/:id/logs`, `POST /api/jobs/:id/cancel`, `POST /api/jobs/:id/retry`, `DELETE /api/jobs/:id`) answer `404` to anyone else. Bulk cleanup (`POST /api/queues/clean`) still removes finished jobs of every user by state.
+- **Chat jobs** are private to the user who started them, admins included. They are left out of the job feed (see [WebSocket](#websocket)), and the per-job routes (`GET /api/jobs/:id/logs`, `POST /api/jobs/:id/cancel`, `POST /api/jobs/:id/retry`, `DELETE /api/jobs/:id`) answer `404` to anyone else. Bulk cleanup (`POST /api/queues/clean`) still removes finished jobs of every user by state. The owner can cancel their own chat job with `chat:write` alone (the stop button in chat); every other job action needs `jobs:write`.
 - **Users and roles** are listed only for holders of `users:manage`. Holders of `workflows:manage` get a reduced list for choosing assignees (`GET /ext/workflows/meta/assignees`): username, display name, and roles of enabled users, and whether they can answer tasks or start portal workflows.
 
 Secret values are never returned by the API, so open reads don't expose them.
@@ -176,7 +176,7 @@ Writes need a permission. Permissions are `<domain>:<action>` strings. A role is
 
 | Permission         | Grants                                                                                                                                                                           |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `chat:write`       | Create chat sessions and send messages in, clear or delete your own sessions                                                                                                     |
+| `chat:write`       | Create chat sessions; send messages in, clear or delete your own sessions; cancel your own chat jobs (stop a reply)                                                                                                     |
 | `workflows:write`  | Start workflow runs and cancel, signal or delete any run                                                                                                                         |
 | `workflows:manage` | Create, edit, approve, test and delete workflow definitions, and switch their automatic starts. An approved workflow does what its steps say for everyone who starts it, so this is admin-level |
 | `jobs:write`       | Cancel, retry, delete and clean jobs                                                                                                                                             |

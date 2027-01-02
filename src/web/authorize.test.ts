@@ -59,7 +59,7 @@ describe("authorizeRequest", () => {
   });
 
   test("ignores trailing slashes, which the router ignores too", () => {
-    expect(authorizeRequest("POST", "/api/jobs/j1/cancel/", userAbility).allowed).toBe(false);
+    expect(authorizeRequest("POST", "/api/jobs/j1/cancel/", noPermissionAbility).allowed).toBe(false);
     expect(authorizeRequest("POST", "/api/jobs/j1/retry//", userAbility).allowed).toBe(false);
     expect(authorizeRequest("DELETE", "/api/jobs/j1/", userAbility).allowed).toBe(false);
     expect(authorizeRequest("POST", "/api/queues/clean/", userAbility).allowed).toBe(false);
@@ -111,13 +111,17 @@ describe("authorizeRequest", () => {
   });
 
   test("job control requires jobs:write", () => {
-    expect(authorizeRequest("POST", "/api/jobs/j1/cancel", userAbility).allowed).toBe(false);
     expect(authorizeRequest("POST", "/api/jobs/j1/retry", userAbility).allowed).toBe(false);
     expect(authorizeRequest("DELETE", "/api/jobs/j1", userAbility).allowed).toBe(false);
     expect(authorizeRequest("POST", "/api/queues/clean", userAbility).allowed).toBe(false);
     expect(authorizeRequest("POST", "/api/jobs/j1/cancel", builtInUserAbility).allowed).toBe(true);
     expect(authorizeRequest("DELETE", "/api/jobs/j1", builtInUserAbility).allowed).toBe(true);
     expect(authorizeRequest("POST", "/api/queues/clean", builtInUserAbility).allowed).toBe(true);
+  });
+
+  test("cancelling a job is open to chat:write too; the handler limits it to own chat jobs", () => {
+    expect(authorizeRequest("POST", "/api/jobs/j1/cancel", userAbility).allowed).toBe(true);
+    expect(authorizeRequest("POST", "/api/jobs/j1/cancel", noPermissionAbility).allowed).toBe(false);
   });
 
   test("denies extension enable/disable to a read-only user", () => {

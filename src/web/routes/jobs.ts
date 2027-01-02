@@ -2,7 +2,8 @@
  * Job management routes - cancel jobs, fetch logs, and clean queues.
  *
  * Handles:
- * - `POST   /api/jobs/:jobId/cancel` - stop a job; it ends failed and stays listed
+ * - `POST   /api/jobs/:jobId/cancel` - stop a job; it ends failed and stays listed (one's own chat
+ *   job also without `jobs:write`)
  * - `DELETE /api/jobs/:jobId`        - remove a finished job and its logs
  * - `GET    /api/jobs/:jobId/logs`
  * - `POST   /api/jobs/:jobId/retry`  - retry a failed job (not a workflow step: re-run its run)
@@ -64,7 +65,12 @@ export function jobRoutes(monitor: QueueMonitor) {
           if (!(await monitor.canAccessJob(jobId, getPrincipal(request)))) {
             return status(404, { error: `Job ${jobId} not found` });
           }
-          const user = getPrincipal(request)?.user.username;
+          // The route rule also lets chat:write through, which covers only the caller's own chat jobs.
+          const principal = getPrincipal(request);
+          if (!principal?.ability.can("update", "Job") && !(await monitor.isOwnChatJob(jobId, principal))) {
+            return status(403, { error: "Forbidden" });
+          }
+          const user = principal?.user.username;
           const outcome = await monitor.cancelJob(jobId, cancelReason(user ? { user } : undefined));
           if (outcome === "not_found") return status(404, { error: `Job ${jobId} not found` });
           if (outcome === "finished") return status(409, { error: `Job ${jobId} has already finished` });
