@@ -276,7 +276,13 @@ describe("iterator and aggregator", () => {
       slug: "loop",
       items: [],
     });
-    expect(patch.stepStatuses).toEqual({ loop: "completed", collect: "completed", after: "running" });
+    expect(patch.stepStatuses).toEqual({
+      loop: "completed",
+      fetch: "dead",
+      parse: "dead",
+      collect: "completed",
+      after: "running",
+    });
     expect(patch.stepResults.collect).toEqual({ results: [], totalItems: 0, succeeded: 0, failed: 0 });
     expect(work(effects)).toEqual([{ type: "dispatch", slug: "after" }]);
   });

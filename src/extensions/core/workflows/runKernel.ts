@@ -388,9 +388,21 @@ class GraphRules {
         t.edges,
         incoming.map((e) => edgeId(e.from, e.to, e.branch)),
       );
-      if (verdict === "ready" || (verdict === "dead" && this.closesRunningLoop(slug))) this.activate(slug);
-      else if (verdict === "dead") this.markDead(slug);
+      if (verdict === "waiting") continue;
+      const starts = verdict === "ready" ? !this.inEmptyLoop(slug) : this.closesRunningLoop(slug);
+      if (starts) this.activate(slug);
+      else this.markDead(slug);
     }
+  }
+
+  /**
+   * Resolves an edge once. A loop resets the edges of its body between passes;
+   * an edge that leaves the body keeps the outcome of the first pass, so a step
+   * outside does not depend on how far the loop has come.
+   */
+  private resolveEdge(edge: TopologyEdge, state: EdgeState): void {
+    const current = this.t.edges[edgeId(edge.from, edge.to, edge.branch)];
+    if (current !== "satisfied" && current !== "dead") this.t.setEdge(edge, state);
   }
 
   /** Whether a step is the aggregator of a loop that was started (not skipped with its branch). */
@@ -399,14 +411,21 @@ class GraphRules {
     return stepDef?.type === "aggregator" && this.t.statuses[(stepDef as DagAggregatorStep).iterator] === "completed";
   }
 
+  /** Whether a step is in the body of a loop without items: it never runs, even when a step outside the loop leads to it. */
+  private inEmptyLoop(slug: string): boolean {
+    const iterator = this.topology.enclosingIterator(slug);
+    const state = iterator === undefined ? undefined : (this.t.results[iterator] as IterationState | undefined);
+    return state?.items.length === 0;
+  }
+
   /** Marks an unreachable step dead and propagates through its outgoing edges. */
   private markDead(slug: string): void {
     const { t } = this;
     t.setStatus(slug, "dead");
     t.broadcast({ type: "workflow_step_dead", workflowRunId: t.runId, stepSlug: slug });
-    t.log("debug", `DAG coordinator: step "${slug}" in run ${t.runId} is dead (all incoming edges dead)`);
+    t.log("debug", `DAG coordinator: step "${slug}" in run ${t.runId} is dead (unreachable)`);
     const out = this.topology.outgoing(slug);
-    for (const edge of out) t.setEdge(edge, "dead");
+    for (const edge of out) this.resolveEdge(edge, "dead");
     this.resolveSuccessors(out);
   }
 
@@ -421,7 +440,7 @@ class GraphRules {
     t.setResult(slug, result);
     t.setStatus(slug, "completed");
     const out = this.topology.outgoing(slug);
-    for (const edge of out) t.setEdge(edge, !taken || taken(edge) ? "satisfied" : "dead");
+    for (const edge of out) this.resolveEdge(edge, !taken || taken(edge) ? "satisfied" : "dead");
     return out;
   }
 
@@ -500,31 +519,19 @@ class GraphRules {
     this.resolveSuccessors(out);
   }
 
-  /** Starts the first iteration, or completes the aggregator at once for an empty array. */
+  /**
+   * Starts the first iteration. An empty array takes no branch: the body dies
+   * (see {@link inEmptyLoop}), and the aggregator closes the loop at its join.
+   */
   private iteratorEvaluated(slug: string, items: unknown[]): void {
     const { t } = this;
     const stepDef = this.definition.steps[slug] as DagIteratorStep;
     const state: IterationState = { items, cursor: 0, iterationResults: [], as: stepDef.as ?? "item" };
-
-    if (items.length > 0) {
-      const out = this.complete(slug, state, (e) => e.branch === "each");
-      this.announce(slug);
-      t.log("info", `Iterator "${slug}" in run ${t.runId}: ${items.length} items, starting iteration 0`);
-      this.resolveSuccessors(out);
-      return;
-    }
-
-    // Empty: the body never runs. Its edges stay pending, like the body steps.
-    t.setResult(slug, state);
-    t.setStatus(slug, "completed");
+    const out = this.complete(slug, state, (e) => items.length > 0 && e.branch === "each");
     this.announce(slug);
-    t.log("info", `Iterator "${slug}" in run ${t.runId}: empty items array, short-circuiting`);
-    const aggSlug = this.topology.aggregatorOf(slug);
-    if (aggSlug) {
-      const out = this.complete(aggSlug, { results: [], totalItems: 0, succeeded: 0, failed: 0 });
-      this.announce(aggSlug);
-      this.resolveSuccessors(out);
-    }
+    const next = items.length > 0 ? "starting iteration 0" : "skipping the body";
+    t.log("info", `Iterator "${slug}" in run ${t.runId}: ${items.length} items, ${next}`);
+    this.resolveSuccessors(out);
   }
 
   /** Collects one iteration, then either re-runs the body or completes the aggregator. */
@@ -534,6 +541,13 @@ class GraphRules {
     const prev = t.results[iterSlug] as IterationState | undefined;
     if (!prev) {
       t.fail(slug, `Aggregator "${slug}" cannot read iterator state from "${iterSlug}"`);
+      return;
+    }
+
+    if (prev.items.length === 0) {
+      const out = this.complete(slug, { results: [], totalItems: 0, succeeded: 0, failed: 0 });
+      this.announce(slug);
+      this.resolveSuccessors(out);
       return;
     }
 
