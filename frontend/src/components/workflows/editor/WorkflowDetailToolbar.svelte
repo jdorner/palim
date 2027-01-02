@@ -60,7 +60,9 @@ interface Props {
    * and the menu offers a run without payload instead of one with.
    */
   asksForPayload?: boolean;
-  /** Why Run is not offered; undefined when it is. */
+  /** Whether the user may start runs; the Run actions are hidden otherwise. */
+  canRun?: boolean;
+  /** Why Run is disabled; undefined when it is not. */
   runBlocked?: string;
   /** Approves the pending change and runs it; omit it when there is none or the user may not approve. */
   onApproveAndRun?: () => void;
@@ -91,6 +93,7 @@ let {
   onSave,
   onCancelEdit,
   onEdit,
+  canRun = true,
   asksForPayload = false,
   runBlocked,
   onApproveAndRun,
@@ -235,47 +238,49 @@ function keepDialogFocus(e: Event) {
             {t("common.edit")}
           </Button>
         {/if}
-        <div class="flex items-center">
-          <Button
-            size="sm"
-            variant="default"
-            class="text-nowrap rounded-r-none"
-            disabled={starting || runBlocked !== undefined}
-            title={runBlocked}
-            onclick={runPrimary}
-          >
-            <PlayIcon size={14} class="mr-1.5" aria-hidden="true" />
-            {starting ? t("workflows.runStarting") : primaryRunLabel}
-          </Button>
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger
-              class={`${buttonVariants({ variant: "default", size: "sm" })} min-w-0! w-8! p-0! rounded-l-none border-l border-primary-foreground/25`}
-              aria-label={t("workflows.runOptions")}
+        {#if canRun}
+          <div class="flex items-center">
+            <Button
+              size="sm"
+              variant="default"
+              class="text-nowrap rounded-r-none"
               disabled={starting || runBlocked !== undefined}
+              title={runBlocked}
+              onclick={runPrimary}
             >
-              <CaretDownIcon size={12} aria-hidden="true" />
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content
-                align="end"
-                sideOffset={4}
-                onCloseAutoFocus={keepDialogFocus}
-                class="z-9999 min-w-40 rounded-md border border-border bg-background p-1 shadow-lg"
+              <PlayIcon size={14} class="mr-1.5" aria-hidden="true" />
+              {starting ? t("workflows.runStarting") : primaryRunLabel}
+            </Button>
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger
+                class={`${buttonVariants({ variant: "default", size: "sm" })} min-w-0! w-8! p-0! rounded-l-none border-l border-primary-foreground/25`}
+                aria-label={t("workflows.runOptions")}
+                disabled={starting || runBlocked !== undefined}
               >
-                <DropdownMenu.Item class={menuItemClass} onSelect={runAlternative}>
-                  {#if asksForPayload}
-                    <PlayIcon size={14} aria-hidden="true" />
-                    {t("workflows.runWithoutPayload")}
-                  {:else}
-                    <BracketsCurlyIcon size={14} aria-hidden="true" />
-                    {t("workflows.runWithPayload")}
-                  {/if}
-                </DropdownMenu.Item>
-                {@render approveAndRunItem()}
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
-        </div>
+                <CaretDownIcon size={12} aria-hidden="true" />
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content
+                  align="end"
+                  sideOffset={4}
+                  onCloseAutoFocus={keepDialogFocus}
+                  class="z-9999 min-w-40 rounded-md border border-border bg-background p-1 shadow-lg"
+                >
+                  <DropdownMenu.Item class={menuItemClass} onSelect={runAlternative}>
+                    {#if asksForPayload}
+                      <PlayIcon size={14} aria-hidden="true" />
+                      {t("workflows.runWithoutPayload")}
+                    {:else}
+                      <BracketsCurlyIcon size={14} aria-hidden="true" />
+                      {t("workflows.runWithPayload")}
+                    {/if}
+                  </DropdownMenu.Item>
+                  {@render approveAndRunItem()}
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+          </div>
+        {/if}
         {#if onDelete}
           <Button size="sm" variant="destructive-outline" disabled={deleting} onclick={askDelete}>
             <TrashIcon size={14} class="mr-1.5" aria-hidden="true" />
@@ -286,65 +291,71 @@ function keepDialogFocus(e: Event) {
 
       <!-- Narrow: primary action stays inline, the rest collapse into a menu -->
       <div class="flex xl:hidden items-center gap-2">
-        <Button
-          size="sm"
-          variant="default"
-          class="text-nowrap"
-          disabled={starting || runBlocked !== undefined}
-          title={runBlocked}
-          onclick={runPrimary}
-        >
-          <PlayIcon size={14} class="mr-1.5" aria-hidden="true" />
-          {starting ? t("workflows.runStarting") : primaryRunLabel}
-        </Button>
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger
-            class={`${buttonVariants({ variant: "outline", size: "sm" })} min-w-0! w-10! p-0! shrink-0`}
-            aria-label={t("workflows.moreActions")}
+        {#if canRun}
+          <Button
+            size="sm"
+            variant="default"
+            class="text-nowrap"
+            disabled={starting || runBlocked !== undefined}
+            title={runBlocked}
+            onclick={runPrimary}
           >
-            <DotsThreeVerticalIcon size={16} aria-hidden="true" />
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              align="end"
-              sideOffset={4}
-              onCloseAutoFocus={keepDialogFocus}
-              class="z-9999 min-w-40 rounded-md border border-border bg-background p-1 shadow-lg"
+            <PlayIcon size={14} class="mr-1.5" aria-hidden="true" />
+            {starting ? t("workflows.runStarting") : primaryRunLabel}
+          </Button>
+        {/if}
+        {#if canRun || onEdit || onDelete}
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger
+              class={`${buttonVariants({ variant: "outline", size: "sm" })} min-w-0! w-10! p-0! shrink-0`}
+              aria-label={t("workflows.moreActions")}
             >
-              <DropdownMenu.Item
-                class={menuItemClass}
-                disabled={starting || runBlocked !== undefined}
-                onSelect={runAlternative}
+              <DotsThreeVerticalIcon size={16} aria-hidden="true" />
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content
+                align="end"
+                sideOffset={4}
+                onCloseAutoFocus={keepDialogFocus}
+                class="z-9999 min-w-40 rounded-md border border-border bg-background p-1 shadow-lg"
               >
-                {#if asksForPayload}
-                  <PlayIcon size={14} aria-hidden="true" />
-                  {t("workflows.runWithoutPayload")}
-                {:else}
-                  <BracketsCurlyIcon size={14} aria-hidden="true" />
-                  {t("workflows.runWithPayload")}
+                {#if canRun}
+                  <DropdownMenu.Item
+                    class={menuItemClass}
+                    disabled={starting || runBlocked !== undefined}
+                    onSelect={runAlternative}
+                  >
+                    {#if asksForPayload}
+                      <PlayIcon size={14} aria-hidden="true" />
+                      {t("workflows.runWithoutPayload")}
+                    {:else}
+                      <BracketsCurlyIcon size={14} aria-hidden="true" />
+                      {t("workflows.runWithPayload")}
+                    {/if}
+                  </DropdownMenu.Item>
+                  {@render approveAndRunItem()}
                 {/if}
-              </DropdownMenu.Item>
-              {@render approveAndRunItem()}
-              {#if onEdit}
-                <DropdownMenu.Item class={menuItemClass} onSelect={onEdit}>
-                  <PencilSimpleIcon size={14} aria-hidden="true" />
-                  {t("common.edit")}
-                </DropdownMenu.Item>
-              {/if}
-              {#if onDelete}
-                <DropdownMenu.Separator class="my-1 h-px bg-border" />
-                <DropdownMenu.Item
-                  class="flex items-center gap-2 px-2 py-1.5 text-sm rounded-sm cursor-pointer outline-none text-destructive data-highlighted:bg-destructive/10 data-disabled:opacity-50 data-disabled:cursor-default"
-                  disabled={deleting}
-                  onSelect={askDelete}
-                >
-                  <TrashIcon size={14} aria-hidden="true" />
-                  {t("common.delete")}
-                </DropdownMenu.Item>
-              {/if}
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
+                {#if onEdit}
+                  <DropdownMenu.Item class={menuItemClass} onSelect={onEdit}>
+                    <PencilSimpleIcon size={14} aria-hidden="true" />
+                    {t("common.edit")}
+                  </DropdownMenu.Item>
+                {/if}
+                {#if onDelete}
+                  <DropdownMenu.Separator class="my-1 h-px bg-border" />
+                  <DropdownMenu.Item
+                    class="flex items-center gap-2 px-2 py-1.5 text-sm rounded-sm cursor-pointer outline-none text-destructive data-highlighted:bg-destructive/10 data-disabled:opacity-50 data-disabled:cursor-default"
+                    disabled={deleting}
+                    onSelect={askDelete}
+                  >
+                    <TrashIcon size={14} aria-hidden="true" />
+                    {t("common.delete")}
+                  </DropdownMenu.Item>
+                {/if}
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+        {/if}
       </div>
     {/if}
   </div>

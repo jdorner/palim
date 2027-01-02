@@ -12,8 +12,11 @@ import { Dialog } from "$lib/components/ui/dialog";
 import { Input } from "$lib/components/ui/input";
 import { ensureOk } from "$lib/http";
 import { i18n, t } from "$lib/i18n.svelte";
+import { identity } from "$lib/identity.svelte";
 import { toast } from "$lib/toast.svelte";
+import { PERMISSIONS } from "$shared/auth";
 import type { GlobalVariableEntry } from "$shared/variables";
+import PermissionNotice from "../common/PermissionNotice.svelte";
 
 /** Maximum length of a variable value in characters (mirrors the API limit). */
 const MAX_VALUE_LEN = 65536;
@@ -24,6 +27,8 @@ const MAX_DESCRIPTION_LEN = 1024;
 // ---------------------------------------------------------------------------
 // State
 // ---------------------------------------------------------------------------
+
+const canWrite = $derived(identity.can("manage", "Variable"));
 
 /** Loading state for initial fetch. */
 let loading = $state(true);
@@ -264,7 +269,7 @@ async function executeDelete() {
     toast.success(t("variables.deleted", { key }));
     closeDeleteDialog();
   } catch (err) {
-    formError = err instanceof Error ? err.message : t("common.deleteFailedShort");
+    toast.error(err instanceof Error ? err.message : t("common.deleteFailedShort"));
     closeDeleteDialog();
   } finally {
     deleting = false;
@@ -314,12 +319,15 @@ function saveShortcut() {
 {:else}
   <div class="space-y-4">
     <!-- Top action bar -->
-    <div class="flex items-center justify-between">
-      <Button size="sm" onclick={openCreateForm}>
-        <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
-        {t("variables.add")}
-      </Button>
-    </div>
+    <PermissionNotice needs={[PERMISSIONS.VARIABLES_WRITE]} />
+    {#if canWrite}
+      <div class="flex items-center justify-between">
+        <Button size="sm" onclick={openCreateForm}>
+          <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
+          {t("variables.add")}
+        </Button>
+      </div>
+    {/if}
 
     <!-- Empty state -->
     {#if variables.length === 0}
@@ -339,30 +347,32 @@ function saveShortcut() {
               <span class="min-w-0 break-all text-sm leading-7 font-medium font-mono">{entry.key}</span>
 
               <!-- Action buttons -->
-              <div class="ml-auto flex shrink-0 items-center gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  class="h-7 w-7"
-                  aria-label={t("secrets.editKey", { key: entry.key })}
-                  title={t("common.edit")}
-                  onclick={() => openEditForm(entry)}
-                >
-                  <PencilSimpleIcon class="w-4 h-4" aria-hidden="true" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  class="h-7 w-7 text-destructive hover:text-destructive"
-                  aria-label={t("secrets.deleteKey", { key: entry.key })}
-                  title={t("common.delete")}
-                  onclick={() => confirmDelete(entry.key)}
-                >
-                  <TrashIcon class="w-4 h-4" aria-hidden="true" />
-                </Button>
-              </div>
+              {#if canWrite}
+                <div class="ml-auto flex shrink-0 items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    class="h-7 w-7"
+                    aria-label={t("secrets.editKey", { key: entry.key })}
+                    title={t("common.edit")}
+                    onclick={() => openEditForm(entry)}
+                  >
+                    <PencilSimpleIcon class="w-4 h-4" aria-hidden="true" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    class="h-7 w-7 text-destructive hover:text-destructive"
+                    aria-label={t("secrets.deleteKey", { key: entry.key })}
+                    title={t("common.delete")}
+                    onclick={() => confirmDelete(entry.key)}
+                  >
+                    <TrashIcon class="w-4 h-4" aria-hidden="true" />
+                  </Button>
+                </div>
+              {/if}
             </div>
 
             <!-- Plaintext value (variables are non-sensitive, shown unmasked) -->

@@ -54,6 +54,8 @@ interface Props {
   nameLocked?: boolean;
   /** Renders the form in place instead of in a dialog. */
   inline?: boolean;
+  /** Shows the connection without letting the user change it. */
+  readonly?: boolean;
 }
 
 /** Prefill of the form from a proposal (never secret values). */
@@ -66,7 +68,16 @@ export interface ConnectionProposalInit {
   consumers?: string[];
 }
 
-let { types, connection, onSaved, onCancel, initial, nameLocked = false, inline = false }: Props = $props();
+let {
+  types,
+  connection,
+  onSaved,
+  onCancel,
+  initial,
+  nameLocked = false,
+  inline = false,
+  readonly = false,
+}: Props = $props();
 
 /** Prefix of element IDs, unique per form (several cards can be on one page). */
 const uid = $props.id();
@@ -216,7 +227,7 @@ async function save() {
 }
 /** Ctrl/Cmd+S in the dialog: save unless a save is running or no type is chosen. */
 function saveShortcut() {
-  if (!saving && type) save();
+  if (!readonly && !saving && type) save();
 }
 </script>
 
@@ -254,7 +265,7 @@ function saveShortcut() {
 
       <div class="space-y-1">
         <label for="{uid}-auth" class="text-xs font-medium text-muted-foreground">{t("connections.authMode")}</label>
-        <NativeSelect id="{uid}-auth" bind:value={authMode}>
+        <NativeSelect id="{uid}-auth" bind:value={authMode} disabled={readonly}>
           {#each type.authModes as candidate (candidate.id)}
             <option value={candidate.id}>{authModeLabel(type, candidate)}</option>
           {/each}
@@ -269,13 +280,14 @@ function saveShortcut() {
           <StepConfigForm
             {schema}
             {values}
+            {readonly}
             onchange={(next) => (values = next)}
             idPrefix="{uid}-field-"
             i18nScope={connectionFieldScope(type)}
           />
         {/key}
       {/if}
-      {#if mode?.oauth?.grant === "authorizationCode" && redirectUri}
+      {#if !readonly && mode?.oauth?.grant === "authorizationCode" && redirectUri}
         <div class="space-y-1">
           <p class="text-xs text-muted-foreground">{t("connections.redirectUriHint")}</p>
           <div class="flex min-w-0 items-center gap-1.5">
@@ -286,10 +298,10 @@ function saveShortcut() {
           </div>
         </div>
       {/if}
-      {#if mode?.oauth && mode.oauth.grant !== "clientCredentials" && !connection?.oauth?.signedIn}
+      {#if !readonly && mode?.oauth && mode.oauth.grant !== "clientCredentials" && !connection?.oauth?.signedIn}
         <p class="text-xs text-muted-foreground">{t("connections.signInAfterSave")}</p>
       {/if}
-      {#if storedSecrets.length > 0}
+      {#if !readonly && storedSecrets.length > 0}
         <p class="text-xs text-muted-foreground">{t("connections.secretsKept", { keys: storedSecrets.join(", ") })}</p>
       {/if}
     {:else if connection}
@@ -300,20 +312,24 @@ function saveShortcut() {
       <label for="{uid}-description" class="text-xs font-medium text-muted-foreground">
         {t("connections.description")}
       </label>
-      <Input autocomplete="off" id="{uid}-description" type="text" bind:value={description} />
+      <Input autocomplete="off" id="{uid}-description" type="text" bind:value={description} disabled={readonly} />
     </div>
 
     <div class="space-y-1">
       <label for="{uid}-consumers" class="text-xs font-medium text-muted-foreground">
         {t("connections.consumers")}
       </label>
-      <ConsumerPatternInput
-        id="{uid}-consumers"
-        target="connection"
-        bind:patterns={consumers}
-        placeholder="workflow:daily-report"
-      />
-      <p class="text-xs text-muted-foreground">{t("connections.consumersHint")}</p>
+      <fieldset disabled={readonly}>
+        <ConsumerPatternInput
+          id="{uid}-consumers"
+          target="connection"
+          bind:patterns={consumers}
+          placeholder="workflow:daily-report"
+        />
+      </fieldset>
+      {#if !readonly}
+        <p class="text-xs text-muted-foreground">{t("connections.consumersHint")}</p>
+      {/if}
     </div>
 
     {#if connection}
@@ -354,11 +370,13 @@ function saveShortcut() {
 
 {#snippet actions()}
   {#if onCancel}
-    <Button size="sm" variant="outline" onclick={onCancel}>{t("common.cancel")}</Button>
+    <Button size="sm" variant="outline" onclick={onCancel}>{t(readonly ? "common.close" : "common.cancel")}</Button>
   {/if}
-  <Button size="sm" disabled={saving || !type} onclick={save}>
-    {saving ? t("common.saving") : connection ? t("common.save") : inline ? t("common.create") : t("common.add")}
-  </Button>
+  {#if !readonly}
+    <Button size="sm" disabled={saving || !type} onclick={save}>
+      {saving ? t("common.saving") : connection ? t("common.save") : inline ? t("common.create") : t("common.add")}
+    </Button>
+  {/if}
 {/snippet}
 
 {#if inline}
@@ -369,7 +387,11 @@ function saveShortcut() {
 {:else}
   <Dialog
     open
-    title={connection ? t("connections.editTitle", { name: connection.name }) : t("connections.addTitle")}
+    title={!connection
+      ? t("connections.addTitle")
+      : readonly
+        ? t("common.detailsOf", { key: connection.name })
+        : t("connections.editTitle", { name: connection.name })}
     class="max-w-xl"
     onClose={() => onCancel?.()}
     onSave={saveShortcut}

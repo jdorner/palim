@@ -1,6 +1,7 @@
 <script lang="ts">
 import ArrowsClockwiseIcon from "phosphor-svelte/lib/ArrowsClockwiseIcon";
 import ClipboardTextIcon from "phosphor-svelte/lib/ClipboardTextIcon";
+import EyeglassesIcon from "phosphor-svelte/lib/EyeglassesIcon";
 import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import { authFetch } from "$lib/auth";
@@ -16,9 +17,12 @@ import { NativeSelect } from "$lib/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { Textarea } from "$lib/components/ui/textarea";
 import { i18n, t } from "$lib/i18n.svelte";
+import { identity } from "$lib/identity.svelte";
 import { toast } from "$lib/toast.svelte";
 import { formatTimestamp } from "$lib/utils";
+import { PERMISSIONS } from "$shared/auth";
 import DeleteButton from "../components/common/DeleteButton.svelte";
+import PermissionNotice from "../components/common/PermissionNotice.svelte";
 import ConnectionSelect from "../components/connections/ConnectionSelect.svelte";
 
 interface McpServer {
@@ -46,6 +50,9 @@ let error = $state<string | null>(null);
 let syncing = $state<string | null>(null);
 
 type TransportType = "stdio" | "streamable-http" | "sse";
+
+/** MCP servers run programs on the host, so changing them needs the permission for extensions. */
+const canWrite = $derived(identity.can("manage", "Extension"));
 
 /** Capability a connection needs to give an HTTP or SSE server its address and sign-in. */
 const HTTP_CAPABILITY = "http";
@@ -306,7 +313,7 @@ async function importServers() {
 
 /** Ctrl/Cmd+S in the server dialog: submit unless a save is already running. */
 function saveShortcut() {
-  if (!submitting) submitForm();
+  if (canWrite && !submitting) submitForm();
 }
 
 function openImportForm() {
@@ -329,34 +336,41 @@ $effect(() => {
 
 <!-- Row actions: Sync, Edit, Delete rightmost -->
 {#snippet actions(server: McpServer)}
-  <IconAction
-    label={t("mcp.sync")}
-    icon={ArrowsClockwiseIcon}
-    iconClass={syncing === server.name ? "animate-spin" : ""}
-    disabled={syncing === server.name || !server.enabled}
-    onclick={() => syncServer(server.name)}
-  />
-  <IconAction label={t("common.edit")} icon={PencilSimpleIcon} onclick={() => openEditForm(server)} />
-  <DeleteButton
-    url="/ext/mcp/servers/{server.name}"
-    confirmTitle={t("mcp.deleteTitle")}
-    confirmMessage={t("mcp.deleteConfirm", { name: server.name })}
-    iconOnly
-    onDeleted={() => handleDeleted(server.name)}
-  />
+  {#if canWrite}
+    <IconAction
+      label={t("mcp.sync")}
+      icon={ArrowsClockwiseIcon}
+      iconClass={syncing === server.name ? "animate-spin" : ""}
+      disabled={syncing === server.name || !server.enabled}
+      onclick={() => syncServer(server.name)}
+    />
+    <IconAction label={t("common.edit")} icon={PencilSimpleIcon} onclick={() => openEditForm(server)} />
+    <DeleteButton
+      url="/ext/mcp/servers/{server.name}"
+      confirmTitle={t("mcp.deleteTitle")}
+      confirmMessage={t("mcp.deleteConfirm", { name: server.name })}
+      iconOnly
+      onDeleted={() => handleDeleted(server.name)}
+    />
+  {:else}
+    <IconAction label={t("common.details")} icon={EyeglassesIcon} onclick={() => openEditForm(server)} />
+  {/if}
 {/snippet}
 
 <div class="space-y-4">
-  <div class="flex items-center gap-2">
-    <Button size="sm" onclick={openCreateForm}>
-      <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
-      {t("mcp.addServer")}
-    </Button>
-    <Button size="sm" variant="outline" onclick={openImportForm}>
-      <ClipboardTextIcon size={14} class="mr-1.5" aria-hidden="true" />
-      {t("mcp.import")}
-    </Button>
-  </div>
+  <PermissionNotice needs={[PERMISSIONS.EXTENSIONS_WRITE]} />
+  {#if canWrite}
+    <div class="flex items-center gap-2">
+      <Button size="sm" onclick={openCreateForm}>
+        <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
+        {t("mcp.addServer")}
+      </Button>
+      <Button size="sm" variant="outline" onclick={openImportForm}>
+        <ClipboardTextIcon size={14} class="mr-1.5" aria-hidden="true" />
+        {t("mcp.import")}
+      </Button>
+    </div>
+  {/if}
 
   {#if loading}
     <LoadingIndicator />
@@ -385,6 +399,7 @@ $effect(() => {
               <Badge variant="outline">{mcpTypeLabel(server.type)}</Badge>
               <ToggleSwitch
                 checked={server.enabled}
+                disabled={!canWrite}
                 onChange={() => toggleEnabled(server)}
                 aria-label={server.enabled ? t("mcp.disable") : t("mcp.enable")}
               />
@@ -434,6 +449,7 @@ $effect(() => {
               <TableCell class="text-center">
                 <ToggleSwitch
                   checked={server.enabled}
+                  disabled={!canWrite}
                   onChange={() => toggleEnabled(server)}
                   aria-label={server.enabled ? t("mcp.disable") : t("mcp.enable")}
                 />
@@ -453,116 +469,122 @@ $effect(() => {
 
 <Dialog
   open={formMode !== null}
-  title={formMode === "create" ? t("mcp.addTitle") : t("globalSecrets.editTitle", { key: editingName })}
+  title={formMode === "create"
+    ? t("mcp.addTitle")
+    : t(canWrite ? "globalSecrets.editTitle" : "common.detailsOf", { key: editingName })}
   class="max-w-lg"
   onClose={resetForm}
   onSave={saveShortcut}
 >
-  <div class="space-y-3">
-    <div class="grid grid-cols-2 gap-3">
-      <div class="space-y-1">
-        <label for="mcp-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
-        <Input
-          autocomplete="off"
-          id="mcp-name"
-          type="text"
-          bind:value={formName}
-          placeholder="my-server"
-          disabled={formMode === "edit"}
-        />
-      </div>
-      <div class="space-y-1">
-        <label for="mcp-type" class="text-xs font-medium text-muted-foreground">{t("mcp.type")}</label>
-        <NativeSelect id="mcp-type" bind:value={formType}>
-          <option value="stdio">{mcpTypeLabel("stdio")}</option>
-          <option value="streamable-http">{mcpTypeLabel("streamable-http")}</option>
-          <option value="sse">{mcpTypeLabel("sse")}</option>
-        </NativeSelect>
-      </div>
-    </div>
-
-    {#if formType === "stdio"}
-      <div class="space-y-1">
-        <label for="mcp-command" class="text-xs font-medium text-muted-foreground">{t("mcp.command")}</label>
-        <Input
-          autocomplete="off"
-          id="mcp-command"
-          type="text"
-          bind:value={formCommand}
-          placeholder="/usr/local/bin/mcp-server-postgres"
-        />
-      </div>
-      <div class="space-y-1">
-        <label for="mcp-args" class="text-xs font-medium text-muted-foreground">{t("mcp.arguments")}</label>
-        <Input
-          autocomplete="off"
-          id="mcp-args"
-          type="text"
-          bind:value={formArgs}
-          placeholder="--connection-string=postgres://..."
-        />
-      </div>
-    {:else}
-      <div class="space-y-1">
-        <label for="mcp-connection" class="text-xs font-medium text-muted-foreground">{t("mcp.connection")}</label>
-        <ConnectionSelect
-          id="mcp-connection"
-          value={formConnection}
-          items={httpConnections}
-          capabilities={[HTTP_CAPABILITY]}
-          onchange={(value) => (formConnection = value)}
-        />
-        <p class="text-xs text-muted-foreground">{t("mcp.connectionHint")}</p>
-      </div>
-      <div class="space-y-1">
-        <label for="mcp-url" class="text-xs font-medium text-muted-foreground">
-          {formConnection ? t("mcp.path") : t("mcp.url")}
-        </label>
-        <Input
-          autocomplete="off"
-          id="mcp-url"
-          type="text"
-          bind:value={formUrl}
-          placeholder={formConnection ? "" : "https://api.example.com/mcp"}
-        />
-        {#if formConnection}
-          <p class="text-xs text-muted-foreground">{t("mcp.pathHint")}</p>
-        {/if}
-      </div>
-      <!-- With a connection, the connection's own setting counts -->
-      {#if !formConnection}
+  <fieldset disabled={!canWrite}>
+    <div class="space-y-3">
+      <div class="grid grid-cols-2 gap-3">
         <div class="space-y-1">
-          <div class="flex items-center gap-2">
-            <Checkbox id="mcp-allow-private" bind:checked={formAllowPrivate} />
-            <label for="mcp-allow-private" class="text-sm">{t("mcp.allowPrivateNetwork")}</label>
+          <label for="mcp-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
+          <Input
+            autocomplete="off"
+            id="mcp-name"
+            type="text"
+            bind:value={formName}
+            placeholder="my-server"
+            disabled={formMode === "edit"}
+          />
+        </div>
+        <div class="space-y-1">
+          <label for="mcp-type" class="text-xs font-medium text-muted-foreground">{t("mcp.type")}</label>
+          <NativeSelect id="mcp-type" bind:value={formType}>
+            <option value="stdio">{mcpTypeLabel("stdio")}</option>
+            <option value="streamable-http">{mcpTypeLabel("streamable-http")}</option>
+            <option value="sse">{mcpTypeLabel("sse")}</option>
+          </NativeSelect>
+        </div>
+      </div>
+
+      {#if formType === "stdio"}
+        <div class="space-y-1">
+          <label for="mcp-command" class="text-xs font-medium text-muted-foreground">{t("mcp.command")}</label>
+          <Input
+            autocomplete="off"
+            id="mcp-command"
+            type="text"
+            bind:value={formCommand}
+            placeholder="/usr/local/bin/mcp-server-postgres"
+          />
+        </div>
+        <div class="space-y-1">
+          <label for="mcp-args" class="text-xs font-medium text-muted-foreground">{t("mcp.arguments")}</label>
+          <Input
+            autocomplete="off"
+            id="mcp-args"
+            type="text"
+            bind:value={formArgs}
+            placeholder="--connection-string=postgres://..."
+          />
+        </div>
+      {:else}
+        <div class="space-y-1">
+          <label for="mcp-connection" class="text-xs font-medium text-muted-foreground">{t("mcp.connection")}</label>
+          <ConnectionSelect
+            id="mcp-connection"
+            value={formConnection}
+            items={httpConnections}
+            capabilities={[HTTP_CAPABILITY]}
+            onchange={(value) => (formConnection = value)}
+          />
+          <p class="text-xs text-muted-foreground">{t("mcp.connectionHint")}</p>
+        </div>
+        <div class="space-y-1">
+          <label for="mcp-url" class="text-xs font-medium text-muted-foreground">
+            {formConnection ? t("mcp.path") : t("mcp.url")}
+          </label>
+          <Input
+            autocomplete="off"
+            id="mcp-url"
+            type="text"
+            bind:value={formUrl}
+            placeholder={formConnection ? "" : "https://api.example.com/mcp"}
+          />
+          {#if formConnection}
+            <p class="text-xs text-muted-foreground">{t("mcp.pathHint")}</p>
+          {/if}
+        </div>
+        <!-- With a connection, the connection's own setting counts -->
+        {#if !formConnection}
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <Checkbox id="mcp-allow-private" bind:checked={formAllowPrivate} />
+              <label for="mcp-allow-private" class="text-sm">{t("mcp.allowPrivateNetwork")}</label>
+            </div>
+            <p class="text-xs text-muted-foreground">{t("mcp.allowPrivateNetworkHint")}</p>
           </div>
-          <p class="text-xs text-muted-foreground">{t("mcp.allowPrivateNetworkHint")}</p>
+        {/if}
+        <div class="space-y-1">
+          <label for="mcp-headers" class="text-xs font-medium text-muted-foreground">{t("mcp.headers")}</label>
+          <Textarea
+            id="mcp-headers"
+            bind:value={formHeaders}
+            placeholder={t("mcp.headersPlaceholder")}
+            rows={2}
+            class="py-2"
+          />
+          {#if formMode === "edit"}
+            <p class="text-xs text-muted-foreground">{t("mcp.headersRedactedHint")}</p>
+          {/if}
         </div>
       {/if}
-      <div class="space-y-1">
-        <label for="mcp-headers" class="text-xs font-medium text-muted-foreground">{t("mcp.headers")}</label>
-        <Textarea
-          id="mcp-headers"
-          bind:value={formHeaders}
-          placeholder={t("mcp.headersPlaceholder")}
-          rows={2}
-          class="py-2"
-        />
-        {#if formMode === "edit"}
-          <p class="text-xs text-muted-foreground">{t("mcp.headersRedactedHint")}</p>
-        {/if}
-      </div>
-    {/if}
 
-    {#if formError}
-      <p class="text-sm text-destructive" role="alert">{formError}</p>
-    {/if}
-  </div>
+      {#if formError}
+        <p class="text-sm text-destructive" role="alert">{formError}</p>
+      {/if}
+    </div>
+  </fieldset>
   {#snippet footer()}
-    <Button size="sm" variant="outline" onclick={resetForm}>{t("common.cancel")}</Button>
-    <Button size="sm" disabled={submitting} onclick={submitForm}>
-      {submitting ? t("common.saving") : formMode === "create" ? t("common.add") : t("common.save")}
-    </Button>
+    <Button size="sm" variant="outline" onclick={resetForm}>{t(canWrite ? "common.cancel" : "common.close")}</Button>
+    {#if canWrite}
+      <Button size="sm" disabled={submitting} onclick={submitForm}>
+        {submitting ? t("common.saving") : formMode === "create" ? t("common.add") : t("common.save")}
+      </Button>
+    {/if}
   {/snippet}
 </Dialog>
 

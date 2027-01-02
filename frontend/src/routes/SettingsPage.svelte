@@ -14,17 +14,23 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tabs";
 import { extensions as liveExtensions } from "$lib/extensions/extensionStore";
 import { t, tx } from "$lib/i18n.svelte";
+import { identity } from "$lib/identity.svelte";
 import { settings } from "$lib/settingsStore.svelte";
 import { toast } from "$lib/toast.svelte";
 import { PersistedTab } from "$lib/ui/persistedTab.svelte";
+import { PERMISSIONS } from "$shared/auth";
 import type { ExtensionInfo } from "$shared/extensions";
 import type { AvailableModel, ModelIntent } from "$shared/models";
+import PermissionNotice from "../components/common/PermissionNotice.svelte";
 import GlobalSecretForm from "../components/secrets/GlobalSecretForm.svelte";
 import SecretForm from "../components/secrets/SecretForm.svelte";
 import GlobalVariableForm from "../components/settings/GlobalVariableForm.svelte";
 import IntentModelSelector from "../components/settings/IntentModelSelector.svelte";
 import ModelSelector from "../components/settings/ModelSelector.svelte";
 import SettingsForm from "../components/settings/SettingsForm.svelte";
+
+const canSetModels = $derived(identity.can("update", "Model"));
+const canManageExtensions = $derived(identity.can("manage", "Extension"));
 
 let extensions = $state<ExtensionInfo[]>([]);
 let loading = $state(true);
@@ -201,12 +207,16 @@ $effect(() => {
   </TabsList>
 
   <TabsContent value="model" class="space-y-4">
-    <div class="info-banner">
-      <InfoIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
-      <span>{t("settings.changesNextJob")}</span>
-    </div>
+    {#if canSetModels}
+      <div class="info-banner">
+        <InfoIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
+        <span>{t("settings.changesNextJob")}</span>
+      </div>
+    {:else}
+      <PermissionNotice needs={[PERMISSIONS.MODELS_WRITE]} />
+    {/if}
     <h3 class="text-sm font-semibold text-foreground">{t("settings.defaultModel")}</h3>
-    <ModelSelector bind:availableModels />
+    <ModelSelector bind:availableModels disabled={!canSetModels} />
     <div class="flex items-center justify-between rounded-md border border-border px-3 py-2">
       <div>
         <p class="text-sm font-medium">{t("settings.expandThinking")}</p>
@@ -230,6 +240,7 @@ $effect(() => {
         models={availableModels}
         selectedModelId={modelStore.intents.vision}
         defaultModelId={modelStore.selectedModelId}
+        disabled={!canSetModels}
         onchange={handleIntentChange}
         reasoningIntent="vision"
       />
@@ -240,16 +251,21 @@ $effect(() => {
         models={availableModels}
         selectedModelId={modelStore.intents.embedding}
         defaultModelId={modelStore.selectedModelId}
+        disabled={!canSetModels}
         onchange={handleIntentChange}
       />
     </div>
   </TabsContent>
 
   <TabsContent value="extensions" class="space-y-3">
-    <div class="info-banner">
-      <InfoIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
-      <span>{t("settings.disableWarning")}</span>
-    </div>
+    {#if canManageExtensions}
+      <div class="info-banner">
+        <InfoIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
+        <span>{t("settings.disableWarning")}</span>
+      </div>
+    {:else}
+      <PermissionNotice needs={[PERMISSIONS.EXTENSIONS_WRITE]} />
+    {/if}
 
     {#if loading}
       <LoadingIndicator />
@@ -350,6 +366,7 @@ $effect(() => {
                   {#if ext.core !== true}
                     <ToggleSwitch
                       checked={ext.enabled}
+                      disabled={!canManageExtensions}
                       onChange={() => toggleExtension(ext)}
                       aria-label={ext.enabled
                         ? t("settings.disableExt", { name: ext.name })
@@ -388,6 +405,7 @@ $effect(() => {
                             extensionName={ext.name}
                             schema={settingsData.schema}
                             initialValues={settingsData.values}
+                            readonly={!canManageExtensions}
                           />
                         {:else if ext.settingsSchema}
                           <p class="text-sm text-muted-foreground">{t("settings.loadSettingsFailed")}</p>

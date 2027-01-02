@@ -6,7 +6,11 @@ import { authFetch } from "$lib/auth";
 import { AlertDialog } from "$lib/components/ui/alert-dialog";
 import { Button } from "$lib/components/ui/button";
 import { t } from "$lib/i18n.svelte";
+import { identity } from "$lib/identity.svelte";
+import { toast } from "$lib/toast.svelte";
 import { type WorkflowEvent, workflowStore } from "$lib/workflows/runs/workflowRunStore.svelte";
+import { PERMISSIONS } from "$shared/auth";
+import PermissionNotice from "../components/common/PermissionNotice.svelte";
 import JobFilters from "../components/jobs/JobFilters.svelte";
 import JobList from "../components/jobs/JobList.svelte";
 
@@ -14,6 +18,16 @@ let selectedStatuses = $state(new Set<string>());
 let selectedQueues = $state(new Set<string>());
 
 let filterKey = $derived(`${[...selectedStatuses].sort().join(",")}|${[...selectedQueues].sort().join(",")}`);
+
+const canClean = $derived(identity.can("delete", "Job"));
+
+async function clean(type: "completed" | "failed") {
+  try {
+    await cleanQueue(type);
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : t("common.deleteFailedShort"));
+  }
+}
 
 /** Bulk delete awaiting confirmation. */
 let pendingClean = $state<"completed" | "failed" | null>(null);
@@ -81,26 +95,30 @@ let filteredJobs = $derived(
 );
 </script>
 
-<div class="flex items-center gap-3 mb-6">
-  <Button
-    size="sm"
-    variant="outline"
-    disabled={$cleaning || !hasFinished("completed")}
-    onclick={() => (pendingClean = "completed")}
-  >
-    <CheckCircleIcon size={14} class="mr-1.5" aria-hidden="true" />
-    {$cleaning ? t("common.deleting") : t("jobs.cleanCompleted")}
-  </Button>
-  <Button
-    size="sm"
-    variant="destructive-outline"
-    disabled={$cleaning || !hasFinished("failed")}
-    onclick={() => (pendingClean = "failed")}
-  >
-    <TrashIcon size={14} class="mr-1.5" aria-hidden="true" />
-    {$cleaning ? t("common.deleting") : t("jobs.cleanFailed")}
-  </Button>
-</div>
+<PermissionNotice needs={[PERMISSIONS.JOBS_WRITE, PERMISSIONS.WORKFLOWS_WRITE]} class="mb-6" />
+
+{#if canClean}
+  <div class="flex items-center gap-3 mb-6">
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={$cleaning || !hasFinished("completed")}
+      onclick={() => (pendingClean = "completed")}
+    >
+      <CheckCircleIcon size={14} class="mr-1.5" aria-hidden="true" />
+      {$cleaning ? t("common.deleting") : t("jobs.cleanCompleted")}
+    </Button>
+    <Button
+      size="sm"
+      variant="destructive-outline"
+      disabled={$cleaning || !hasFinished("failed")}
+      onclick={() => (pendingClean = "failed")}
+    >
+      <TrashIcon size={14} class="mr-1.5" aria-hidden="true" />
+      {$cleaning ? t("common.deleting") : t("jobs.cleanFailed")}
+    </Button>
+  </div>
+{/if}
 
 <JobFilters bind:selectedStatuses bind:selectedQueues jobs={$jobs} />
 {#if runStatusesLoaded}
@@ -117,7 +135,7 @@ let filteredJobs = $derived(
   onConfirm={() => {
     const type = pendingClean;
     pendingClean = null;
-    if (type) cleanQueue(type);
+    if (type) void clean(type);
   }}
   onCancel={() => {
     pendingClean = null;

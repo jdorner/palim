@@ -10,8 +10,11 @@ import { modelStore } from "$lib/chat/modelStore.svelte";
 import IconAction from "$lib/components/IconAction.svelte";
 import { Button } from "$lib/components/ui/button";
 import { t } from "$lib/i18n.svelte";
+import { identity } from "$lib/identity.svelte";
 import { setCardNoteSink } from "$lib/present/cardNotes";
+import { PERMISSIONS } from "$shared/auth";
 import { navigate } from "../../router";
+import PermissionNotice from "../common/PermissionNotice.svelte";
 import ChatInput from "./ChatInput.svelte";
 import ConversationList from "./ConversationList.svelte";
 import MessageArea from "./MessageArea.svelte";
@@ -21,6 +24,8 @@ interface Props {
 }
 
 let { conversationId = null }: Props = $props();
+
+const canWrite = $derived(identity.can("create", "Session"));
 
 let chatInputRef = $state<ChatInput | undefined>(undefined);
 
@@ -137,6 +142,7 @@ async function onSubmit(content: string) {
         : ""}"
   >
     <ConversationList
+      {canWrite}
       conversations={chatStream.conversations}
       activeId={chatStream.activeConversationId}
       onSelect={(id) => {
@@ -168,7 +174,9 @@ async function onSubmit(content: string) {
           <ListIcon size={20} aria-hidden="true" />
         </Button>
         <span class="flex-1 min-w-0 truncate text-sm font-medium" title={activeTitle}>{activeTitle}</span>
-        <IconAction label={t("chat.newChat")} icon={PlusIcon} onclick={onCreate} />
+        {#if canWrite}
+          <IconAction label={t("chat.newChat")} icon={PlusIcon} onclick={onCreate} />
+        {/if}
       </div>
     {/if}
 
@@ -180,27 +188,35 @@ async function onSubmit(content: string) {
         contextWindow={modelStore.contextWindow}
         disabled={!$connected}
         disconnected={!$connected}
-        onRetry={() => chatStream.handleRetry()}
-        onRegenerate={(msg) => chatStream.handleRegenerate(msg)}
-        onDeleteMessage={(msg) => chatStream.handleDeleteMessage(msg)}
-        onEditMessage={(msg, content) => chatStream.handleEditMessage(msg, content)}
+        onRetry={canWrite ? () => chatStream.handleRetry() : undefined}
+        onRegenerate={canWrite ? (msg) => chatStream.handleRegenerate(msg) : undefined}
+        onDeleteMessage={canWrite ? (msg) => chatStream.handleDeleteMessage(msg) : undefined}
+        onEditMessage={canWrite ? (msg, content) => chatStream.handleEditMessage(msg, content) : undefined}
       />
 
-      <ChatInput
-        bind:this={chatInputRef}
-        disabled={isStreamingHere || !$connected}
-        streaming={isStreamingHere}
-        onsubmit={onSubmit}
-        oncancel={() => chatStream.handleCancel()}
-      />
+      {#if canWrite}
+        <ChatInput
+          bind:this={chatInputRef}
+          disabled={isStreamingHere || !$connected}
+          streaming={isStreamingHere}
+          onsubmit={onSubmit}
+          oncancel={() => chatStream.handleCancel()}
+        />
+      {:else}
+        <PermissionNotice needs={[PERMISSIONS.CHAT_WRITE]} class="m-4" />
+      {/if}
     {:else}
       <div class="flex-1 flex items-center justify-center">
         <div class="text-center text-muted-foreground space-y-3">
           <ChatTextIcon class="w-12 h-12 mx-auto opacity-50" aria-hidden="true" />
-          <p class="text-sm">{t("chat.emptyHint")}</p>
-          <Button variant="link" size="sm" onclick={onCreate}>
-            {t("chat.newChat")}
-          </Button>
+          {#if canWrite}
+            <p class="text-sm">{t("chat.emptyHint")}</p>
+            <Button variant="link" size="sm" onclick={onCreate}>
+              {t("chat.newChat")}
+            </Button>
+          {:else}
+            <PermissionNotice needs={[PERMISSIONS.CHAT_WRITE]} />
+          {/if}
         </div>
       </div>
     {/if}

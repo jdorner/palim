@@ -15,6 +15,7 @@ import { Button } from "$lib/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
 import { t } from "$lib/i18n.svelte";
 import { queueLabel, statusLabel } from "$lib/i18nCore";
+import { identity } from "$lib/identity.svelte";
 import {
   aggregateStepStatus,
   automationStyle,
@@ -61,6 +62,10 @@ let {
   filterKey?: string;
   runStatuses?: Record<string, string>;
 } = $props();
+
+/** Jobs and workflow runs need different permissions. */
+const canWriteJobs = $derived(identity.can("update", "Job"));
+const canWriteRuns = $derived(identity.can("update", "WorkflowRun"));
 
 let selectedJobId = $state<string | null>(null);
 let expandedWorkflows = $state<Set<string>>(new Set());
@@ -277,10 +282,10 @@ function descriptionClass(description: string): string {
 {#snippet jobActions(job: JobEntry, compact: boolean)}
   {const iconMargin = $derived(compact ? "mr-1" : "mr-1.5")}
   {const isStep = $derived(job.workflowRunId != null)}
-  {#if isJobCancellable(job.status)}
+  {#if canWriteJobs && isJobCancellable(job.status)}
     <CancelButton url="/api/jobs/{job.id}/cancel" />
   {/if}
-  {#if !isStep && job.status === "failed"}
+  {#if canWriteJobs && !isStep && job.status === "failed"}
     {#if retryFailure?.jobId === job.id}
       <span class="text-xs text-destructive" title={retryFailure.message}>{t("common.retryFailed")}</span>
     {/if}
@@ -296,7 +301,7 @@ function descriptionClass(description: string): string {
     </Button>
   {/if}
   <IconAction label={t("jobs.logs")} icon={FileTextIcon} onclick={() => (selectedJobId = job.id)} />
-  {#if !isStep && isFinished(job.status)}
+  {#if canWriteJobs && !isStep && isFinished(job.status)}
     <DeleteButton
       url="/api/jobs/{job.id}"
       confirmTitle={t("jobs.deleteTitle")}
@@ -314,10 +319,10 @@ function descriptionClass(description: string): string {
 -->
 {#snippet workflowRunAction(item: WorkflowItem, compact: boolean)}
   {const definitionName = $derived(item.jobs[0].workflowName)}
-  {#if isRunCancellable(item.aggregateStatus)}
+  {#if canWriteRuns && isRunCancellable(item.aggregateStatus)}
     <CancelButton url="/ext/workflows/runs/{item.workflowRunId}/cancel" />
   {/if}
-  {#if item.aggregateStatus === "failed"}
+  {#if canWriteRuns && item.aggregateStatus === "failed"}
     <RerunButton runId={item.workflowRunId} />
   {/if}
   {#if definitionName}
@@ -334,7 +339,7 @@ function descriptionClass(description: string): string {
   {:else}
     {@render emptySlot(compact)}
   {/if}
-  {#if isFinished(item.aggregateStatus)}
+  {#if canWriteRuns && isFinished(item.aggregateStatus)}
     <DeleteButton
       url="/ext/workflows/runs/{item.workflowRunId}"
       confirmTitle={t("runs.deleteTitle")}

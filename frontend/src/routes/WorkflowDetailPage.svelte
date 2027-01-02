@@ -69,9 +69,11 @@ import {
   type WorkflowDraft,
 } from "$lib/workflows/workflowValidation";
 import { fetchWithoutFile } from "$lib/workflows/workflowVersions";
+import { PERMISSIONS } from "$shared/auth";
 import type { Assignables } from "$shared/portal";
 import { BUILTIN_STEP_DESCRIPTORS, type StepTypeDescriptor, WorkflowBuilder } from "$shared/workflowBuilder";
 import DetailPanelModeToggle from "../components/common/DetailPanelModeToggle.svelte";
+import PermissionNotice from "../components/common/PermissionNotice.svelte";
 import StepTypePickerPopover from "../components/workflows/editor/StepTypePickerPopover.svelte";
 import WorkflowApprovalBanner from "../components/workflows/editor/WorkflowApprovalBanner.svelte";
 import WorkflowDetailToolbar from "../components/workflows/editor/WorkflowDetailToolbar.svelte";
@@ -840,6 +842,7 @@ async function triggerRun(payload?: unknown) {
 let payloadDialogOpen = $state(false);
 
 const canManage = $derived(identity.can("manage", "Workflow"));
+const canRun = $derived(identity.can("create", "WorkflowRun"));
 /** Whether a decision (approve, discard, automatic starts) is in flight. */
 let deciding = $state(false);
 
@@ -1165,6 +1168,7 @@ onDestroy(() => {
       onSave={saveWorkflow}
       onCancelEdit={requestCancelEdit}
       onEdit={canManage ? enterEditMode : undefined}
+      {canRun}
       asksForPayload={workflow.asksForPayload === true}
       runBlocked={workflow.approval.state === "none" && !canManage ? t("workflows.runNeedsApproval") : undefined}
       onApproveAndRun={workflow.approval.state === "pending" && canManage
@@ -1176,6 +1180,8 @@ onDestroy(() => {
       onRunWithPayload={() => requestRun(true)}
       onDelete={canManage && activeTab.value === "definition" ? deleteWorkflow : undefined}
     />
+
+    <PermissionNotice needs={[PERMISSIONS.WORKFLOWS_WRITE, PERMISSIONS.WORKFLOWS_MANAGE]} class="mb-4 shrink-0" />
 
     <WorkflowApprovalBanner
       name={workflow.name}

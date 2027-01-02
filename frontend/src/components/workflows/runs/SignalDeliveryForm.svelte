@@ -12,6 +12,7 @@ import { authFetch } from "$lib/auth";
 import { Button } from "$lib/components/ui/button";
 import { Textarea } from "$lib/components/ui/textarea";
 import { t } from "$lib/i18n.svelte";
+import { identity } from "$lib/identity.svelte";
 import { buildInitialValues, getProperties } from "$lib/schema/schemaForm";
 import StepConfigForm from "../../forms/StepConfigForm.svelte";
 
@@ -29,6 +30,8 @@ interface Props {
 }
 
 let { runId, stepSlug, event, inputSchema, onDelivered }: Props = $props();
+
+const canDeliver = $derived(identity.can("update", "WorkflowRun"));
 
 /** Whether the schema has actual properties (use structured form). */
 let hasSchemaFields = $derived(
@@ -115,42 +118,46 @@ async function handleSubmit() {
     {t("signal.waitingFor")} <span class="font-mono text-foreground">{event}</span>
   </p>
 
-  {#if hasSchemaFields && inputSchema}
-    <StepConfigForm
-      schema={inputSchema}
-      values={formValues}
-      onchange={handleFormChange}
-      readonly={submitting || submitted}
-    />
-  {:else}
-    <div class="space-y-1">
-      <label class="text-xs font-medium text-muted-foreground" for="signal-payload">{t("signal.payload")}</label>
-      <Textarea
-        id="signal-payload"
-        class="font-mono leading-relaxed min-h-20"
-        rows={4}
-        disabled={submitting || submitted}
-        bind:value={rawJson}
-        oninput={() => {
-          errorMessage = null;
-        }}
-        size="sm"
+  {#if canDeliver}
+    {#if hasSchemaFields && inputSchema}
+      <StepConfigForm
+        schema={inputSchema}
+        values={formValues}
+        onchange={handleFormChange}
+        readonly={submitting || submitted}
       />
-    </div>
-  {/if}
-
-  {#if errorMessage}
-    <p class="text-xs text-destructive">{errorMessage}</p>
-  {/if}
-
-  <Button size="sm" variant="default" onclick={handleSubmit} disabled={submitting || submitted}>
-    <PaperPlaneTiltIcon size={14} class="mr-1.5" aria-hidden="true" />
-    {#if submitted}
-      {t("signal.delivered")}
-    {:else if submitting}
-      {t("signal.sending")}
     {:else}
-      {t("signal.send")}
+      <div class="space-y-1">
+        <label class="text-xs font-medium text-muted-foreground" for="signal-payload">{t("signal.payload")}</label>
+        <Textarea
+          id="signal-payload"
+          class="font-mono leading-relaxed min-h-20"
+          rows={4}
+          disabled={submitting || submitted}
+          bind:value={rawJson}
+          oninput={() => {
+            errorMessage = null;
+          }}
+          size="sm"
+        />
+      </div>
     {/if}
-  </Button>
+
+    {#if errorMessage}
+      <p class="text-xs text-destructive">{errorMessage}</p>
+    {/if}
+
+    <Button size="sm" variant="default" onclick={handleSubmit} disabled={submitting || submitted}>
+      <PaperPlaneTiltIcon size={14} class="mr-1.5" aria-hidden="true" />
+      {#if submitted}
+        {t("signal.delivered")}
+      {:else if submitting}
+        {t("signal.sending")}
+      {:else}
+        {t("signal.send")}
+      {/if}
+    </Button>
+  {:else}
+    <p class="text-xs text-muted-foreground">{t("chat.present.setup.noPermission")}</p>
+  {/if}
 </div>

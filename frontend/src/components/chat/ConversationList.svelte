@@ -15,6 +15,8 @@ interface Props {
   conversations?: Conversation[];
   /** The currently active conversation ID. */
   activeId?: string | null;
+  /** Whether the user may start, rename and delete conversations. */
+  canWrite?: boolean;
   /** Callback when a conversation is selected. */
   onSelect?: (id: string) => void;
   /** Callback to create a new conversation. */
@@ -25,7 +27,7 @@ interface Props {
   onDelete?: (id: string) => void;
 }
 
-let { conversations = [], activeId = null, onSelect, onCreate, onRename, onDelete }: Props = $props();
+let { conversations = [], activeId = null, canWrite = true, onSelect, onCreate, onRename, onDelete }: Props = $props();
 
 let renamingId = $state<string | null>(null);
 let renameValue = $state("");
@@ -69,12 +71,14 @@ let deleteTitle = $derived(
 </script>
 
 <div class="flex flex-col h-full border-r border-border bg-muted/30">
-  <div class="p-4 border-b border-border">
-    <Button size="sm" variant="outline" class="w-full" onclick={() => onCreate?.()}>
-      <PlusIcon class="w-4 h-4 mr-1.5" aria-hidden="true" />
-      {t("chat.newChatShort")}
-    </Button>
-  </div>
+  {#if canWrite}
+    <div class="p-4 border-b border-border">
+      <Button size="sm" variant="outline" class="w-full" onclick={() => onCreate?.()}>
+        <PlusIcon class="w-4 h-4 mr-1.5" aria-hidden="true" />
+        {t("chat.newChatShort")}
+      </Button>
+    </div>
+  {/if}
 
   <div class="flex-1 overflow-y-auto">
     {#if conversations.length === 0}
@@ -121,25 +125,27 @@ let deleteTitle = $derived(
             <span class="block truncate">{conv.title}</span>
           </span>
 
-          <div
-            class="items-center gap-0.5 shrink-0 {conv.id === activeId
-              ? "flex"
-              : "hidden group-hover:flex group-focus-within:flex"}"
-          >
-            <IconAction
-              size="xs"
-              icon={PencilSimpleIcon}
-              label={t("chat.renameConversationNamed", { title: conv.title })}
-              onclick={() => startRename(conv)}
-            />
-            <IconAction
-              size="xs"
-              tone="destructive"
-              icon={TrashIcon}
-              label={t("chat.deleteConversationNamed", { title: conv.title })}
-              onclick={() => (confirmDeleteId = conv.id)}
-            />
-          </div>
+          {#if canWrite}
+            <div
+              class="items-center gap-0.5 shrink-0 {conv.id === activeId
+                ? "flex"
+                : "hidden group-hover:flex group-focus-within:flex"}"
+            >
+              <IconAction
+                size="xs"
+                icon={PencilSimpleIcon}
+                label={t("chat.renameConversationNamed", { title: conv.title })}
+                onclick={() => startRename(conv)}
+              />
+              <IconAction
+                size="xs"
+                tone="destructive"
+                icon={TrashIcon}
+                label={t("chat.deleteConversationNamed", { title: conv.title })}
+                onclick={() => (confirmDeleteId = conv.id)}
+              />
+            </div>
+          {/if}
         {/if}
       </div>
     {/each}

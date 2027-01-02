@@ -64,7 +64,7 @@ $effect(() => {
   if (open) {
     tick().then(() => {
       const first = panelEl?.querySelector<HTMLElement>(
-        "input:not([disabled]), textarea, select, button:not([disabled]):not([data-dialog-close])",
+        "input:enabled, textarea:enabled, select:enabled, button:enabled:not([data-dialog-close])",
       );
       first?.focus();
     });

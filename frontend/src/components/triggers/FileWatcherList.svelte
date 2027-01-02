@@ -1,4 +1,5 @@
 <script lang="ts">
+import EyeglassesIcon from "phosphor-svelte/lib/EyeglassesIcon";
 import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import { fileWatcherCount } from "$lib/appStore";
@@ -13,9 +14,14 @@ import { Dialog } from "$lib/components/ui/dialog";
 import { Input } from "$lib/components/ui/input";
 import { NativeSelect } from "$lib/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
+import { ensureOk } from "$lib/http";
 import { t } from "$lib/i18n.svelte";
+import { identity } from "$lib/identity.svelte";
+import { toast } from "$lib/toast.svelte";
 import { revealLinked } from "$lib/workflows/graph/revealLinked";
+import { PERMISSIONS } from "$shared/auth";
 import DeleteButton from "../common/DeleteButton.svelte";
+import PermissionNotice from "../common/PermissionNotice.svelte";
 
 interface Props {
   /** The entry the page was linked to (e.g. from a workflow's trigger), marked and scrolled to. */
@@ -43,6 +49,9 @@ let sortedWatchers = $derived([...watchers].sort((a, b) => a.slug.localeCompare(
 let loading = $state(true);
 let error = $state<string | null>(null);
 let errorDetail = $state<string | null>(null);
+
+/** Whether the user may change triggers: one permission covers creating, changing and deleting them. */
+const canWrite = $derived(identity.can("update", "Trigger"));
 
 let formMode = $state<"create" | "edit" | null>(null);
 let editingSlug = $state<string | null>(null);
@@ -203,21 +212,22 @@ function resetForm() {
 async function toggleEnabled(watcher: FileWatcher) {
   const newEnabled = !watcher.enabled;
   try {
-    const res = await authFetch(`/ext/filewatcher/${watcher.slug}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ enabled: newEnabled }),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    await ensureOk(
+      await authFetch(`/ext/filewatcher/${watcher.slug}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: newEnabled }),
+      }),
+    );
     watchers = watchers.map((w) => (w.slug === watcher.slug ? { ...w, enabled: newEnabled } : w));
   } catch (err) {
-    console.error("Failed to toggle file watcher:", err);
+    toast.error(err instanceof Error ? err.message : t("common.updateFailed"));
   }
 }
 
 /** Ctrl/Cmd+S in the dialog: submit unless a save is already running. */
 function saveShortcut() {
-  if (!submitting) submitForm();
+  if (canWrite && !submitting) submitForm();
 }
 
 $effect(() => {
@@ -227,23 +237,30 @@ $effect(() => {
 
 <!-- Row actions: Edit, Delete rightmost -->
 {#snippet actions(watcher: FileWatcher)}
-  <IconAction label={t("common.edit")} icon={PencilSimpleIcon} onclick={() => openEditForm(watcher)} />
-  <DeleteButton
-    url="/ext/filewatcher/{watcher.slug}"
-    confirmTitle={t("fileWatchers.deleteTitle")}
-    confirmMessage={t("fileWatchers.deleteConfirm", { name: watcher.name })}
-    iconOnly
-    onDeleted={() => removeWatcher(watcher.slug)}
-  />
+  {#if canWrite}
+    <IconAction label={t("common.edit")} icon={PencilSimpleIcon} onclick={() => openEditForm(watcher)} />
+    <DeleteButton
+      url="/ext/filewatcher/{watcher.slug}"
+      confirmTitle={t("fileWatchers.deleteTitle")}
+      confirmMessage={t("fileWatchers.deleteConfirm", { name: watcher.name })}
+      iconOnly
+      onDeleted={() => removeWatcher(watcher.slug)}
+    />
+  {:else}
+    <IconAction label={t("common.details")} icon={EyeglassesIcon} onclick={() => openEditForm(watcher)} />
+  {/if}
 {/snippet}
 
 <div class="space-y-4">
-  <div class="flex items-center justify-between">
-    <Button size="sm" onclick={openCreateForm}>
-      <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
-      {t("fileWatchers.new")}
-    </Button>
-  </div>
+  <PermissionNotice needs={[PERMISSIONS.TRIGGERS_WRITE]} />
+  {#if canWrite}
+    <div class="flex items-center justify-between">
+      <Button size="sm" onclick={openCreateForm}>
+        <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
+        {t("fileWatchers.new")}
+      </Button>
+    </div>
+  {/if}
 
   {#if loading}
     <LoadingIndicator />
@@ -268,6 +285,7 @@ $effect(() => {
             </div>
             <ToggleSwitch
               checked={watcher.enabled}
+              disabled={!canWrite}
               onChange={() => toggleEnabled(watcher)}
               aria-label={watcher.enabled ? t("fileWatchers.disable") : t("fileWatchers.enable")}
             />
@@ -348,6 +366,7 @@ $effect(() => {
               <TableCell class="text-center">
                 <ToggleSwitch
                   checked={watcher.enabled}
+                  disabled={!canWrite}
                   onChange={() => toggleEnabled(watcher)}
                   aria-label={watcher.enabled ? t("fileWatchers.disable") : t("fileWatchers.enable")}
                 />
@@ -367,105 +386,111 @@ $effect(() => {
 
 <Dialog
   open={formMode !== null}
-  title={formMode === "create" ? t("fileWatchers.createTitle") : t("globalSecrets.editTitle", { key: editingSlug })}
+  title={formMode === "create"
+    ? t("fileWatchers.createTitle")
+    : t(canWrite ? "globalSecrets.editTitle" : "common.detailsOf", { key: editingSlug })}
   class="max-w-lg"
   onClose={resetForm}
   onSave={saveShortcut}
 >
-  <div class="space-y-3">
-    {#if formMode === "create"}
+  <fieldset disabled={!canWrite}>
+    <div class="space-y-3">
+      {#if formMode === "create"}
+        <div class="space-y-1">
+          <label for="fw-slug" class="text-xs font-medium text-muted-foreground">{t("webhooks.slug")}</label>
+          <Input
+            autocomplete="off"
+            id="fw-slug"
+            type="text"
+            bind:value={formSlug}
+            placeholder="inbox-ocr"
+            pattern="^[a-z0-9][a-z0-9\-]*$"
+          />
+        </div>
+      {/if}
+
+      <div class="grid grid-cols-2 gap-3">
+        <div class="space-y-1">
+          <label for="fw-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
+          <Input
+            autocomplete="off"
+            id="fw-name"
+            type="text"
+            bind:value={formName}
+            placeholder={t("fileWatchers.namePlaceholder")}
+          />
+        </div>
+        <div class="space-y-1">
+          <label for="fw-path" class="text-xs font-medium text-muted-foreground">{t("fileWatchers.path")}</label>
+          <Input autocomplete="off" id="fw-path" type="text" bind:value={formPath} placeholder="inbox" />
+        </div>
+      </div>
+
       <div class="space-y-1">
-        <label for="fw-slug" class="text-xs font-medium text-muted-foreground">{t("webhooks.slug")}</label>
+        <label for="fw-patterns" class="text-xs font-medium text-muted-foreground">
+          {t("fileWatchers.patterns")}
+        </label>
         <Input
           autocomplete="off"
-          id="fw-slug"
+          id="fw-patterns"
           type="text"
-          bind:value={formSlug}
-          placeholder="inbox-ocr"
-          pattern="^[a-z0-9][a-z0-9\-]*$"
+          bind:value={formPatterns}
+          placeholder="*.png, *.jpg, *.pdf"
         />
       </div>
-    {/if}
 
-    <div class="grid grid-cols-2 gap-3">
       <div class="space-y-1">
-        <label for="fw-name" class="text-xs font-medium text-muted-foreground">{t("common.name")}</label>
-        <Input
-          autocomplete="off"
-          id="fw-name"
-          type="text"
-          bind:value={formName}
-          placeholder={t("fileWatchers.namePlaceholder")}
+        <label for="fw-event-types" class="text-xs font-medium text-muted-foreground"
+          >{t("fileWatchers.eventTypes")}</label
+        >
+        <MultiSelect
+          id="fw-event-types"
+          items={ALL_EVENT_TYPES}
+          bind:selected={formEvents}
+          placeholder={t("fileWatchers.selectEvents")}
+          labelFor={(event) => t(`fileWatchers.event.${event}` as "fileWatchers.event.new", { default: event })}
         />
       </div>
-      <div class="space-y-1">
-        <label for="fw-path" class="text-xs font-medium text-muted-foreground">{t("fileWatchers.path")}</label>
-        <Input autocomplete="off" id="fw-path" type="text" bind:value={formPath} placeholder="inbox" />
-      </div>
-    </div>
 
-    <div class="space-y-1">
-      <label for="fw-patterns" class="text-xs font-medium text-muted-foreground">
-        {t("fileWatchers.patterns")}
-      </label>
-      <Input
-        autocomplete="off"
-        id="fw-patterns"
-        type="text"
-        bind:value={formPatterns}
-        placeholder="*.png, *.jpg, *.pdf"
-      />
-    </div>
-
-    <div class="space-y-1">
-      <label for="fw-event-types" class="text-xs font-medium text-muted-foreground"
-        >{t("fileWatchers.eventTypes")}</label
-      >
-      <MultiSelect
-        id="fw-event-types"
-        items={ALL_EVENT_TYPES}
-        bind:selected={formEvents}
-        placeholder={t("fileWatchers.selectEvents")}
-        labelFor={(event) => t(`fileWatchers.event.${event}` as "fileWatchers.event.new", { default: event })}
-      />
-    </div>
-
-    <div class="grid grid-cols-3 gap-3">
-      <div class="space-y-1">
-        <label for="fw-recursive" class="text-xs font-medium text-muted-foreground"
-          >{t("fileWatchers.recursive")}</label
-        >
-        <NativeSelect id="fw-recursive" bind:value={formRecursive}>
-          <option value={false}>{t("common.no")}</option>
-          <option value={true}>{t("common.yes")}</option>
-        </NativeSelect>
+      <div class="grid grid-cols-3 gap-3">
+        <div class="space-y-1">
+          <label for="fw-recursive" class="text-xs font-medium text-muted-foreground"
+            >{t("fileWatchers.recursive")}</label
+          >
+          <NativeSelect id="fw-recursive" bind:value={formRecursive}>
+            <option value={false}>{t("common.no")}</option>
+            <option value={true}>{t("common.yes")}</option>
+          </NativeSelect>
+        </div>
+        <div class="space-y-1">
+          <label for="fw-existing" class="text-xs font-medium text-muted-foreground"
+            >{t("fileWatchers.processExisting")}</label
+          >
+          <NativeSelect id="fw-existing" bind:value={formProcessExisting}>
+            <option value={false}>{t("common.no")}</option>
+            <option value={true}>{t("common.yes")}</option>
+          </NativeSelect>
+        </div>
+        <div class="space-y-1">
+          <label for="fw-enabled" class="text-xs font-medium text-muted-foreground">{t("webhooks.enabled")}</label>
+          <NativeSelect id="fw-enabled" bind:value={formEnabled}>
+            <option value={true}>{t("common.yes")}</option>
+            <option value={false}>{t("common.no")}</option>
+          </NativeSelect>
+        </div>
       </div>
-      <div class="space-y-1">
-        <label for="fw-existing" class="text-xs font-medium text-muted-foreground"
-          >{t("fileWatchers.processExisting")}</label
-        >
-        <NativeSelect id="fw-existing" bind:value={formProcessExisting}>
-          <option value={false}>{t("common.no")}</option>
-          <option value={true}>{t("common.yes")}</option>
-        </NativeSelect>
-      </div>
-      <div class="space-y-1">
-        <label for="fw-enabled" class="text-xs font-medium text-muted-foreground">{t("webhooks.enabled")}</label>
-        <NativeSelect id="fw-enabled" bind:value={formEnabled}>
-          <option value={true}>{t("common.yes")}</option>
-          <option value={false}>{t("common.no")}</option>
-        </NativeSelect>
-      </div>
-    </div>
 
-    {#if formError}
-      <p class="text-sm text-destructive" role="alert">{formError}</p>
-    {/if}
-  </div>
+      {#if formError}
+        <p class="text-sm text-destructive" role="alert">{formError}</p>
+      {/if}
+    </div>
+  </fieldset>
   {#snippet footer()}
-    <Button size="sm" variant="outline" onclick={resetForm}>{t("common.cancel")}</Button>
-    <Button size="sm" disabled={submitting} onclick={submitForm}>
-      {submitting ? t("common.saving") : formMode === "create" ? t("common.create") : t("common.save")}
-    </Button>
+    <Button size="sm" variant="outline" onclick={resetForm}>{t(canWrite ? "common.cancel" : "common.close")}</Button>
+    {#if canWrite}
+      <Button size="sm" disabled={submitting} onclick={submitForm}>
+        {submitting ? t("common.saving") : formMode === "create" ? t("common.create") : t("common.save")}
+      </Button>
+    {/if}
   {/snippet}
 </Dialog>

@@ -12,6 +12,7 @@ import { t } from "$lib/i18n.svelte";
  * listed), Run again (opens the new run) and Delete once it finished.
  */
 import { statusLabel } from "$lib/i18nCore";
+import { identity } from "$lib/identity.svelte";
 import { formatTimestamp, isFinished, isRunCancellable, runDisplayStatus } from "$lib/utils";
 import type { WorkflowRunSummary } from "$lib/workflows/workflowDetail";
 import { navigate } from "../../../router";
@@ -31,6 +32,8 @@ interface Props {
 }
 
 let { workflowName, runs, canRerun = true, onRunChanged }: Props = $props();
+
+const canWrite = $derived(identity.can("update", "WorkflowRun"));
 
 const RUNS_PAGE_SIZE = 10;
 
@@ -117,7 +120,7 @@ $effect(() => {
           <span class="inline-block">{t("runs.completed", { time: formatTimestamp(run.completedAt, "—") })}</span>
         </div>
 
-        {#if isRunCancellable(run.status) || isFinished(run.status)}
+        {#if canWrite && (isRunCancellable(run.status) || isFinished(run.status))}
           <div class="flex flex-wrap items-center gap-2">
             {@render runActions(run.runId, run.status, "xs")}
           </div>
@@ -136,7 +139,9 @@ $effect(() => {
           <TableHead>{t("runs.colStarted")}</TableHead>
           <TableHead>{t("jobs.colCompleted")}</TableHead>
           <TableHead class="min-w-[10em]">{t("jobs.colStatus")}</TableHead>
-          <TableHead class="text-right">{t("common.actions")}</TableHead>
+          {#if canWrite}
+            <TableHead class="text-right">{t("common.actions")}</TableHead>
+          {/if}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -153,11 +158,13 @@ $effect(() => {
               {formatTimestamp(run.completedAt, "—")}
             </TableCell>
             <TableCell> {@render runStatus(runDisplayStatus(run.status, run.steps))} </TableCell>
-            <TableCell class="text-right">
-              <div class="inline-flex items-center justify-end gap-2 flex-wrap xl:flex-nowrap">
-                {@render runActions(run.runId, run.status, "sm")}
-              </div>
-            </TableCell>
+            {#if canWrite}
+              <TableCell class="text-right">
+                <div class="inline-flex items-center justify-end gap-2 flex-wrap xl:flex-nowrap">
+                  {@render runActions(run.runId, run.status, "sm")}
+                </div>
+              </TableCell>
+            {/if}
           </TableRow>
         {/each}
       </TableBody>

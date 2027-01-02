@@ -2,6 +2,7 @@ import { type Writable, writable } from "svelte/store";
 import type { JobEntry } from "$shared/jobs";
 import type { ScheduleEntry } from "$shared/schedules";
 import { authFetch, getToken } from "./auth";
+import { ensureOk } from "./http";
 
 /** Whether the WebSocket is connected. */
 export const connected = writable(false);
@@ -105,20 +106,22 @@ export async function fetchScheduleCount() {
   }
 }
 
-/** Deletes all completed or failed jobs (a workflow run's jobs by the run's status) from the queues. */
+/**
+ * Deletes all completed or failed jobs (a workflow run's jobs by the run's status) from the queues.
+ *
+ * @param type - Which jobs to delete: `completed` or `failed`.
+ * @throws {Error} With the server's reason when the deletion is refused or fails.
+ */
 export async function cleanQueue(type: string) {
   cleaning.set(true);
   try {
-    const res = await authFetch("/api/queues/clean", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ grace: 0, limit: 1000, type }),
-    });
-    if (!res.ok) {
-      console.error("Cleanup failed:", await res.text());
-    }
-  } catch (err) {
-    console.error("Failed to clean queue:", err);
+    await ensureOk(
+      await authFetch("/api/queues/clean", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ grace: 0, limit: 1000, type }),
+      }),
+    );
   } finally {
     cleaning.set(false);
   }
