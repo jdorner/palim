@@ -12,7 +12,7 @@
  * the exact same rules.
  */
 
-import { analyzeWorkflowGraph, type TopologyEdge } from "$shared/workflowTopology";
+import { analyzeWorkflowGraph, type TopologyEdge, type TopologyStep } from "$shared/workflowTopology";
 
 /** Status vocabulary understood by the graph renderer. */
 export type GraphStepStatus = "waiting" | "active" | "completed" | "failed" | "waiting-signal" | "skipped";
@@ -119,7 +119,7 @@ export type DefinitionEdge = TopologyEdge;
  *
  * @param runSteps - The executed steps reported by the run.
  * @param runStatus - The overall run status (e.g. "running", "completed", "failed").
- * @param definitionSlugs - All step slugs present in the workflow definition.
+ * @param definitionSteps - All steps of the workflow definition.
  * @param edges - The workflow definition edges (for dead-branch derivation).
  * @param chosenBranches - Branches chosen by CF nodes so far.
  * @returns A map of slug to normalized graph status.
@@ -127,7 +127,7 @@ export type DefinitionEdge = TopologyEdge;
 export function buildStatusMap(
   runSteps: RunStepStatus[],
   runStatus: string,
-  definitionSlugs: string[],
+  definitionSteps: readonly TopologyStep[],
   edges: DefinitionEdge[] = [],
   chosenBranches: Record<string, string> = {},
 ): Record<string, GraphStepStatus> {
@@ -137,13 +137,10 @@ export function buildStatusMap(
     map[step.slug] = normalizeStepStatus(step.status);
   }
 
-  const deadSteps = analyzeWorkflowGraph(
-    definitionSlugs.map((slug) => ({ slug })),
-    edges,
-  ).deadSteps(chosenBranches);
+  const deadSteps = analyzeWorkflowGraph(definitionSteps, edges).deadSteps(chosenBranches);
   const runFinished = runStatus === "completed" || runStatus === "failed";
 
-  for (const slug of definitionSlugs) {
+  for (const { slug } of definitionSteps) {
     if (map[slug] !== undefined) continue;
     // Skipped if on a not-taken branch (live), or if the run ended without it.
     if (deadSteps.has(slug) || runFinished) {

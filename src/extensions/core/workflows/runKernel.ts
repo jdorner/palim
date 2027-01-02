@@ -374,7 +374,9 @@ class GraphRules {
   /**
    * Re-checks the targets of freshly resolved edges against the join barrier:
    * all incoming edges resolved and one satisfied starts the step; all dead
-   * marks it dead.
+   * marks it dead. The aggregator of a running loop starts either way: an item
+   * whose branch ends before it (e.g. filtered out by an `if`) is done, and the
+   * next one is due.
    */
   private resolveSuccessors(resolved: readonly TopologyEdge[]): void {
     const { t, topology } = this;
@@ -386,9 +388,15 @@ class GraphRules {
         t.edges,
         incoming.map((e) => edgeId(e.from, e.to, e.branch)),
       );
-      if (verdict === "dead") this.markDead(slug);
-      else if (verdict === "ready") this.activate(slug);
+      if (verdict === "ready" || (verdict === "dead" && this.closesRunningLoop(slug))) this.activate(slug);
+      else if (verdict === "dead") this.markDead(slug);
     }
+  }
+
+  /** Whether a step is the aggregator of a loop that was started (not skipped with its branch). */
+  private closesRunningLoop(slug: string): boolean {
+    const stepDef = this.definition.steps[slug];
+    return stepDef?.type === "aggregator" && this.t.statuses[(stepDef as DagAggregatorStep).iterator] === "completed";
   }
 
   /** Marks an unreachable step dead and propagates through its outgoing edges. */

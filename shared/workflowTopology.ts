@@ -91,6 +91,8 @@ export interface WorkflowTopology {
    * Steps that can no longer run given the branches chosen so far: an edge is
    * dead when it leaves a decided control-flow node on another branch, and a
    * step is dead when all of its incoming edges are dead or come from dead steps.
+   * An aggregator is dead only together with its iterator: in a running loop it
+   * also closes a pass whose branch ended before it.
    *
    * @param chosenBranches - Map of control-flow step slug to the branch it took
    */
@@ -348,6 +350,9 @@ export function analyzeWorkflowGraph(
       for (const s of slugs) {
         if (dead.has(s)) continue;
         const inc = incomingMap.get(s)!;
+        const loop =
+          typeOf(s) === "aggregator" ? [...ancestors(s)].find((i) => iteratorBody(i)?.aggregator === s) : undefined;
+        if (loop !== undefined && !dead.has(loop)) continue;
         if (inc.length > 0 && inc.every((e) => deadEdge(e) || dead.has(e.from))) {
           dead.add(s);
           changed = true;

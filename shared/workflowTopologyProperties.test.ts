@@ -151,13 +151,18 @@ describe("graphs without cycles", () => {
     });
   });
 
-  test("a step is dead when no root leads to it on the chosen branches", () => {
+  test("a step is dead when no root leads to it on the chosen branches, an aggregator only with its loop", () => {
     const choices = fc.dictionary(slug, fc.constantFrom("then", "else", "each"));
     fc.assert(
       fc.property(acyclic, choices, ({ steps, edges }, chosen) => {
         const topology = analyzeWorkflowGraph(steps, edges);
+        // A living loop leads to its aggregator whatever happens in its body.
+        const closing = topology.slugs.flatMap((from): TopologyEdge[] => {
+          const to = topology.iteratorBody(from)?.aggregator;
+          return to && topology.ancestors(to).has(from) ? [{ from, to }] : [];
+        });
         const isOpen = (e: TopologyEdge) => !e.branch || !Object.hasOwn(chosen, e.from) || chosen[e.from] === e.branch;
-        const alive = reachable(topology.edges.filter(isOpen), topology.roots);
+        const alive = reachable([...topology.edges.filter(isOpen), ...closing], topology.roots);
         expect(sorted(topology.deadSteps(chosen))).toEqual(sorted(topology.slugs.filter((s) => !alive.has(s))));
       }),
       { numRuns: 2000 },

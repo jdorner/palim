@@ -240,11 +240,16 @@ const order = fc.array(fc.nat(30), { minLength: 1, maxLength: 30 });
 const RUNS = { numRuns: 1500 };
 
 describe("random workflows in random event order", () => {
-  test("a run without errors completes, with the same state in any order", () => {
+  test("a run without errors completes, loops over every item, and ends in the same state in any order", () => {
     fc.assert(
       fc.property(workflow, choices, order, order, (def, choices, order, otherOrder) => {
         const state = play(def, { choices, order });
         expect(state.status).toBe("completed");
+        for (const [slug, step] of Object.entries(def.steps)) {
+          if (step.type !== "iterator" || state.stepStatuses[slug] !== "completed") continue;
+          const { cursor, items } = state.stepResults[slug] as IterationState;
+          expect(cursor).toBe(items.length);
+        }
         expect(play(def, { choices, order: otherOrder })).toEqual(state);
       }),
       RUNS,
@@ -293,20 +298,6 @@ describe("known defects", () => {
       () => 0,
     );
     expect(state.status).toBe("completed");
-  });
-
-  test.failing("an item whose branch does not reach the aggregator does not end the loop", () => {
-    const state = run(
-      { loop, check, body: agent, collect },
-      [
-        { from: "loop", to: "check", branch: "each" },
-        { from: "check", to: "body", branch: "then" },
-        { from: "body", to: "collect" },
-      ],
-      // Three items; the first one is filtered out.
-      (slug, pass) => (slug === "loop" ? 3 : pass === 0 ? 1 : 0),
-    );
-    expect((state.stepResults.loop as IterationState).cursor).toBe(3);
   });
 
   test.failing("an empty loop waits for the aggregator's other predecessors", () => {
