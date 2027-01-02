@@ -8,8 +8,11 @@ import { Button } from "$lib/components/ui/button";
 import { Input } from "$lib/components/ui/input";
 import { ensureOk, responseError } from "$lib/http";
 import { t, tx } from "$lib/i18n.svelte";
+import { identity } from "$lib/identity.svelte";
 import { toast } from "$lib/toast.svelte";
+import { PERMISSIONS } from "$shared/auth";
 import type { SecretSchemaEntry } from "$shared/extensions";
+import PermissionNotice from "../common/PermissionNotice.svelte";
 import SecretDeleteDialog from "./SecretDeleteDialog.svelte";
 import SecretRow from "./SecretRow.svelte";
 
@@ -29,6 +32,8 @@ interface SecretStatus {
   required: boolean;
   status: "set" | "unset";
 }
+
+const canWrite = $derived(identity.can("manage", "Secret"));
 
 /** Loading state for initial fetch. */
 let loading = $state(true);
@@ -269,6 +274,7 @@ async function executeDelete() {
       handleSubmit();
     }}
   >
+    <PermissionNotice needs={[PERMISSIONS.SECRETS_WRITE]} />
     {#each groups as group (group.label ?? "__ungrouped")}
       {#if group.label}
         <div class="flex items-center gap-2 pt-2">
@@ -293,8 +299,8 @@ async function executeDelete() {
           <SecretRow
             secretKey={entry.key}
             {isSet}
-            onEdit={isEditing ? undefined : () => startEdit(entry.key)}
-            onDelete={isSet ? () => (deleteTargetKey = entry.key) : undefined}
+            onEdit={canWrite && !isEditing ? () => startEdit(entry.key) : undefined}
+            onDelete={canWrite && isSet ? () => (deleteTargetKey = entry.key) : undefined}
           >
             {#snippet badges()}
               {#if entry.required}

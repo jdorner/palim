@@ -9,7 +9,10 @@ import { Dialog } from "$lib/components/ui/dialog";
 import { Input } from "$lib/components/ui/input";
 import { ensureOk } from "$lib/http";
 import { i18n, t } from "$lib/i18n.svelte";
+import { identity } from "$lib/identity.svelte";
 import { toast } from "$lib/toast.svelte";
+import { PERMISSIONS } from "$shared/auth";
+import PermissionNotice from "../common/PermissionNotice.svelte";
 import ConsumerPatternInput from "../connections/ConsumerPatternInput.svelte";
 import SecretDeleteDialog from "./SecretDeleteDialog.svelte";
 import SecretRow from "./SecretRow.svelte";
@@ -27,6 +30,8 @@ interface GlobalSecretEntry {
 // ---------------------------------------------------------------------------
 // State
 // ---------------------------------------------------------------------------
+
+const canWrite = $derived(identity.can("manage", "Secret"));
 
 /** Loading state for initial fetch. */
 let loading = $state(true);
@@ -226,7 +231,7 @@ async function executeDelete() {
     await fetchSecrets();
     toast.success(t("secrets.deleted", { key }));
   } catch (err) {
-    formError = err instanceof Error ? err.message : t("common.deleteFailedShort");
+    toast.error(err instanceof Error ? err.message : t("common.deleteFailedShort"));
   } finally {
     deleting = false;
     deleteTargetKey = null;
@@ -263,12 +268,15 @@ function saveShortcut() {
 {:else}
   <div class="space-y-4">
     <!-- Top action bar -->
-    <div class="flex items-center justify-between">
-      <Button size="sm" onclick={openCreateForm}>
-        <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
-        {t("globalSecrets.add")}
-      </Button>
-    </div>
+    <PermissionNotice needs={[PERMISSIONS.SECRETS_WRITE]} />
+    {#if canWrite}
+      <div class="flex items-center justify-between">
+        <Button size="sm" onclick={openCreateForm}>
+          <PlusIcon size={14} class="mr-1.5" aria-hidden="true" />
+          {t("globalSecrets.add")}
+        </Button>
+      </div>
+    {/if}
 
     <!-- Empty state -->
     {#if secrets.length === 0}
@@ -282,8 +290,8 @@ function saveShortcut() {
           <SecretRow
             secretKey={entry.key}
             isSet
-            onEdit={() => openEditForm(entry)}
-            onDelete={() => (deleteTargetKey = entry.key)}
+            onEdit={canWrite ? () => openEditForm(entry) : undefined}
+            onDelete={canWrite ? () => (deleteTargetKey = entry.key) : undefined}
           >
             {#snippet badges()}
               <div class="flex min-w-0 max-w-full flex-wrap items-center gap-1">

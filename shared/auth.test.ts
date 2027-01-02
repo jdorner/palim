@@ -5,6 +5,7 @@ import {
   canPerform,
   isPortalPath,
   isPortalSafePermissionSet,
+  missingPermissions,
   PERMISSIONS,
   ROLE_ADMIN,
   ROLE_SYSTEM,
@@ -149,5 +150,19 @@ describe("portal accounts", () => {
   test("the portal-user role is portal-safe and the user role can respond to tasks", () => {
     expect(isPortalSafePermissionSet(BUILT_IN_ROLES["portal-user"]!.permissions)).toBe(true);
     expect(BUILT_IN_ROLES[ROLE_USER]!.permissions).toContain(PERMISSIONS.HITL_RESPOND);
+  });
+});
+
+describe("missingPermissions", () => {
+  const needed = [PERMISSIONS.JOBS_WRITE, PERMISSIONS.SECRETS_WRITE];
+
+  test("names the permissions a user lacks, in the given order", () => {
+    const ability = { userId: "u", isAdmin: false, permissions: [PERMISSIONS.JOBS_WRITE] };
+    expect(missingPermissions(ability, needed)).toEqual([PERMISSIONS.SECRETS_WRITE]);
+    expect(missingPermissions({ ...ability, permissions: [] }, needed)).toEqual(needed);
+  });
+
+  test("names none for admins, whose permission set is empty", () => {
+    expect(missingPermissions({ userId: "a", isAdmin: true, permissions: [] }, needed)).toEqual([]);
   });
 });

@@ -225,19 +225,23 @@ async function run(payload?: unknown) {
             <span>{t("chat.present.workflow.noRuns")}</span>
           {/if}
         </div>
-        <Button
-          size="sm"
-          variant={workflow.approval.state === "approved" ? "default" : "outline"}
-          disabled={starting || workflow.approval.state === "none"}
-          title={workflow.approval.state === "none" ? t("workflows.runNeedsApproval") : undefined}
-          onclick={() => {
-            if (hasPayload) payloadDialogOpen = true;
-            else confirmingRun = true;
-          }}
-        >
-          <PlayIcon size={14} class="mr-1" aria-hidden="true" />
-          {starting ? t("workflows.runStarting") : hasPayload ? t("workflows.runWithPayload") : t("workflows.run")}
-        </Button>
+        {#if identity.can("create", "WorkflowRun")}
+          <Button
+            size="sm"
+            variant={workflow.approval.state === "approved" ? "default" : "outline"}
+            disabled={starting || workflow.approval.state === "none"}
+            title={workflow.approval.state === "none" ? t("workflows.runNeedsApproval") : undefined}
+            onclick={() => {
+              if (hasPayload) payloadDialogOpen = true;
+              else confirmingRun = true;
+            }}
+          >
+            <PlayIcon size={14} class="mr-1" aria-hidden="true" />
+            {starting ? t("workflows.runStarting") : hasPayload ? t("workflows.runWithPayload") : t("workflows.run")}
+          </Button>
+        {:else}
+          <span class="text-xs text-muted-foreground">{t("chat.present.setup.noPermission")}</span>
+        {/if}
       </div>
     </div>
 

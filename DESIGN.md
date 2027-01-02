@@ -108,6 +108,7 @@ Use the kit components in `frontend/src/lib/components/ui` and the shared compon
 | Persistent error                | `.error-card` (+ `role="alert"` for errors caused by an action)                                                                                                                                            | bare `text-destructive` paragraphs for page-level errors       |
 | Warning                         | `.warning-box` / `.warning-banner`                                                                                                                                                                         | raw amber classes                                              |
 | Standing neutral hint on a page | `.info-banner` with an `InfoIcon`                                                                                                                                                                          | a toast, which disappears                                      |
+| Missing permission              | `PermissionNotice`; see [Feedback](#54-feedback)                                                                                                                                                           | an action that fails with "Forbidden"                          |
 | Combined class names            | `cn()`                                                                                                                                                                                                     | string concatenation with conflicts                            |
 
 New shared components must be stateless if they go into `@palim/ui`, and they must be documented with JSDoc on their props.
@@ -202,7 +203,15 @@ Order from top to bottom:
 | Action failed (save, test, import)                                                | `toast.error()` with the server message; it stays until dismissed. Field errors also go inline at the field.  |
 | Page or data could not be loaded                                                  | `.error-card` in place of the content, stays until a retry or reload                                          |
 | Condition the user should know about (missing approval, missing auth, deprecated) | `.warning-banner` / `.warning-box`                                                                            |
+| The user lacks a permission                                                       | `PermissionNotice`, see below                                                                                 |
 | Long-running action                                                               | Button disabled with a progress label. Use `LoadingIndicator` for content areas.                              |
+
+**Missing permissions.** Nobody should find out from a refused request that they may not do something.
+
+- Hide actions the user may not perform (add, edit, delete, run), together with an action column that would be empty. If the edit dialog shows more than the list, a "Details" action (`EyeglassesIcon`) takes the place of Edit and opens the same dialog read-only. Do not disable them: a disabled button shows no tooltip.
+- Keep controls that also show a state (`ToggleSwitch`, selects, settings forms), disabled.
+- Put `PermissionNotice` with the permissions the actions need at the top of the page or tab. It names the missing ones and renders nothing for a user who has them all. In a chat card, a short line takes the place of the action.
+- Check with `identity.can()` (extensions: `palim.user.can()`), using the same action and subject as the rule in `src/web/authorize.ts`. The server still decides, so show its reason if it refuses.
 
 ### 5.5 Forms
 
@@ -302,6 +311,7 @@ A card in chat shows one Palim object, or a proposal for one, inside the convers
 - [ ] Badges: label badge or value chip, no size or weight overrides, translated.
 - [ ] Identifiers and paths in mono. Background only for values to copy, with a copy action.
 - [ ] Create/edit in a `Dialog`, delete via `DeleteButton`/`AlertDialog`.
+- [ ] Tried as a user without the permission: actions hidden, controls disabled, `PermissionNotice` shown.
 - [ ] Feedback via toast (transient) or `.error-card` (persistent).
 - [ ] Tokens or semantic classes, no raw colors. Dark mode checked.
 - [ ] No text smaller than `text-xs` outside dense visuals.

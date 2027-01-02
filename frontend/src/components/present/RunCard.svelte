@@ -9,6 +9,7 @@ import { Button } from "$lib/components/ui/button";
 import { extensions } from "$lib/extensions/extensionStore";
 import { t } from "$lib/i18n.svelte";
 import { statusLabel } from "$lib/i18nCore";
+import { identity } from "$lib/identity.svelte";
 import { cardNoter } from "$lib/present/cardNotes";
 import type { PresenterProps } from "$lib/present/presenters";
 import { parseRunRef, runHref, workflowHref } from "$lib/present/presentLinks";
@@ -56,6 +57,7 @@ let rerunId = $state<string | null>(null);
 let pending: WebSocketMessage[] = [];
 let inFlight = false;
 
+const canWrite = $derived(identity.can("update", "WorkflowRun"));
 const run = $derived(runState?.run ?? null);
 const workflowName = $derived(run?.workflowName ?? ref.workflowName);
 const shownStatus = $derived(run ? runDisplayStatus(run.status, run.steps) : "unknown");
@@ -248,13 +250,13 @@ onDestroy(() => {
             <a class="underline" href={runHref(workflowName, rerunId)}>{t("chat.present.run.openNewRun")}</a>
           </span>
         {/if}
-        {#if isRunCancellable(run.status)}
+        {#if canWrite && isRunCancellable(run.status)}
           <CancelButton
             url="/ext/workflows/runs/{encodeURIComponent(run.runId)}/cancel"
             onCancelled={() => note("cancel")}
           />
         {/if}
-        {#if isFinished(run.status)}
+        {#if canWrite && isFinished(run.status)}
           <RerunButton
             runId={run.runId}
             onStarted={(newRunId) => {

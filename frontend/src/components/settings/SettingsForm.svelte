@@ -26,9 +26,11 @@ interface Props {
   schema: Record<string, unknown>;
   /** Initial persisted values from the backend. */
   initialValues: Record<string, unknown>;
+  /** Whether the settings can only be viewed. */
+  readonly?: boolean;
 }
 
-let { extensionName, schema, initialValues }: Props = $props();
+let { extensionName, schema, initialValues, readonly = false }: Props = $props();
 
 /** Current form values (mutable state). */
 let formValues = $state<Record<string, unknown>>({});
@@ -122,6 +124,7 @@ function validate(): boolean {
  * Handle form submission.
  */
 async function handleSubmit() {
+  if (readonly) return;
   formError = null;
 
   if (!validate()) return;
@@ -248,6 +251,7 @@ function handleKeydown(event: KeyboardEvent) {
         </div>
         <ToggleSwitch
           id="settings-{key}"
+          disabled={readonly}
           checked={!!formValues[key]}
           onChange={(v) => updateValue(key, v)}
           aria-label={label}
@@ -261,6 +265,7 @@ function handleKeydown(event: KeyboardEvent) {
         </span>
         <NativeSelect
           id="settings-{key}"
+          disabled={readonly}
           value={String(formValues[key] ?? "")}
           onchange={(e) => updateValue(key, e.currentTarget.value)}
         >
@@ -268,7 +273,7 @@ function handleKeydown(event: KeyboardEvent) {
             <option value={option}>{option}</option>
           {/each}
         </NativeSelect>
-      {:else if inputType === "multiselect"}
+      {:else if inputType === "multiselect" && !readonly}
         <span class="inline-flex items-center gap-1.5">
           <label class="text-xs font-medium text-muted-foreground" for="settings-{key}">{label}</label>
           {#if description}
@@ -283,7 +288,7 @@ function handleKeydown(event: KeyboardEvent) {
           allowCustom={prop.allowCustomItems === true}
           onchange={(val) => updateValue(key, val)}
         />
-      {:else if inputType === "tags"}
+      {:else if inputType === "tags" || inputType === "multiselect"}
         <span class="inline-flex items-center gap-1.5">
           <label class="text-xs font-medium text-muted-foreground" for="settings-{key}">{label}</label>
           {#if description}
@@ -292,6 +297,7 @@ function handleKeydown(event: KeyboardEvent) {
         </span>
         <Input
           id="settings-{key}"
+          disabled={readonly}
           type="text"
           invalid={!!error}
           value={Array.isArray(formValues[key]) ? (formValues[key] as string[]).join(", ") : ""}
@@ -314,6 +320,7 @@ function handleKeydown(event: KeyboardEvent) {
         </span>
         <Input
           id="settings-{key}"
+          disabled={readonly}
           type="number"
           invalid={!!error}
           value={formValues[key] as number}
@@ -331,6 +338,7 @@ function handleKeydown(event: KeyboardEvent) {
         </span>
         <Input
           id="settings-{key}"
+          disabled={readonly}
           type="password"
           invalid={!!error}
           value={String(formValues[key] ?? "")}
@@ -347,6 +355,7 @@ function handleKeydown(event: KeyboardEvent) {
         </span>
         <Textarea
           id="settings-{key}"
+          disabled={readonly}
           class="py-2 font-mono leading-relaxed min-h-32"
           invalid={!!error}
           minlength={prop.minLength as number | undefined}
@@ -355,7 +364,7 @@ function handleKeydown(event: KeyboardEvent) {
           value={String(formValues[key] ?? "")}
           oninput={(e) => updateValue(key, e.currentTarget.value)}
         />
-      {:else if inputType === "connection"}
+      {:else if inputType === "connection" && !readonly}
         <span class="inline-flex items-center gap-1.5">
           <label class="text-xs font-medium text-muted-foreground" for="settings-{key}">{label}</label>
           {#if description}
@@ -379,6 +388,7 @@ function handleKeydown(event: KeyboardEvent) {
         </span>
         <Input
           id="settings-{key}"
+          disabled={readonly}
           type="text"
           list="settings-{key}-options"
           invalid={!!error}
@@ -392,7 +402,7 @@ function handleKeydown(event: KeyboardEvent) {
             <option value={option}></option>
           {/each}
         </datalist>
-      {:else if inputType === "text"}
+      {:else if inputType === "text" || inputType === "connection"}
         <span class="inline-flex items-center gap-1.5">
           <label class="text-xs font-medium text-muted-foreground" for="settings-{key}">{label}</label>
           {#if description}
@@ -401,6 +411,7 @@ function handleKeydown(event: KeyboardEvent) {
         </span>
         <Input
           id="settings-{key}"
+          disabled={readonly}
           type="text"
           invalid={!!error}
           value={String(formValues[key] ?? "")}
@@ -426,35 +437,37 @@ function handleKeydown(event: KeyboardEvent) {
     </div>
   {/if}
 
-  <!-- Short labels; on narrow screens whole buttons wrap, never their text -->
-  <div class="flex flex-wrap items-center gap-2 pt-2">
-    <Button type="submit" disabled={submitting} size="sm" class="gap-1.5 whitespace-nowrap">
-      <FloppyDiskIcon class="w-4 h-4" aria-hidden="true" />
-      {submitting ? t("common.saving") : t("common.save")}
-    </Button>
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      class="gap-1.5 whitespace-nowrap"
-      disabled={!dirty}
-      onclick={undoChanges}
-    >
-      <ArrowUUpLeftIcon class="w-4 h-4" aria-hidden="true" />
-      {t("settings.undo")}
-    </Button>
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      class="gap-1.5 whitespace-nowrap"
-      disabled={isDefaults}
-      onclick={resetToDefaults}
-      title={t("settings.resetDefaults")}
-      aria-label={t("settings.resetDefaults")}
-    >
-      <ArrowCounterClockwiseIcon class="w-4 h-4" aria-hidden="true" />
-      {t("settings.reset")}
-    </Button>
-  </div>
+  {#if !readonly}
+    <!-- Short labels; on narrow screens whole buttons wrap, never their text -->
+    <div class="flex flex-wrap items-center gap-2 pt-2">
+      <Button type="submit" disabled={submitting} size="sm" class="gap-1.5 whitespace-nowrap">
+        <FloppyDiskIcon class="w-4 h-4" aria-hidden="true" />
+        {submitting ? t("common.saving") : t("common.save")}
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        class="gap-1.5 whitespace-nowrap"
+        disabled={!dirty}
+        onclick={undoChanges}
+      >
+        <ArrowUUpLeftIcon class="w-4 h-4" aria-hidden="true" />
+        {t("settings.undo")}
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        class="gap-1.5 whitespace-nowrap"
+        disabled={isDefaults}
+        onclick={resetToDefaults}
+        title={t("settings.resetDefaults")}
+        aria-label={t("settings.resetDefaults")}
+      >
+        <ArrowCounterClockwiseIcon class="w-4 h-4" aria-hidden="true" />
+        {t("settings.reset")}
+      </Button>
+    </div>
+  {/if}
 </form>

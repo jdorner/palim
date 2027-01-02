@@ -22,9 +22,11 @@ import type { RunDetail } from "$lib/workflows/runs/runDetail";
 import { buildStatusMap, type GraphStepStatus } from "$lib/workflows/runs/workflowRunStatus";
 import { type RunStep, workflowStore } from "$lib/workflows/runs/workflowRunStore.svelte";
 import { localizeStepType } from "$lib/workflows/stepTypes";
+import { PERMISSIONS } from "$shared/auth";
 import CancelButton from "../components/common/CancelButton.svelte";
 import DeleteButton from "../components/common/DeleteButton.svelte";
 import DetailPanelModeToggle from "../components/common/DetailPanelModeToggle.svelte";
+import PermissionNotice from "../components/common/PermissionNotice.svelte";
 import RerunButton from "../components/common/RerunButton.svelte";
 import ChatMarkdown from "../components/markdown/ChatMarkdown.svelte";
 import StepPanelHeader from "../components/workflows/editor/StepPanelHeader.svelte";
@@ -325,6 +327,9 @@ function editInEditor(target: EditTarget) {
   navigate("/workflows/:name", { params: { name: workflowName } });
 }
 
+/** Whether the user may cancel, repeat and delete runs. */
+const canWriteRuns = $derived(identity.can("update", "WorkflowRun"));
+
 /** Whether the user may change the workflow. */
 const canEdit = $derived(identity.can("manage", "Workflow"));
 
@@ -392,6 +397,7 @@ onDestroy(() => {
   </div>
 {:else if run}
   <div class="flex flex-col h-[calc(100vh-8rem)] overflow-hidden">
+    <PermissionNotice needs={[PERMISSIONS.WORKFLOWS_WRITE]} class="mb-4 shrink-0" />
     <div class="flex items-center justify-between mb-4 shrink-0">
       <!-- Back, workflow name and run ID share one text baseline. -->
       <div class="flex items-baseline gap-3 min-w-0">
@@ -423,10 +429,10 @@ onDestroy(() => {
       </div>
       <div class="flex items-center gap-2">
         <!-- Cancel keeps the page: the run ends failed and updates live -->
-        {#if isRunCancellable(run.status)}
+        {#if canWriteRuns && isRunCancellable(run.status)}
           <CancelButton url="/ext/workflows/runs/{run.runId}/cancel" />
         {/if}
-        {#if isFinished(run.status)}
+        {#if canWriteRuns && isFinished(run.status)}
           <RerunButton
             runId={run.runId}
             onStarted={(newRunId) => {
@@ -434,7 +440,7 @@ onDestroy(() => {
             }}
           />
         {/if}
-        {#if isFinished(run.status)}
+        {#if canWriteRuns && isFinished(run.status)}
           <DeleteButton
             url="/ext/workflows/runs/{run.runId}"
             confirmTitle={t("runs.deleteTitle")}

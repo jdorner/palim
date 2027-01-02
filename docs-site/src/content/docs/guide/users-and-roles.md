@@ -52,7 +52,12 @@ Two things stay private:
   People who may edit workflows (`workflows:manage`), and the agent when it
   works for them, also see names and roles, so they can choose who gets a task.
 
-Roles only control what someone may **change**.
+Roles only control what someone may **change**. Palim hides the actions your
+roles do not allow, shows switches and settings you may not change as
+disabled, and names the missing permissions at the top of the page.
+**Details** still opens the full configuration of a webhook, file watcher, MCP
+server or connection. An
+administrator can grant them with a [role](#roles).
 
 ## The Users page
 

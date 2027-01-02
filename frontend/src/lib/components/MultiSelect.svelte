@@ -290,7 +290,7 @@ function handleBlur(event: FocusEvent) {
           <button
             type="button"
             tabindex="-1"
-            class="ml-0.5 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
+            class="disabled:hidden ml-0.5 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
             onclick={() => remove(item)}
             aria-label={$i18n.t("common.removeItem", { item })}
           >

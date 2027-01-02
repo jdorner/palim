@@ -6,6 +6,7 @@
   callback sends the browser back here with the result in the query.
 -->
 <script lang="ts">
+import EyeglassesIcon from "phosphor-svelte/lib/EyeglassesIcon";
 import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 import PlugsConnectedIcon from "phosphor-svelte/lib/PlugsConnectedIcon";
 import PlusIcon from "phosphor-svelte/lib/PlusIcon";
@@ -24,8 +25,10 @@ import { identity } from "$lib/identity.svelte";
 import { toast } from "$lib/toast.svelte";
 import { resolveIcon } from "$lib/ui/iconRegistry";
 import { formatTimestamp } from "$lib/utils";
+import { PERMISSIONS } from "$shared/auth";
 import { type ConnectionInfo, type ConnectionTypeInfo, signsInUser } from "$shared/connections";
 import DeleteButton from "../components/common/DeleteButton.svelte";
+import PermissionNotice from "../components/common/PermissionNotice.svelte";
 import ConnectionForm from "../components/connections/ConnectionForm.svelte";
 import ConnectionSignIn, { type SignInResult } from "../components/connections/ConnectionSignIn.svelte";
 import ConnectionStatusBadge from "../components/connections/ConnectionStatusBadge.svelte";
@@ -240,10 +243,13 @@ $effect(() => {
       iconOnly
       onDeleted={() => handleDeleted(connection.name)}
     />
+  {:else}
+    <IconAction label={t("common.details")} icon={EyeglassesIcon} onclick={() => (editing = connection.name)} />
   {/if}
 {/snippet}
 
 <div class="space-y-4">
+  <PermissionNotice needs={[PERMISSIONS.SECRETS_WRITE]} />
   {#if canWrite}
     <div class="flex items-center gap-2">
       <Button size="sm" onclick={() => (editing = "new")}>
@@ -276,7 +282,13 @@ $effect(() => {
     <ConnectionForm {types} connection={null} onSaved={handleSaved} onCancel={() => (editing = null)} />
   {:else if editedConnection}
     {#key editedConnection.name}
-      <ConnectionForm {types} connection={editedConnection} onSaved={handleSaved} onCancel={() => (editing = null)} />
+      <ConnectionForm
+        {types}
+        connection={editedConnection}
+        readonly={!canWrite}
+        onSaved={handleSaved}
+        onCancel={() => (editing = null)}
+      />
     {/key}
   {/if}
 
@@ -309,10 +321,8 @@ $effect(() => {
           <div class="text-sm text-muted-foreground">
             {t("connections.lastTested", { time: formatTimestamp(connection.lastTestedAt) })}
           </div>
-          {#if canWrite}
-            <hr>
-            <div class="flex flex-wrap items-center gap-2">{@render actions(connection)}</div>
-          {/if}
+          <hr>
+          <div class="flex flex-wrap items-center gap-2">{@render actions(connection)}</div>
         </div>
       {/each}
     </div>
@@ -326,9 +336,7 @@ $effect(() => {
             <TableHead>{t("connections.type")}</TableHead>
             <TableHead>{t("connections.colStatus")}</TableHead>
             <TableHead>{t("connections.colLastTested")}</TableHead>
-            {#if canWrite}
-              <TableHead class="text-center">{t("common.actions")}</TableHead>
-            {/if}
+            <TableHead class="text-center">{t("common.actions")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -346,13 +354,11 @@ $effect(() => {
               <TableCell class="text-sm">{@render typeCell(connection)}</TableCell>
               <TableCell><ConnectionStatusBadge {connection} /></TableCell>
               <TableCell class="text-sm text-muted-foreground">{formatTimestamp(connection.lastTestedAt)}</TableCell>
-              {#if canWrite}
-                <TableCell class="text-right w-1">
-                  <div class="inline-flex items-center justify-end gap-1 flex-nowrap">
-                    {@render actions(connection)}
-                  </div>
-                </TableCell>
-              {/if}
+              <TableCell class="text-right w-1">
+                <div class="inline-flex items-center justify-end gap-1 flex-nowrap">
+                  {@render actions(connection)}
+                </div>
+              </TableCell>
             </TableRow>
           {/each}
         </TableBody>

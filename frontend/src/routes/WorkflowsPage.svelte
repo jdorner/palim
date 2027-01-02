@@ -55,9 +55,11 @@ import {
 } from "$lib/workflows/workflowGroups";
 import { listNeedsRefetch } from "$lib/workflows/workflowList";
 import { fetchWithoutFile } from "$lib/workflows/workflowVersions";
+import { PERMISSIONS } from "$shared/auth";
 import type { ExtensionInfo } from "$shared/extensions";
 import type { OutputSchema, WorkflowApproval, WorkflowLoadError, WorkflowWithoutFile } from "$shared/workflows";
 import DeleteButton from "../components/common/DeleteButton.svelte";
+import PermissionNotice from "../components/common/PermissionNotice.svelte";
 import PlayWithPayloadIcon from "../components/workflows/runs/PlayWithPayloadIcon.svelte";
 import RunWithPayloadDialog from "../components/workflows/runs/RunWithPayloadDialog.svelte";
 import WorkflowRestoreNotice from "../components/workflows/WorkflowRestoreNotice.svelte";
@@ -293,6 +295,7 @@ async function fetchWorkflows(showLoading = true) {
 let startingRun = $state<string | null>(null);
 
 const canManage = $derived(identity.can("manage", "Workflow"));
+const canRun = $derived(identity.can("create", "WorkflowRun"));
 
 /** Workflow whose automatic starts are being switched; its switch is disabled meanwhile. */
 let switchingAutoStart = $state<string | null>(null);
@@ -442,18 +445,20 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
 
 <!-- Row actions: Run, Delete rightmost as a muted trash icon -->
 {#snippet actions(wf: WorkflowSummary)}
-  <IconAction
-    label={startingRun === wf.name
-      ? t("workflows.runStarting")
-      : wf.approval.state === "none"
-        ? t("workflows.runNeedsApproval")
-        : wf.asksForPayload
-          ? t("workflows.runWithPayload")
-          : t("workflows.run")}
-    icon={wf.asksForPayload ? PlayWithPayloadIcon : PlayIcon}
-    disabled={startingRun !== null || wf.approval.state === "none"}
-    onclick={() => runFromList(wf)}
-  />
+  {#if canRun}
+    <IconAction
+      label={startingRun === wf.name
+        ? t("workflows.runStarting")
+        : wf.approval.state === "none"
+          ? t("workflows.runNeedsApproval")
+          : wf.asksForPayload
+            ? t("workflows.runWithPayload")
+            : t("workflows.run")}
+      icon={wf.asksForPayload ? PlayWithPayloadIcon : PlayIcon}
+      disabled={startingRun !== null || wf.approval.state === "none"}
+      onclick={() => runFromList(wf)}
+    />
+  {/if}
   {#if canManage}
     <DeleteButton
       url="/ext/workflows/{wf.name}"
@@ -579,6 +584,7 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
 {/snippet}
 
 <div class="space-y-4">
+  <PermissionNotice needs={[PERMISSIONS.WORKFLOWS_WRITE, PERMISSIONS.WORKFLOWS_MANAGE]} />
   {#if !loading && !error && loadErrors.length > 0}
     <div class="error-card" role="alert">
       <p class="error-card-message flex items-center gap-1.5 font-medium">
@@ -759,7 +765,11 @@ function runCountItems(counts: WorkflowRunCounts): RunCountItem[] {
               <span class="sr-only">{t("workflows.colRuns")}</span>
               {@render runLegend()}
             </TableHead>
-            <TableHead class="w-24 text-center">{t("common.actions")}</TableHead>
+            <TableHead class="w-24 text-center">
+              {#if canRun || canManage}
+                {t("common.actions")}
+              {/if}</TableHead
+            >
           </TableRow>
         </TableHeader>
         {#each sections as section, sectionIndex (sectionKey(section.group))}

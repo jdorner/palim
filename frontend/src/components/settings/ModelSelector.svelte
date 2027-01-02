@@ -12,9 +12,11 @@ import ReasoningSubRow from "./ReasoningSubRow.svelte";
 interface Props {
   /** Bindable list of available models (exposed so parent can reuse without duplicate fetch). */
   availableModels?: AvailableModel[];
+  /** Whether the selection can only be viewed. */
+  disabled?: boolean;
 }
 
-let { availableModels = $bindable([]) }: Props = $props();
+let { availableModels = $bindable([]), disabled = false }: Props = $props();
 
 let models = $state<AvailableModel[]>([]);
 let selectedModelId = $state<string | null>(null);
@@ -109,7 +111,7 @@ $effect(() => {
           class="flex-1 h-9 py-0"
           value={selectedModelId ?? ""}
           onchange={onModelChange}
-          disabled={loading || saving || models.length === 0}
+          disabled={disabled || loading || saving || models.length === 0}
           aria-label={t("models.selectLabel")}
         >
           {#if !selectedModelId}
@@ -144,7 +146,7 @@ $effect(() => {
     </div>
 
     {#if selectedModel}
-      <ReasoningSubRow intent="chat" label={t("settings.defaultModel")} />
+      <ReasoningSubRow intent="chat" label={t("settings.defaultModel")} {disabled} />
     {/if}
   </div>
 

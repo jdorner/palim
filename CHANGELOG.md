@@ -6,8 +6,13 @@ How to update: [Updating Palim](https://jdorner.github.io/palim/reference/updati
 
 ## [Unreleased]
 
+### Changed
+
+- Pages no longer offer actions your roles do not allow. They name the missing permissions instead, and show switches and settings you may not change as disabled.
+
 ### Fixed
 
+- Deleting all completed or failed jobs, running a schedule by hand, and switching a file watcher or webhook on or off now show an error when they fail.
 - The template function `round` returned `NaN` for numbers very close to zero, such as `0.1 + 0.2 - 0.3`, and for numbers from `1e21`.
 
 ## [0.2.0] - 2027-01-01

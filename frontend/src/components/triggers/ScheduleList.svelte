@@ -7,12 +7,17 @@ import IconAction from "$lib/components/IconAction.svelte";
 import LoadingIndicator from "$lib/components/LoadingIndicator.svelte";
 import { Badge } from "$lib/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "$lib/components/ui/table";
+import { ensureOk } from "$lib/http";
 import { t } from "$lib/i18n.svelte";
+import { identity } from "$lib/identity.svelte";
+import { toast } from "$lib/toast.svelte";
 import { formatTimestamp } from "$lib/utils";
 import { revealLinked } from "$lib/workflows/graph/revealLinked";
 import { formatRepeat } from "$lib/workflows/scheduleRepeat";
+import { PERMISSIONS } from "$shared/auth";
 import type { ScheduleEntry } from "$shared/schedules";
 import DeleteButton from "../common/DeleteButton.svelte";
+import PermissionNotice from "../common/PermissionNotice.svelte";
 
 interface Props {
   /** The entry the page was linked to (e.g. from a workflow's trigger), marked and scrolled to. */
@@ -66,17 +71,18 @@ function removeSchedule(id: string) {
   schedules.set(items);
 }
 
+/** Whether the user may change triggers: one permission covers creating, changing and deleting them. */
+const canWrite = $derived(identity.can("update", "Trigger"));
+
 let triggeringId = $state<string | null>(null);
 
 async function triggerSchedule(id: string) {
   triggeringId = id;
   try {
-    const res = await authFetch(`/ext/scheduler/schedules/${id}/trigger`, {
-      method: "POST",
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    await ensureOk(await authFetch(`/ext/scheduler/schedules/${id}/trigger`, { method: "POST" }));
   } catch (err) {
-    console.error("Failed to trigger schedule:", err);
+    const error = err instanceof Error ? err.message : t("common.unknownError");
+    toast.error(t("chat.present.schedule.triggerFailed", { error }));
   } finally {
     triggeringId = null;
   }
@@ -105,6 +111,7 @@ $effect(() => {
 {/snippet}
 
 <div class="space-y-4">
+  <PermissionNotice needs={[PERMISSIONS.TRIGGERS_WRITE]} />
   {#if loading}
     <LoadingIndicator />
   {:else if error}
@@ -138,11 +145,13 @@ $effect(() => {
             <code class="text-xs font-mono">{schedule.id}</code>
           </div>
 
-          <hr>
+          {#if canWrite}
+            <hr>
 
-          <div class="flex flex-wrap items-center gap-2">
-            {@render actions(schedule)}
-          </div>
+            <div class="flex flex-wrap items-center gap-2">
+              {@render actions(schedule)}
+            </div>
+          {/if}
         </div>
       {/each}
     </div>
@@ -157,7 +166,9 @@ $effect(() => {
             <TableHead>{t("schedules.colRepeat")}</TableHead>
             <TableHead>{t("schedules.colRuns")}</TableHead>
             <TableHead>{t("schedules.colNextRun")}</TableHead>
-            <TableHead class="text-center">{t("common.actions")}</TableHead>
+            {#if canWrite}
+              <TableHead class="text-center">{t("common.actions")}</TableHead>
+            {/if}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -183,11 +194,13 @@ $effect(() => {
               <TableCell class="text-sm text-muted-foreground">
                 {formatTimestamp(schedule.next, "-")}
               </TableCell>
-              <TableCell class="text-right w-1">
-                <div class="inline-flex items-center justify-end gap-1 flex-nowrap">
-                  {@render actions(schedule)}
-                </div>
-              </TableCell>
+              {#if canWrite}
+                <TableCell class="text-right w-1">
+                  <div class="inline-flex items-center justify-end gap-1 flex-nowrap">
+                    {@render actions(schedule)}
+                  </div>
+                </TableCell>
+              {/if}
             </TableRow>
           {/each}
         </TableBody>

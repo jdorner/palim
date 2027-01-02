@@ -11,6 +11,7 @@ import { replyMessageId, summarizeToolCall, type TranscriptMessage } from "$shar
 import type { CardNote, PresentEntry } from "$shared/present";
 import type { ApprovalRequestEvent, SessionChangedEvent } from "$shared/websocket";
 import { authFetch } from "../auth";
+import { responseError } from "../http";
 import { translateCore as t } from "../i18nCore";
 import { uuid } from "../utils";
 import { chatSendSync, conflictCode, truncateQuery, withReply } from "./chatSessionSync";
@@ -827,7 +828,9 @@ class ChatStreamStore {
 
     if (jobId) {
       try {
-        await authFetch(`/api/jobs/${jobId}/cancel`, { method: "POST" });
+        const res = await authFetch(`/api/jobs/${jobId}/cancel`, { method: "POST" });
+        // Other refusals mean that the job has just ended; here the agent keeps working.
+        if (res.status === 403) this.error = `${t("common.cancelFailed")}: ${await responseError(res)}`;
       } catch (err) {
         console.error("Failed to cancel job:", err);
       }

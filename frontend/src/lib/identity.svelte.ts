@@ -15,6 +15,8 @@ import {
   type AppSubject,
   type AuthenticatedUser,
   canPerform,
+  missingPermissions,
+  type Permission,
   type SerializedAbility,
 } from "$shared/auth";
 import { authFetch } from "./auth";
@@ -102,6 +104,16 @@ class IdentityStore {
   can(action: AppAction, subject: AppSubject, ownerUserId?: string | null): boolean {
     if (!this.ability) return false;
     return canPerform(this.ability, action, subject, ownerUserId);
+  }
+
+  /**
+   * Lists which of the given permissions the current user lacks.
+   *
+   * @param needed - The permissions to test.
+   * @returns The missing ones, in the given order; none when no identity is loaded.
+   */
+  missing(needed: readonly Permission[]): Permission[] {
+    return this.ability ? missingPermissions(this.ability, needed) : [];
   }
 }
 

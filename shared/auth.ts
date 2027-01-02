@@ -423,3 +423,15 @@ export function canPerform(
   }
   return false;
 }
+
+/**
+ * Lists which of the given permissions a principal lacks, to name them in the UI.
+ *
+ * @param ability - The serialized ability payload from `GET /api/auth/me`.
+ * @param needed - The permissions to test.
+ * @returns The missing permissions, in the given order; always none for admins.
+ */
+export function missingPermissions(ability: SerializedAbility, needed: readonly Permission[]): Permission[] {
+  if (ability.isAdmin) return [];
+  return needed.filter((permission) => !ability.permissions.includes(permission));
+}
