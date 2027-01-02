@@ -2,12 +2,12 @@
  * Property tests for the run kernel: random valid workflows are played in
  * random event order, without I/O. `runKernel.test.ts` checks single examples.
  *
- * Known defects are kept as `test.failing` examples at the end. The random
- * workflows leave their graph shapes out (see `hasKnownDefect`).
+ * A known defect is kept as a `test.failing` example at the end. The random
+ * workflows leave its graph shapes out (see `hasKnownDefect`).
  */
 
 import { describe, expect, test } from "bun:test";
-import { edgeId } from "@shared/workflowTopology";
+import { edgeId, type TopologyEdge } from "@shared/workflowTopology";
 import * as fc from "fast-check";
 import { validateCfEdges, validateDag, validateIteratorPairing } from "./dagValidation";
 import { definitionTopology } from "./definitionTopology";
@@ -117,7 +117,7 @@ const isValid = (def: DagWorkflowDefinition) =>
 
 /**
  * Whether a graph has an edge across a loop border that the kernel is known to
- * handle wrongly (the `test.failing` examples below). Delete a rule with its defect.
+ * handle wrongly (the `test.failing` example below). Delete it with the defect.
  */
 function hasKnownDefect(def: DagWorkflowDefinition): boolean {
   const topology = definitionTopology(def);
@@ -125,14 +125,12 @@ function hasKnownDefect(def: DagWorkflowDefinition): boolean {
     const body = topology.iteratorBody(iterator);
     if (!body) return false;
     const inside = (slug: string) => body.steps.has(slug);
-    const before = topology.ancestors(iterator);
-    const mayBeSkipped = [...before].some((s) => BRANCHES[topology.typeOf(s)!]);
-    return topology.edges.some((e) => {
-      const leavesLoop = (inside(e.from) || e.from === iterator) && !inside(e.to) && e.to !== body.aggregator;
-      const entersAggregator = e.to === body.aggregator && !inside(e.from) && e.from !== iterator;
-      const entersBody = inside(e.to) && !inside(e.from) && e.from !== iterator;
-      return leavesLoop || entersAggregator || (entersBody && (mayBeSkipped || !before.has(e.from)));
-    });
+    const mayBeSkipped = [...topology.ancestors(iterator)].some(
+      (s) => BRANCHES[topology.typeOf(s)!] || topology.typeOf(s) === "iterator",
+    );
+    const entersLoop = (e: TopologyEdge) =>
+      (inside(e.to) || e.to === body.aggregator) && !inside(e.from) && e.from !== iterator;
+    return mayBeSkipped && topology.edges.some(entersLoop);
   });
 }
 
@@ -272,7 +270,7 @@ describe("random workflows in random event order", () => {
   });
 });
 
-describe("known defects", () => {
+describe("edges across a loop border", () => {
   const agent = { type: "agent", prompt: "x" } as Steps[string];
   const check = { type: "if", condition: { ref: "x", equals: "y" } } as Steps[string];
   const loop = { type: "iterator", items: "x" } as Steps[string];
@@ -287,7 +285,7 @@ describe("known defects", () => {
     return play(def, { choices, order: [0] });
   };
 
-  test.failing("an empty loop with a step beside it still ends the run", () => {
+  test("an empty loop with a step beside it still ends the run", () => {
     const state = run(
       { loop, body: agent, beside: agent, collect },
       [
@@ -300,7 +298,7 @@ describe("known defects", () => {
     expect(state.status).toBe("completed");
   });
 
-  test.failing("an empty loop waits for the aggregator's other predecessors", () => {
+  test("an empty loop waits for the aggregator's other predecessors", () => {
     const state = run(
       { loop, body: agent, other: agent, collect },
       [
@@ -313,7 +311,7 @@ describe("known defects", () => {
     expect(state.stepStatuses.other).toBe("completed");
   });
 
-  test.failing("an empty loop waits for a step that leads into its body", () => {
+  test("an empty loop waits for a step that leads into its body", () => {
     const state = run(
       { loop, other: agent, body: agent, collect },
       [
@@ -326,6 +324,23 @@ describe("known defects", () => {
     expect(state.stepStatuses.other).toBe("completed");
   });
 
+  test("a branch that leaves the loop keeps the outcome of the first pass", () => {
+    // check -then-> beside is taken in the second pass only.
+    const state = run(
+      { loop, check, beside: agent, collect, other: agent },
+      [
+        { from: "loop", to: "check", branch: "each" },
+        { from: "check", to: "beside", branch: "then" },
+        { from: "check", to: "collect", branch: "else" },
+        { from: "other", to: "beside" },
+      ],
+      (slug, pass) => (slug === "loop" ? 2 : pass === 0 ? 1 : 0),
+    );
+    expect(state.edgeStates["check:beside:then"]).toBe("dead");
+    expect(state.status).toBe("completed");
+  });
+
+  // Known defect. `hasKnownDefect` keeps its graph shapes out of the random workflows.
   test.failing("a skipped loop does not fail the run when its aggregator has another predecessor", () => {
     const state = run(
       { check, loop, body: agent, collect },
